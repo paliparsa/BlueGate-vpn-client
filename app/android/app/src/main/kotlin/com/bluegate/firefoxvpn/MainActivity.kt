@@ -129,6 +129,43 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "isRunning" -> result.success(mobile.Mobile.running())
+                // The Xray engine (docs/xray-engine.md): start it for a
+                // profile share link through the VPN, stop it, read its
+                // totals, or ping a link. The profiles UI is a later
+                // package; these are the channel ends it will use.
+                "startXray" -> {
+                    val link = call.argument<String>("link") ?: ""
+                    val consent = VpnService.prepare(this)
+                    if (consent != null) {
+                        result.error("vpn_denied", "the VPN is not allowed yet", null)
+                    } else {
+                        inBackground(result) {
+                            try {
+                                mobile.Mobile.validateXrayLink(link)
+                                main.post { CoreService.turnOnXray(this, link) }
+                                null
+                            } catch (e: Exception) {
+                                e.message ?: e.javaClass.simpleName
+                            }
+                        }
+                    }
+                }
+                "stopXray" -> {
+                    CoreService.turnOff(this)
+                    result.success(null)
+                }
+                "xrayRunning" -> result.success(mobile.Mobile.xrayRunning())
+                "xrayStats" -> result.success(mobile.Mobile.xrayStats())
+                "xrayDelay" -> {
+                    val link = call.argument<String>("link") ?: ""
+                    inBackground(result) {
+                        try {
+                            mobile.Mobile.xrayDelay(link)
+                        } catch (e: Exception) {
+                            -1L
+                        }
+                    }
+                }
                 "connectionMode" -> result.success(CoreService.connectionMode(this))
                 "showSpeed" -> result.success(CoreService.showSpeed(this))
                 "setShowSpeed" -> {

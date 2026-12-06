@@ -158,6 +158,7 @@ func Start(dataDir string, on bool) error {
 
 // Stop shuts the daemon down and waits for it (bounded by the daemon).
 func Stop() {
+	StopXray()
 	StopTun()
 	mu.Lock()
 	d, finished := running, done
@@ -391,6 +392,10 @@ func tun2socksConfig(mtu int32, listener, user, password string) (string, error)
 		return "", err
 	}
 	network, netmask := tun.FakeNet()
+	auth := ""
+	if user != "" {
+		auth = fmt.Sprintf("  username: '%s'\n  password: '%s'\n", user, password)
+	}
 	return fmt.Sprintf(`tunnel:
   mtu: %d
 socks5:
@@ -398,9 +403,7 @@ socks5:
   port: %s
   udp: udp
   pipeline: true
-  username: '%s'
-  password: '%s'
-mapdns:
+%smapdns:
   address: 172.19.0.2
   port: 53
   network: %s
@@ -411,5 +414,5 @@ misc:
   tcp-read-write-timeout: %d
   udp-read-write-timeout: %d
   max-session-count: %d
-`, mtu, host, port, user, password, network, netmask, tunConnectTimeout, tunIdleTimeout, tunUDPIdleTimeout, tunMaxSessions), nil
+`, mtu, host, port, auth, network, netmask, tunConnectTimeout, tunIdleTimeout, tunUDPIdleTimeout, tunMaxSessions), nil
 }

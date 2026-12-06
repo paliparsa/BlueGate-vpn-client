@@ -68,6 +68,27 @@ class CoreService : VpnService() {
             // now, between Android removing it and onDestroy, would leave it
             // behind with no service.
             if (!on) return
+            if (engineMode(this@CoreService) == ENGINE_XRAY) {
+                // The Xray engine, not the Mozilla daemon: it and the tunnel
+                // must both be up, or the VPN would hold traffic it cannot
+                // carry.
+                if (!mobile.Mobile.xrayRunning() || Tun2Socks.ended()) {
+                    Log.e(TAG, "the Xray engine stopped; turning the VPN off")
+                    turnOff(this@CoreService)
+                    return
+                }
+                val code = if (offline) NO_NETWORK else XRAY_CONNECTED
+                connected = on && !offline
+                ConnectWidget.updateAll(this@CoreService)
+                if (code != shownCountry || shownProxy.isNotEmpty() || shownSpeed.isNotEmpty()) {
+                    shownCountry = code
+                    shownProxy = ""
+                    shownSpeed = ""
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(code))
+                }
+                main.postDelayed(this, COUNTRY_POLL_MS)
+                return
+            }
             if (!mobile.Mobile.running()) {
                 Log.e(TAG, "the core stopped; turning the VPN off")
                 turnOff(this@CoreService)
@@ -221,7 +242,9 @@ class CoreService : VpnService() {
         if (intent?.action == ACTION_RECONNECT) {
             // New settings: the apps left out of the VPN, or the mode.
             if (on) {
-                if (usesVpn(this)) {
+                if (engineMode(this) == ENGINE_XRAY) {
+                    if (!startTunnel(xray = true)) turnOff(this)
+                } else if (usesVpn(this)) {
                     if (!startTunnel()) turnOff(this)
                 } else {
                     stopTunnel()
@@ -230,6 +253,37 @@ class CoreService : VpnService() {
             return START_STICKY
         }
         startInForeground()
+        if (engineMode(this) == ENGINE_XRAY) {
+            // The Xray engine instead of the Mozilla daemon: protect its
+            // outbound sockets, start it for the stored profile link, and
+            // run the tunnel to its socks inbound.
+            val link = xrayLink(this)
+            val started = try {
+                mobile.Mobile.setXrayProtector(object : mobile.XrayProtector {
+                    override fun protect(fd: Long): Boolean = this@CoreService.protect(fd.toInt())
+                })
+                if (link.isEmpty()) false else {
+                    mobile.Mobile.startXray(link)
+                    true
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "the Xray engine did not start", e)
+                Toast.makeText(this, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
+                false
+            }
+            if (!started || !startTunnel(xray = true)) {
+                turnOff(this)
+                return START_NOT_STICKY
+            }
+            on = true
+            offline = reportedDown
+            QuickTile.refresh(this)
+            ConnectWidget.updateAll(this)
+            main.removeCallbacks(watchCountry)
+            main.post(watchCountry)
+            watchNetwork()
+            return START_STICKY
+        }
         // Started by turnOn, or again by the system after it ended the
         // process: either way the VPN is on.
         startCore(this, on = true)
@@ -295,17 +349,26 @@ class CoreService : VpnService() {
         super.onDestroy()
     }
 
-    /** Sets up the VPN interface and runs the tunnel to the core on its device. */
-    private fun startTunnel(): Boolean {
+    /**
+     * Sets up the VPN interface and runs the tunnel on its device: to the
+     * Mozilla core's TUN listener, or with [xray] to the Xray engine's
+     * socks inbound.
+     */
+    private fun startTunnel(xray: Boolean = false): Boolean {
         if (prepare(this) != null) {
             // No permission (revoked since): the app asks again.
             Log.w(TAG, "the VPN has no permission")
             return false
         }
         return try {
-            // tun.mtu when the user set one, else the app's own.
-            val mtu = mobile.Mobile.tunMTU().takeIf { it > 0 } ?: MTU
-            val config = mobile.Mobile.tunConfig(mtu)
+            // tun.mtu when the user set one, else the app's own. The Xray
+            // engine has no daemon settings, so it keeps the app's MTU.
+            val mtu = if (xray) MTU else mobile.Mobile.tunMTU().takeIf { it > 0 } ?: MTU
+            val config = if (xray) {
+                mobile.Mobile.xrayTunConfig(dataDir(this).absolutePath, mtu)
+            } else {
+                mobile.Mobile.tunConfig(mtu)
+            }
             val builder = Builder()
                 .setSession(getString(R.string.app_name))
                 .setMtu(mtu)
@@ -427,6 +490,7 @@ class CoreService : VpnService() {
     private fun notification(code: String): Notification {
         val state = when {
             code == NO_NETWORK -> getString(R.string.notification_no_network)
+            code == XRAY_CONNECTED -> getString(R.string.notification_connected)
             code.length == 2 -> "${flag(code)}  ${Locale.Builder().setRegion(code).build().displayCountry}"
             else -> getString(R.string.notification_connecting)
         }
@@ -478,6 +542,49 @@ class CoreService : VpnService() {
         const val MODE_PROXY = "proxy"
 
         private const val NO_NETWORK = "-"
+
+        /** The notification state while the Xray engine runs (no country). */
+        private const val XRAY_CONNECTED = "xray"
+
+        private const val ENGINE = "engine"
+        private const val XRAY_LINK = "xray_link"
+
+        /** The Mozilla/Firefox-account engine (the default). */
+        const val ENGINE_MOZILLA = "mozilla"
+
+        /** The Xray engine with a stored profile link (docs/xray-engine.md). */
+        const val ENGINE_XRAY = "xray"
+
+        fun engineMode(context: Context): String =
+            prefs(context).getString(ENGINE, ENGINE_MOZILLA) ?: ENGINE_MOZILLA
+
+        /** The profile share link the Xray engine runs, or "". */
+        fun xrayLink(context: Context): String =
+            prefs(context).getString(XRAY_LINK, "") ?: ""
+
+        /**
+         * Turns the Xray engine on for [link] (kept, so a system restart of
+         * the service reconnects it) with the whole phone through the VPN.
+         * The user must have given the VPN permission first, as [turnOn].
+         */
+        fun turnOnXray(context: Context, link: String) {
+            prefs(context).edit()
+                .putString(ENGINE, ENGINE_XRAY)
+                .putString(XRAY_LINK, link)
+                .apply()
+            // The Mozilla proxy must not hold the tunnel at the same time.
+            if (mobile.Mobile.running()) mobile.Mobile.setOn(false)
+            val intent = Intent(context, CoreService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+            on = true
+            connected = false
+            QuickTile.refresh(context)
+            ConnectWidget.updateAll(context)
+        }
 
         private const val SHOW_SPEED = "show_speed"
 
@@ -682,6 +789,8 @@ class CoreService : VpnService() {
          * and later).
          */
         fun turnOn(context: Context) {
+            prefs(context).edit().putString(ENGINE, ENGINE_MOZILLA).apply()
+            mobile.Mobile.stopXray()
             val intent = Intent(context, CoreService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -706,6 +815,7 @@ class CoreService : VpnService() {
         /** Turns the VPN and the proxy off; the core keeps its API. */
         fun turnOff(context: Context) {
             stopTunnel()
+            mobile.Mobile.stopXray()
             if (mobile.Mobile.running()) mobile.Mobile.setOn(false)
             on = false
             connected = false
@@ -778,6 +888,7 @@ class CoreService : VpnService() {
         @Synchronized
         fun stopCore() {
             Tun2Socks.stop()
+            mobile.Mobile.stopXray()
             if (mobile.Mobile.running()) mobile.Mobile.stop()
         }
     }

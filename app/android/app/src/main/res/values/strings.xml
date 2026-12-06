@@ -4,6 +4,7 @@
     <string name="app_name">BlueGate VPN</string>
     <string name="notification_channel">VPN</string>
     <string name="notification_connecting">Connecting…</string>
+    <string name="notification_connected">Connected</string>
     <string name="notification_no_network">No internet connection</string>
     <string name="notification_proxy">Proxy only · %1$s</string>
     <string name="notification_stop">Disconnect</string>

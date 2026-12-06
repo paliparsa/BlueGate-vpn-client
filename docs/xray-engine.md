@@ -19,12 +19,19 @@ carries the extras above. Pinned version and fetching:
 1. **Foundations (v1.7.0, this package)** — profile model, share-link
    and subscription parsing, link serialization, deterministic Xray
    JSON config builder, core fetch script. No UI, no engine execution.
-2. **Android engine (v1.8.0)** — AndroidLibXrayLite AAR built in CI
-   from the pinned patterniha core, driven through the existing
-   `VpnService`/TUN: TUN traffic is handed to the core's socks inbound;
-   per-app bypass, kill switch and traffic stats reuse the current
-   plumbing. The AAR is built/downloaded in CI, never committed
-   (binary files cannot go through our GitHub connector).
+2. **Android engine (v1.8.0, done)** — Xray-core embedded as a Go
+   dependency of the existing gomobile core library (no separate AAR):
+   `core/internal/xrayengine` runs it in-process, `core/mobile` exposes
+   start/stop/stats/delay, and `CoreService` drives it through the
+   existing `VpnService`/TUN (hev-socks5-tunnel → socks inbound
+   127.0.0.1:10808). Outbound sockets are protected via Xray's dialer
+   controller calling `VpnService.protect` (the app is also excluded
+   from its own VPN, as the Mozilla core already relies on). The fork is
+   pinned by a `replace` to the patterniha v26.9.27 commit, since its
+   tag is not a valid module version; the module path stays
+   `github.com/xtls/xray-core`. Android uses global routing for now, so
+   no geoip/geosite files are needed. Per-app bypass reuses the current
+   plumbing; the profiles UI is package 4.
 3. **Desktop engine (v1.9.0)** — bundled `xray` binary for
    Windows/Linux/macOS fetched by `scripts/fetch-xray-core.sh` during
    platform builds; the existing Go core service owns the process

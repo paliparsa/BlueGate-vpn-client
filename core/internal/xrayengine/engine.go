@@ -1,0 +1,224 @@
+// Package xrayengine runs the embedded Xray-core (patterniha fork, pinned
+// in go.mod) in-process: on Android inside the gomobile core library,
+// behind the app's VpnService/TUN. The TUN stack forwards to the socks
+// inbound of the generated config (xrayprofile.BuildConfig); outbound
+// sockets are protected through the platform callback (VpnService.protect
+// on Android) registered with Xray's dialer controller, so they never
+// loop back into the VPN. The app also excludes itself from its own VPN,
+// as the Mozilla core already relies on; protect is the second lock.
+package xrayengine
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/xtls/xray-core/core"
+	"github.com/xtls/xray-core/features/stats"
+	"github.com/xtls/xray-core/transport/internet"
+
+	// Register all proxy/transport handlers and the JSON config loader.
+	_ "github.com/xtls/xray-core/main/distro/all"
+	_ "github.com/xtls/xray-core/main/json"
+
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
+	"golang.org/x/net/proxy"
+)
+
+// SocksPort is the loopback socks inbound the TUN stack forwards to; it
+// matches xrayprofile.BuildConfig's default.
+const SocksPort = 10808
+
+// Protector marks a socket fd as outside the VPN (VpnService.protect).
+// It returns false when the platform refused.
+type Protector func(fd int) bool
+
+var (
+	protector   atomic.Value // Protector
+	protectOnce sync.Once
+	protectErr  error
+)
+
+// SetProtector installs the platform protect callback. The Xray dialer
+// and listener controllers are registered once; they consult the current
+// callback for every outbound (and listener) socket. A nil protector
+// clears the callback (sockets then rely on the app being excluded from
+// its own VPN, as today).
+func SetProtector(p Protector) error {
+	if p == nil {
+		protector.Store(Protector(nil))
+		return nil
+	}
+	protector.Store(p)
+	protectOnce.Do(func() {
+		ctl := func(network, address string, c syscall.RawConn) error {
+			fn, _ := protector.Load().(Protector)
+			if fn == nil {
+				return nil
+			}
+			var ok bool
+			err := c.Control(func(fd uintptr) { ok = fn(int(fd)) })
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("protect refused for %s %s", network, address)
+			}
+			return nil
+		}
+		if err := internet.RegisterDialerController(ctl); err != nil {
+			protectErr = err
+			return
+		}
+		protectErr = internet.RegisterListenerController(ctl)
+	})
+	return protectErr
+}
+
+// Engine is one running Xray instance. The zero value is ready; Start
+// replaces any instance already running.
+type Engine struct {
+	mu   sync.Mutex
+	inst *core.Instance
+}
+
+// Start runs Xray with a generated JSON config (xrayprofile.BuildConfig).
+func (e *Engine) Start(configJSON []byte) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.stopLocked()
+	inst, err := core.StartInstance("json", configJSON)
+	if err != nil {
+		return err
+	}
+	e.inst = inst
+	return nil
+}
+
+// StartLink parses a share link, builds the Android config (socks inbound
+// on SocksPort, global routing — no geo rules, so no geoip/geosite files
+// are needed on Android yet) and starts the engine.
+func (e *Engine) StartLink(link string) error {
+	p, err := xrayprofile.ParseLink(link)
+	if err != nil {
+		return err
+	}
+	cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
+		SocksPort: SocksPort,
+		Routing:   xrayprofile.RoutingGlobal,
+	})
+	if err != nil {
+		return err
+	}
+	return e.Start(cfg)
+}
+
+// Stop shuts the instance down; safe when not running.
+func (e *Engine) Stop() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.stopLocked()
+}
+
+func (e *Engine) stopLocked() {
+	if e.inst != nil {
+		_ = e.inst.Close()
+		e.inst = nil
+	}
+}
+
+// Running reports whether an instance is up.
+func (e *Engine) Running() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.inst != nil
+}
+
+// Stats returns the proxy outbound's total uplink/downlink bytes since
+// start (0,0 when not running or stats are off).
+func (e *Engine) Stats() (up, down int64) {
+	e.mu.Lock()
+	inst := e.inst
+	e.mu.Unlock()
+	if inst == nil {
+		return 0, 0
+	}
+	mgr, _ := inst.GetFeature(stats.ManagerType()).(stats.Manager)
+	if mgr == nil {
+		return 0, 0
+	}
+	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>uplink"); c != nil {
+		up = c.Value()
+	}
+	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>downlink"); c != nil {
+		down = c.Value()
+	}
+	return up, down
+}
+
+// ValidateConfig checks a generated JSON config parses and builds,
+// without starting it.
+func ValidateConfig(configJSON []byte) error {
+	_, err := core.LoadConfig("json", bytes.NewReader(configJSON))
+	return err
+}
+
+// MeasureDelay starts a throwaway instance for the link on a free loopback
+// port and times an HTTP request through its socks inbound, the way
+// PattNG/v2rayNG test a profile. It returns milliseconds.
+func MeasureDelay(link string, timeout time.Duration) (int64, error) {
+	p, err := xrayprofile.ParseLink(link)
+	if err != nil {
+		return -1, err
+	}
+	port, err := freePort()
+	if err != nil {
+		return -1, err
+	}
+	cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
+		SocksPort: port,
+		Routing:   xrayprofile.RoutingGlobal,
+		NoStats:   true,
+	})
+	if err != nil {
+		return -1, err
+	}
+	inst, err := core.StartInstance("json", cfg)
+	if err != nil {
+		return -1, err
+	}
+	defer inst.Close()
+	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, proxy.Direct)
+	if err != nil {
+		return -1, err
+	}
+	client := &http.Client{
+		Timeout:   timeout,
+		Transport: &http.Transport{DialContext: dialer.(proxy.ContextDialer).DialContext},
+	}
+	start := time.Now()
+	resp, err := client.Get("http://www.gstatic.com/generate_204")
+	if err != nil {
+		return -1, err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return -1, errors.New("delay test: unexpected status " + resp.Status)
+	}
+	return time.Since(start).Milliseconds(), nil
+}
+
+func freePort() (int, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
