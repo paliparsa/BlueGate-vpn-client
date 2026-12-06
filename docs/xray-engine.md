@@ -81,8 +81,62 @@ carries the extras above. Pinned version and fetching:
    bypass-China-Iran by domain (`domain:ir`, `domain:cn`, plus large
    CN/IR services on other TLDs). Raw CN/IR IPs without a name are
    not covered.
-7. **Hardening & release (v1.13.0)** — DNS/IP leak tests, reconnect,
-   core updates, all-platform QA, license notices, release.
+7. **Hardening & release (v1.13.0, done)** — license storage
+   encryption (below), refresh backoff, log redaction, release prep.
+
+## License storage encryption (package 7)
+
+License configs/token/device id never sit as plaintext in files, UI,
+or logs. In the app they are sealed with AES-256-GCM under a random
+data key inside `xray-profiles.json` (`license_encrypted`); manual
+profiles/subscriptions stay readable (the user's own links, safer
+migration). The data key is wrapped per platform: Android Keystore,
+Windows DPAPI (current user), macOS login Keychain, Linux Secret
+Service via `secret-tool` with a documented 0600 key-file fallback
+when no secret service exists. Pre-v1.13 plaintext license sections
+are migrated (rewritten sealed) on first load; a blob that cannot be
+opened (key gone/tampered) is preserved verbatim, never dropped or
+rewritten as plaintext. The selected profile link is likewise sealed
+in the desktop core's `config.json` (`engine.xray_link_encrypted`;
+DPAPI on Windows, Secret Service/key-file on Linux, 0600 key file on
+macOS where a service-context core cannot rely on the GUI user's
+Keychain) and in Android's service prefs (Keystore). Settings/status
+APIs never return the link, and parse errors no longer quote it.
+
+Other hardening: automatic license refresh backs off (30s doubling
+to 30min) after transient failures, manual refresh always runs;
+Android sets FLAG_SECURE while the BlueGate license tab shows.
+Certificate pinning is deliberately **not** used: the shop base URL
+is still a workers.dev host that may move to a custom domain, and a
+stale pin would brick activation; TLS + the shop's own code/device
+checks carry it until the domain is final.
+
+## Known limitations
+
+- No iOS build (no iOS target in the project).
+- Bypass-China-Iran routing is domain-based; raw CN/IR IPs without a
+  name are not covered (no geo data files).
+- Linux without a secret service, and the desktop core on macOS,
+  keep the data key in a 0600 file beside the ciphertext: plaintext
+  still never appears, but reading the whole data folder defeats it.
+- A determined user with root/debug access to their own device can
+  extract configs at runtime; encryption at rest + the non-copyable
+  license tab raise the bar, they do not make extraction impossible.
+- Real-device/CI verification still pending for: Android Keystore +
+  QR camera, Windows DPAPI + TUN/system proxy, macOS Keychain +
+  packaging, live shop API activation.
+
+## Release checklist (v1.13.0)
+
+1. Tag `v1.13.0` on main and publish the release; CI builds all
+   platforms.
+2. Verify release assets exist for Android/Windows/macOS/Linux and
+   install one build per platform; activate a real license code and
+   connect in BlueGate mode.
+3. Only then bump `.github/updates.json` to 1.13.0 (so the in-app
+   updater never offers a missing download) and push.
+4. Confirm the shop API is deployed (BlueGateShop license packages)
+   and `kBlueGateShopBaseUrl` points at the final domain.
 
 ## Config flow
 

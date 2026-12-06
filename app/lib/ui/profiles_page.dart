@@ -41,11 +41,23 @@ class _ProfilesPageState extends State<ProfilesPage> {
   void initState() {
     super.initState();
     if (_store.hasLicense) _tab = 0;
+    unawaited(XrayAndroid.setSecureScreen(_tab == 0));
     // Fresh configs and entitlement state when the page opens.
     if (_store.hasLicense) {
       unawaited(refreshLicense(_core, _store));
     }
     unawaited(_store.autoUpdateSubscriptions());
+  }
+
+  @override
+  void dispose() {
+    unawaited(XrayAndroid.setSecureScreen(false));
+    super.dispose();
+  }
+
+  void _setTab(int tab) {
+    setState(() => _tab = tab);
+    unawaited(XrayAndroid.setSecureScreen(tab == 0));
   }
 
   CoreController get _core => widget.core;
@@ -312,7 +324,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       ),
     );
     if (done == true && mounted) {
-      setState(() => _tab = 0);
+      _setTab(0);
       showError(context, l.licenseActivated);
     }
   }
@@ -321,7 +333,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (_licenseBusy) return;
     setState(() => _licenseBusy = true);
     final wasActive = _store.licenseActive;
-    await refreshLicense(_core, _store);
+    await refreshLicense(_core, _store, force: true);
     if (!mounted) return;
     setState(() => _licenseBusy = false);
     final l = AppLocalizations.of(context);
@@ -853,7 +865,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
           shape: const StadiumBorder(),
           child: InkWell(
             customBorder: const StadiumBorder(),
-            onTap: selected ? null : () => setState(() => _tab = tab),
+            onTap: selected ? null : () => _setTab(tab),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: BgSpacing.sm),
               child: Text(

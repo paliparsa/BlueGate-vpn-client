@@ -62,6 +62,8 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 🔄 Automatic updates
 
+🛡 BlueGate mode: VLESS/VMess/Trojan/Shadowsocks profiles and subscriptions (Xray engine), or a BlueGate license code from the shop — license configs are stored encrypted and cannot be copied out of the app
+
 ## 📸 Screenshots
 
 <p align="center">

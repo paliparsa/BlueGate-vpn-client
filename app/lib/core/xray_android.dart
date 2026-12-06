@@ -25,6 +25,17 @@ class XrayAndroid {
     }
   }
 
+  /// FLAG_SECURE while the BlueGate license tab is showing, so the
+  /// license card/config names stay out of screenshots and recents.
+  static Future<void> setSecureScreen(bool on) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('setSecureScreen', {'on': on});
+    } on PlatformException {
+      // Best effort only.
+    }
+  }
+
   static Future<void> stop() async {
     if (!supported) return;
     await _channel.invokeMethod<void>('stopXray');

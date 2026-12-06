@@ -39,7 +39,7 @@ func ParseSubscription(body []byte) ([]*Profile, []LineError) {
 		}
 		p, err := ParseLink(line)
 		if err != nil {
-			errs = append(errs, LineError{Line: i + 1, Text: truncate(line), Err: err})
+			errs = append(errs, LineError{Line: i + 1, Err: err}) // never keep the line: it may carry credentials
 			continue
 		}
 		profiles = append(profiles, p)

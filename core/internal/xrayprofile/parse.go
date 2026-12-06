@@ -18,7 +18,7 @@ func ParseLink(link string) (*Profile, error) {
 	}
 	scheme, _, ok := strings.Cut(raw, "://")
 	if !ok {
-		return nil, fmt.Errorf("xrayprofile: not a share link: %q", truncate(raw))
+		return nil, fmt.Errorf("xrayprofile: not a share link")
 	}
 	var (
 		p   *Profile
@@ -47,18 +47,13 @@ func ParseLink(link string) (*Profile, error) {
 	return p, nil
 }
 
-func truncate(s string) string {
-	if len(s) > 48 {
-		return s[:48] + "…"
-	}
-	return s
-}
-
 // parseURLLink handles vless:// and trojan:// URL-form links.
 func parseURLLink(raw string, proto Protocol) (*Profile, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return nil, fmt.Errorf("xrayprofile: parse %s link: %w", proto, err)
+		// url.Parse errors quote the whole link, credentials and
+		// all; never let them reach a log or an API answer.
+		return nil, fmt.Errorf("xrayprofile: parse %s link failed", proto)
 	}
 	p := &Profile{Protocol: proto, Name: u.Fragment}
 	if u.User != nil {
@@ -81,14 +76,14 @@ func parseURLLink(raw string, proto Protocol) (*Profile, error) {
 func splitHostPort(hostport string) (string, int, error) {
 	host, portStr, err := net.SplitHostPort(hostport)
 	if err != nil {
-		return "", 0, fmt.Errorf("xrayprofile: invalid host:port %q: %w", hostport, err)
+		return "", 0, fmt.Errorf("xrayprofile: invalid host:port")
 	}
 	port, err := strconv.Atoi(portStr)
 	if err != nil {
-		return "", 0, fmt.Errorf("xrayprofile: invalid port %q", portStr)
+		return "", 0, fmt.Errorf("xrayprofile: invalid port")
 	}
 	if host == "" {
-		return "", 0, fmt.Errorf("xrayprofile: missing host in %q", hostport)
+		return "", 0, fmt.Errorf("xrayprofile: missing host")
 	}
 	return host, port, nil
 }

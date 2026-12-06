@@ -11,6 +11,15 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import android.view.WindowManager
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.os.Handler
 import android.os.Looper
 import java.io.ByteArrayOutputStream
@@ -170,6 +179,24 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "scanQr" -> scanQr(result)
+                // License key wrapping (package 7): the data key is
+                // wrapped by an AES key that never leaves Android
+                // Keystore. Values cross the channel base64-encoded.
+                "wrapLicenseKey" -> inBackground(result) {
+                    wrapLicenseKey(call.argument<String>("key") ?: "")
+                }
+                "unwrapLicenseKey" -> inBackground(result) {
+                    unwrapLicenseKey(call.argument<String>("wrapped") ?: "")
+                }
+                // FLAG_SECURE while the BlueGate license tab shows.
+                "setSecureScreen" -> {
+                    if (call.argument<Boolean>("on") == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    result.success(null)
+                }
                 "connectionMode" -> result.success(CoreService.connectionMode(this))
                 "showSpeed" -> result.success(CoreService.showSpeed(this))
                 "setShowSpeed" -> {
@@ -315,6 +342,42 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun licenseWrapKey(): SecretKey {
+        val alias = "bluegate-license-wrap"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let {
+            return it.secretKey
+        }
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build())
+        return generator.generateKey()
+    }
+
+    private fun wrapLicenseKey(keyB64: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, licenseWrapKey())
+        val sealed = cipher.doFinal(Base64.decode(keyB64, Base64.NO_WRAP))
+        return Base64.encodeToString(cipher.iv + sealed, Base64.NO_WRAP)
+    }
+
+    private fun unwrapLicenseKey(wrappedB64: String): String {
+        val bytes = Base64.decode(wrappedB64, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE, licenseWrapKey(),
+            GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+        val key = cipher.doFinal(bytes.copyOfRange(12, bytes.size))
+        return Base64.encodeToString(key, Base64.NO_WRAP)
     }
 
     private val worker = Executors.newSingleThreadExecutor()

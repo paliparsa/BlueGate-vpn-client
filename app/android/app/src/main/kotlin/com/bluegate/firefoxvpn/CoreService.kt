@@ -18,6 +18,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.util.Log
 import android.widget.Toast
 import java.io.File
@@ -559,9 +567,63 @@ class CoreService : VpnService() {
         fun engineMode(context: Context): String =
             prefs(context).getString(ENGINE, ENGINE_MOZILLA) ?: ENGINE_MOZILLA
 
-        /** The profile share link the Xray engine runs, or "". */
-        fun xrayLink(context: Context): String =
-            prefs(context).getString(XRAY_LINK, "") ?: ""
+        /**
+         * The profile share link the Xray engine runs, or "". Stored
+         * sealed with an Android Keystore AES-GCM key (package 7: a
+         * license config must not sit as plaintext in prefs); a
+         * plaintext value from an older version is migrated on read.
+         */
+        fun xrayLink(context: Context): String {
+            val stored = prefs(context).getString(XRAY_LINK, "") ?: ""
+            if (stored.isEmpty()) return ""
+            if (!stored.startsWith("enc:v1:")) {
+                prefs(context).edit()
+                    .putString(XRAY_LINK, sealXrayLink(stored)).apply()
+                return stored
+            }
+            return try {
+                val bytes = Base64.decode(
+                    stored.removePrefix("enc:v1:"), Base64.NO_WRAP)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE, xrayLinkKey(),
+                    GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+                String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)),
+                    Charsets.UTF_8)
+            } catch (e: Exception) {
+                ""
+            }
+        }
+
+        private fun xrayLinkKey(): SecretKey {
+            val alias = "bluegate-xray-link"
+            val store = KeyStore.getInstance("AndroidKeyStore")
+                .apply { load(null) }
+            (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let {
+                return it.secretKey
+            }
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    alias,
+                    KeyProperties.PURPOSE_ENCRYPT or
+                        KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(
+                        KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build())
+            return generator.generateKey()
+        }
+
+        private fun sealXrayLink(link: String): String {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, xrayLinkKey())
+            val sealed = cipher.doFinal(link.toByteArray(Charsets.UTF_8))
+            return "enc:v1:" + Base64.encodeToString(
+                cipher.iv + sealed, Base64.NO_WRAP)
+        }
 
         /** The Xray settings JSON (routing/DNS/sniffing/mux), or "". */
         fun xrayOptions(context: Context): String =
@@ -575,7 +637,7 @@ class CoreService : VpnService() {
         fun turnOnXray(context: Context, link: String, options: String = "") {
             prefs(context).edit()
                 .putString(ENGINE, ENGINE_XRAY)
-                .putString(XRAY_LINK, link)
+                .putString(XRAY_LINK, sealXrayLink(link))
                 .putString(XRAY_OPTIONS, options)
                 .apply()
             // The Mozilla proxy must not hold the tunnel at the same time.

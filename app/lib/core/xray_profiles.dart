@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'license.dart';
+import 'secure_store.dart';
 import 'xray_android.dart';
 
 /// Which connection engine the home power button drives: Mozilla's
@@ -359,11 +360,29 @@ Future<String> _fetchHttps(Uri url) async {
 /// `xray-profiles.json` in the data folder beside the core's files
 /// (owner-only where the platform has file modes: links are secrets).
 class XrayProfileStore extends ChangeNotifier {
-  XrayProfileStore({this.file, SubscriptionFetcher? fetcher})
-    : _fetcher = fetcher ?? _fetchHttps;
+  XrayProfileStore({
+    this.file,
+    SubscriptionFetcher? fetcher,
+    LicenseKeyWrapper? keyWrapper,
+  }) : _fetcher = fetcher ?? _fetchHttps,
+       _sealer = LicenseSealer(
+         keyWrapper ?? platformLicenseKeyWrapper(file?.parent.path ?? '.'),
+       );
 
   final File? file;
   final SubscriptionFetcher _fetcher;
+  final LicenseSealer _sealer;
+
+  /// A sealed license section that could not be opened (key gone or
+  /// tampered): kept verbatim on save so a later fix can still open
+  /// it, never silently dropped or rewritten as plaintext.
+  Map<String, Object?>? _lockedLicenseBlob;
+  bool get licenseLocked => _lockedLicenseBlob != null;
+
+  /// License refresh backoff (package 7): transient failures push
+  /// the next automatic refresh out; manual refresh ignores it.
+  int licenseRefreshFailures = 0;
+  DateTime? licenseRefreshNotBefore;
 
   List<XrayProfile> profiles = [];
   List<XraySubscription> subscriptions = [];
@@ -485,7 +504,7 @@ class XrayProfileStore extends ChangeNotifier {
 
   /// The BlueGate license, when activated: its configs live in the
   /// managed subscription [licenseSubscriptionId]. Token and device
-  /// id are secrets, kept in this same owner-only file.
+  /// id are secrets, sealed with AES-256-GCM (secure_store.dart).
   static const licenseSubscriptionId = 'license';
   String? deviceId;
   String? licenseToken;
@@ -494,6 +513,30 @@ class XrayProfileStore extends ChangeNotifier {
   LicenseErrorKind? licenseError;
 
   bool get hasLicense => licenseToken != null;
+
+  bool get _hasLicenseState =>
+      deviceId != null ||
+      licenseToken != null ||
+      profiles.any((p) => p.subscriptionId == licenseSubscriptionId);
+
+  void _readLicense(Map<String, Object?> license) {
+    deviceId = license['device_id'] as String?;
+    licenseToken = license['token'] as String?;
+    licenseInfo = LicenseInfo.fromJson(license['info']);
+    licenseActive = license['active'] == true;
+    licenseError = LicenseErrorKind.values.asNameMap()[license['error']];
+    final sealedProfiles = license['profiles'];
+    if (sealedProfiles is List<Object?>) {
+      profiles.addAll([
+        for (final p in sealedProfiles) ?XrayProfile.fromJson(p),
+      ]);
+    }
+    final sealedSub = XraySubscription.fromJson(license['subscription']);
+    if (sealedSub != null &&
+        !subscriptions.any((s) => s.id == licenseSubscriptionId)) {
+      subscriptions.add(sealedSub);
+    }
+  }
 
   /// The stable device id, generated on first use.
   String ensureDeviceId() => deviceId ??= newDeviceId();
@@ -525,11 +568,14 @@ class XrayProfileStore extends ChangeNotifier {
   static Future<XrayProfileStore> load(
     String dataDir, {
     SubscriptionFetcher? fetcher,
+    LicenseKeyWrapper? keyWrapper,
   }) async {
     final store = XrayProfileStore(
       file: File('$dataDir${Platform.pathSeparator}xray-profiles.json'),
       fetcher: fetcher,
+      keyWrapper: keyWrapper,
     );
+    var migratePlaintext = false;
     try {
       final j = jsonDecode(await store.file!.readAsString());
       if (j is Map<String, Object?>) {
@@ -555,20 +601,32 @@ class XrayProfileStore extends ChangeNotifier {
           store.subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
-        final license = j['license'];
-        if (license is Map<String, Object?>) {
-          store.deviceId = license['device_id'] as String?;
-          store.licenseToken = license['token'] as String?;
-          store.licenseInfo = LicenseInfo.fromJson(license['info']);
-          store.licenseActive = license['active'] == true;
-          store.licenseError = LicenseErrorKind.values
-              .asNameMap()[license['error']];
+        final sealed = SealedLicense.fromJson(j['license_encrypted']);
+        if (sealed != null) {
+          try {
+            final license = await store._sealer.open(sealed);
+            store._readLicense(license);
+          } on Exception {
+            // Wrong/gone key or tampering: keep the blob untouched.
+            store._lockedLicenseBlob =
+                j['license_encrypted'] as Map<String, Object?>;
+            store.licenseError = LicenseErrorKind.unknown;
+          }
+        } else if (j['license'] is Map<String, Object?>) {
+          // Pre-package-7 plaintext: read it, then rewrite sealed.
+          store._readLicense(j['license'] as Map<String, Object?>);
+          migratePlaintext = store._hasLicenseState;
         }
       }
     } on FileSystemException {
       // First run: empty.
     } on FormatException {
       // A broken file: empty, rewritten on the next change.
+    }
+    if (migratePlaintext) {
+      // Remove the plaintext license section from disk now, not on
+      // some later change.
+      await store._save();
     }
     store._startPolling();
     return store;
@@ -683,6 +741,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// is chosen. Returns whether the selected link changed, so a live
   /// connection can be re-applied.
   bool applyLicense(LicenseResult result, {bool selectFirst = false}) {
+    _lockedLicenseBlob = null;
     final beforeLink = selected?.link;
     if (result.token != null) licenseToken = result.token;
     licenseInfo = result.info;
@@ -747,6 +806,7 @@ class XrayProfileStore extends ChangeNotifier {
 
   /// Forgets the license here: token, info, and its profiles.
   void clearLicense() {
+    _lockedLicenseBlob = null;
     licenseToken = null;
     licenseInfo = null;
     licenseActive = false;
@@ -855,9 +915,38 @@ class XrayProfileStore extends ChangeNotifier {
     if (f == null) return;
     try {
       await f.parent.create(recursive: true);
+      // The license section (token, device id, configs) is sealed;
+      // manual profiles/subscriptions stay readable (the user's own
+      // links, and a safer migration). A locked blob is preserved
+      // verbatim. If sealing fails, the license is left out rather
+      // than written as plaintext.
+      Map<String, Object?>? sealedJson = _lockedLicenseBlob;
+      if (sealedJson == null && _hasLicenseState) {
+        try {
+          final sealed = await _sealer.seal({
+            'device_id': deviceId,
+            'token': licenseToken,
+            'info': licenseInfo?.toJson(),
+            'active': licenseActive,
+            'error': licenseError?.name,
+            'profiles': [
+              for (final p in profiles)
+                if (p.subscriptionId == licenseSubscriptionId) p.toJson(),
+            ],
+            'subscription': subscriptions
+                .where((s) => s.id == licenseSubscriptionId)
+                .firstOrNull
+                ?.toJson(),
+          });
+          sealedJson = sealed.toJson();
+        } on Exception {
+          sealedJson = null;
+        }
+      }
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(
         const JsonEncoder.withIndent('  ').convert({
+          'version': 2,
           'mode': mode.name,
           'settings': {
             'routing': routing.wire,
@@ -868,15 +957,15 @@ class XrayProfileStore extends ChangeNotifier {
             'sub_auto_update_hours': subAutoUpdateHours,
           },
           'selected_id': selectedId,
-          'profiles': [for (final p in profiles) p.toJson()],
-          'subscriptions': [for (final s in subscriptions) s.toJson()],
-          'license': {
-            'device_id': deviceId,
-            'token': licenseToken,
-            'info': licenseInfo?.toJson(),
-            'active': licenseActive,
-            'error': licenseError?.name,
-          },
+          'profiles': [
+            for (final p in profiles)
+              if (p.subscriptionId != licenseSubscriptionId) p.toJson(),
+          ],
+          'subscriptions': [
+            for (final s in subscriptions)
+              if (s.id != licenseSubscriptionId) s.toJson(),
+          ],
+          'license_encrypted': ?sealedJson,
         }),
       );
       if (!Platform.isWindows) {
@@ -891,6 +980,9 @@ class XrayProfileStore extends ChangeNotifier {
       // Not fatal: the choice holds until the app quits.
     }
   }
+
+  /// Waits for queued saves (tests, shutdown paths).
+  Future<void> flushSaves() => _saveTail;
 
   @override
   void dispose() {

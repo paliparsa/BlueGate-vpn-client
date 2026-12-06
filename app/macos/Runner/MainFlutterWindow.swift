@@ -94,6 +94,20 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
       show()
     case "hide":
       hide()
+    case "wrapLicenseKey":
+      if let key = args["key"] as? String, let wrapped = wrapLicenseKey(key) {
+        result(wrapped)
+      } else {
+        result(FlutterError(code: "key_wrap_failed", message: "Keychain store failed", details: nil))
+      }
+      return
+    case "unwrapLicenseKey":
+      if let wrapped = args["wrapped"] as? String, let key = unwrapLicenseKey(wrapped) {
+        result(key)
+      } else {
+        result(FlutterError(code: "key_wrap_failed", message: "Keychain read failed", details: nil))
+      }
+      return
     case "setWebViewProxy":
       result(setWebViewProxy(args["address"] as? String))
       return
@@ -133,6 +147,39 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
       ProxyConfiguration(httpCONNECTProxy: .hostPort(host: host, port: port))
     ]
     return true
+  }
+
+  // License data key in the login Keychain (package 7): each key is
+  // stored under a random account; the wrapped value is that account.
+  private func wrapLicenseKey(_ keyB64: String) -> String? {
+    guard let key = Data(base64Encoded: keyB64) else { return nil }
+    let account = UUID().uuidString
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.bluegate.firefoxvpn.license",
+      kSecAttrAccount as String: account,
+      kSecValueData as String: key,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
+    guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { return nil }
+    return "keychain:\(account)"
+  }
+
+  private func unwrapLicenseKey(_ wrapped: String) -> String? {
+    guard wrapped.hasPrefix("keychain:") else { return nil }
+    let account = String(wrapped.dropFirst("keychain:".count))
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.bluegate.firefoxvpn.license",
+      kSecAttrAccount as String: account,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+      let key = item as? Data
+    else { return nil }
+    return key.base64EncodedString()
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {

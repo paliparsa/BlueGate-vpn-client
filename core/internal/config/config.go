@@ -88,8 +88,12 @@ type Config struct {
 // profile's share link; it carries credentials, so config.json is
 // private (Save) and the settings API never returns it.
 type Engine struct {
-	Mode     string `json:"mode"`
-	XrayLink string `json:"xray_link,omitempty"`
+	Mode string `json:"mode"`
+	// XrayLink is the in-memory plaintext; on disk it is sealed
+	// (secret.go) and only XrayLinkEncrypted/XrayKeyWrapped appear.
+	XrayLink          string `json:"xray_link,omitempty"`
+	XrayLinkEncrypted string `json:"xray_link_encrypted,omitempty"`
+	XrayKeyWrapped    string `json:"xray_key_wrapped,omitempty"`
 	// The Xray settings (package 6): routing mode ("" = global), the
 	// remote DNS server ("" = defaults), sniffing (NoSniffing so the
 	// zero value keeps it on), and mux.
@@ -623,6 +627,19 @@ func Load(path string) (cfg Config, created bool, err error) {
 		cfg.Routing.Direct = routing.WithRegionRules(cfg.Routing.Region, cfg.Routing.Direct)
 		rewrite = true
 	}
+	if migrate, err := openXrayLink(filepath.Dir(path), &cfg); err != nil {
+		// Key gone or tampered: drop the stored link (the app
+		// re-sends it on connect) rather than refuse to start.
+		if Warn != nil {
+			Warn(fmt.Sprintf("%s: %v; the stored Xray profile was dropped", path, err))
+		}
+		cfg.Engine.XrayLink = ""
+		cfg.Engine.XrayLinkEncrypted = ""
+		cfg.Engine.XrayKeyWrapped = ""
+		rewrite = true
+	} else if migrate {
+		rewrite = true
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, false, fmt.Errorf("invalid %s: %w", path, err)
 	}
@@ -827,6 +844,11 @@ func ParseECHSource(raw string) (name string, key []byte, err error) {
 func Save(path string, cfg Config) error {
 	cfg.Version = CurrentVersion
 	if err := securefile.EnsurePrivateDir(filepath.Dir(path)); err != nil {
+		return err
+	}
+	// Never write the profile link as plaintext; if sealing fails,
+	// fail the save instead.
+	if err := sealXrayLink(filepath.Dir(path), &cfg); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(cfg, "", "  ")

@@ -170,15 +170,35 @@ Future<void> refreshLicense(
   CoreController core,
   XrayProfileStore store, {
   LicenseClient? client,
+  bool force = false,
+  DateTime? now,
 }) async {
   final token = store.licenseToken;
   if (token == null) return;
+  final at = now ?? DateTime.now();
+  // Automatic refreshes back off after transient failures (30s
+  // doubling to 30min) so a down shop is not hammered on every page
+  // open; a manual refresh (force) always goes through.
+  if (!force &&
+      store.licenseRefreshNotBefore != null &&
+      at.isBefore(store.licenseRefreshNotBefore!)) {
+    return;
+  }
   try {
     final result = await (client ?? LicenseClient()).configs(token);
+    store.licenseRefreshFailures = 0;
+    store.licenseRefreshNotBefore = null;
     final changed = store.applyLicense(result);
     if (changed) await applySelectedProfile(core, store);
   } on LicenseException catch (e) {
-    if (e.kind.isEntitlement) store.markLicenseInactive(e.kind);
+    if (e.kind.isEntitlement) {
+      store.markLicenseInactive(e.kind);
+    } else {
+      store.licenseRefreshFailures++;
+      final shift = store.licenseRefreshFailures - 1;
+      final seconds = shift >= 6 ? 1800 : 30 << shift;
+      store.licenseRefreshNotBefore = at.add(Duration(seconds: seconds));
+    }
   }
 }
 
