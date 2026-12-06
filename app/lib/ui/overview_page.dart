@@ -362,7 +362,7 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
     profiles.selected?.name ?? l.navProfiles,
     [
       l.engineBlueGate,
-      if (profiles.selected != null) profiles.selected!.server,
+      if (profiles.selected != null) profiles.selected!.displayServer,
       if (renewal) l.licenseHomeRenewHint,
     ].join(' · '),
   );

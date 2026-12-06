@@ -2033,6 +2033,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get profilePing => 'پینگ';
 
   @override
+  String get editProfile => 'ویرایش پروفایل';
+
+  @override
+  String get profileName => 'نام';
+
+  @override
+  String get profileLink => 'لینک پروفایل';
+
+  @override
   String get profilesManual => 'پروفایل‌های من';
 
   @override

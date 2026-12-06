@@ -92,18 +92,23 @@ Future<void> switchEngineMode(
   EngineMode next,
 ) async {
   if (store.mode == next) return;
+  final previous = store.mode;
   final wasOn = engineOn(core, store);
   if (next == EngineMode.xray && store.selected == null) {
     throw const CoreApiException(0, 'no-profile');
   }
+  // The mode changes first, so the switch the user tapped moves at
+  // once even while the connection is still moving (or the core is
+  // slow/unreachable and the move then reports its error). Before
+  // this, a tap could look completely dead.
+  store.setMode(next);
   if (Platform.isAndroid) {
-    if (wasOn && store.mode == EngineMode.xray) {
+    if (wasOn && previous == EngineMode.xray) {
       await XrayAndroid.stop();
       await store.settleAndroidState(false);
     } else if (wasOn) {
       await core.setOn(false);
     }
-    store.setMode(next);
     if (wasOn) await setEngineOn(core, store, true);
     return;
   }
@@ -120,7 +125,6 @@ Future<void> switchEngineMode(
   } else {
     await core.call((api) => api.setEngine('mozilla'));
   }
-  store.setMode(next);
   await core.refresh();
 }
 

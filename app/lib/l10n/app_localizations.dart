@@ -3627,6 +3627,24 @@ abstract class AppLocalizations {
   /// **'Ping'**
   String get profilePing;
 
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @profileName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get profileName;
+
+  /// No description provided for @profileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile link'**
+  String get profileLink;
+
   /// No description provided for @profilesManual.
   ///
   /// In en, this message translates to:

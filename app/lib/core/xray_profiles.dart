@@ -55,6 +55,29 @@ bool isValidRemoteDns(String value) {
       );
 }
 
+/// Masks a `host:port` server address for display: only the first
+/// two and last two characters of the host stay visible
+/// (`example.com:443` -> `ex***om:443`). Short hosts reveal nothing.
+String maskServerAddress(String server) {
+  var host = server.trim();
+  var port = '';
+  if (host.startsWith('[')) {
+    final close = host.indexOf(']');
+    if (close > 0) {
+      port = host.substring(close + 1);
+      host = host.substring(1, close);
+    }
+  } else {
+    final colon = host.lastIndexOf(':');
+    if (colon > 0 && int.tryParse(host.substring(colon + 1)) != null) {
+      port = host.substring(colon);
+      host = host.substring(0, colon);
+    }
+  }
+  if (host.length <= 6) return '***$port';
+  return '${host.substring(0, 2)}***${host.substring(host.length - 2)}$port';
+}
+
 /// One Xray profile: a share link the user added by hand or a
 /// subscription brought in. The link is a secret; it is stored in the
 /// app's private data folder and never shown in status surfaces.
@@ -81,6 +104,28 @@ class XrayProfile {
 
   /// The subscription it came from; null for a hand-added profile.
   final String? subscriptionId;
+
+  /// The server as shown in the UI. License configs are masked
+  /// (first two and last two characters of the host); the user's own
+  /// profiles keep their full address.
+  String get displayServer =>
+      subscriptionId == XrayProfileStore.licenseSubscriptionId
+      ? maskServerAddress(server)
+      : server;
+
+  XrayProfile copyWith({
+    String? name,
+    String? link,
+    String? protocol,
+    String? server,
+  }) => XrayProfile(
+    id: id,
+    name: name ?? this.name,
+    link: link ?? this.link,
+    protocol: protocol ?? this.protocol,
+    server: server ?? this.server,
+    subscriptionId: subscriptionId,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -985,6 +1030,28 @@ class XrayProfileStore extends ChangeNotifier {
     if (selectedId == id) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
+    _changed();
+  }
+
+  /// Edits a hand-added profile's link (and name when given).
+  /// Subscription and license profiles are managed by their source
+  /// and refuse. Throws [FormatException] on an unusable link;
+  /// nothing changes then.
+  void editManualProfile(String id, {required String link, String? name}) {
+    final index = profiles.indexWhere((p) => p.id == id);
+    if (index < 0 || profiles[index].subscriptionId != null) {
+      throw const FormatException('not a manual profile');
+    }
+    final trimmed = link.trim();
+    final parsed = parseProfileLink(trimmed);
+    final trimmedName = name?.trim() ?? '';
+    profiles[index] = profiles[index].copyWith(
+      name: trimmedName.isEmpty ? parsed.name : trimmedName,
+      link: trimmed,
+      protocol: parsed.protocol,
+      server: parsed.server,
+    );
+    delays.remove(id);
     _changed();
   }
 

@@ -342,14 +342,24 @@ void main() {
     // manual profile not mixed in, no overflow/copy menu on the row.
     expect(find.text('BlueGate license'), findsOneWidget);
     expect(find.text('License One'), findsOneWidget);
+    // The license config address is masked: first/last two host
+    // characters only, never the full host.
+    expect(find.textContaining('ex***om:443'), findsOneWidget);
+    expect(find.textContaining('example.com'), findsNothing);
     expect(find.text('Mine'), findsNothing);
     expect(find.byType(PopupMenuButton<void>), findsNothing);
     expect(find.text('Copy link'), findsNothing);
 
-    // My profiles tab: manual profile with its full menu.
+    // My profiles tab: the manual group starts collapsed (the
+    // selected profile is a license one); tapping its header opens
+    // it, with the full address and menu.
     await tester.tap(find.text('My profiles').first);
     await tester.pumpAndSettle();
+    expect(find.text('Mine'), findsNothing);
+    await tester.tap(find.text('My profiles').last);
+    await tester.pumpAndSettle();
     expect(find.text('Mine'), findsOneWidget);
+    expect(find.textContaining('mine.example.com:443'), findsOneWidget);
     expect(find.text('License One'), findsNothing);
     expect(find.byType(PopupMenuButton<void>), findsOneWidget);
   });

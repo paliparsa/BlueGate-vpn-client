@@ -49,9 +49,19 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// 0 = BlueGate (license) tab, 1 = my profiles/subscriptions.
   int _tab = 1;
 
+  /// Personal groups the user opened ('manual' or a subscription
+  /// id). Groups start collapsed; only the selected profile's group
+  /// starts open.
+  final Set<String> _expandedGroups = {};
+
   @override
   void initState() {
     super.initState();
+    final selected = _store.selected;
+    if (selected != null &&
+        selected.subscriptionId != XrayProfileStore.licenseSubscriptionId) {
+      _expandedGroups.add(selected.subscriptionId ?? 'manual');
+    }
     if (_store.hasLicense || _store.openBlueGateTabOnce) _tab = 0;
     _store.openBlueGateTabOnce = false;
     unawaited(XrayAndroid.setSecureScreen(_tab == 0));
@@ -108,6 +118,77 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Future<void> _choose(XrayProfile profile) async {
     _store.select(profile.id);
     if (_store.mode == EngineMode.xray) {
+      await runShowingErrors(
+        context,
+        () => applySelectedProfile(_core, _store),
+      );
+    }
+  }
+
+  /// Edits a hand-added profile's name and link. The link must parse
+  /// as a usable profile; a selected live profile re-applies.
+  Future<void> _editProfile(XrayProfile profile) async {
+    final l = AppLocalizations.of(context);
+    final nameController = TextEditingController(text: profile.name);
+    final linkController = TextEditingController(text: profile.link);
+    String? error;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.editProfile),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: InputDecoration(labelText: l.profileName),
+                ),
+                const SizedBox(height: BgSpacing.md),
+                TextField(
+                  controller: linkController,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: l.profileLink,
+                    errorText: error,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                try {
+                  _store.editManualProfile(
+                    profile.id,
+                    link: linkController.text,
+                    name: nameController.text,
+                  );
+                  Navigator.pop(context, true);
+                } on FormatException {
+                  setState(() => error = l.invalidProfileLink);
+                }
+              },
+              child: Text(l.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true &&
+        mounted &&
+        _store.mode == EngineMode.xray &&
+        _store.selected?.id == profile.id) {
       await runShowingErrors(
         context,
         () => applySelectedProfile(_core, _store),
@@ -811,23 +892,23 @@ class _ProfilesPageState extends State<ProfilesPage> {
               _licenseCard(),
               if (licenseProfiles.isNotEmpty) ...[
                 BgSectionHeader(l.engineBlueGate),
-                _group(licenseProfiles),
-                const SizedBox(height: BgSpacing.md),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
                     onPressed: _testingAll
-                        ? null
+                        ? _stopPingAll
                         : () => _pingAll(licenseProfiles),
-                    icon: _testingAll
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.speed_rounded, size: 18),
-                    label: Text(l.testAllProfiles),
+                    icon: Icon(
+                      _testingAll ? Icons.stop_rounded : Icons.speed_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _testingAll ? l.stopDelayTest : l.testAllProfiles,
+                    ),
                   ),
                 ),
+                const SizedBox(height: BgSpacing.md),
+                _group(licenseProfiles),
               ],
             ] else ...[
               Wrap(
@@ -883,20 +964,25 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     onAction: _importFromClipboard,
                   ),
                 ),
-              if (manual.isNotEmpty) ...[
-                BgSectionHeader(l.profilesManual),
-                _group(_store.sorted(manual)),
-              ],
-              for (final sub in _store.subscriptions.where(
-                (s) => !s.managed,
-              )) ...[
-                _subscriptionHeader(sub),
-                _group(
-                  _store.sorted(
+              if (manual.isNotEmpty)
+                _collapsibleGroup(
+                  key: 'manual',
+                  title: l.profilesManual,
+                  subtitle: l.subscriptionProfileCount(manual.length),
+                  profiles: _store.sorted(manual),
+                  forceExpanded: query.isNotEmpty,
+                ),
+              for (final sub in _store.subscriptions.where((s) => !s.managed))
+                _collapsibleGroup(
+                  key: sub.id,
+                  title: sub.name,
+                  subtitle: _subscriptionSubtitle(sub),
+                  profiles: _store.sorted(
                     visible.where((p) => p.subscriptionId == sub.id),
                   ),
+                  forceExpanded: query.isNotEmpty,
+                  trailing: _subscriptionActions(sub),
                 ),
-              ],
             ],
           ],
         );
@@ -947,11 +1033,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
-  Widget _subscriptionHeader(XraySubscription sub) {
+  String _subscriptionSubtitle(XraySubscription sub) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final updated = sub.updatedAt;
-    final subtitle = [
+    return [
       l.subscriptionProfileCount(_store.countOf(sub.id)),
       updated == null
           ? l.subscriptionNeverUpdated
@@ -959,58 +1044,134 @@ class _ProfilesPageState extends State<ProfilesPage> {
               updated.toIso8601String().substring(0, 16).replaceAll('T', ' '),
             ),
     ].join(' · ');
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        BgSpacing.sm,
-        BgSpacing.xl,
-        BgSpacing.sm,
-        BgSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  sub.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+  }
+
+  Widget _subscriptionActions(XraySubscription sub) {
+    final l = AppLocalizations.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: l.updateSubscription,
+          onPressed: _updating.contains(sub.id) ? null : () => _update(sub),
+          icon: _updating.contains(sub.id)
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh_rounded),
+        ),
+        IconButton(
+          tooltip: l.deleteSubscription,
+          onPressed: () async {
+            if (await _confirm(l.deleteSubscription)) {
+              _store.deleteSubscription(sub.id);
+            }
+          },
+          icon: const Icon(Icons.delete_outline_rounded),
+        ),
+      ],
+    );
+  }
+
+  /// One personal group (hand-added profiles, or one subscription)
+  /// as its own collapsible section: collapsed until its header is
+  /// tapped, so a long list never opens every config at once.
+  /// Searching forces groups open so matches stay visible.
+  Widget _collapsibleGroup({
+    required String key,
+    required String title,
+    required String subtitle,
+    required List<XrayProfile> profiles,
+    bool forceExpanded = false,
+    Widget? trailing,
+  }) {
+    if (profiles.isEmpty && !forceExpanded) {
+      // Still show an empty subscription so it can be updated or
+      // deleted; a search with no match in it hides it instead.
+      if (trailing == null) return const SizedBox.shrink();
+    }
+    if (profiles.isEmpty && forceExpanded) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final expanded = forceExpanded || _expandedGroups.contains(key);
+    final hasSelected = profiles.any((p) => p.id == _store.selected?.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            BgSpacing.sm,
+            BgSpacing.xl,
+            BgSpacing.sm,
+            BgSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      if (!_expandedGroups.remove(key)) {
+                        _expandedGroups.add(key);
+                      }
+                    }),
+                    borderRadius: BorderRadius.circular(BgRadius.md),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: BgSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            expanded
+                                ? Icons.expand_more_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 22,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: BgSpacing.xs),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (hasSelected && !expanded)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: BgColors.statusGreen,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              ?trailing,
+            ],
           ),
-          IconButton(
-            tooltip: sub.managed ? l.licenseRefresh : l.updateSubscription,
-            onPressed: sub.managed
-                ? (_licenseBusy ? null : _refreshLicense)
-                : (_updating.contains(sub.id) ? null : () => _update(sub)),
-            icon: _updating.contains(sub.id) || (sub.managed && _licenseBusy)
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
-          ),
-          if (!sub.managed)
-            IconButton(
-              tooltip: l.deleteSubscription,
-              onPressed: () async {
-                if (await _confirm(l.deleteSubscription)) {
-                  _store.deleteSubscription(sub.id);
-                }
-              },
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-        ],
-      ),
+        ),
+        if (expanded) _group(profiles),
+      ],
     );
   }
 
@@ -1092,7 +1253,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ),
                     ),
                     Text(
-                      '${profile.protocol.toUpperCase()} · ${profile.server}',
+                      '${profile.protocol.toUpperCase()} · ${profile.displayServer}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1113,6 +1274,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 PopupMenuButton<void>(
                   tooltip: profile.name,
                   itemBuilder: (context) => [
+                    if (profile.subscriptionId == null)
+                      PopupMenuItem(
+                        onTap: () => _editProfile(profile),
+                        child: Text(l.editProfile),
+                      ),
                     PopupMenuItem(
                       onTap: () async {
                         await Clipboard.setData(
@@ -1194,68 +1360,95 @@ class _PingCapsule extends StatelessWidget {
 }
 
 /// The Mozilla/BlueGate choice, shared by the profiles page header.
-/// The home page carries its own, in the home palette.
-class _EngineSwitch extends StatelessWidget {
+/// The home page carries its own, in the home palette. It listens to
+/// the store itself and the mode flips before the connection moves,
+/// so a tap is never dead-looking.
+class _EngineSwitch extends StatefulWidget {
   const _EngineSwitch({required this.core, required this.store});
 
   final CoreController core;
   final XrayProfileStore store;
 
   @override
+  State<_EngineSwitch> createState() => _EngineSwitchState();
+}
+
+class _EngineSwitchState extends State<_EngineSwitch> {
+  bool _busy = false;
+
+  Future<void> _pick(EngineMode mode) async {
+    final l = AppLocalizations.of(context);
+    if (_busy || widget.store.mode == mode) return;
+    if (mode == EngineMode.xray && widget.store.selected == null) {
+      showError(context, l.noProfileSelected);
+      return;
+    }
+    setState(() => _busy = true);
+    await runShowingErrors(
+      context,
+      () => switchEngineMode(widget.core, widget.store, mode),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    Widget option(EngineMode mode, String label) {
-      final selected = store.mode == mode;
-      return Material(
-        color: selected ? scheme.primary : Colors.transparent,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: selected
-              ? null
-              : () async {
-                  if (mode == EngineMode.xray && store.selected == null) {
-                    showError(context, l.noProfileSelected);
-                    return;
-                  }
-                  await runShowingErrors(
-                    context,
-                    () => switchEngineMode(core, store, mode),
-                  );
-                },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: BgSpacing.lg,
-              vertical: BgSpacing.sm,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        Widget option(EngineMode mode, String label) {
+          final selected = widget.store.mode == mode;
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            child: Material(
+              color: selected ? scheme.primary : Colors.transparent,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _busy ? null : () => _pick(mode),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BgSpacing.lg,
+                    vertical: BgSpacing.sm,
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
-    }
+          );
+        }
 
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.surfaceContainerLow,
-        shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            option(EngineMode.mozilla, l.engineMozilla),
-            option(EngineMode.xray, l.engineBlueGate),
-          ],
-        ),
-      ),
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            color: scheme.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                option(EngineMode.mozilla, l.engineMozilla),
+                option(EngineMode.xray, l.engineBlueGate),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

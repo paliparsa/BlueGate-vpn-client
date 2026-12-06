@@ -2057,6 +2057,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profilePing => 'Ping';
 
   @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get profileName => 'Name';
+
+  @override
+  String get profileLink => 'Profile link';
+
+  @override
   String get profilesManual => 'My profiles';
 
   @override

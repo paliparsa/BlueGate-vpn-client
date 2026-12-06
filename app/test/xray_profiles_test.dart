@@ -426,4 +426,176 @@ void main() {
       expect(off.label, l.stateOff);
     });
   });
+
+  group('v1.14.3', () {
+    test('maskServerAddress keeps first/last two host characters', () {
+      expect(maskServerAddress('example.com:443'), 'ex***om:443');
+      expect(maskServerAddress('a.example.org:8443'), 'a.***rg:8443');
+      expect(maskServerAddress('1.2.3.4:443'), '1.***.4:443');
+      expect(maskServerAddress('ab.co:443'), '***:443');
+      expect(maskServerAddress('[2001:db8::1]:443'), '20***:1:443');
+      // Only license profiles display masked; manual keep full.
+      const manualProfile = XrayProfile(
+        id: 'm',
+        name: 'M',
+        link: vless,
+        protocol: 'vless',
+        server: 'example.com:443',
+      );
+      const licenseProfile = XrayProfile(
+        id: 'l',
+        name: 'L',
+        link: vless,
+        protocol: 'vless',
+        server: 'example.com:443',
+        subscriptionId: XrayProfileStore.licenseSubscriptionId,
+      );
+      expect(manualProfile.displayServer, 'example.com:443');
+      expect(licenseProfile.displayServer, 'ex***om:443');
+    });
+
+    test('editManualProfile validates, persists, refuses managed', () async {
+      final dir = await Directory.systemTemp.createTemp('bg-edit');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = await XrayProfileStore.load(dir.path);
+      store.addLinks(vless);
+      final id = store.profiles.single.id;
+      store.editManualProfile(id, link: trojan, name: 'Renamed');
+      expect(store.profiles.single.name, 'Renamed');
+      expect(store.profiles.single.link, trojan);
+      expect(store.profiles.single.server, 'trojan.example.org:8443');
+      expect(
+        () => store.editManualProfile(id, link: 'not a link'),
+        throwsFormatException,
+      );
+      expect(store.profiles.single.link, trojan);
+      await store.flushSaves();
+      final again = await XrayProfileStore.load(dir.path);
+      expect(again.profiles.single.name, 'Renamed');
+      expect(again.profiles.single.link, trojan);
+
+      final subStore = XrayProfileStore(fetcher: (_) async => vless);
+      final sub = await subStore.addSubscription(
+        'Sub',
+        'https://example.com/s',
+      );
+      expect(subStore.countOf(sub.id), 1);
+      expect(
+        () => subStore.editManualProfile(
+          subStore.profiles.single.id,
+          link: trojan,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    Future<void> pumpProfiles(WidgetTester tester, XrayProfileStore store) {
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      return tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: VpnApp.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ProfilesPage(core: core, store: store),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('personal groups collapse; header tap expands', (tester) async {
+      final store = XrayProfileStore(fetcher: (_) async => trojan);
+      store.addLinks(vless);
+      await store.addSubscription('My Sub', 'https://example.com/s');
+      // Select the subscription profile: its group starts open, the
+      // manual group stays collapsed.
+      store.select(
+        store.profiles.firstWhere((p) => p.subscriptionId != null).id,
+      );
+      await pumpProfiles(tester, store);
+      await tester.pumpAndSettle();
+      expect(find.text('Trojan One'), findsOneWidget);
+      expect(find.text('My Server'), findsNothing);
+      await tester.tap(find.text('My profiles').last);
+      await tester.pumpAndSettle();
+      expect(find.text('My Server'), findsOneWidget);
+    });
+
+    testWidgets('profiles header Mozilla switch really switches mode', (
+      tester,
+    ) async {
+      final store = XrayProfileStore()..addLinks(vless);
+      expect(store.mode, EngineMode.xray);
+      await pumpProfiles(tester, store);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mozilla'));
+      await tester.pumpAndSettle();
+      expect(store.mode, EngineMode.mozilla);
+      await tester.tap(find.text('BlueGate').first);
+      await tester.pumpAndSettle();
+      expect(store.mode, EngineMode.xray);
+    });
+
+    testWidgets('desktop-size layout: groups, switch, test-all on top', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = XrayProfileStore(fetcher: (_) async => trojan);
+      store.addLinks(vless);
+      await store.addSubscription('My Sub', 'https://example.com/s');
+      store.select(
+        store.profiles.firstWhere((p) => p.subscriptionId != null).id,
+      );
+      await pumpProfiles(tester, store);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Test-all sits in the top action row, above the groups.
+      final testAllY = tester.getTopLeft(find.text('Test all')).dy;
+      final groupY = tester.getTopLeft(find.text('My Sub')).dy;
+      expect(testAllY, lessThan(groupY));
+      // Collapsed manual group expands on desktop too.
+      expect(find.text('My Server'), findsNothing);
+      await tester.tap(find.text('My profiles').last);
+      await tester.pumpAndSettle();
+      expect(find.text('My Server'), findsOneWidget);
+      expect(find.textContaining('example.com:443'), findsOneWidget);
+      // Mode switch works at desktop size.
+      await tester.tap(find.text('Mozilla'));
+      await tester.pumpAndSettle();
+      expect(store.mode, EngineMode.mozilla);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('edit a manual profile from its menu', (tester) async {
+      final store = XrayProfileStore()..addLinks(vless);
+      await pumpProfiles(tester, store);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit profile'));
+      await tester.pumpAndSettle();
+      // Invalid link is refused inline.
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Profile link'),
+        'hello',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('That is not a usable profile link.'), findsOneWidget);
+      expect(store.profiles.single.link, vless);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Profile link'),
+        trojan,
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Edited');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(store.profiles.single.name, 'Edited');
+      expect(store.profiles.single.link, trojan);
+    });
+  });
 }
