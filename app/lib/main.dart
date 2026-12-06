@@ -49,7 +49,12 @@ Future<void> main(List<String> args) async {
   unawaited(profiles.autoUpdateSubscriptions());
   // Back in front: the core tries again at once, not after a wait.
   AppLifecycleListener(
-    onResume: core.retryNow,
+    onResume: () {
+      core.retryNow();
+      // The BlueGate engine may have been started/stopped while the
+      // app was away (notification, system): read its real state.
+      unawaited(profiles.refreshAndroidState());
+    },
     onShow: () => core.onScreen = true,
     onHide: () => core.onScreen = false,
   );
@@ -109,7 +114,12 @@ Future<void> runAndroid() async {
   unawaited(refreshLicense(core, profiles));
   unawaited(profiles.autoUpdateSubscriptions());
   AppLifecycleListener(
-    onResume: core.retryNow,
+    onResume: () {
+      core.retryNow();
+      // The BlueGate engine may have been started/stopped while the
+      // app was away (notification, system): read its real state.
+      unawaited(profiles.refreshAndroidState());
+    },
     onShow: () => core.onScreen = true,
     onHide: () => core.onScreen = false,
   );

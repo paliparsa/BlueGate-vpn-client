@@ -2281,4 +2281,27 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get telegramChannel => 'Telegram channel';
+
+  @override
+  String get importFromClipboard => 'Import from clipboard';
+
+  @override
+  String get clipboardEmpty =>
+      'The clipboard is empty. Copy a subscription link or config links first.';
+
+  @override
+  String get clipboardIncompatible =>
+      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+
+  @override
+  String importReport(int added, int skipped) {
+    return '$added added, $skipped skipped';
+  }
+
+  @override
+  String get licenseErrServer =>
+      'The shop server answered unexpectedly. Try again later, or contact support.';
+
+  @override
+  String get addBlueGateLicense => 'Add BlueGate license';
 }

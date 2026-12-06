@@ -146,6 +146,45 @@ void main() {
         );
       }
     });
+    test('non-API answers are server errors, never a bad code', () async {
+      final cases = <(int, String), LicenseErrorKind>{
+        // Shop not deployed there / landing page HTML.
+        (404, '<html>not found</html>'): LicenseErrorKind.server,
+        (200, '<html>BlueGateShop</html>'): LicenseErrorKind.server,
+        (502, 'Bad Gateway'): LicenseErrorKind.server,
+        (404, '{"ok":false}'): LicenseErrorKind.server,
+        (500, '{"ok":false,"error":"boom"}'): LicenseErrorKind.server,
+        (429, '{"ok":false}'): LicenseErrorKind.rateLimited,
+      };
+      for (final entry in cases.entries) {
+        final client = LicenseClient(
+          transport: (m, u, h, body) async =>
+              (status: entry.key.$1, body: entry.key.$2),
+        );
+        await expectLater(
+          client.activate(code: 'BG-ABCD-1234-EFGH-5678', deviceId: 'd1'),
+          throwsA(
+            isA<LicenseException>().having((e) => e.kind, 'kind', entry.value),
+          ),
+          reason: '${entry.key}',
+        );
+      }
+      // An ok answer without the token is a server problem too.
+      final noToken = LicenseClient(
+        transport: (m, u, h, body) async =>
+            (status: 200, body: jsonEncode(okBody(token: null))),
+      );
+      await expectLater(
+        noToken.activate(code: 'BG-ABCD-1234-EFGH-5678', deviceId: 'd1'),
+        throwsA(
+          isA<LicenseException>().having(
+            (e) => e.kind,
+            'kind',
+            LicenseErrorKind.server,
+          ),
+        ),
+      );
+    });
   });
 
   group('license in the profile store', () {

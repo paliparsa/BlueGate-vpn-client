@@ -658,5 +658,12 @@
   "licenseHomeTrial": "Free trial",
   "licenseHomeTrialHint": "BlueGate · get configs from the bot",
   "licenseHomeRenewHint": "renew soon",
-  "telegramChannel": "Telegram channel"
+  "telegramChannel": "Telegram channel",
+  "importFromClipboard": "Import from clipboard",
+  "clipboardEmpty": "The clipboard is empty. Copy a subscription link or config links first.",
+  "clipboardIncompatible": "Nothing importable in the clipboard. Copy a subscription link or config links first.",
+  "importReport": "{added} added, {skipped} skipped",
+  "@importReport": {"placeholders": {"added": {"type": "int"}, "skipped": {"type": "int"}}},
+  "licenseErrServer": "The shop server answered unexpectedly. Try again later, or contact support.",
+  "addBlueGateLicense": "Add BlueGate license"
 }

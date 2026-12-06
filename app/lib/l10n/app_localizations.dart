@@ -4034,6 +4034,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Telegram channel'**
   String get telegramChannel;
+
+  /// No description provided for @importFromClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from clipboard'**
+  String get importFromClipboard;
+
+  /// No description provided for @clipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard is empty. Copy a subscription link or config links first.'**
+  String get clipboardEmpty;
+
+  /// No description provided for @clipboardIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing importable in the clipboard. Copy a subscription link or config links first.'**
+  String get clipboardIncompatible;
+
+  /// No description provided for @importReport.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added, {skipped} skipped'**
+  String importReport(int added, int skipped);
+
+  /// No description provided for @licenseErrServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop server answered unexpectedly. Try again later, or contact support.'**
+  String get licenseErrServer;
+
+  /// No description provided for @addBlueGateLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Add BlueGate license'**
+  String get addBlueGateLicense;
 }
 
 class _AppLocalizationsDelegate

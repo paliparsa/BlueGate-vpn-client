@@ -153,13 +153,26 @@ bool confirmingOf(
 
 /// The shell status capsule's label and kind, worded exactly as the home
 /// page's headline so the two never disagree while a connection is still
-/// being confirmed.
+/// being confirmed. In BlueGate mode the Xray engine's own state speaks
+/// ([xrayOn]/[xrayConnecting]); the Mozilla core status would still say
+/// "off" over a live BlueGate connection.
 ({String label, BgStatusKind kind}) statusCapsuleOf(
   AppLocalizations l,
   CoreStatus? s,
   ConnectionTest? test, {
   required bool phoneLayout,
+  bool xrayMode = false,
+  bool xrayOn = false,
+  bool xrayConnecting = false,
 }) {
+  if (xrayMode) {
+    if (xrayConnecting) {
+      return (label: l.stateConnecting, kind: BgStatusKind.busy);
+    }
+    return xrayOn
+        ? (label: l.stateConnected, kind: BgStatusKind.connected)
+        : (label: l.stateOff, kind: BgStatusKind.error);
+  }
   if (s == null) return (label: l.stateUnknown, kind: BgStatusKind.idle);
   if (confirmingOf(s, test, phoneLayout: phoneLayout)) {
     return (label: l.stateConnecting, kind: BgStatusKind.busy);

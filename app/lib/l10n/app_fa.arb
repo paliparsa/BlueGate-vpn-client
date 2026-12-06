@@ -658,5 +658,12 @@
   "licenseHomeTrial": "تست رایگان",
   "licenseHomeTrialHint": "بلوگیت · کانفیگ رو از بات بگیر",
   "licenseHomeRenewHint": "به‌زودی تمدید کن",
-  "telegramChannel": "کانال تلگرام"
+  "telegramChannel": "کانال تلگرام",
+  "importFromClipboard": "ایمپورت از کلیپ‌بورد",
+  "clipboardEmpty": "کلیپ‌بورد خالیه؛ اول لینک سابسکریپشن یا کانفیگ رو کپی کن.",
+  "clipboardIncompatible": "توی کلیپ‌بورد چیزی برای ایمپورت نیست؛ لینک سابسکریپشن یا کانفیگ رو کپی کن.",
+  "importReport": "{added} تا اضافه شد، {skipped} تا رد شد",
+  "@importReport": {"placeholders": {"added": {"type": "int"}, "skipped": {"type": "int"}}},
+  "licenseErrServer": "سرور فروشگاه جواب درستی نداد؛ یه کم بعد دوباره امتحان کن یا با پشتیبانی در تماس باش.",
+  "addBlueGateLicense": "افزودن لایسنس بلوگیت"
 }

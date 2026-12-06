@@ -10,6 +10,7 @@ import 'package:bluegate_vpn/core/core_controller.dart';
 import 'package:bluegate_vpn/core/models.dart';
 import 'package:bluegate_vpn/core/relay_test.dart';
 import 'package:bluegate_vpn/core/tun_service.dart';
+import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:bluegate_vpn/core/android_core.dart';
 import 'package:bluegate_vpn/desktop/close_dialog.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
@@ -20,6 +21,11 @@ import 'package:bluegate_vpn/ui/settings_page.dart'
     show SettingsGroup, pickProgramFile;
 import 'package:bluegate_vpn/ui/signin_dialog.dart';
 import 'package:bluegate_vpn/ui/widgets.dart';
+
+/// These tests exercise the Mozilla home; new installs default to
+/// BlueGate (v1.14.2), so the store says Mozilla explicitly.
+XrayProfileStore _mozillaStore() =>
+    XrayProfileStore()..mode = EngineMode.mozilla;
 
 Map<String, Object?> _account(
   String id,
@@ -466,7 +472,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -531,7 +539,9 @@ void main() {
       ),
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -558,7 +568,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     final settings = AppSettings()..language = 'fa';
-    await tester.pumpWidget(VpnApp(core: core, settings: settings));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -590,7 +602,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     // No language chosen: first run, or "System default".
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -1018,7 +1032,9 @@ void main() {
     final settings = AppSettings()
       ..firstRun = true
       ..language = 'en';
-    await tester.pumpWidget(VpnApp(core: core, settings: settings));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     expect(find.text('Welcome'), findsOneWidget);
@@ -1058,7 +1074,9 @@ void main() {
         ..firstRun = true
         ..language = 'en'
         ..firstRunRegion = 'ir';
-      await tester.pumpWidget(VpnApp(core: core, settings: settings));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       expect(find.text('Iran'), findsOneWidget);
@@ -1088,7 +1106,9 @@ void main() {
         ..firstRun = true
         ..language = 'en'
         ..firstRunRegion = 'tr';
-      await tester.pumpWidget(VpnApp(core: core, settings: settings));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       expect(find.text('Turkey'), findsOneWidget);
@@ -1125,7 +1145,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -1167,7 +1189,11 @@ void main() {
         pollInterval: const Duration(hours: 1),
       );
       await tester.pumpWidget(
-        VpnApp(core: core, settings: AppSettings()..language = language),
+        VpnApp(
+          core: core,
+          settings: AppSettings()..language = language,
+          profiles: _mozillaStore(),
+        ),
       );
       core.start();
       await tester.pumpAndSettle();
@@ -1198,7 +1224,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     final settings = AppSettings();
-    await tester.pumpWidget(VpnApp(core: core, settings: settings));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -1290,7 +1318,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Servers'));
@@ -1383,7 +1413,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -1433,7 +1465,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Servers'));
@@ -1457,7 +1491,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -1535,7 +1571,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -1592,7 +1630,9 @@ void main() {
       () async => FakeApi(),
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Accounts').first);
@@ -1628,7 +1668,9 @@ void main() {
         () async => api,
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Accounts').first);
@@ -1694,7 +1736,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -1741,7 +1785,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -1791,7 +1837,9 @@ void main() {
         () async => api,
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
@@ -1857,7 +1905,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -1907,7 +1957,11 @@ void main() {
           pollInterval: const Duration(hours: 1),
         );
         await tester.pumpWidget(
-          VpnApp(core: core, settings: AppSettings()..language = language),
+          VpnApp(
+            core: core,
+            settings: AppSettings()..language = language,
+            profiles: _mozillaStore(),
+          ),
         );
         core.start();
         await tester.pumpAndSettle();
@@ -2042,7 +2096,9 @@ void main() {
         () async => api,
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
@@ -2079,7 +2135,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -2127,7 +2185,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -2184,7 +2244,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
@@ -2340,7 +2402,9 @@ void main() {
         pollInterval: const Duration(hours: 1),
       );
       final settings = AppSettings()..language = 'fa';
-      await tester.pumpWidget(VpnApp(core: core, settings: settings));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       await tester.tap(find.text('تنظیمات').first);
@@ -2388,7 +2452,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     final mark = find.text('Upstream proxy is on');
@@ -2449,7 +2515,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -2485,7 +2553,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -2542,7 +2612,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -2592,7 +2664,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -2732,7 +2806,9 @@ void main() {
         () async => api,
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
@@ -2767,7 +2843,9 @@ void main() {
         () async => FakeApi(),
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: settings));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       for (final language in ['en', 'fa']) {
@@ -2831,7 +2909,9 @@ void main() {
       () async => FakeApi(),
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -2897,7 +2977,11 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     await tester.pumpWidget(
-      VpnApp(core: core, settings: AppSettings()..language = 'fa'),
+      VpnApp(
+        core: core,
+        settings: AppSettings()..language = 'fa',
+        profiles: _mozillaStore(),
+      ),
     );
     core.start();
     await tester.pumpAndSettle();
@@ -2946,7 +3030,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
       turnOn: (on) async => api.on = on,
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -3016,7 +3102,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
       turnOn: (on) async => api.on = on,
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -3067,7 +3155,9 @@ void main() {
         pollInterval: const Duration(hours: 1),
         turnOn: (on) async => api.connectPending = on,
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
 
@@ -3126,7 +3216,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     final settings = AppSettings();
-    await tester.pumpWidget(VpnApp(core: core, settings: settings));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     await core.runTest();
@@ -3159,7 +3251,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -3191,7 +3285,9 @@ void main() {
       pollInterval: const Duration(hours: 1),
     );
     final settings = AppSettings();
-    await tester.pumpWidget(VpnApp(core: core, settings: settings));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: settings, profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -3236,7 +3332,9 @@ void main() {
         () async => api,
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       expect(
@@ -3282,7 +3380,9 @@ void main() {
       () async => api,
       pollInterval: const Duration(hours: 1),
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('desktop-sidebar')), findsOneWidget);
@@ -3338,7 +3438,11 @@ void main() {
         tunService: service,
       );
       await tester.pumpWidget(
-        VpnApp(core: core, settings: settings ?? AppSettings()),
+        VpnApp(
+          core: core,
+          settings: settings ?? AppSettings(),
+          profiles: _mozillaStore(),
+        ),
       );
       core.start();
       await tester.pumpAndSettle();
@@ -3359,7 +3463,9 @@ void main() {
         () async => FakeApi(),
         pollInterval: const Duration(hours: 1),
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
       expect(find.text('System proxy'), findsWidgets);
@@ -3614,7 +3720,11 @@ void main() {
       );
       // Sending it directly is chosen in the TUN settings, not with a tap here.
       expect(find.text('Send its UDP directly'), findsNothing);
-      expect(find.byType(FilledButton), findsNothing);
+      // No filled action on the card (the home trial button aside).
+      expect(
+        find.widgetWithText(FilledButton, 'Send its UDP directly'),
+        findsNothing,
+      );
       expect(api.config['tun'], isNull);
 
       // Another program, and the notice turned off.
@@ -3812,7 +3922,9 @@ void _connectingRingTests() {
         pollInterval: const Duration(hours: 1),
         turnOn: (on) async => api.connectPending = on,
       );
-      await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+      await tester.pumpWidget(
+        VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+      );
       core.start();
       await tester.pumpAndSettle();
 
@@ -3860,7 +3972,9 @@ void _connectingRingTests() {
       pollInterval: const Duration(hours: 1),
       turnOn: (on) async => api.connectPending = on,
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 
@@ -3909,7 +4023,9 @@ void _connectingRingTests() {
       pollInterval: const Duration(hours: 1),
       turnOn: (on) async => api.connectPending = on,
     );
-    await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
+    await tester.pumpWidget(
+      VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
+    );
     core.start();
     await tester.pumpAndSettle();
 

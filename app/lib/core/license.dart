@@ -10,9 +10,10 @@ import '../app_info.dart';
 /// configs; the app never sees the subscription URL behind them.
 /// The code and the device token are secrets: never logged.
 
-/// Where the shop API lives. One place, so the owner can swap the
-/// workers.dev host for a custom domain later.
-const kBlueGateShopBaseUrl = 'https://bluegateshop.paliparsa.workers.dev';
+/// Where the shop API lives: the shop's own domain (the workers.dev
+/// guess this replaced never pointed at the shop, so activation
+/// 404ed into a generic error).
+const kBlueGateShopBaseUrl = 'https://bluegate.roshava.app';
 
 /// Where trial and purchase start: the shop bot. One place, so the
 /// owner can swap in the real shop bot username when it is confirmed.
@@ -63,6 +64,12 @@ enum LicenseErrorKind {
   busy,
   unauthorized,
   network,
+
+  /// The shop answered, but not as the license API: a 404 or 5xx, a
+  /// non-JSON body (a landing page, a proxy error), or an answer
+  /// missing what activation needs. Distinct from a bad code and
+  /// from no connection at all.
+  server,
   unknown;
 
   /// The entitlement is gone: keep the last configs, mark inactive.
@@ -203,7 +210,7 @@ Future<({int status, String body})> _httpsTransport(
     await for (final chunk in response) {
       bytes.addAll(chunk);
       if (bytes.length > 2 * 1024 * 1024) {
-        throw const LicenseException(LicenseErrorKind.unknown);
+        throw const LicenseException(LicenseErrorKind.server);
       }
     }
     return (
@@ -274,13 +281,24 @@ class LicenseClient {
     try {
       decoded = jsonDecode(answer.body);
     } on FormatException {
-      throw LicenseException(LicenseErrorKind.unknown, answer.status);
+      // Not the license API answering (not deployed there, a landing
+      // page, a proxy error page): never blame the code for it.
+      throw LicenseException(LicenseErrorKind.server, answer.status);
     }
     if (decoded is! Map<String, Object?> || decoded['ok'] != true) {
       final error = decoded is Map<String, Object?>
           ? decoded['error'] as String?
           : null;
-      throw LicenseException(LicenseErrorKind.fromServer(error), answer.status);
+      var kind = LicenseErrorKind.fromServer(error);
+      if (kind == LicenseErrorKind.unknown) {
+        // No reason given: the status still tells the story.
+        kind = switch (answer.status) {
+          429 => LicenseErrorKind.rateLimited,
+          404 || >= 500 => LicenseErrorKind.server,
+          _ => LicenseErrorKind.unknown,
+        };
+      }
+      throw LicenseException(kind, answer.status);
     }
     return decoded;
   }
@@ -290,7 +308,7 @@ class LicenseClient {
     final sub = j['subscription'];
     final token = j['token'] as String?;
     if (needToken && (token == null || token.isEmpty)) {
-      throw const LicenseException(LicenseErrorKind.unknown);
+      throw const LicenseException(LicenseErrorKind.server);
     }
     return LicenseResult(
       token: token,

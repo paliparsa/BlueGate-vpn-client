@@ -19,6 +19,22 @@ bool engineOn(CoreController core, XrayProfileStore store) {
   return (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
 }
 
+/// The BlueGate engine's state for status surfaces, on every
+/// platform: on, and whether a start/stop is still settling.
+/// Desktop reads the core status; Android reads the service state
+/// the store polls.
+({bool on, bool connecting}) xrayEngineState(
+  CoreController core,
+  XrayProfileStore store,
+) {
+  if (Platform.isAndroid) {
+    return (on: store.xrayOn, connecting: store.xrayConnecting);
+  }
+  final status = core.status;
+  final on = (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
+  return (on: on, connecting: on && !(status?.engine.running ?? false));
+}
+
 /// Turns the current mode's engine on or off. Throws with a readable
 /// message when it cannot (no profile chosen, VPN not allowed, the
 /// core refused the link).
@@ -49,7 +65,9 @@ Future<void> setEngineOn(
     } else {
       await XrayAndroid.stop();
     }
-    await store.refreshAndroidState();
+    // The service starts/stops the engine asynchronously: wait for
+    // it to report the new state instead of reading "off" at once.
+    await store.settleAndroidState(on);
     return;
   }
   if (on) {
@@ -81,7 +99,7 @@ Future<void> switchEngineMode(
   if (Platform.isAndroid) {
     if (wasOn && store.mode == EngineMode.xray) {
       await XrayAndroid.stop();
-      await store.refreshAndroidState();
+      await store.settleAndroidState(false);
     } else if (wasOn) {
       await core.setOn(false);
     }
@@ -135,6 +153,49 @@ Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   }
 }
 
+/// How many profiles ping at once in a test-all. Each test opens
+/// its own throwaway engine instance, so this is a balance: far
+/// faster than the old four, still light on a phone.
+const pingAllConcurrency = 12;
+
+/// Pings every profile in [profiles] with [measure], at most
+/// [concurrency] at a time. Identical links are measured once and
+/// the result lands on every profile holding the link, as soon as
+/// it is known. [cancelled] is checked before each new test starts:
+/// once true, no further tests start (ones already running finish
+/// but their results are dropped).
+Future<void> pingProfilesBatch(
+  List<XrayProfile> profiles,
+  Future<int> Function(XrayProfile) measure, {
+  int concurrency = pingAllConcurrency,
+  bool Function()? cancelled,
+  required void Function(XrayProfile profile, int ms) onResult,
+  void Function(XrayProfile profile)? onStart,
+}) async {
+  final byLink = <String, List<XrayProfile>>{};
+  for (final profile in profiles) {
+    byLink.putIfAbsent(profile.link, () => []).add(profile);
+  }
+  final queue = byLink.values.toList();
+  Future<void> worker() async {
+    while (queue.isNotEmpty) {
+      if (cancelled?.call() ?? false) return;
+      final group = queue.removeAt(0);
+      for (final profile in group) {
+        onStart?.call(profile);
+      }
+      final ms = await measure(group.first);
+      if (cancelled?.call() ?? false) return;
+      for (final profile in group) {
+        onResult(profile, ms);
+      }
+    }
+  }
+
+  final workers = concurrency < queue.length ? concurrency : queue.length;
+  await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+}
+
 /// Activates a BlueGate license code: the shop's configs become the
 /// managed BlueGate group, the first is selected, and the mode
 /// switches to BlueGate (a running connection moves with it).
@@ -151,7 +212,8 @@ Future<void> activateLicense(
   );
   store.applyLicense(result, selectFirst: true);
   if (store.selected == null) {
-    throw const LicenseException(LicenseErrorKind.unknown);
+    // The shop answered but brought no usable configs.
+    throw const LicenseException(LicenseErrorKind.upstream);
   }
   try {
     await switchEngineMode(core, store, EngineMode.xray);

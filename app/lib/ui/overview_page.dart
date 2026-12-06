@@ -10,6 +10,7 @@ import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
+import '../core/license.dart';
 import '../core/xray_profiles.dart';
 import '../core/updates.dart';
 import '../core/models.dart';
@@ -367,6 +368,47 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
   );
 }
 
+/// BlueGate first on the home page: without a license, buying or a
+/// free trial is one tap at the top, before anything Mozilla.
+class _BlueGateShopBanner extends StatelessWidget {
+  const _BlueGateShopBanner({required this.profiles});
+
+  final XrayProfileStore profiles;
+
+  @override
+  Widget build(BuildContext context) {
+    if (profiles.hasLicense) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    Future<void> open(String url) async {
+      final opened = await openUrl(url);
+      if (!opened && context.mounted) {
+        showError(context, l.licenseBotOpenFailed);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            onPressed: () => open(blueGateTrialUrl),
+            icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+            label: Text(l.licenseHomeTrial),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => open(blueGateBuyUrl),
+            icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+            label: Text(l.licenseBuy),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Opens profiles, landing on the BlueGate tab when the funnel or a
 /// renewal is what the user needs there.
 VoidCallback? _openProfilesFor(
@@ -486,7 +528,7 @@ class _DesktopHome extends StatelessWidget {
     // The real reason; a long press or hover shows the core's own text.
     final failure = failing ? failureText(l, proxy, test) : null;
     // The last connect was given up: why, until the next one.
-    final gaveUp = !on && status.connectFailure.isNotEmpty;
+    final gaveUp = !_xray && !on && status.connectFailure.isNotEmpty;
     // WARP still looking is a wait; a connect through it that was given
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
@@ -529,6 +571,7 @@ class _DesktopHome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _BlueGateShopBanner(profiles: profiles),
         Center(
           child: _PowerOrb(
             palette: p,
@@ -557,6 +600,8 @@ class _DesktopHome extends StatelessWidget {
               ? l.stateConnecting
               : connected
               ? l.stateConnected
+              : _xray
+              ? l.stateOff
               : look.label,
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(
@@ -577,7 +622,7 @@ class _DesktopHome extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _HomeDelay(core: core, palette: p),
+              _HomeDelay(core: core, palette: p, profiles: profiles),
               if (ip.isNotEmpty)
                 _HomePill(
                   palette: p,
@@ -767,13 +812,14 @@ class _DesktopHome extends StatelessWidget {
         const SizedBox(height: 24),
         _UdpNotice(status: status, settings: settings, palette: p),
         _Notices(notices: homeNotices(status.notices)),
-        _LowQuotaNotice(
-          core: core,
-          status: status,
-          settings: settings,
-          connected: connected,
-          palette: p,
-        ),
+        if (!_xray)
+          _LowQuotaNotice(
+            core: core,
+            status: status,
+            settings: settings,
+            connected: connected,
+            palette: p,
+          ),
         // Side by side when there is room.
         LayoutBuilder(
           builder: (context, box) => box.maxWidth >= 560
@@ -1272,7 +1318,7 @@ class _PhoneHome extends StatelessWidget {
     // same connecting state the label shows, so the ring moves with it.
     final xray = profiles.mode == EngineMode.xray;
     final connecting = xray
-        ? false
+        ? profiles.xrayConnecting
         : status.connectPending ||
               status.state.phase == Phase.starting ||
               (status.proxyOn && running && !status.confirmedBy(core.lastTest));
@@ -1304,7 +1350,7 @@ class _PhoneHome extends StatelessWidget {
     // works (the controller tests again meanwhile): with no internet it
     // does not claim to be connected.
     final confirming = xray
-        ? false
+        ? profiles.xrayConnecting
         : status.connectPending ||
               (on &&
                   running &&
@@ -1320,7 +1366,7 @@ class _PhoneHome extends StatelessWidget {
     // The real reason; a long press or hover shows the core's own text.
     final failure = failing ? failureText(l, proxy, test) : null;
     // The last connect was given up: why, until the next one.
-    final gaveUp = !on && status.connectFailure.isNotEmpty;
+    final gaveUp = !xray && !on && status.connectFailure.isNotEmpty;
     // WARP still looking is a wait; a connect through it that was given
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
@@ -1337,7 +1383,13 @@ class _PhoneHome extends StatelessWidget {
         ? status.exit!.ipv4
         : status.exit?.ipv6 ?? '';
     final proxyOnly = Platform.isAndroid && AndroidCore.mode.value == 'proxy';
-    final accent = !on
+    final accent = xray
+        ? (!on && !confirming
+              ? p.idle
+              : confirming
+              ? p.busy
+              : p.connected)
+        : !on
         ? p.idle
         : confirming
         ? p.busy
@@ -1346,7 +1398,13 @@ class _PhoneHome extends StatelessWidget {
             Phase.error => p.error,
             _ => p.busy,
           };
-    final label = confirming ? l.stateConnecting : look.label;
+    // In BlueGate mode the Xray engine speaks, not the Mozilla core
+    // status (which stays "off" over a live BlueGate connection).
+    final label = confirming
+        ? l.stateConnecting
+        : xray
+        ? (connected ? l.stateConnected : l.stateOff)
+        : look.label;
     // A TV's remote presses OK; a phone is tapped.
     final tv = Platform.isAndroid && AndroidCore.isTv;
     final press = on
@@ -1382,11 +1440,15 @@ class _PhoneHome extends StatelessWidget {
               // headline below.
               Builder(
                 builder: (context) {
+                  final xrayState = xrayEngineState(core, profiles);
                   final capsule = statusCapsuleOf(
                     l,
                     status,
                     core.lastTest,
                     phoneLayout: true,
+                    xrayMode: xray,
+                    xrayOn: xrayState.on,
+                    xrayConnecting: xrayState.connecting,
                   );
                   return BgStatusCapsule(
                     label: capsule.label,
@@ -1396,6 +1458,8 @@ class _PhoneHome extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _BlueGateShopBanner(profiles: profiles),
           const Spacer(),
           SizedBox(height: short ? 4 : 16),
           Center(
@@ -1445,7 +1509,7 @@ class _PhoneHome extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _HomeDelay(core: core, palette: p),
+                _HomeDelay(core: core, palette: p, profiles: profiles),
                 if (ip.isNotEmpty)
                   _HomePill(
                     palette: p,
@@ -1865,13 +1929,14 @@ class _PhoneHome extends StatelessWidget {
           SizedBox(height: short ? 12 : 20),
           _UdpNotice(status: status, settings: settings, palette: p),
           _Notices(notices: homeNotices(status.notices)),
-          _LowQuotaNotice(
-            core: core,
-            status: status,
-            settings: settings,
-            connected: connected,
-            palette: p,
-          ),
+          if (!xray)
+            _LowQuotaNotice(
+              core: core,
+              status: status,
+              settings: settings,
+              connected: connected,
+              palette: p,
+            ),
           if (sideBySide)
             IntrinsicHeight(
               child: Row(
@@ -1954,26 +2019,65 @@ class _HomeCard extends StatelessWidget {
   );
 }
 
-/// The real delay under the state; a tap tests again.
-class _HomeDelay extends StatelessWidget {
-  const _HomeDelay({required this.core, required this.palette});
+/// The real delay under the state; a tap tests again. In BlueGate
+/// mode the test measures the selected profile through Xray (the
+/// Mozilla proxy test would report its proxy as not running).
+class _HomeDelay extends StatefulWidget {
+  const _HomeDelay({
+    required this.core,
+    required this.palette,
+    required this.profiles,
+  });
 
   final CoreController core;
   final _HomePalette palette;
+  final XrayProfileStore profiles;
+
+  @override
+  State<_HomeDelay> createState() => _HomeDelayState();
+}
+
+class _HomeDelayState extends State<_HomeDelay> {
+  bool _testing = false;
+  int? _xrayMs;
+
+  CoreController get core => widget.core;
+  _HomePalette get palette => widget.palette;
+  bool get _xray => widget.profiles.mode == EngineMode.xray;
+
+  Future<void> _testXray() async {
+    final profile = widget.profiles.selected;
+    if (profile == null || _testing) return;
+    setState(() => _testing = true);
+    final ms = await profileDelay(core, profile);
+    if (!mounted) return;
+    widget.profiles.noteDelay(profile.id, ms);
+    setState(() {
+      _testing = false;
+      _xrayMs = ms;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final test = core.lastTest;
+    final testing = _xray ? _testing : core.testing;
     // The core settles a figure taken during the apps' rush before it
     // reports one (proxy.settledResponseMS), so what arrives here is
     // already the figure that holds and is shown as it is.
-    final (text, color) = switch (test) {
-      null => (l.testConnection, palette.muted),
-      final t when !t.ok => (l.testFailed, palette.error),
-      final t => (l.milliseconds(t.responseMs), delayColor(t.responseMs)),
-    };
+    final (text, color) = _xray
+        ? switch (_xrayMs) {
+            null => (l.testConnection, palette.muted),
+            final ms when ms < 0 => (l.testFailed, palette.error),
+            final ms => (l.milliseconds(ms), delayColor(ms)),
+          }
+        : switch (test) {
+            null => (l.testConnection, palette.muted),
+            final t when !t.ok => (l.testFailed, palette.error),
+            final t => (l.milliseconds(t.responseMs), delayColor(t.responseMs)),
+          };
     final pill = Tooltip(
       message: '${l.realDelay} · ${l.testConnection}',
       child: Material(
@@ -1981,15 +2085,17 @@ class _HomeDelay extends StatelessWidget {
         shape: StadiumBorder(side: BorderSide(color: palette.cardBorder)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: core.testing
+          onTap: testing
               ? null
+              : _xray
+              ? _testXray
               : () => runShowingErrors(context, core.runTest),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (core.testing)
+                if (testing)
                   const SizedBox.square(
                     dimension: 12,
                     child: CircularProgressIndicator(strokeWidth: 1.5),
@@ -2013,7 +2119,8 @@ class _HomeDelay extends StatelessWidget {
     final status = core.status;
     // Mozilla through WARP: said under the delay. Through WARP alone the
     // location card says it already.
-    final viaWarp = status != null && status.warpActive && !status.warpOnly;
+    final viaWarp =
+        !_xray && status != null && status.warpActive && !status.warpOnly;
     if (!viaWarp) return pill;
     return Column(
       mainAxisSize: MainAxisSize.min,

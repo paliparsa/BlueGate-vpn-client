@@ -2259,4 +2259,27 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get telegramChannel => 'کانال تلگرام';
+
+  @override
+  String get importFromClipboard => 'ایمپورت از کلیپ‌بورد';
+
+  @override
+  String get clipboardEmpty =>
+      'کلیپ‌بورد خالیه؛ اول لینک سابسکریپشن یا کانفیگ رو کپی کن.';
+
+  @override
+  String get clipboardIncompatible =>
+      'توی کلیپ‌بورد چیزی برای ایمپورت نیست؛ لینک سابسکریپشن یا کانفیگ رو کپی کن.';
+
+  @override
+  String importReport(int added, int skipped) {
+    return '$added تا اضافه شد، $skipped تا رد شد';
+  }
+
+  @override
+  String get licenseErrServer =>
+      'سرور فروشگاه جواب درستی نداد؛ یه کم بعد دوباره امتحان کن یا با پشتیبانی در تماس باش.';
+
+  @override
+  String get addBlueGateLicense => 'افزودن لایسنس بلوگیت';
 }

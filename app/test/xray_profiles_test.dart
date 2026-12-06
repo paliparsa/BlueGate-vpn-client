@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bluegate_vpn/core/engine_actions.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
+import 'package:bluegate_vpn/ui/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
 import 'package:bluegate_vpn/ui/profiles_page.dart';
@@ -114,17 +117,22 @@ void main() {
       expect(store.selected, isNull);
     });
 
-    test('non-https subscription is refused and not kept', () async {
+    test('non-http(s) subscription is refused and not kept', () async {
       final store = XrayProfileStore(fetcher: (_) async => vless);
       await expectLater(
-        store.addSubscription('Sub', 'http://example.com/s'),
+        store.addSubscription('Sub', 'ftp://example.com/s'),
         throwsFormatException,
       );
       expect(store.subscriptions, isEmpty);
+      // Plain http subscription links (many panels issue them) work.
+      final sub = await store.addSubscription('Sub', 'http://example.com/s');
+      expect(store.countOf(sub.id), 1);
     });
   });
 
-  testWidgets('profiles page: select a row and add a profile', (tester) async {
+  testWidgets('profiles page: select a row and import from clipboard', (
+    tester,
+  ) async {
     final store = XrayProfileStore()..addLinks('$vless\n$trojan');
     final core = CoreController(
       () async => throw const CoreUnavailable(CoreProblem.starting),
@@ -147,10 +155,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.selected?.name, 'My Server');
 
-    await tester.tap(find.text('Add profile').first);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, ss);
-    await tester.tap(find.text('Add profile').last);
+    expect(find.text('Add profile'), findsNothing);
+    expect(find.text('Add subscription'), findsNothing);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? <String, Object?>{'text': ss}
+          : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.text('Import from clipboard'));
     await tester.pumpAndSettle();
     expect(find.text('SS One'), findsOneWidget);
     expect(store.profiles.length, 3);
@@ -253,6 +272,158 @@ void main() {
         1,
       );
       expect(fetches, 2);
+    });
+  });
+
+  group('clipboard import (v1.14.2)', () {
+    test('classifies subscription, links, base64, empty, junk', () {
+      expect(
+        classifyClipboardImport('https://example.com/sub?token=1').kind,
+        ClipboardImportKind.subscription,
+      );
+      expect(
+        classifyClipboardImport('http://example.com/sub').kind,
+        ClipboardImportKind.subscription,
+      );
+      final links = classifyClipboardImport('$vless\n$trojan');
+      expect(links.kind, ClipboardImportKind.profiles);
+      expect(links.links, [vless, trojan]);
+      final blob = classifyClipboardImport(
+        base64.encode(utf8.encode('$vless\n$ss')),
+      );
+      expect(blob.kind, ClipboardImportKind.profiles);
+      expect(blob.links, [vless, ss]);
+      expect(classifyClipboardImport('  ').kind, ClipboardImportKind.empty);
+      expect(classifyClipboardImport(null).kind, ClipboardImportKind.empty);
+      expect(
+        classifyClipboardImport('hello world').kind,
+        ClipboardImportKind.incompatible,
+      );
+    });
+
+    test('import dedupes and reports skipped', () async {
+      final store = XrayProfileStore()..addLinks(vless);
+      final result = await store.importText('$vless\n$trojan\n$trojan');
+      expect(result.added, 1);
+      expect(result.skipped, 2);
+      expect(store.profiles.length, 2);
+      await expectLater(store.importText(''), throwsFormatException);
+      await expectLater(store.importText('junk'), throwsFormatException);
+    });
+
+    test('importing a held subscription URL refreshes it', () async {
+      var fetches = 0;
+      final store = XrayProfileStore(
+        fetcher: (_) async {
+          fetches++;
+          return vless;
+        },
+      );
+      final first = await store.importText('https://example.com/sub');
+      expect(first.added, 1);
+      final second = await store.importText('https://example.com/sub');
+      expect(second.added, 1);
+      expect(store.subscriptions.length, 1);
+      expect(fetches, 2);
+    });
+  });
+
+  group('ping-all batch (v1.14.2)', () {
+    XrayProfile profile(String id, String link) => XrayProfile(
+      id: id,
+      name: id,
+      link: link,
+      protocol: 'vless',
+      server: 'example.com:443',
+    );
+
+    test('dedupes links, caps concurrency, reports as results land', () async {
+      var running = 0, peak = 0, measures = 0;
+      final results = <String, int>{};
+      final profiles = [
+        for (var i = 0; i < 30; i++) profile('p$i', 'link-${i % 20}'),
+      ];
+      await pingProfilesBatch(
+        profiles,
+        (p) async {
+          measures++;
+          running++;
+          if (running > peak) peak = running;
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          running--;
+          return 42;
+        },
+        concurrency: 6,
+        onResult: (p, ms) => results[p.id] = ms,
+      );
+      expect(measures, 20);
+      expect(peak, lessThanOrEqualTo(6));
+      expect(results.length, 30);
+      expect(results.values.every((ms) => ms == 42), isTrue);
+    });
+
+    test('cancel stops new tests and drops late results', () async {
+      var cancelled = false, measures = 0;
+      final results = <String>[];
+      final profiles = [for (var i = 0; i < 10; i++) profile('p$i', 'link-$i')];
+      await pingProfilesBatch(
+        profiles,
+        (p) async {
+          measures++;
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          cancelled = true;
+          return 1;
+        },
+        concurrency: 2,
+        cancelled: () => cancelled,
+        onResult: (p, ms) => results.add(p.id),
+      );
+      expect(measures, 2);
+      expect(results, isEmpty);
+    });
+  });
+
+  group('BlueGate-first and status (v1.14.2)', () {
+    test('new installs default to BlueGate; saved mode is kept', () async {
+      expect(XrayProfileStore().mode, EngineMode.xray);
+      final dir = await Directory.systemTemp.createTemp('bg-mode');
+      addTearDown(() => dir.delete(recursive: true));
+      final fresh = await XrayProfileStore.load(dir.path);
+      expect(fresh.mode, EngineMode.xray);
+      fresh.setMode(EngineMode.mozilla);
+      await fresh.flushSaves();
+      final again = await XrayProfileStore.load(dir.path);
+      expect(again.mode, EngineMode.mozilla);
+    });
+
+    test('capsule speaks for Xray in BlueGate mode', () {
+      final l = lookupAppLocalizations(const Locale('en'));
+      final on = statusCapsuleOf(
+        l,
+        null,
+        null,
+        phoneLayout: true,
+        xrayMode: true,
+        xrayOn: true,
+      );
+      expect(on.label, l.stateConnected);
+      final connecting = statusCapsuleOf(
+        l,
+        null,
+        null,
+        phoneLayout: true,
+        xrayMode: true,
+        xrayConnecting: true,
+      );
+      expect(connecting.label, l.stateConnecting);
+      final off = statusCapsuleOf(
+        l,
+        null,
+        null,
+        phoneLayout: true,
+        xrayMode: true,
+      );
+      expect(off.label, l.stateOff);
     });
   });
 }
