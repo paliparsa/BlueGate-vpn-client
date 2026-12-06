@@ -7,13 +7,13 @@
 *.ipa
 *.dmg
 *.msix
-/core/cmd/arman-vpn-core/arman-vpn-core
-/core/arman-vpn-core*
+/core/cmd/bluegate-vpn-core/bluegate-vpn-core
+/core/bluegate-vpn-core*
 # The Windows resources (icon, version) of the core and the TUN service,
-# made by the build: go generate ./cmd/arman-vpn-core ./cmd/arman-vpn-tun
-/core/cmd/arman-vpn-core/rsrc_windows_*.syso
-/core/cmd/arman-vpn-tun/rsrc_windows_*.syso
-/core/cmd/arman-vpn-tun/arman-vpn-tun
+# made by the build: go generate ./cmd/bluegate-vpn-core ./cmd/bluegate-vpn-tun
+/core/cmd/bluegate-vpn-core/rsrc_windows_*.syso
+/core/cmd/bluegate-vpn-tun/rsrc_windows_*.syso
+/core/cmd/bluegate-vpn-tun/bluegate-vpn-tun
 # Update signing keys (tools/sign) never go into the repository.
 *.signing-key
 # gomobile's output for the Android app (core.aar, core-sources.jar),

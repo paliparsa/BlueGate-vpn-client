@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/netstate"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/netstate"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/resolver"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/securefile"
 )
 
 const tokenRouteTTL = 30 * time.Minute

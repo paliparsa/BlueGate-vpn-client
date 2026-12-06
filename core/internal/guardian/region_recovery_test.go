@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/controlplane"
 )
 
 type regionRoundTrip func(*http.Request) (*http.Response, error)

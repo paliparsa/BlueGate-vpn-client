@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/accounts"
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
-	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/accounts"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/guardian"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 )
 
 // Files the service keeps in its data folder.

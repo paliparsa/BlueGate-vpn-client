@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 )
 
 // exitWait bounds the wait for the app and the core to exit.

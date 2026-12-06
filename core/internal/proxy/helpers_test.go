@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/controlplane"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/serverlist"
 )
 
 type delayedTunnelOpener struct {

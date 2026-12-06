@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/accounts"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/accounts"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
 )
 
 // Sleep: an engine without a controller listens on proxy.listen but holds

@@ -12,8 +12,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/controlplane"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 )
 
 // exchangeSessionWithOAuthCode uses FxA's session-authenticated code grant

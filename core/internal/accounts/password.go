@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/fxa"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/securefile"
 )
 
 // The Firefox Account password is kept so that an account whose tokens

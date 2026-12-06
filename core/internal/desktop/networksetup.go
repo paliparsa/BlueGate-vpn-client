@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/securefile"
 )
 
 // The macOS proxy setting, per network service (Wi-Fi, Ethernet, ...), read

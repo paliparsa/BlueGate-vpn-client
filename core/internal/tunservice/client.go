@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/tunapi"
-	"github.com/armanlife/arman-vpn-client/core/internal/version"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/version"
 )
 
 // The commands an ordinary user runs: the app (installing on the first TUN

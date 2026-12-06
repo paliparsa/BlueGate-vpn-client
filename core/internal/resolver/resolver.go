@@ -24,7 +24,7 @@ import (
 
 	"golang.org/x/net/proxy"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/egress"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/egress"
 )
 
 const (

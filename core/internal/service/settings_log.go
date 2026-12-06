@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
 )
 
 // settingsSummary is the one log line that says how the connection is set

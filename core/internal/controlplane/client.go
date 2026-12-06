@@ -18,9 +18,9 @@ import (
 	utls "github.com/refraction-networking/utls"
 	"golang.org/x/net/http2"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/firefoxtls"
-	"github.com/armanlife/arman-vpn-client/core/internal/hellosplit"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/firefoxtls"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/hellosplit"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/resolver"
 )
 
 const (

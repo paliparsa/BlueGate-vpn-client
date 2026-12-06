@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
-	"github.com/armanlife/arman-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/controlplane"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 )
 
 const (

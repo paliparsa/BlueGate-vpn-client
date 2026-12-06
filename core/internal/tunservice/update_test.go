@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/signing"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/signing"
 )
 
 // signedFile writes an executable and its signature by priv.
 func signedFile(t *testing.T, data []byte, priv ed25519.PrivateKey) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "arman-vpn-tun.exe")
+	path := filepath.Join(t.TempDir(), "bluegate-vpn-tun.exe")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -73,12 +73,12 @@ func TestABuildWithoutAKeyTakesNoUpdates(t *testing.T) {
 }
 
 func TestTheSignatureOfAMacAppsExecutableIsInItsResources(t *testing.T) {
-	app := filepath.Join("Applications", "Arman VPN.app", "Contents")
+	app := filepath.Join("Applications", "BlueGate VPN.app", "Contents")
 	for exe, want := range map[string]string{
-		filepath.Join(app, "MacOS", "arman-vpn-tun"): filepath.Join(app, "Resources", "arman-vpn-tun.sig"),
-		filepath.Join("opt", "arman-vpn-tun", "x"):   filepath.Join("opt", "arman-vpn-tun", "x.sig"),
-		filepath.Join("core", "arman-vpn-tun.exe"):   filepath.Join("core", "arman-vpn-tun.exe.sig"),
-		filepath.Join("MacOS", "arman-vpn-tun"):      filepath.Join("MacOS", "arman-vpn-tun.sig"),
+		filepath.Join(app, "MacOS", "bluegate-vpn-tun"): filepath.Join(app, "Resources", "bluegate-vpn-tun.sig"),
+		filepath.Join("opt", "bluegate-vpn-tun", "x"):   filepath.Join("opt", "bluegate-vpn-tun", "x.sig"),
+		filepath.Join("core", "bluegate-vpn-tun.exe"):   filepath.Join("core", "bluegate-vpn-tun.exe.sig"),
+		filepath.Join("MacOS", "bluegate-vpn-tun"):      filepath.Join("MacOS", "bluegate-vpn-tun.sig"),
 	} {
 		if got := SignatureFile(exe); got != want {
 			t.Errorf("SignatureFile(%s) = %s, want %s", exe, got, want)

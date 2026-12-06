@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/config"
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/warp"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/warp"
 )
 
 // fakeWarp makes this test binary stand in for the WARP engine: "ready"
 // has a tunnel and keeps it; "drop" loses it a moment later.
-const fakeWarp = "ARMAN_VPN_TEST_FAKE_WARP"
+const fakeWarp = "BLUEGATE_VPN_TEST_FAKE_WARP"
 
 func TestMain(m *testing.M) {
 	if mode := os.Getenv(fakeWarp); mode != "" {

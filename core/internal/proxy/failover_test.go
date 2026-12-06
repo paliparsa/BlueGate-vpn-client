@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/accounts"
-	"github.com/armanlife/arman-vpn-client/core/internal/fxa"
-	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
-	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/accounts"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/fxa"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/guardian"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/serverlist"
 )
 
 // failoverCountries has Germany with two servers in Berlin and one in

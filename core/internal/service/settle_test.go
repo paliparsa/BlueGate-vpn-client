@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
 )
 
 // A test that fails while the network settles runs again until it passes;

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/controlplane"
 )
 
 var regionRecovery struct {
