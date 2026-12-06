@@ -351,7 +351,7 @@ install_server() {
   dir="$tmp/$name"
   download "bluegate-vpn-core-linux-$(arch).tar.gz"
   tar -xzf "$tmp/bluegate-vpn-core-linux-$(arch).tar.gz" -C "$tmp"
-  [ -f "$dir/bluegate-vpn-core" ] && [ -f "$dir/install-systemd.sh" ] || die "not an bluegate-vpn-core archive"
+  [ -f "$dir/bluegate-vpn-core" ] && [ -f "$dir/install-systemd.sh" ] || die "not a bluegate-vpn-core archive"
 
   step "Installing the service"
   # Its own lines only when it fails.
@@ -506,7 +506,7 @@ install_linux_app() {
   file="BlueGate-VPN-Linux-$(arch).tar.gz"
   download "$file"
   tar -xzf "$tmp/$file" -C "$tmp"
-  [ -f "$tmp/bluegate-vpn/bluegate-vpn" ] || die "not an BlueGate VPN archive"
+  [ -f "$tmp/bluegate-vpn/bluegate-vpn" ] || die "not a BlueGate VPN archive"
   chmod 0755 "$tmp/bluegate-vpn/bluegate-vpn" "$tmp/bluegate-vpn/core/bluegate-vpn-core"
   if [ -f "$tmp/bluegate-vpn/core/bluegate-vpn-tun" ]; then chmod 0755 "$tmp/bluegate-vpn/core/bluegate-vpn-tun"; fi
 
@@ -562,7 +562,7 @@ install_mac_app() {
   mkdir "$tmp/mnt"
   hdiutil attach -nobrowse -readonly -quiet -mountpoint "$tmp/mnt" "$tmp/$file" || die "could not open $file"
   mounted="$tmp/mnt"
-  [ -d "$tmp/mnt/$MAC_APP" ] || die "not an BlueGate VPN disk image"
+  [ -d "$tmp/mnt/$MAC_APP" ] || die "not a BlueGate VPN disk image"
   # A running copy quits first, so the new one replaces it; so does the
   # app under its name before 1.0.9, which an update may have kept.
   osascript -e 'quit app "BlueGate VPN"' >/dev/null 2>&1 || true

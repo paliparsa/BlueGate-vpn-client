@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux core into dist/: bluegate-vpn-core-linux-amd64.tar.gz,
 # bluegate-vpn-core-linux-arm64.tar.gz, and bluegate-vpn-core-linux-armv7.tar.gz
-# (32-bit ARM routers; docs/OPENWRT.md), each an bluegate-vpn-core-linux-<arch>
+# (32-bit ARM routers; docs/OPENWRT.md), each a bluegate-vpn-core-linux-<arch>
 # folder with the core, core/scripts/install-systemd.sh, and the license;
 # install.sh (at the repository root) installs one. The version is
 # "major.minor.patch" from app/pubspec.yaml.

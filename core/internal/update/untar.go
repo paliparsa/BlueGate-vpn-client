@@ -14,7 +14,7 @@ import (
 )
 
 // linuxPackage is the Linux app's tar.gz for this processor
-// (scripts/build-linux.sh): an bluegate-vpn folder with the app, its lib/ and
+// (scripts/build-linux.sh): a bluegate-vpn folder with the app, its lib/ and
 // data/, and core/.
 var linuxPackage = appPackage{
 	name:   func(v string) string { return "BlueGate-VPN-" + v + "-Linux-" + runtime.GOARCH + ".tar.gz" },

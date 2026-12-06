@@ -18,7 +18,7 @@
 #
 # Needs Flutter, GTK 3 headers, clang, cmake, ninja, and pkg-config
 # (Ubuntu: clang cmake ninja-build pkg-config libgtk-3-dev), and Go (for
-# the TUN service, and for the core unless CORE names an bluegate-vpn-core
+# the TUN service, and for the core unless CORE names a bluegate-vpn-core
 # built for this processor).
 set -euo pipefail
 
