@@ -22,6 +22,11 @@ const (
 	ProtocolVMess       Protocol = "vmess"
 	ProtocolTrojan      Protocol = "trojan"
 	ProtocolShadowsocks Protocol = "ss"
+	ProtocolSocks       Protocol = "socks"
+	ProtocolHTTP        Protocol = "http"
+	// ProtocolCustom is a raw Xray outbound JSON profile, carried in
+	// links as custom://<base64url JSON>#name.
+	ProtocolCustom Protocol = "custom"
 )
 
 // Security is the transport security layer.
@@ -95,6 +100,14 @@ type Profile struct {
 	// Plugin is the Shadowsocks SIP002 plugin string, if any.
 	Plugin string `json:"plugin,omitempty"`
 
+	// Username is the optional socks/http proxy user (Password holds
+	// its password).
+	Username string `json:"username,omitempty"`
+	// EchConfigList is the TLS ECH config list (ech= in links).
+	EchConfigList string `json:"echConfigList,omitempty"`
+	// CustomJSON is the raw outbound JSON for ProtocolCustom.
+	CustomJSON string `json:"customJson,omitempty"`
+
 	// Extra preserves unrecognized share-link query parameters so a
 	// round-trip does not silently drop them.
 	Extra map[string]string `json:"extra,omitempty"`
@@ -105,6 +118,12 @@ type Profile struct {
 
 // Validate checks the fields required to build a config.
 func (p *Profile) Validate() error {
+	if p.Protocol == ProtocolCustom {
+		if _, err := parseCustomOutbound(p.CustomJSON); err != nil {
+			return err
+		}
+		return nil
+	}
 	if p.Address == "" {
 		return fmt.Errorf("xrayprofile: missing server address")
 	}
@@ -124,6 +143,8 @@ func (p *Profile) Validate() error {
 		if p.Method == "" || p.Password == "" {
 			return fmt.Errorf("xrayprofile: shadowsocks profile missing method or password")
 		}
+	case ProtocolSocks, ProtocolHTTP:
+		// Address/port checked above; auth is optional.
 	default:
 		return fmt.Errorf("xrayprofile: unsupported protocol %q", p.Protocol)
 	}
@@ -162,6 +183,10 @@ func (p *Profile) defaults() {
 		p.ID = deriveID(p.RawLink)
 	}
 	if p.Name == "" {
-		p.Name = fmt.Sprintf("%s:%d", p.Address, p.Port)
+		if p.Protocol == ProtocolCustom {
+			p.Name = "Custom"
+		} else {
+			p.Name = fmt.Sprintf("%s:%d", p.Address, p.Port)
+		}
 	}
 }

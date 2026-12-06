@@ -9,11 +9,13 @@ import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
 import '../core/license.dart';
 import '../core/xray_android.dart';
+import '../core/profile_editor.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
 import 'design.dart';
 import 'format.dart';
+import 'profile_editor_dialog.dart';
 import 'widgets.dart';
 
 /// The BlueGate (Xray) profiles: hand-added links and subscriptions,
@@ -125,74 +127,77 @@ class _ProfilesPageState extends State<ProfilesPage> {
     }
   }
 
-  /// Edits a hand-added profile's name and link. The link must parse
-  /// as a usable profile; a selected live profile re-applies.
+  /// Edits a hand-added profile in the full field editor; the link
+  /// is rebuilt from the fields. A selected live profile re-applies.
   Future<void> _editProfile(XrayProfile profile) async {
     final l = AppLocalizations.of(context);
-    final nameController = TextEditingController(text: profile.name);
-    final linkController = TextEditingController(text: profile.link);
-    String? error;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(l.editProfile),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(labelText: l.profileName),
-                ),
-                const SizedBox(height: BgSpacing.md),
-                TextField(
-                  controller: linkController,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: l.profileLink,
-                    errorText: error,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.cancel),
-            ),
-            FilledButton(
-              onPressed: () {
-                try {
-                  _store.editManualProfile(
-                    profile.id,
-                    link: linkController.text,
-                    name: nameController.text,
-                  );
-                  Navigator.pop(context, true);
-                } on FormatException {
-                  setState(() => error = l.invalidProfileLink);
-                }
-              },
-              child: Text(l.save),
-            ),
-          ],
-        ),
-      ),
+    final ProfileFields fields;
+    try {
+      fields = parseProfileFields(profile.link);
+    } on FormatException {
+      showError(context, l.invalidProfileLink);
+      return;
+    }
+    if (fields.name.isEmpty) fields.name = profile.name;
+    final link = await showProfileEditor(
+      context,
+      fields: fields,
+      title: l.editProfile,
     );
-    if (saved == true &&
-        mounted &&
-        _store.mode == EngineMode.xray &&
-        _store.selected?.id == profile.id) {
+    if (link == null || !mounted) return;
+    try {
+      _store.editManualProfile(profile.id, link: link, name: fields.name);
+    } on FormatException {
+      showError(context, l.invalidProfileLink);
+      return;
+    }
+    if (_store.mode == EngineMode.xray && _store.selected?.id == profile.id) {
       await runShowingErrors(
         context,
         () => applySelectedProfile(_core, _store),
       );
+    }
+  }
+
+  /// Creates a hand-added profile from scratch: pick a protocol,
+  /// then the same field editor.
+  Future<void> _createProfile() async {
+    final l = AppLocalizations.of(context);
+    final protocol = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l.editorProtocol),
+        children: [
+          for (final p in editorProtocols)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, p),
+              child: Text(p.toUpperCase()),
+            ),
+        ],
+      ),
+    );
+    if (protocol == null || !mounted) return;
+    final fields = ProfileFields(
+      protocol: protocol,
+      port: protocol == 'socks'
+          ? 1080
+          : protocol == 'http'
+          ? 8080
+          : 443,
+      customJson: protocol == 'custom'
+          ? '{\n  "protocol": "vless",\n  "settings": {\n    "vnext": [{\n      "address": "example.com",\n      "port": 443,\n      "users": [{"id": "", "encryption": "none"}]\n    }]\n  }\n}'
+          : '',
+    );
+    final link = await showProfileEditor(
+      context,
+      fields: fields,
+      title: l.newProfile,
+    );
+    if (link == null || !mounted) return;
+    try {
+      _store.addManualProfile(link, name: fields.name);
+    } on FormatException {
+      showError(context, l.invalidProfileLink);
     }
   }
 
@@ -915,6 +920,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
                 children: [
+                  OutlinedButton.icon(
+                    onPressed: _createProfile,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(l.newProfile),
+                  ),
                   FilledButton.icon(
                     onPressed: _importFromClipboard,
                     icon: const Icon(Icons.content_paste_rounded, size: 18),
@@ -1279,6 +1289,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
                         onTap: () => _editProfile(profile),
                         child: Text(l.editProfile),
                       ),
+                    PopupMenuItem(
+                      onTap: () => _store.duplicateProfile(
+                        profile.id,
+                        l.profileCopyName(profile.name),
+                      ),
+                      child: Text(l.duplicateProfile),
+                    ),
                     PopupMenuItem(
                       onTap: () async {
                         await Clipboard.setData(

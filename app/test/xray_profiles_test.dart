@@ -578,24 +578,25 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
-      // Invalid link is refused inline.
+      // The full field editor opens; an empty address is refused.
+      expect(find.widgetWithText(TextField, 'Address'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Profile link'),
-        'hello',
+        find.widgetWithText(TextField, 'Address'),
+        '',
       );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.text('That is not a usable profile link.'), findsOneWidget);
+      expect(find.text('Enter the server address.'), findsOneWidget);
       expect(store.profiles.single.link, vless);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Profile link'),
-        trojan,
+        find.widgetWithText(TextField, 'Address'),
+        'edited.example.com',
       );
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Edited');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(store.profiles.single.name, 'Edited');
-      expect(store.profiles.single.link, trojan);
+      expect(store.profiles.single.server, contains('edited.example.com'));
     });
   });
 }

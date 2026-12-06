@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'license.dart';
+import 'profile_editor.dart';
 import 'secure_store.dart';
 import 'xray_android.dart';
 
@@ -96,7 +97,7 @@ class XrayProfile {
   final String name;
   final String link;
 
-  /// vless, vmess, trojan, or ss.
+  /// vless, vmess, trojan, ss, socks, http, or custom.
   final String protocol;
 
   /// host:port the profile connects to.
@@ -214,7 +215,15 @@ class XraySubscription {
 /// What [parseProfileLink] reads out of a share link.
 typedef ParsedProfile = ({String name, String protocol, String server});
 
-const profileSchemes = {'vless', 'vmess', 'trojan', 'ss'};
+const profileSchemes = {
+  'vless',
+  'vmess',
+  'trojan',
+  'ss',
+  'socks',
+  'http',
+  'custom',
+};
 
 /// Reads the name, protocol, and server out of a share link, rejecting
 /// anything the Xray engine could not use (the Go parser in
@@ -231,6 +240,8 @@ ParsedProfile parseProfileLink(String raw) {
   return switch (scheme) {
     'vmess' => _parseVmess(link),
     'ss' => _parseShadowsocks(link),
+    'custom' => _parseCustomLink(link),
+    'socks' || 'http' => _parseProxyLink(link, scheme),
     _ => _parseUrlLink(link, scheme),
   };
 }
@@ -247,6 +258,30 @@ ParsedProfile _parseUrlLink(String link, String scheme) {
     name: name.isEmpty ? uri.host : name,
     protocol: scheme,
     server: '${uri.host}:$port',
+  );
+}
+
+ParsedProfile _parseProxyLink(String link, String scheme) {
+  final uri = Uri.tryParse(link);
+  if (uri == null || uri.host.isEmpty) {
+    throw const FormatException('missing server');
+  }
+  final port = uri.hasPort ? uri.port : (scheme == 'socks' ? 1080 : 8080);
+  _checkPort(port);
+  final name = _fragmentName(uri);
+  return (
+    name: name.isEmpty ? uri.host : name,
+    protocol: scheme,
+    server: '${uri.host}:$port',
+  );
+}
+
+ParsedProfile _parseCustomLink(String link) {
+  final fields = parseProfileFields(link);
+  return (
+    name: fields.name.isEmpty ? 'Custom' : fields.name,
+    protocol: 'custom',
+    server: customServerLabel(fields.customJson),
   );
 }
 
@@ -434,7 +469,8 @@ ClipboardImport classifyClipboardImport(String? raw) {
     final uri = Uri.tryParse(text);
     if (uri != null &&
         (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty) {
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty) {
       return (
         kind: ClipboardImportKind.subscription,
         url: text,
@@ -1053,6 +1089,41 @@ class XrayProfileStore extends ChangeNotifier {
     );
     delays.remove(id);
     _changed();
+  }
+
+  /// Adds one hand-made profile from an editor-built [link].
+  XrayProfile addManualProfile(String link, {String? name}) {
+    final parsed = parseProfileLink(link);
+    final profile = XrayProfile(
+      id: _newId(),
+      name: name?.trim().isNotEmpty == true ? name!.trim() : parsed.name,
+      link: link,
+      protocol: parsed.protocol,
+      server: parsed.server,
+    );
+    profiles.add(profile);
+    selectedId ??= profile.id;
+    _changed();
+    return profile;
+  }
+
+  /// Duplicates a non-license profile as a hand-added copy named
+  /// [copyName]. License configs stay managed and refuse.
+  XrayProfile? duplicateProfile(String id, String copyName) {
+    final source = profiles.where((p) => p.id == id).firstOrNull;
+    if (source == null || source.subscriptionId == licenseSubscriptionId) {
+      return null;
+    }
+    final copy = XrayProfile(
+      id: _newId(),
+      name: copyName,
+      link: source.link,
+      protocol: source.protocol,
+      server: source.server,
+    );
+    profiles.add(copy);
+    _changed();
+    return copy;
   }
 
   void deleteSubscription(String id) {
