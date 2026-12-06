@@ -101,7 +101,13 @@ func (d *Daemon) retryConnect(attempt *connectAttempt) {
 	defer ticker.Stop()
 	for attempt.ctx.Err() == nil {
 		if engine := d.currentEngine(); engine != nil {
-			if _, release, err := d.useController(engine, wakeForClient); err == nil {
+			if engine.xray != nil {
+				// Xray starts with the engine; there is no wake.
+				if engine.xray.Running() {
+					d.markConnected(engine, attempt)
+					return
+				}
+			} else if _, release, err := d.useController(engine, wakeForClient); err == nil {
 				release()
 				d.markConnected(engine, attempt)
 				return

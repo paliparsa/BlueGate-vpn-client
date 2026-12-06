@@ -117,6 +117,9 @@ type AccountView struct {
 type StatusView struct {
 	State engineState `json:"state"`
 	Proxy *proxyView  `json:"proxy,omitempty"`
+	// Engine is the connection engine (mozilla or xray) and, in Xray
+	// mode, the running profile and its traffic (xray.go).
+	Engine XrayView `json:"engine"`
 	// Selection is the chosen location even while the proxy is off:
 	// proxy.country ("" recommended, "fastest", or a country), and
 	// SelectionName the server list's name for a country.
@@ -235,6 +238,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	}
 	view.Notices = d.notices.Since(time.Now().Add(-noticeWindow))
 	engine := d.engine
+	view.Engine = d.xrayViewLocked(engine)
 	if engine != nil {
 		traffic := engine.routed.Traffic()
 		view.Traffic = &traffic
@@ -498,6 +502,9 @@ func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Reque
 	cfg := s.d.config()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
 	cfg.Dashboard.PasswordHash = ""
+	// The profile link carries credentials; it is set through
+	// POST /api/engine and never read back.
+	cfg.Engine.XrayLink = ""
 	cfg.Accounts.Order = nil
 	writeJSON(w, http.StatusOK, settingsView{Config: cfg, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
 }
@@ -681,6 +688,9 @@ func (d *Daemon) ConnectionTest() (proxy.ConnectionTestResult, error) {
 	if engine == nil {
 		return proxy.ConnectionTestResult{}, errProxyNotRunning
 	}
+	if engine.xray != nil {
+		return d.runConnectionTest(engine, engine.routed, "requested"), nil
+	}
 	controller, release, err := d.useController(engine, wakeForTest)
 	if err != nil {
 		return proxy.ConnectionTestResult{}, err
@@ -702,6 +712,20 @@ func (d *Daemon) RefreshDelay() {
 	defer d.autoTesting.Store(false)
 	engine := d.currentEngine()
 	if engine == nil {
+		return
+	}
+	if engine.xray != nil {
+		result := proxy.RunConnectionTest(engine.routed, proxy.ConnectionTestURL, 0, proxy.ConnectionTestTimeout)
+		if !result.OK {
+			d.runConnectionTest(engine, engine.routed, "delay not measured")
+			return
+		}
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.lastTest != nil && d.lastTest.OK {
+			test := withDelay(*d.lastTest, result)
+			d.lastTest = &test
+		}
 		return
 	}
 	controller := engine.reserve()
@@ -742,6 +766,10 @@ func (d *Daemon) autoTest(engine *proxyEngine, why string) {
 	if d.currentEngine() != engine {
 		return
 	}
+	if engine.xray != nil {
+		d.runConnectionTest(engine, engine.routed, why)
+		return
+	}
 	// An automatic test never wakes a sleeping proxy.
 	controller := engine.reserve()
 	if controller == nil {
@@ -760,8 +788,10 @@ var (
 
 // runConnectionTest tests engine and records the result and, from it, the
 // public IP.
-func (d *Daemon) runConnectionTest(engine *proxyEngine, controller *proxy.Controller, why string) proxy.ConnectionTestResult {
-	result := proxy.RunConnectionTest(controller, proxy.ConnectionTestURL, exitCheckTimeout, proxy.ConnectionTestTimeout)
+func (d *Daemon) runConnectionTest(engine *proxyEngine, opener interface {
+	OpenTunnel(string) (net.Conn, error)
+}, why string) proxy.ConnectionTestResult {
+	result := proxy.RunConnectionTest(opener, proxy.ConnectionTestURL, exitCheckTimeout, proxy.ConnectionTestTimeout)
 	// The session under the test was replaced while it ran (a reconnect on
 	// a new network, a renewal): that says nothing about the connection, so
 	// the test runs again at once on the session in place now.
@@ -800,7 +830,7 @@ func (d *Daemon) runConnectionTest(engine *proxyEngine, controller *proxy.Contro
 		logx.Warn("connection test failed reason=%s err=%s", why, result.Error)
 		return result
 	}
-	if !warpActive.Load() {
+	if engine.xray == nil && !warpActive.Load() {
 		// Mozilla works now: WARP's identity is made for a day it does not.
 		go d.provisionWarp()
 	}
@@ -811,7 +841,7 @@ func (d *Daemon) runConnectionTest(engine *proxyEngine, controller *proxy.Contro
 		logPass = logx.Debug
 	}
 	logPass("connection test passed reason=%s total_ms=%d tunnel_ms=%d ipv4=%s ipv6=%s place=%q", why, result.TotalMS, result.TunnelMS, result.ExitIPv4, result.ExitIPv6, exit.Place())
-	if selected, _ := engine.selection(); selected.CountryCode != "" && exit.CountryCode != "" && !strings.EqualFold(selected.CountryCode, exit.CountryCode) && !selected.IsRecommended() {
+	if selected, _ := engine.selection(); engine.xray == nil && selected.CountryCode != "" && exit.CountryCode != "" && !strings.EqualFold(selected.CountryCode, exit.CountryCode) && !selected.IsRecommended() {
 		code := selected.CountryCode
 		logx.Warn("public IP country differs from the selected location configured_country_code=%s public_ip_country_code=%s", code, exit.CountryCode)
 	}

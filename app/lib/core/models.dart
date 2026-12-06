@@ -516,6 +516,29 @@ class ConnectionTest {
   final String exitError;
 }
 
+/// The connection engine in `GET /api/status` (`engine`): `mozilla`, or
+/// `xray` with the running profile (never its link) and its traffic.
+class XrayEngineInfo {
+  XrayEngineInfo.fromJson(Map<String, Object?> j)
+    : mode = _str(j['mode']).isEmpty ? 'mozilla' : _str(j['mode']),
+      running = _bool(j['running']),
+      profile = _str(j['profile']),
+      protocol = _str(j['protocol']),
+      server = _str(j['server']),
+      upBytes = _int(j['up_bytes']),
+      downBytes = _int(j['down_bytes']);
+
+  final String mode;
+  final bool running;
+  final String profile;
+  final String protocol;
+  final String server;
+  final int upBytes;
+  final int downBytes;
+
+  bool get isXray => mode == 'xray';
+}
+
 /// `GET /api/status`.
 class CoreStatus {
   CoreStatus.fromJson(Map<String, Object?> j)
@@ -587,10 +610,14 @@ class CoreStatus {
       warpOnly = _bool(_map(j['warp'])['only']),
       warpStarting = _bool(_map(j['warp'])['starting']),
       networkChangedAt = _time(j['network_changed_at']),
+      engine = XrayEngineInfo.fromJson(_mapOrNull(j['engine']) ?? const {}),
       dataDir = _str(j['data_dir']);
 
   final EngineState state;
   final ProxyInfo? proxy;
+
+  /// The connection engine: Mozilla, or Xray with its profile and traffic.
+  final XrayEngineInfo engine;
   final Account? activeAccount;
   final ExitInfo? exit;
 

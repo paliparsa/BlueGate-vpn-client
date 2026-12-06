@@ -378,6 +378,26 @@ class CoreApi {
   Future<void> setSystemProxy(String mode) =>
       _json('POST', '/api/system-proxy', {'mode': mode});
 
+  /// Selects the connection engine: `mozilla`, or `xray` with a profile
+  /// share [link] (empty keeps the stored one, `-` clears it). The core
+  /// validates and stores the link; it is never read back.
+  Future<XrayEngineInfo> setEngine(String mode, {String link = ''}) async =>
+      XrayEngineInfo.fromJson(
+        await _json('POST', '/api/engine', {'mode': mode, 'link': link}),
+      );
+
+  /// Measures a profile's real delay (the stored one when [link] is
+  /// empty), in milliseconds.
+  Future<int> xrayDelay({String link = ''}) async {
+    final reply = await _json('POST', '/api/engine/delay', {
+      'link': link,
+    }, _slow);
+    return switch (reply['delay_ms']) {
+      final num ms => ms.toInt(),
+      _ => throw const CoreApiException(500, 'delay without delay_ms'),
+    };
+  }
+
   /// Turns the proxy on or off; off closes its port and gives Windows its
   /// own proxy setting back. The API keeps running.
   Future<void> setPower(bool on) => _json('POST', '/api/power', {'on': on});

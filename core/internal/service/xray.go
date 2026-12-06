@@ -1,0 +1,437 @@
+package service
+
+// The desktop Xray engine (engine.mode "xray"): Xray-core runs in-process
+// inside this service (internal/xrayengine, the same embedded engine as
+// Android; no separate binary). The running proxyEngine's routed opener
+// dials through Xray's loopback socks inbound instead of Mozilla, so the
+// local SOCKS5/HTTP listener, the TUN listener, the system proxy, the
+// routing rules, and the DNS answering all work as they do for Mozilla.
+// Names clients send are resolved by Xray/the profile's server (the socks
+// dial carries the name), and DNS on port 53 is answered with DNS over
+// HTTPS through the tunnel (proxy.RoutedOpener), so nothing resolves
+// locally. A profile that does not connect fails its tunnels; nothing
+// falls back to a direct connection.
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayengine"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
+	socksproxy "golang.org/x/net/proxy"
+)
+
+// xrayMode reports whether cfg selects the Xray engine on this platform.
+// On Android the app drives Xray through the VpnService (core/mobile), so
+// the daemon there stays on Mozilla whatever the config says.
+func xrayMode(cfg config.Config) bool {
+	return cfg.Engine.Mode == config.EngineXray && runtime.GOOS != "android"
+}
+
+// XrayView is the Xray engine's state in GET /api/status and the answer of
+// the /api/engine endpoints. It never carries the profile link (it holds
+// credentials); the profile is named by its remark, protocol, and server.
+type XrayView struct {
+	Mode     string `json:"mode"`
+	Running  bool   `json:"running"`
+	Profile  string `json:"profile,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+	Server   string `json:"server,omitempty"`
+	Up       int64  `json:"up_bytes"`
+	Down     int64  `json:"down_bytes"`
+}
+
+// xrayViewLocked is the status view's Xray section; d.mu is held, engine
+// is d.engine.
+func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
+	view := XrayView{Mode: d.cfg.Engine.Mode}
+	if view.Mode == "" {
+		view.Mode = config.EngineMozilla
+	}
+	if engine != nil && engine.xray != nil {
+		view.Running = engine.xray.Running()
+		view.Up, view.Down = engine.xray.Stats()
+		if engine.xrayProfile != nil {
+			view.Profile = engine.xrayProfile.Name
+			view.Protocol = string(engine.xrayProfile.Protocol)
+			view.Server = net.JoinHostPort(engine.xrayProfile.Address, strconv.Itoa(engine.xrayProfile.Port))
+		}
+	}
+	return view
+}
+
+// SetEngine selects the connection engine (mozilla or xray) and, for Xray,
+// the profile share link (empty keeps the stored one; "-" clears it). The
+// link is validated before anything is saved, stored in the private
+// config file, and the engine restarts on the change.
+func (d *Daemon) SetEngine(mode, link string) (XrayView, error) {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	link = strings.TrimSpace(link)
+	switch mode {
+	case config.EngineMozilla:
+	case config.EngineXray:
+		if runtime.GOOS == "android" {
+			return XrayView{}, errors.New("the Xray engine is driven by the app on Android")
+		}
+	default:
+		return XrayView{}, fmt.Errorf("engine mode %q is not %q or %q", mode, config.EngineMozilla, config.EngineXray)
+	}
+	d.mu.Lock()
+	next := d.cfg
+	d.mu.Unlock()
+	if link == "-" {
+		next.Engine.XrayLink = ""
+	} else if link != "" {
+		if _, err := xrayprofile.ParseLink(link); err != nil {
+			return XrayView{}, fmt.Errorf("the profile link is not usable: %w", err)
+		}
+		next.Engine.XrayLink = link
+	}
+	if mode == config.EngineXray && next.Engine.XrayLink == "" {
+		return XrayView{}, errors.New("choose a profile first: no Xray profile link is stored")
+	}
+	if _, err := xrayprofile.ParseLink(next.Engine.XrayLink); mode == config.EngineXray && err != nil {
+		return XrayView{}, fmt.Errorf("the stored profile link is not usable: %w", err)
+	}
+	next.Engine.Mode = mode
+	if err := next.Validate(); err != nil {
+		return XrayView{}, err
+	}
+	if err := config.Save(d.paths.Config, next); err != nil {
+		return XrayView{}, err
+	}
+	d.mu.Lock()
+	changed := d.cfg.Engine != next.Engine
+	d.cfg = next
+	view := d.xrayViewLocked(d.engine)
+	d.mu.Unlock()
+	if changed {
+		logx.Info("engine mode=%s", mode)
+		d.RequestRestart()
+	}
+	return view, nil
+}
+
+// XrayDelay measures the stored (or given) profile's real delay through a
+// throwaway Xray instance, without touching the running engine.
+func (d *Daemon) XrayDelay(link string) (int64, error) {
+	link = strings.TrimSpace(link)
+	if link == "" {
+		link = d.config().Engine.XrayLink
+	}
+	if link == "" {
+		return -1, errors.New("no Xray profile link is stored")
+	}
+	return xrayengine.MeasureDelay(link, 15*time.Second)
+}
+
+func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Mode string `json:"mode"`
+		Link string `json:"link"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	view, err := s.d.SetEngine(in.Mode, in.Link)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *dashboardServer) handleEngineDelay(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Link string `json:"link"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	ms, err := s.d.XrayDelay(in.Link)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"delay_ms": ms})
+}
+
+// startXrayEngine builds the proxyEngine for Xray mode: the listener and
+// TUN serving are startEngine's, with the routed opener dialing through
+// the embedded Xray. No Mozilla account is needed or touched.
+func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngine, error) {
+	profile, err := xrayprofile.ParseLink(cfg.Engine.XrayLink)
+	if err != nil {
+		_ = ln.Close()
+		return nil, fmt.Errorf("the stored Xray profile link is not usable: %w", err)
+	}
+	port, err := freeLoopbackPort()
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	xcfg, err := xrayprofile.BuildConfig(profile, xrayprofile.ConfigOptions{
+		SocksPort: port,
+		Routing:   xrayprofile.RoutingGlobal,
+	})
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	xray := &xrayengine.Engine{}
+	if err := xray.Start(xcfg); err != nil {
+		_ = ln.Close()
+		return nil, fmt.Errorf("starting the Xray engine: %w", err)
+	}
+	engine := &proxyEngine{
+		cfg:             cfg,
+		statusFile:      d.paths.Status,
+		listener:        ln,
+		transport:       "xray",
+		startedAt:       time.Now(),
+		xray:            xray,
+		xrayProfile:     profile,
+		selected:        proxy.Candidate{Addr: net.JoinHostPort(profile.Address, strconv.Itoa(profile.Port))},
+		selectionSource: "xray_profile",
+		connected:       true,
+	}
+	engine.idle.lastUsed = engine.startedAt
+	routed := proxy.NewRoutedOpener(&xrayUpstream{socksAddr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))})
+	routed.SetRouter(d.currentRouter())
+	routed.SetUDPAllPorts(true)
+	engine.routed = routed
+	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
+	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
+	socks.Notices = d.notices
+	socks.Conns, socks.Transport = d.conns, engine.currentTransport
+	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
+		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
+	}
+	go proxy.ServeSOCKS(ln, socks)
+	tunUser, tunPassword := d.tunCredentials()
+	tunSOCKS := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, tunMaxConnections)
+	tunSOCKS.Auth = proxy.SOCKSCredentials(tunUser, tunPassword)
+	tunSOCKS.Notices = d.notices
+	tunSOCKS.Conns, tunSOCKS.Inbound, tunSOCKS.Transport = d.conns, "tun", engine.currentTransport
+	tunSOCKS.Allow, tunSOCKS.AllowUDP = d.TunnelAllows, d.TunnelAllowsUDP
+	engine.tunSOCKS = tunSOCKS
+	if err := proxy.WriteIdleStatus(engine.statusFile, proxy.StatusSleeping); err != nil {
+		logx.Warn("writing status file failed path=%s err=%s", engine.statusFile, logx.Err(err))
+	}
+	logx.Info("Xray engine started listen=%s profile=%q protocol=%s server=%s", ln.Addr().String(), profile.Name, profile.Protocol, engine.selected.Addr)
+	go d.autoTest(engine, "xray engine started")
+	return engine, nil
+}
+
+func freeLoopbackPort() (int, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
+
+// xrayUpstream opens tunnels through the embedded Xray's socks inbound.
+// The destination name travels in the socks request, so it is resolved by
+// Xray/the server, never locally.
+type xrayUpstream struct {
+	socksAddr string
+}
+
+func (u *xrayUpstream) OpenTunnel(authority string) (net.Conn, error) {
+	dialer, err := socksproxy.SOCKS5("tcp", u.socksAddr, nil, &net.Dialer{Timeout: 10 * time.Second})
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), config.ConnectTimeout)
+	defer cancel()
+	conn, err := dialer.(socksproxy.ContextDialer).DialContext(ctx, "tcp", authority)
+	if err != nil {
+		return nil, proxy.NotConnected(fmt.Errorf("through the Xray profile: %w", err))
+	}
+	return conn, nil
+}
+
+// OpenUDP associates a UDP relay with Xray's socks inbound (RFC 1928 UDP
+// ASSOCIATE); the association lives as long as its TCP control connection.
+func (u *xrayUpstream) OpenUDP(authority, _ string) (proxy.UDPTunnel, error) {
+	host, portText, err := net.SplitHostPort(authority)
+	if err != nil {
+		return nil, err
+	}
+	port, err := strconv.ParseUint(portText, 10, 16)
+	if err != nil {
+		return nil, err
+	}
+	ctrl, err := net.DialTimeout("tcp", u.socksAddr, 10*time.Second)
+	if err != nil {
+		return nil, proxy.NotConnected(err)
+	}
+	fail := func(err error) (proxy.UDPTunnel, error) {
+		_ = ctrl.Close()
+		return nil, proxy.NotConnected(fmt.Errorf("through the Xray profile: %w", err))
+	}
+	_ = ctrl.SetDeadline(time.Now().Add(10 * time.Second))
+	if _, err := ctrl.Write([]byte{5, 1, 0}); err != nil {
+		return fail(err)
+	}
+	reply := make([]byte, 2)
+	if _, err := readFull(ctrl, reply); err != nil || reply[0] != 5 || reply[1] != 0 {
+		return fail(errors.New("socks5 handshake refused"))
+	}
+	if _, err := ctrl.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {
+		return fail(err)
+	}
+	head := make([]byte, 4)
+	if _, err := readFull(ctrl, head); err != nil || head[0] != 5 || head[1] != 0 {
+		return fail(errors.New("socks5 UDP associate refused"))
+	}
+	relay, err := readSocksAddr(ctrl, head[3])
+	if err != nil {
+		return fail(err)
+	}
+	_ = ctrl.SetDeadline(time.Time{})
+	udp, err := net.Dial("udp", relay)
+	if err != nil {
+		return fail(err)
+	}
+	header, err := socksUDPHeader(host, uint16(port))
+	if err != nil {
+		_ = udp.Close()
+		return fail(err)
+	}
+	return &xrayUDPTunnel{ctrl: ctrl, udp: udp, header: header}, nil
+}
+
+func readFull(conn net.Conn, buf []byte) (int, error) {
+	n := 0
+	for n < len(buf) {
+		m, err := conn.Read(buf[n:])
+		n += m
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// readSocksAddr reads a socks5 address (after its type byte) and returns
+// host:port.
+func readSocksAddr(conn net.Conn, atyp byte) (string, error) {
+	var host string
+	switch atyp {
+	case 1:
+		b := make([]byte, 4)
+		if _, err := readFull(conn, b); err != nil {
+			return "", err
+		}
+		host = net.IP(b).String()
+	case 3:
+		var l [1]byte
+		if _, err := readFull(conn, l[:]); err != nil {
+			return "", err
+		}
+		b := make([]byte, int(l[0]))
+		if _, err := readFull(conn, b); err != nil {
+			return "", err
+		}
+		host = string(b)
+	case 4:
+		b := make([]byte, 16)
+		if _, err := readFull(conn, b); err != nil {
+			return "", err
+		}
+		host = net.IP(b).String()
+	default:
+		return "", fmt.Errorf("socks5 address type %d", atyp)
+	}
+	var p [2]byte
+	if _, err := readFull(conn, p[:]); err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(p[:])))), nil
+}
+
+// socksUDPHeader is the RFC 1928 UDP header for one destination.
+func socksUDPHeader(host string, port uint16) ([]byte, error) {
+	header := []byte{0, 0, 0}
+	if ip := net.ParseIP(host); ip != nil {
+		if ip4 := ip.To4(); ip4 != nil {
+			header = append(header, 1)
+			header = append(header, ip4...)
+		} else {
+			header = append(header, 4)
+			header = append(header, ip.To16()...)
+		}
+	} else {
+		if len(host) > 255 {
+			return nil, errors.New("destination name too long")
+		}
+		header = append(header, 3, byte(len(host)))
+		header = append(header, host...)
+	}
+	return binary.BigEndian.AppendUint16(header, port), nil
+}
+
+type xrayUDPTunnel struct {
+	ctrl   net.Conn
+	udp    net.Conn
+	header []byte
+}
+
+func (t *xrayUDPTunnel) WritePacket(p []byte) error {
+	_, err := t.udp.Write(append(append([]byte(nil), t.header...), p...))
+	if errors.Is(err, net.ErrClosed) {
+		return err
+	}
+	return nil
+}
+
+func (t *xrayUDPTunnel) ReadPacket(p []byte) (int, error) {
+	buf := make([]byte, len(p)+512)
+	for {
+		n, err := t.udp.Read(buf)
+		if err != nil {
+			return 0, err
+		}
+		if n < 4 || buf[2] != 0 { // RSV, FRAG: fragments are dropped
+			continue
+		}
+		off := 4
+		switch buf[3] {
+		case 1:
+			off += 4
+		case 3:
+			if n < 5 {
+				continue
+			}
+			off += 1 + int(buf[4])
+		case 4:
+			off += 16
+		default:
+			continue
+		}
+		off += 2 // port
+		if off > n {
+			continue
+		}
+		return copy(p, buf[off:n]), nil
+	}
+}
+
+func (t *xrayUDPTunnel) Close() error {
+	_ = t.udp.Close()
+	return t.ctrl.Close()
+}

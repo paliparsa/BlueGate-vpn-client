@@ -1,0 +1,126 @@
+package service
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
+)
+
+const testXrayLink = "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ@127.0.0.1:1#Test%20Profile"
+
+func TestSetEngineValidatesAndStoresLinkPrivately(t *testing.T) {
+	d := newTestDaemon(t)
+	if _, err := d.SetEngine("bogus", ""); err == nil {
+		t.Fatal("bogus mode accepted")
+	}
+	if _, err := d.SetEngine(config.EngineXray, ""); err == nil {
+		t.Fatal("xray without a profile accepted")
+	}
+	if _, err := d.SetEngine(config.EngineXray, "not a link"); err == nil {
+		t.Fatal("invalid link accepted")
+	}
+	view, err := d.SetEngine(config.EngineXray, testXrayLink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Mode != config.EngineXray {
+		t.Fatalf("mode = %q", view.Mode)
+	}
+	// Saved in the private config, never returned by the settings API.
+	cfg, _, err := config.Load(d.paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Engine.XrayLink != testXrayLink {
+		t.Fatal("link not stored")
+	}
+	s := &dashboardServer{d: d}
+	rec := httptest.NewRecorder()
+	s.handleSettingsGet(rec, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	if strings.Contains(rec.Body.String(), "cGFzc3dvcmQ") || strings.Contains(rec.Body.String(), testXrayLink) {
+		t.Fatal("settings API leaked the profile link")
+	}
+	// A settings save with the masked (empty) link keeps the stored one.
+	next := d.config()
+	next.Engine.XrayLink = ""
+	if _, err := d.updateSettings(next, nil); err != nil {
+		t.Fatal(err)
+	}
+	if d.config().Engine.XrayLink != testXrayLink {
+		t.Fatal("settings save dropped the stored link")
+	}
+	// Back to Mozilla, then clearing the link.
+	if _, err := d.SetEngine(config.EngineMozilla, "-"); err != nil {
+		t.Fatal(err)
+	}
+	if d.config().Engine.XrayLink != "" {
+		t.Fatal("link not cleared")
+	}
+}
+
+func TestStartXrayEngineNeedsNoAccount(t *testing.T) {
+	d := newTestDaemon(t)
+	if _, err := d.SetEngine(config.EngineXray, testXrayLink); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := d.startEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.stop()
+	if engine.xray == nil || !engine.xray.Running() {
+		t.Fatal("xray engine not running")
+	}
+	d.mu.Lock()
+	d.engine = engine
+	view := d.xrayViewLocked(engine)
+	d.mu.Unlock()
+	if !view.Running || view.Profile != "Test Profile" || view.Protocol != "ss" {
+		t.Fatalf("view = %+v", view)
+	}
+	// The profile's server refuses: no data crosses, never direct. (Xray
+	// answers the socks request before dialing, so the failure shows on
+	// the first read.)
+	conn, err := engine.routed.OpenTunnel("example.com:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.Write([]byte("GET / HTTP/1.0\r\n\r\n")); err == nil {
+		buf := make([]byte, 64)
+		if n, err := conn.Read(buf); err == nil && n > 0 {
+			t.Fatal("data crossed a dead profile")
+		}
+	}
+	_ = conn.Close()
+	// UDP associate with the xray socks inbound works.
+	tunnel, err := engine.routed.OpenUDP("8.8.8.8:53", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tunnel.Close()
+	// Status JSON carries the engine section without the link.
+	status, err := d.StatusView()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(status)
+	if !strings.Contains(string(data), `"engine"`) || strings.Contains(string(data), "cGFzc3dvcmQ") {
+		t.Fatalf("status engine section wrong: %s", data)
+	}
+}
+
+func TestXrayDelayRejectsBadLink(t *testing.T) {
+	d := newTestDaemon(t)
+	if _, err := d.XrayDelay(""); err == nil {
+		t.Fatal("delay without a profile accepted")
+	}
+	if _, err := d.XrayDelay("vless://broken"); err == nil {
+		t.Fatal("delay with a broken link accepted")
+	}
+}

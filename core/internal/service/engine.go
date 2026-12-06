@@ -14,6 +14,8 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/serverlist"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/warp"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayengine"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
 )
 
 // errNoAccounts reports that the service has no enabled account to use.
@@ -55,6 +57,10 @@ type proxyEngine struct {
 	// starts. Nil before the first connection and after a network change.
 	lastController atomic.Pointer[proxy.Controller]
 	startedAt      time.Time
+	// xray is the embedded Xray engine in Xray mode (xray.go); nil in
+	// Mozilla mode. xrayProfile is the profile it runs (no link kept).
+	xray        *xrayengine.Engine
+	xrayProfile *xrayprofile.Profile
 	// selected and selectionSource are guarded by idle.mu: before the
 	// first wake they show the expected choice (expectedSelection), which
 	// the first wake replaces with the real one.
@@ -79,6 +85,9 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 	ln, err := listenTCP(ListenerProxy, cfg.Proxy.Listen)
 	if err != nil {
 		return nil, err
+	}
+	if xrayMode(cfg) {
+		return d.startXrayEngine(cfg, ln)
 	}
 	if d.mgr.Len() == 0 {
 		_ = ln.Close()
@@ -454,6 +463,9 @@ func (d *Daemon) runController(engine *proxyEngine, controller *proxy.Controller
 // A wake that finishes afterwards closes its controller (runController).
 func (e *proxyEngine) stop() {
 	_ = e.listener.Close()
+	if e.xray != nil {
+		e.xray.Stop()
+	}
 	e.idle.mu.Lock()
 	e.idle.stopped = true
 	c := e.controller

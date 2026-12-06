@@ -32,11 +32,18 @@ carries the extras above. Pinned version and fetching:
    `github.com/xtls/xray-core`. Android uses global routing for now, so
    no geoip/geosite files are needed. Per-app bypass reuses the current
    plumbing; the profiles UI is package 4.
-3. **Desktop engine (v1.9.0)** — bundled `xray` binary for
-   Windows/Linux/macOS fetched by `scripts/fetch-xray-core.sh` during
-   platform builds; the existing Go core service owns the process
-   lifecycle, TUN routing and DNS (leak-safe), system-proxy mode and
-   tray integration stay as they are.
+3. **Desktop engine (v1.9.0, done)** — Xray runs in-process inside the
+   existing Go core service (same embedded engine as Android, no
+   separate binary): `engine.mode` in config.json selects Mozilla or
+   Xray, `POST /api/engine` sets the mode and the profile link (stored
+   in the private config, never read back), `POST /api/engine/delay`
+   measures a profile, and `GET /api/status` reports `engine` with the
+   profile and its traffic. The routed opener dials through Xray's
+   loopback socks inbound, so the local listener, TUN mode, system
+   proxy, routing rules, and DNS answering work as for Mozilla; names
+   resolve at Xray/the server, port-53 DNS is answered over HTTPS
+   through the tunnel, and UDP to every port is carried (QUIC keeps to
+   `tun.quic`). No Mozilla account is needed in Xray mode.
 4. **Profiles UI (v1.10.0)** — add/import by link, QR, clipboard and
    subscription; edit/delete, ping-test all, sort; home mode switch
    Mozilla ⇄ BlueGate (Xray).
@@ -56,7 +63,7 @@ share link / subscription ──► xrayprofile.ParseLink / ParseSubscription
                             ──► xrayprofile.BuildConfig(profile, options)
                             ──► Xray JSON (socks/http inbounds on loopback,
                                 proxy/direct/block outbounds, routing)
-                            ──► engine (AAR on Android, binary on desktop)
+                            ──► engine (embedded in the Go core, both)
 ```
 
 The generated config exposes a loopback socks inbound (default

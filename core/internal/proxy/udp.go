@@ -372,7 +372,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 	// Through WARP while it carries the connections: what Mozilla does not
 	// carry (calls of Telegram, WhatsApp, and the like use other ports), or
 	// everything when WARP alone is used and there is no Mozilla.
-	if open := warpUDP.Load(); open != nil && (warpUDPAll.Load() || !UDPPortAllowed(port)) {
+	if open := warpUDP.Load(); open != nil && !o.udpAllPorts.Load() && (warpUDPAll.Load() || !UDPPortAllowed(port)) {
 		ctx, cancel := context.WithTimeout(context.Background(), warpTunnelTimeout)
 		defer cancel()
 		tunnel, err := (*open)(ctx, authority)
@@ -382,7 +382,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 		logx.Debug("route WARP target=%s udp", logx.Target(authority))
 		return countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteWarp}, nil
 	}
-	if !UDPPortAllowed(port) {
+	if !o.udpAllPorts.Load() && !UDPPortAllowed(port) {
 		return nil, ErrUDPPort
 	}
 	opener, ok := o.upstream.(udpTunnelOpener)

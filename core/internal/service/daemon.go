@@ -639,6 +639,13 @@ func (d *Daemon) networkChange(up bool) {
 	if !up {
 		return
 	}
+	if xrayMode(d.config()) {
+		// Xray dials per connection on the new network by itself.
+		if d.currentEngine() == nil {
+			d.RequestRestart()
+		}
+		return
+	}
 	// Another network: Mozilla's server's own address and the user's
 	// transport may work again.
 	proxy.ForgetEdgeFailures()
@@ -1098,6 +1105,12 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	if !d.privateDashboard && dashboardExposedWithoutLogin(next) {
 		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
+	// The settings view never carries the profile link (handleSettingsGet
+	// masks it), so an empty one keeps the stored link; POST /api/engine
+	// is how it changes.
+	if next.Engine.XrayLink == "" {
+		next.Engine.XrayLink = prev.Engine.XrayLink
+	}
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
 	// Another region: its preset rules replace the old region's in the
@@ -1141,7 +1154,7 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	logx.Verbose.Store(next.Logging.Verbose || d.forceVerbose)
 	d.mgr.SetPolicy(accounts.Policy{ThresholdPercent: next.Accounts.SwitchThresholdPercent})
 	change := settingsChange{
-		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network,
+		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network || next.Engine != prev.Engine,
 		restartDashboard: !d.privateDashboard && next.Dashboard.Listen != prev.Dashboard.Listen,
 	}
 	logx.Info("settings saved restart_proxy=%v restart_dashboard=%v", change.restartEngine, change.restartDashboard)

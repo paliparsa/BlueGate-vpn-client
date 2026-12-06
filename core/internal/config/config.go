@@ -78,7 +78,24 @@ type Config struct {
 	SystemProxy SystemProxy `json:"system_proxy"`
 	Tun         Tun         `json:"tun"`
 	Logging     Logging     `json:"logging"`
+	// Engine selects the connection engine: Mozilla (the Firefox
+	// account) or Xray (a profile share link), desktop only.
+	Engine Engine `json:"engine"`
 }
+
+// Engine is the connection engine choice. XrayLink is the selected
+// profile's share link; it carries credentials, so config.json is
+// private (Save) and the settings API never returns it.
+type Engine struct {
+	Mode     string `json:"mode"`
+	XrayLink string `json:"xray_link,omitempty"`
+}
+
+// Engine modes.
+const (
+	EngineMozilla = "mozilla"
+	EngineXray    = "xray"
+)
 
 // Tun is the TUN mode's own settings (system_proxy.mode "tun").
 type Tun struct {
@@ -423,6 +440,7 @@ func Default() Config {
 		// Proxy only until the user chooses the system proxy; the choice is
 		// kept here.
 		SystemProxy: SystemProxy{Mode: SystemProxyClear},
+		Engine:      Engine{Mode: EngineMozilla},
 		Tun:         Tun{Programs: []TunProgram{}},
 		Routing: Routing{
 			Region:         routing.RegionIran,
@@ -923,6 +941,14 @@ func (c Config) Validate() error {
 		if len(p.Path) > 4096 || strings.ContainsRune(p.Path, 0) {
 			return fmt.Errorf("tun.programs: the path of %q is not a path", p.Name)
 		}
+	}
+	switch c.Engine.Mode {
+	case "", EngineMozilla, EngineXray:
+	default:
+		return fmt.Errorf("engine.mode %q is not supported; it must be %q or %q", c.Engine.Mode, EngineMozilla, EngineXray)
+	}
+	if len(c.Engine.XrayLink) > 16384 || strings.ContainsRune(c.Engine.XrayLink, 0) {
+		return errors.New("engine.xray_link is too long")
 	}
 	return nil
 }

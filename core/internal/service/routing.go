@@ -147,6 +147,10 @@ func (d *Daemon) TunnelAllows(host, port string) bool {
 	if ip, err := netip.ParseAddr(host); err == nil && tunnelDeadEnd(ip) {
 		return false
 	}
+	if xrayMode(d.config()) {
+		// Xray carries every port.
+		return true
+	}
 	if proxy.Carried(host, port) || proxy.LocalAddress(host) {
 		return true
 	}
@@ -175,6 +179,10 @@ func (d *Daemon) TunnelAllowsUDP(host, port string) bool {
 		if tunnelDeadEnd(ip) || !ip.IsGlobalUnicast() || ip.IsPrivate() {
 			return false
 		}
+	}
+	if xrayMode(d.config()) && (port != "443" || d.config().Tun.QUIC) {
+		// Xray carries UDP to every port; QUIC keeps to tun.quic.
+		return true
 	}
 	if n, err := strconv.ParseUint(port, 10, 16); err == nil {
 		for _, r := range d.VPNUDPPorts() {
@@ -211,6 +219,12 @@ func (d *Daemon) VPNUDPPorts() []proxy.PortRange {
 // every one but QUIC's (443, unless tun.quic): calls and games on other
 // ports go through WARP (TunnelAllowsUDP decides each packet again).
 func (d *Daemon) TunUDPPorts() []proxy.PortRange {
+	if xrayMode(d.config()) {
+		if d.config().Tun.QUIC {
+			return []proxy.PortRange{{From: 1, To: 65535}}
+		}
+		return []proxy.PortRange{{From: 1, To: 442}, {From: 444, To: 65535}}
+	}
 	if !proxy.WarpCarriesUDP() {
 		return d.VPNUDPPorts()
 	}

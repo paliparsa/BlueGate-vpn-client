@@ -69,7 +69,14 @@ type RoutedOpener struct {
 	// closed: the engine stopped, and its clients' UDP associations must end,
 	// so that they ask the next engine.
 	closed atomic.Bool
+	// udpAllPorts: the upstream carries UDP to every port (the Xray
+	// engine), not only Mozilla's ports.
+	udpAllPorts atomic.Bool
 }
+
+// SetUDPAllPorts lets UDP to every port go through the upstream (the
+// Xray engine carries them all; Mozilla only some).
+func (o *RoutedOpener) SetUDPAllPorts(all bool) { o.udpAllPorts.Store(all) }
 
 // directDial opens the connections routed directly with the local
 // network's own DNS, not dns.servers: they go to the local country's
@@ -329,7 +336,8 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 		case routing.Warp:
 			// Through WARP alone while it carries the connections;
 			// through Mozilla otherwise, as if no rule had matched.
-			if dial := warpDial.Load(); dial != nil {
+			// Never in Xray mode (udpAllPorts): WARP is Mozilla's path.
+			if dial := warpDial.Load(); dial != nil && !o.udpAllPorts.Load() {
 				ctx, cancel := context.WithTimeout(context.Background(), directDialTimeout)
 				defer cancel()
 				conn, err := (*dial)(ctx, "tcp", authority)
@@ -341,7 +349,7 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 			}
 		}
 	}
-	if _, push := pushServer(authority); push {
+	if _, push := pushServer(authority); push && !o.udpAllPorts.Load() {
 		if conn, ok := o.openPush(authority, clientKey); ok {
 			return conn, nil
 		}
@@ -356,7 +364,9 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 		go serveDNS(server, o.exchange)
 		return countRouted(client, &o.meter.up, &o.meter.down, RouteVPN), nil
 	}
-	authority = throughMozilla(authority)
+	if !o.udpAllPorts.Load() {
+		authority = throughMozilla(authority)
+	}
 	var conn net.Conn
 	var err error
 	if affinity, ok := o.upstream.(clientAffinityTunnelOpener); ok && clientKey != "" {
