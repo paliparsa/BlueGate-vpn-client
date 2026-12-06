@@ -2,7 +2,7 @@
 # app/pubspec.yaml) also builds Windows, macOS, Android, Linux, and the Linux
 # core, and publishes them as a GitHub release, each file twice: under a
 # fixed name, which the README's releases/latest/download links fetch, and
-# with the version in its name (Arman-VPN-1.2.3-Android-arm64-v8a.apk),
+# with the version in its name (BlueGate-VPN-1.2.3-Android-arm64-v8a.apk),
 # which older installed apps use during the update manifest transition. "Run workflow" builds without
 # publishing. The same tag publishes the container image
 # (.github/workflows/docker.yml): the Linux core, not the desktop app.
@@ -156,17 +156,17 @@ jobs:
           # The key updates are signed with (scripts/signing-key.ps1): the
           # core and the TUN service take only updates it signed; without
           # it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: ./scripts/build-windows.ps1
       - name: Release names
         shell: pwsh
         run: |
           $v = '${{ needs.test.outputs.version }}'
           New-Item -ItemType Directory out | Out-Null
-          Move-Item "dist/Arman-VPN-$v-Windows-x64.zip" out/Arman-VPN-Windows-x64.zip
-          Move-Item "dist/Arman-VPN-$v-Windows-Setup-x64.exe" out/Arman-VPN-Windows-Setup-x64.exe
+          Move-Item "dist/BlueGate-VPN-$v-Windows-x64.zip" out/BlueGate-VPN-Windows-x64.zip
+          Move-Item "dist/BlueGate-VPN-$v-Windows-Setup-x64.exe" out/BlueGate-VPN-Windows-Setup-x64.exe
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -229,11 +229,11 @@ jobs:
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: |
           v='${{ needs.test.outputs.version }}'
           mkdir -p app/android/app/libs
-          flags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=$v"
+          flags="-s -w -X github.com/paliparsa/BlueGate-vpn-client/core/internal/version.Current=$v"
           # The build scripts' optional local settings (scripts/build-local.sh,
           # which the step above puts there when there is a profile). Without
           # it the ordinary library is built, which is what this repository's
@@ -278,10 +278,10 @@ jobs:
           mkdir -p ../out
           flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/Arman-VPN-Android-$abi.apk"
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk"
           done
           flutter build apk --release --dart-define=APP_VERSION=$v
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/Arman-VPN-Android-universal.apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
       - name: Remove the key
         if: always()
         run: rm -f app/android/release.jks app/android/key.properties
@@ -312,12 +312,12 @@ jobs:
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: bash scripts/build-linux-core.sh
       - uses: actions/upload-artifact@v7
         with:
           name: linux
-          path: dist/arman-vpn-core-linux-*.tar.gz
+          path: dist/bluegate-vpn-core-linux-*.tar.gz
           if-no-files-found: error
 
   linux-desktop:
@@ -368,14 +368,14 @@ jobs:
       - name: TUN service with systemd
         working-directory: core
         run: |
-          go build -tags with_gvisor -o "$RUNNER_TEMP/arman-vpn-tun" ./cmd/arman-vpn-tun
-          sudo "$RUNNER_TEMP/arman-vpn-tun" install
-          systemctl is-active arman-vpn-tun
-          "$RUNNER_TEMP/arman-vpn-tun" uninstall
-          for i in $(seq 20); do systemctl is-active --quiet arman-vpn-tun || break; sleep 0.5; done
-          if systemctl is-active --quiet arman-vpn-tun; then echo "the service still runs"; exit 1; fi
-          test ! -e /etc/systemd/system/arman-vpn-tun.service
-          test ! -e /opt/arman-vpn-tun
+          go build -tags with_gvisor -o "$RUNNER_TEMP/bluegate-vpn-tun" ./cmd/bluegate-vpn-tun
+          sudo "$RUNNER_TEMP/bluegate-vpn-tun" install
+          systemctl is-active bluegate-vpn-tun
+          "$RUNNER_TEMP/bluegate-vpn-tun" uninstall
+          for i in $(seq 20); do systemctl is-active --quiet bluegate-vpn-tun || break; sleep 0.5; done
+          if systemctl is-active --quiet bluegate-vpn-tun; then echo "the service still runs"; exit 1; fi
+          test ! -e /etc/systemd/system/bluegate-vpn-tun.service
+          test ! -e /opt/bluegate-vpn-tun
       # The optional build profile, when this repository has the secrets for
       # one; without them this does nothing and the ordinary client is built.
       # The WARP engine for this platform, pinned (.github/actions/warp-engine).
@@ -393,14 +393,14 @@ jobs:
         env:
           # The key updates are signed with: the core and the TUN service
           # take only updates it signed; without it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: bash scripts/build-linux.sh
       - name: Release name
         run: |
           mkdir out
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-Linux-${{ matrix.arch }}.tar.gz" "out/Arman-VPN-Linux-${{ matrix.arch }}.tar.gz"
+          mv "dist/BlueGate-VPN-${{ needs.test.outputs.version }}-Linux-${{ matrix.arch }}.tar.gz" "out/BlueGate-VPN-Linux-${{ matrix.arch }}.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-desktop-${{ matrix.arch }}
@@ -454,14 +454,14 @@ jobs:
         continue-on-error: true
         working-directory: core
         run: |
-          go build -tags with_gvisor -o "$RUNNER_TEMP/arman-vpn-tun" ./cmd/arman-vpn-tun
-          sudo "$RUNNER_TEMP/arman-vpn-tun" install
-          sudo launchctl print system/com.arman.firefoxvpn.tun | head -20
-          "$RUNNER_TEMP/arman-vpn-tun" uninstall
-          for i in $(seq 20); do sudo launchctl print system/com.arman.firefoxvpn.tun >/dev/null 2>&1 || break; sleep 0.5; done
-          if sudo launchctl print system/com.arman.firefoxvpn.tun >/dev/null 2>&1; then echo "the job is still loaded"; exit 1; fi
-          test ! -e /Library/LaunchDaemons/com.arman.firefoxvpn.tun.plist
-          test ! -e "/Library/Application Support/Arman VPN TUN"
+          go build -tags with_gvisor -o "$RUNNER_TEMP/bluegate-vpn-tun" ./cmd/bluegate-vpn-tun
+          sudo "$RUNNER_TEMP/bluegate-vpn-tun" install
+          sudo launchctl print system/com.bluegate.firefoxvpn.tun | head -20
+          "$RUNNER_TEMP/bluegate-vpn-tun" uninstall
+          for i in $(seq 20); do sudo launchctl print system/com.bluegate.firefoxvpn.tun >/dev/null 2>&1 || break; sleep 0.5; done
+          if sudo launchctl print system/com.bluegate.firefoxvpn.tun >/dev/null 2>&1; then echo "the job is still loaded"; exit 1; fi
+          test ! -e /Library/LaunchDaemons/com.bluegate.firefoxvpn.tun.plist
+          test ! -e "/Library/Application Support/BlueGate VPN TUN"
       # The optional build profile, when this repository has the secrets for
       # one; without them this does nothing and the ordinary client is built.
       # The WARP engine for this platform, pinned (.github/actions/warp-engine).
@@ -479,9 +479,9 @@ jobs:
         env:
           # The key updates are signed with: the core and the TUN service
           # take only updates it signed; without it they take none.
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
           # The key the build profile is built with, when there is one.
-          ARMAN_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: bash scripts/build-macos.sh
       # The app's own update, end to end: the app just built, in
       # /Applications, updates itself to a test release on loopback
@@ -504,8 +504,8 @@ jobs:
       - name: Release name
         run: |
           mkdir out
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-macOS.dmg" out/Arman-VPN-macOS.dmg
-          mv "dist/Arman-VPN-${{ needs.test.outputs.version }}-macOS.tar.gz" out/Arman-VPN-macOS.tar.gz
+          mv "dist/BlueGate-VPN-${{ needs.test.outputs.version }}-macOS.dmg" out/BlueGate-VPN-macOS.dmg
+          mv "dist/BlueGate-VPN-${{ needs.test.outputs.version }}-macOS.tar.gz" out/BlueGate-VPN-macOS.tar.gz
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -540,12 +540,12 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           for f in *; do
             case "$f" in
-              Arman-VPN-*)
-                rest="${f#Arman-VPN-}"
-                cp "$f" "Arman-VPN-$v-$rest"
+              BlueGate-VPN-*)
+                rest="${f#BlueGate-VPN-}"
+                cp "$f" "BlueGate-VPN-$v-$rest"
                 cp "$f" "Firefox-VPN-$rest"
                 cp "$f" "Firefox-VPN-$v-$rest" ;;
-              arman-vpn-core-*) cp "$f" "arman-vpn-core-$v-${f#arman-vpn-core-}" ;;
+              bluegate-vpn-core-*) cp "$f" "bluegate-vpn-core-$v-${f#bluegate-vpn-core-}" ;;
             esac
           done
           ls
@@ -553,17 +553,17 @@ jobs:
         working-directory: release
         run: |
           sha256sum * > SHA256SUMS.txt
-          printf '# Arman VPN version: %s\n' "${GITHUB_REF_NAME#v}" >> SHA256SUMS.txt
+          printf '# BlueGate VPN version: %s\n' "${GITHUB_REF_NAME#v}" >> SHA256SUMS.txt
           cat SHA256SUMS.txt
       # The Windows app installs a new version only when the release key
       # signed this list (core/internal/update): SHA256SUMS.txt.sig.
       - name: Sign the checksums
         working-directory: core
         env:
-          ARMAN_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
         run: |
-          if [ -z "$ARMAN_VPN_SIGNING_KEY" ]; then
-            echo "::error::no release key (the secret ARMAN_VPN_SIGNING_KEY): the apps could not install this release"
+          if [ -z "$BLUEGATE_VPN_SIGNING_KEY" ]; then
+            echo "::error::no release key (the secret BLUEGATE_VPN_SIGNING_KEY): the apps could not install this release"
             exit 1
           fi
           go run ./tools/sign ../release/SHA256SUMS.txt
@@ -575,7 +575,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/release-notes.sh > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Arman VPN ${{ needs.test.outputs.version }}" \
-            --notes-file notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "BlueGate VPN ${{ needs.test.outputs.version }}" \
+              --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "BlueGate VPN ${{ needs.test.outputs.version }}" \
+              --notes-file notes.md
+          fi
