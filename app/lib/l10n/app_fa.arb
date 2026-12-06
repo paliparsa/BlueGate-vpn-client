@@ -578,12 +578,30 @@
   "copyProfileLink": "کپی لینک",
   "invalidProfileLink": "این لینک پروفایل قابل استفاده نیست.",
   "profilesAdded": "{count} پروفایل اضافه شد",
-  "@profilesAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@profilesAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "profilesSearchHint": "جستجوی پروفایل",
   "subscriptionProfileCount": "{count} پروفایل",
-  "@subscriptionProfileCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionProfileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionUpdated": "به‌روزرسانی: {date}",
-  "@subscriptionUpdated": {"placeholders": {"date": {"type": "String"}}},
+  "@subscriptionUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionNeverUpdated": "هنوز به‌روز نشده",
   "noProfileSelected": "اول یه پروفایل انتخاب کن.",
   "profilePing": "پینگ",
@@ -599,13 +617,37 @@
   "licenseActive": "فعال",
   "licenseInactive": "غیرفعال",
   "licenseExpiry": "انقضا: {date}",
-  "@licenseExpiry": {"placeholders": {"date": {"type": "String"}}},
+  "@licenseExpiry": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "licenseNoExpiry": "بدون انقضا",
   "licenseQuota": "{used} از {total}",
-  "@licenseQuota": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "@licenseQuota": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "licenseUnlimited": "نامحدود",
   "licenseDevices": "{count} از {cap} دستگاه",
-  "@licenseDevices": {"placeholders": {"count": {"type": "int"}, "cap": {"type": "int"}}},
+  "@licenseDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
   "licenseRefresh": "به‌روزرسانی کانفیگ‌ها",
   "licenseDeactivate": "غیرفعال کردن این دستگاه",
   "licenseDeactivateConfirm": "لایسنس روی این دستگاه غیرفعال بشه؟ کانفیگ‌هاش حذف می‌شن.",
@@ -642,7 +684,13 @@
   "subscriptionAutoUpdate": "به‌روزرسانی خودکار اشتراک",
   "subscriptionAutoUpdateOff": "خاموش",
   "subscriptionAutoUpdateHours": "{hours} ساعت",
-  "@subscriptionAutoUpdateHours": {"placeholders": {"hours": {"type": "int"}}},
+  "@subscriptionAutoUpdateHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "scanQr": "اسکن QR",
   "showQr": "نمایش QR",
   "qrScanFailed": "در این کد QR پروفایل قابل استفاده‌ای نبود.",
@@ -666,7 +714,64 @@
   "clipboardEmpty": "کلیپ‌بورد خالیه؛ اول لینک سابسکریپشن یا کانفیگ رو کپی کن.",
   "clipboardIncompatible": "توی کلیپ‌بورد چیزی برای ایمپورت نیست؛ لینک سابسکریپشن یا کانفیگ رو کپی کن.",
   "importReport": "{added} تا اضافه شد، {skipped} تا رد شد",
-  "@importReport": {"placeholders": {"added": {"type": "int"}, "skipped": {"type": "int"}}},
+  "@importReport": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
   "licenseErrServer": "سرور فروشگاه جواب درستی نداد؛ یه کم بعد دوباره امتحان کن یا با پشتیبانی در تماس باش.",
-  "addBlueGateLicense": "افزودن لایسنس بلوگیت"
+  "addBlueGateLicense": "افزودن لایسنس بلوگیت",
+  "newProfile": "کانفیگ جدید",
+  "duplicateProfile": "دوبل کردن",
+  "profileCopyName": "{name} کپی",
+  "editorProtocol": "پروتکل",
+  "editorSectionBasic": "پایه",
+  "editorSectionNetwork": "شبکه",
+  "editorSectionSecurity": "امنیت",
+  "editorAddress": "آدرس",
+  "editorPort": "پورت",
+  "editorUuid": "UUID",
+  "editorUsername": "نام کاربری",
+  "editorEncryption": "Encryption",
+  "editorFlow": "Flow",
+  "editorMethod": "متد",
+  "editorAlterId": "Alter ID",
+  "editorVmessSecurity": "سایفر امنیت",
+  "editorTransport": "ترنسپورت",
+  "editorHost": "هاست",
+  "editorPath": "Path",
+  "editorServiceName": "نام سرویس",
+  "editorMode": "Mode",
+  "editorHeaderType": "نوع هدر",
+  "editorSeed": "Seed",
+  "editorSecurity": "امنیت",
+  "editorSni": "SNI",
+  "editorAlpn": "ALPN",
+  "editorFingerprint": "Fingerprint",
+  "editorAllowInsecure": "Allow insecure",
+  "editorCipherSuites": "Cipher suites",
+  "editorPublicKey": "کلید عمومی",
+  "editorShortId": "Short ID",
+  "editorSpiderX": "Spider X",
+  "editorEch": "ECH config list",
+  "editorPlugin": "Plugin",
+  "editorCustomJson": "JSON خروجی",
+  "editorErrorAddress": "آدرس سرور را وارد کن.",
+  "editorErrorPort": "پورتی بین ۱ تا ۶۵۵۳۵ وارد کن.",
+  "editorErrorCredential": "UUID یا پسورد را وارد کن.",
+  "editorErrorMethod": "متد رمزنگاری را وارد کن.",
+  "editorErrorPublicKey": "ریالیتی به کلید عمومی نیاز دارد.",
+  "editorErrorJson": "JSON خروجی معتبر با protocol وارد کن.",
+  "@profileCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
