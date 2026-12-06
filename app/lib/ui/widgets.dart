@@ -667,20 +667,42 @@ class OwnTopBar extends InheritedWidget {
   bool updateShouldNotify(OwnTopBar oldWidget) => false;
 }
 
-/// A page's title; nothing when the page has its own top bar.
+/// A page's title in the BlueGateShop header style: a short neutral
+/// accent bar beside a bold title. Nothing when the page has its own
+/// top bar.
 class PageTitle extends StatelessWidget {
   const PageTitle(this.text, {super.key});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) => OwnTopBar.of(context)
-      ? const SizedBox.shrink()
-      : Text(
-          text,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800),
-        );
+  Widget build(BuildContext context) {
+    if (OwnTopBar.of(context)) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary,
+            borderRadius: BorderRadius.circular(BgRadius.pill),
+          ),
+          child: const SizedBox(width: 5, height: 26),
+        ),
+        const SizedBox(width: BgSpacing.md),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A titled card section.

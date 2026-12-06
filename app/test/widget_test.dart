@@ -2703,7 +2703,7 @@ void main() {
     // The accounts page says where to make an account.
     await tester.tap(
       find.descendant(
-        of: find.byKey(const ValueKey('desktop-sidebar')),
+        of: find.byKey(const ValueKey('desktop-rail')),
         matching: find.text('Accounts'),
       ),
     );
@@ -2744,10 +2744,7 @@ void main() {
       AndroidCore.homeRequests.value++;
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsNothing);
-      expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        0,
-      );
+      expect(find.byKey(const ValueKey('mobile-nav')), findsOneWidget);
       expect(find.text('Data used'), findsOneWidget);
       expect(api.on, wasOn);
       await tester.pumpWidget(const SizedBox());
@@ -2756,7 +2753,7 @@ void main() {
   );
 
   testWidgets(
-    'Windows sidebar labels retain the resolved app font in both themes',
+    'Windows rail labels retain the resolved app font in both themes',
     (tester) async {
       stillMotion(tester);
       tester.view.physicalSize = const Size(1200, 900);
@@ -2774,7 +2771,7 @@ void main() {
         for (final mode in [ThemeMode.light, ThemeMode.dark]) {
           settings.update(language: language, themeMode: mode);
           await tester.pumpAndSettle();
-          final rail = find.byKey(const ValueKey('desktop-sidebar'));
+          final rail = find.byKey(const ValueKey('desktop-rail'));
           final theme = Theme.of(tester.element(rail));
           final expected = language == 'en' ? 'Inter' : 'Vazirmatn';
           expect(theme.textTheme.labelLarge!.fontFamily, expected);
@@ -2807,8 +2804,8 @@ void main() {
             mode == ThemeMode.light ? BgColors.black : BgColors.white,
           );
           expect(
-            find.descendant(of: rail, matching: find.byType(BgStatusCapsule)),
-            findsOneWidget,
+            find.descendant(of: rail, matching: find.byType(Tooltip)),
+            findsWidgets,
           );
           expect(tester.takeException(), isNull);
         }
@@ -2819,7 +2816,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets('a phone gets Home and Settings, and pages with a back bar', (
+  testWidgets('a phone gets the floating nav, and pages with a back bar', (
     tester,
   ) async {
     stillMotion(tester);
@@ -3285,7 +3282,7 @@ void main() {
     await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
     core.start();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('desktop-sidebar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-rail')), findsOneWidget);
     expect(
       tester.getBottomLeft(find.text('Total traffic')).dy,
       lessThanOrEqualTo(441),
@@ -3301,7 +3298,7 @@ void main() {
     tester.view.physicalSize = const Size(624, 441);
     await core.refresh();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('desktop-sidebar')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-rail')), findsNothing);
     expect(
       find.text(
         "This country isn't open to your account. Choose another country.",

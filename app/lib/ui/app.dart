@@ -587,7 +587,7 @@ class _ShellState extends State<Shell> {
           onOpenUpdates: () => setState(() => _page = _Page.about),
           child: Row(
             children: [
-              _DesktopSidebar(
+              _DesktopRail(
                 title: l.appTitle,
                 statusLabel: statusLabel,
                 statusKind: statusKind,
@@ -617,14 +617,15 @@ class _ShellState extends State<Shell> {
   );
 }
 
-/// The computer layout's sidebar, in the BlueGateShop style: logo and
-/// name over a status capsule, destinations as pill rows (the selected
-/// one black with white contents on light, white with black on dark),
-/// and the traffic card pinned at the bottom. The destinations scroll
-/// in a short window rather than running under the traffic card.
-/// Everything is directional, so it mirrors in right-to-left languages.
-class _DesktopSidebar extends StatelessWidget {
-  const _DesktopSidebar({
+/// The computer layout's narrow icon rail, in the BlueGateShop style:
+/// logo and a status dot capsule on top, destinations as icon-over-label
+/// pills (the selected one black with white contents on light, white
+/// with black on dark), and a compact traffic card pinned at the
+/// bottom. The destinations scroll in a short window rather than
+/// running under the traffic card. Everything is directional, so it
+/// mirrors in right-to-left languages.
+class _DesktopRail extends StatelessWidget {
+  const _DesktopRail({
     required this.title,
     required this.statusLabel,
     required this.statusKind,
@@ -650,7 +651,7 @@ class _DesktopSidebar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return DecoratedBox(
-      key: const ValueKey('desktop-sidebar'),
+      key: const ValueKey('desktop-rail'),
       decoration: BoxDecoration(
         color: scheme.brightness == Brightness.dark
             ? BgColors.black
@@ -660,7 +661,7 @@ class _DesktopSidebar extends StatelessWidget {
         ),
       ),
       child: SizedBox(
-        width: 232,
+        width: 92,
         child: SafeArea(
           left: !rtl,
           right: rtl,
@@ -668,54 +669,32 @@ class _DesktopSidebar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  BgSpacing.xl,
-                  BgSpacing.xl,
+                padding: const EdgeInsets.fromLTRB(
+                  BgSpacing.sm,
                   BgSpacing.lg,
-                  BgSpacing.lg,
+                  BgSpacing.sm,
+                  BgSpacing.md,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const AppLogo(size: 36),
-                        const SizedBox(width: BgSpacing.md),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    Tooltip(message: title, child: const AppLogo(size: 40)),
                     const SizedBox(height: BgSpacing.md),
-                    BgStatusCapsule(label: statusLabel, kind: statusKind),
+                    _RailStatusCapsule(label: statusLabel, kind: statusKind),
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: BgSpacing.xl),
-                child: Divider(height: 1),
-              ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    BgSpacing.md,
-                    BgSpacing.md,
-                    BgSpacing.md,
-                    BgSpacing.md,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BgSpacing.sm,
+                    vertical: BgSpacing.xs,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var i = 0; i < items.length; i++) ...[
                         if (i > 0) const SizedBox(height: BgSpacing.xs),
-                        _SidebarItem(
+                        _RailItem(
                           icon: items[i].$1,
                           selectedIcon: items[i].$2,
                           label: items[i].$3,
@@ -728,13 +707,13 @@ class _DesktopSidebar extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  BgSpacing.md,
+                padding: const EdgeInsets.fromLTRB(
+                  BgSpacing.sm,
+                  BgSpacing.sm,
                   BgSpacing.sm,
                   BgSpacing.md,
-                  BgSpacing.lg,
                 ),
-                child: _TrafficPanel(traffic: traffic),
+                child: _RailTraffic(traffic: traffic),
               ),
             ],
           ),
@@ -744,11 +723,70 @@ class _DesktopSidebar extends StatelessWidget {
   }
 }
 
-/// One sidebar destination: a pill row, focusable and activatable from
-/// the keyboard or a remote like the rail destination it replaces, so
-/// the focus ring lands on the whole pill.
-class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
+/// The rail's status: a dot in a pill, named for screen readers and on
+/// hover, since the label itself does not fit the rail.
+class _RailStatusCapsule extends StatelessWidget {
+  const _RailStatusCapsule({required this.label, required this.kind});
+
+  final String label;
+  final BgStatusKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dot = switch (kind) {
+      BgStatusKind.connected => BgColors.statusGreen,
+      BgStatusKind.error => BgColors.statusRed,
+      BgStatusKind.idle || BgStatusKind.busy => BgColors.gray500,
+    };
+    return Semantics(
+      container: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(BgRadius.pill),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: BgMotion.of(context, BgMotion.fast),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One rail destination: icon over a tiny label in a pill, focusable
+/// and activatable from the keyboard or a remote, so the focus ring
+/// lands on the whole pill.
+class _RailItem extends StatelessWidget {
+  const _RailItem({
     required this.icon,
     required this.selectedIcon,
     required this.label,
@@ -768,7 +806,7 @@ class _SidebarItem extends StatelessWidget {
     final scheme = theme.colorScheme;
     final foreground = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
     final labelStyle = theme.textTheme.labelLarge!.copyWith(
-      fontSize: 15.5,
+      fontSize: 11,
       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
       color: foreground,
     );
@@ -776,52 +814,49 @@ class _SidebarItem extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
+      label: label,
       child: AnimatedContainer(
         duration: BgMotion.of(context, BgMotion.fast),
         decoration: ShapeDecoration(
           color: selected ? scheme.primary : Colors.transparent,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+          ),
         ),
         child: Material(
           type: MaterialType.transparency,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            customBorder: const StadiumBorder(),
+            borderRadius: BorderRadius.circular(BgRadius.lg),
             hoverColor: selected
                 ? Colors.transparent
                 : scheme.surfaceContainerHigh,
             focusColor: scheme.primary.withValues(alpha: 0.08),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  BgSpacing.lg,
-                  10,
-                  14,
-                  10,
-                ),
-                child: Row(
-                  children: [
-                    IconTheme(
-                      data: IconThemeData(size: 24, color: foreground),
-                      child: selected ? selectedIcon : icon,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconTheme(
+                    data: IconThemeData(size: 23, color: foreground),
+                    child: selected ? selectedIcon : icon,
+                  ),
+                  const SizedBox(height: 4),
+                  AnimatedDefaultTextStyle(
+                    duration: BgMotion.of(context, BgMotion.fast),
+                    style: labelStyle,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(width: BgSpacing.md),
-                    Expanded(
-                      child: AnimatedDefaultTextStyle(
-                        duration: BgMotion.of(context, BgMotion.fast),
-                        style: labelStyle,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -831,69 +866,58 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
-/// The sidebar's traffic, in one neutral card: the speed now, over a
-/// line of the last minute's, then the total since the core started;
-/// download in the strong neutral, upload in the muted one, each named
-/// with its arrow.
-class _TrafficPanel extends StatefulWidget {
-  const _TrafficPanel({required this.traffic});
+/// The rail footer's traffic: current speed and totals as compact
+/// arrow figures in one neutral card.
+class _RailTraffic extends StatelessWidget {
+  const _RailTraffic({required this.traffic});
 
   final Traffic? traffic;
-
-  @override
-  State<_TrafficPanel> createState() => _TrafficPanelState();
-}
-
-class _TrafficPanelState extends State<_TrafficPanel> {
-  /// The speeds kept for the line, oldest first: about a minute at the
-  /// status's pace.
-  static const samples = 30;
-
-  final _down = <int>[];
-  final _up = <int>[];
-
-  @override
-  void initState() {
-    super.initState();
-    _note(widget.traffic);
-  }
-
-  @override
-  void didUpdateWidget(_TrafficPanel old) {
-    super.didUpdateWidget(old);
-    // A new status brings new figures; a rebuild for anything else does not.
-    if (!identical(old.traffic, widget.traffic)) _note(widget.traffic);
-  }
-
-  void _note(Traffic? t) {
-    if (t == null) return;
-    _down.add(t.downRate);
-    _up.add(t.upRate);
-    if (_down.length > samples) {
-      _down.removeAt(0);
-      _up.removeAt(0);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = widget.traffic;
-    // Download is the strong neutral, upload the muted one; the arrows
-    // and labels tell them apart, not hue.
-    final down = theme.colorScheme.onSurface;
-    final up = theme.colorScheme.onSurfaceVariant;
+    final t = traffic;
     final title = theme.textTheme.labelSmall?.copyWith(
+      fontSize: 10,
       color: theme.colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w600,
     );
+    Widget figure(IconData icon, String label, String text, Color color) =>
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 11, color: color),
+                const SizedBox(width: 2),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: title,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        );
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        BgSpacing.lg,
-        BgSpacing.md,
-        BgSpacing.lg,
-        BgSpacing.lg,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BgSpacing.xs,
+        vertical: BgSpacing.sm,
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.brightness == Brightness.dark
@@ -904,213 +928,54 @@ class _TrafficPanelState extends State<_TrafficPanel> {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.liveTraffic, style: title),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 32,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _SpeedLine(
-                down: List.of(_down),
-                up: List.of(_up),
-                samples: samples,
-                downColor: down,
-                upColor: up,
-                baseline: theme.colorScheme.outlineVariant.withValues(
-                  alpha: 0.6,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _TrafficFigure(
-            icon: Icons.arrow_downward_rounded,
-            label: l.usageDown,
-            color: down,
-            text: formatRate(t?.downRate ?? 0),
+          Text(
+            l.liveTraffic,
+            style: title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
-          _TrafficFigure(
-            icon: Icons.arrow_upward_rounded,
-            label: l.usageUp,
-            color: up,
-            text: formatRate(t?.upRate ?? 0),
+          figure(
+            Icons.arrow_downward_rounded,
+            l.usageDown,
+            formatRate(t?.downRate ?? 0),
+            theme.colorScheme.onSurface,
+          ),
+          figure(
+            Icons.arrow_upward_rounded,
+            l.usageUp,
+            formatRate(t?.upRate ?? 0),
+            theme.colorScheme.onSurfaceVariant,
           ),
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: 6),
             child: Divider(height: 1),
           ),
-          Text(l.totalTraffic, style: title),
-          const SizedBox(height: 6),
-          _TrafficFigure(
-            icon: Icons.arrow_downward_rounded,
-            label: l.usageDown,
-            color: down,
-            text: formatBytes(t?.down ?? 0),
+          Text(
+            l.totalTraffic,
+            style: title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
-          _TrafficFigure(
-            icon: Icons.arrow_upward_rounded,
-            label: l.usageUp,
-            color: up,
-            text: formatBytes(t?.up ?? 0),
+          figure(
+            Icons.arrow_downward_rounded,
+            l.usageDown,
+            formatBytes(t?.down ?? 0),
+            theme.colorScheme.onSurface,
+          ),
+          figure(
+            Icons.arrow_upward_rounded,
+            l.usageUp,
+            formatBytes(t?.up ?? 0),
+            theme.colorScheme.onSurfaceVariant,
           ),
         ],
       ),
     );
-  }
-}
-
-/// A figure under its name, download or upload, with its arrow in the
-/// neutral tone of its line in the chart.
-class _TrafficFigure extends StatelessWidget {
-  const _TrafficFigure({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 6),
-        // The figure always shows whole; a long name gives way.
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The last minute's speeds: download as a soft filled curve, upload as a
-/// thin line over it, newest on the right, both on one scale.
-class _SpeedLine extends CustomPainter {
-  _SpeedLine({
-    required this.down,
-    required this.up,
-    required this.samples,
-    required this.downColor,
-    required this.upColor,
-    required this.baseline,
-  });
-
-  final List<int> down;
-  final List<int> up;
-  final int samples;
-  final Color downColor;
-  final Color upColor;
-  final Color baseline;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final floor = size.height - 0.5;
-    canvas.drawLine(
-      Offset(0, floor),
-      Offset(size.width, floor),
-      Paint()
-        ..color = baseline
-        ..strokeWidth = 1,
-    );
-    var top = 0;
-    for (final v in [...down, ...up]) {
-      if (v > top) top = v;
-    }
-    if (down.length < 2 || top == 0) return;
-    final step = size.width / (samples - 1);
-    List<Offset> points(List<int> values) => [
-      for (var i = 0; i < values.length; i++)
-        Offset(
-          size.width - step * (values.length - 1 - i),
-          floor - (size.height - 3) * values[i] / top,
-        ),
-    ];
-    // Through the midpoints, so the line bends rather than breaks.
-    Path curve(List<Offset> pts) {
-      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-      for (var i = 1; i < pts.length; i++) {
-        final mid = (pts[i - 1] + pts[i]) / 2;
-        path.quadraticBezierTo(pts[i - 1].dx, pts[i - 1].dy, mid.dx, mid.dy);
-      }
-      return path..lineTo(pts.last.dx, pts.last.dy);
-    }
-
-    final downPts = points(down);
-    final downLine = curve(downPts);
-    final area = Path.from(downLine)
-      ..lineTo(downPts.last.dx, floor)
-      ..lineTo(downPts.first.dx, floor)
-      ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            downColor.withValues(alpha: 0.25),
-            downColor.withValues(alpha: 0),
-          ],
-        ).createShader(Offset.zero & size),
-    );
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(
-      downLine,
-      stroke
-        ..color = downColor
-        ..strokeWidth = 1.6,
-    );
-    canvas.drawPath(
-      curve(points(up)),
-      stroke
-        ..color = upColor.withValues(alpha: 0.85)
-        ..strokeWidth = 1.3,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SpeedLine old) =>
-      old.downColor != downColor ||
-      old.upColor != upColor ||
-      old.baseline != baseline ||
-      !_same(old.down, down) ||
-      !_same(old.up, up);
-
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 }
 

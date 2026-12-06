@@ -71,7 +71,16 @@ class _MobileShellState extends State<MobileShell> {
         builder: (context) => ListenableBuilder(
           listenable: widget.core,
           builder: (context, _) => Scaffold(
-            appBar: AppBar(title: Text(title)),
+            appBar: AppBar(
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppLogo(size: 26),
+                  const SizedBox(width: BgSpacing.sm),
+                  Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+                ],
+              ),
+            ),
             body: SafeArea(
               top: false,
               child: OwnTopBar(child: _readable(page())),
@@ -183,31 +192,11 @@ class _MobileShellState extends State<MobileShell> {
               _tab == 0 &&
               widget.noCore == null &&
               Theme.of(context).brightness == Brightness.dark,
-          // A hairline over the bar; the bar itself keeps the safe area.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-            ),
-            child: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(Icons.home_outlined),
-                  selectedIcon: const Icon(Icons.home_rounded),
-                  label: l.navHome,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.settings_outlined),
-                  selectedIcon: const Icon(Icons.settings_rounded),
-                  label: l.navSettings,
-                ),
-              ],
-            ),
+          child: _FloatingNav(
+            tab: _tab,
+            onTab: (i) => setState(() => _tab = i),
+            onOpenProfiles: openProfiles,
+            onOpenServers: openServers,
           ),
         ),
       ),
@@ -400,6 +389,8 @@ class _SettingsListState extends State<_SettingsList> {
         // The shell header: title and the connection status capsule.
         Row(
           children: [
+            const AppLogo(size: 30),
+            const SizedBox(width: BgSpacing.md),
             Expanded(child: PageTitle(l.settingsTitle)),
             if (core.status case final status?)
               Builder(
@@ -487,6 +478,162 @@ class _SettingsListState extends State<_SettingsList> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// The phone layout's floating capsule navigation, detached from the
+/// screen edges in the BlueGateShop style: Home and Settings are tabs,
+/// Profiles and Servers open as pages. The selected tab is a black
+/// pill (white on dark); everything else stays neutral.
+class _FloatingNav extends StatelessWidget {
+  const _FloatingNav({
+    required this.tab,
+    required this.onTab,
+    required this.onOpenProfiles,
+    required this.onOpenServers,
+  });
+
+  final int tab;
+  final ValueChanged<int> onTab;
+  final VoidCallback onOpenProfiles;
+  final VoidCallback onOpenServers;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          BgSpacing.lg,
+          BgSpacing.sm,
+          BgSpacing.lg,
+          BgSpacing.md,
+        ),
+        child: DecoratedBox(
+          key: const ValueKey('mobile-nav'),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(BgRadius.pill),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              children: [
+                _FloatingNavItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: l.navHome,
+                  selected: tab == 0,
+                  onTap: () => onTab(0),
+                ),
+                _FloatingNavItem(
+                  icon: Icons.list_alt_outlined,
+                  selectedIcon: Icons.list_alt_rounded,
+                  label: l.navProfiles,
+                  selected: false,
+                  onTap: onOpenProfiles,
+                ),
+                _FloatingNavItem(
+                  icon: Icons.public_outlined,
+                  selectedIcon: Icons.public_rounded,
+                  label: l.navServers,
+                  selected: false,
+                  onTap: onOpenServers,
+                ),
+                _FloatingNavItem(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings_rounded,
+                  label: l.navSettings,
+                  selected: tab == 1,
+                  onTap: () => onTab(1),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingNavItem extends StatelessWidget {
+  const _FloatingNavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    return Expanded(
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        label: label,
+        child: AnimatedContainer(
+          duration: BgMotion.of(context, BgMotion.fast),
+          decoration: ShapeDecoration(
+            color: selected ? scheme.primary : Colors.transparent,
+            shape: const StadiumBorder(),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const StadiumBorder(),
+              hoverColor: selected
+                  ? Colors.transparent
+                  : scheme.surfaceContainerHigh,
+              focusColor: scheme.primary.withValues(alpha: 0.08),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      selected ? selectedIcon : icon,
+                      size: 22,
+                      color: foreground,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
