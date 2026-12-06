@@ -3644,6 +3644,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'My profiles'**
   String get profilesManual;
+
+  /// No description provided for @licenseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate license'**
+  String get licenseTitle;
+
+  /// No description provided for @licenseActivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Activate license'**
+  String get licenseActivate;
+
+  /// No description provided for @licenseCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'License code'**
+  String get licenseCodeLabel;
+
+  /// No description provided for @licenseCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'BG-XXXX-XXXX-XXXX-XXXX'**
+  String get licenseCodeHint;
+
+  /// No description provided for @licenseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code from the BlueGateShop bot to bring in your configs.'**
+  String get licenseHint;
+
+  /// No description provided for @licenseActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get licenseActive;
+
+  /// No description provided for @licenseInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get licenseInactive;
+
+  /// No description provided for @licenseExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String licenseExpiry(String date);
+
+  /// No description provided for @licenseNoExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'No expiry'**
+  String get licenseNoExpiry;
+
+  /// No description provided for @licenseQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String licenseQuota(String used, String total);
+
+  /// No description provided for @licenseUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get licenseUnlimited;
+
+  /// No description provided for @licenseDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {cap} devices'**
+  String licenseDevices(int count, int cap);
+
+  /// No description provided for @licenseRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh configs'**
+  String get licenseRefresh;
+
+  /// No description provided for @licenseDeactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate this device'**
+  String get licenseDeactivate;
+
+  /// No description provided for @licenseDeactivateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate the license on this device? Its configs will be removed.'**
+  String get licenseDeactivateConfirm;
+
+  /// No description provided for @licenseActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'License activated'**
+  String get licenseActivated;
+
+  /// No description provided for @licenseRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Configs updated'**
+  String get licenseRefreshed;
+
+  /// No description provided for @licenseErrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That license code is not valid.'**
+  String get licenseErrInvalid;
+
+  /// No description provided for @licenseErrRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'This license was revoked. Contact support.'**
+  String get licenseErrRevoked;
+
+  /// No description provided for @licenseErrExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your subscription has expired. Renew it in the shop to reconnect.'**
+  String get licenseErrExpired;
+
+  /// No description provided for @licenseErrDepleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your traffic is used up. Renew or add traffic in the shop.'**
+  String get licenseErrDepleted;
+
+  /// No description provided for @licenseErrDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This subscription is disabled. Contact support.'**
+  String get licenseErrDisabled;
+
+  /// No description provided for @licenseErrDeviceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Device limit reached. Remove a device from the bot or panel, then try again.'**
+  String get licenseErrDeviceLimit;
+
+  /// No description provided for @licenseErrRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a bit and try again.'**
+  String get licenseErrRate;
+
+  /// No description provided for @licenseErrUpstream.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop could not fetch your configs right now. Try again soon.'**
+  String get licenseErrUpstream;
+
+  /// No description provided for @licenseErrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop is busy. Try again in a moment.'**
+  String get licenseErrBusy;
+
+  /// No description provided for @licenseErrUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is no longer authorized. Activate the license again.'**
+  String get licenseErrUnauthorized;
+
+  /// No description provided for @licenseErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the shop. Check your internet and try again.'**
+  String get licenseErrNetwork;
+
+  /// No description provided for @licenseErrUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get licenseErrUnknown;
 }
 
 class _AppLocalizationsDelegate

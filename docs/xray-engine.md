@@ -55,9 +55,15 @@ carries the extras above. Pinned version and fetching:
    for the VPN permission on first BlueGate start), and a running
    connection moves when the mode or the selected profile changes.
    QR import and sorting are left for package 6.
-5. **BlueGate license (v1.11.0)** — activation code issued by the
-   BlueGateShop bot; app fetches configs/subscription from the shop
-   server, shows quota/expiry, device limit enforced server-side.
+5. **BlueGate license (v1.11.0, done)** — activation code issued by
+   the BlueGateShop bot; the app activates against the shop API
+   (`kBlueGateShopBaseUrl` in `app/lib/core/license.dart`), imports
+   the returned configs as a managed BlueGate group in the profiles
+   store (not hand-editable), shows plan/quota/expiry/devices, and
+   refreshes on start and on demand. The device id and token persist
+   in `xray-profiles.json` beside the links; entitlement errors keep
+   the last configs marked inactive; deactivation frees the slot
+   best-effort and forgets the license locally.
 6. **Patt extras (v1.12.0)** — plaintext VLESS/Trojan, `cipherSuites`,
    unsafe fingerprint, routing rules/geo data, DNS settings.
 7. **Hardening & release (v1.13.0)** — DNS/IP leak tests, reconnect,

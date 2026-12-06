@@ -1,0 +1,304 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import '../app_info.dart';
+
+/// BlueGate license activation against the BlueGateShop API. The shop
+/// validates the code, caps devices, and returns the customer's
+/// configs; the app never sees the subscription URL behind them.
+/// The code and the device token are secrets: never logged.
+
+/// Where the shop API lives. One place, so the owner can swap the
+/// workers.dev host for a custom domain later.
+const kBlueGateShopBaseUrl = 'https://bluegateshop.paliparsa.workers.dev';
+
+/// Crockford base32 body, four groups of four: BG-XXXX-XXXX-XXXX-XXXX.
+final _codePattern = RegExp(r'^BG(-[0-9A-HJKMNP-TV-Z]{4}){4}$');
+
+/// Formats whatever the user typed or pasted (lowercase, spaces, no
+/// dashes, missing BG prefix) into the grouped display form. Partial
+/// input formats as far as it goes, for use while typing.
+String formatLicenseCode(String raw) {
+  var clean = raw.toUpperCase().replaceAll(RegExp(r'[^0-9A-Z]'), '');
+  if (clean.length < 2 && 'BG'.startsWith(clean)) return clean;
+  if (clean.startsWith('BG')) clean = clean.substring(2);
+  if (clean.length > 16) clean = clean.substring(0, 16);
+  final groups = <String>[
+    for (var i = 0; i < clean.length; i += 4)
+      clean.substring(i, min(i + 4, clean.length)),
+  ];
+  return groups.isEmpty ? 'BG' : 'BG-${groups.join('-')}';
+}
+
+bool isValidLicenseCode(String raw) =>
+    _codePattern.hasMatch(formatLicenseCode(raw));
+
+/// Why a license call failed, in the shop's words where it has them.
+enum LicenseErrorKind {
+  invalidCode,
+  revoked,
+  expired,
+  depleted,
+  disabled,
+  deviceLimit,
+  rateLimited,
+  upstream,
+  busy,
+  unauthorized,
+  network,
+  unknown;
+
+  /// The entitlement is gone: keep the last configs, mark inactive.
+  bool get isEntitlement => switch (this) {
+    revoked || expired || depleted || disabled || unauthorized => true,
+    _ => false,
+  };
+
+  static LicenseErrorKind fromServer(String? error) => switch (error) {
+    'invalid_code' => invalidCode,
+    'revoked' => revoked,
+    'expired' => expired,
+    'depleted' => depleted,
+    'disabled' => disabled,
+    'device_limit' => deviceLimit,
+    'rate_limited' => rateLimited,
+    'upstream_unavailable' => upstream,
+    'busy' => busy,
+    'unauthorized' => unauthorized,
+    _ => unknown,
+  };
+}
+
+class LicenseException implements Exception {
+  const LicenseException(this.kind, [this.status = 0]);
+
+  final LicenseErrorKind kind;
+  final int status;
+
+  @override
+  String toString() => 'LicenseException(${kind.name}, $status)';
+}
+
+/// What the shop says about the subscription behind the license.
+class LicenseInfo {
+  const LicenseInfo({
+    required this.planName,
+    required this.status,
+    required this.expiryTime,
+    required this.usedBytes,
+    required this.totalBytes,
+    required this.deviceCount,
+    required this.deviceCap,
+    required this.configsUpdatedAt,
+  });
+
+  final String planName;
+  final String status;
+
+  /// Milliseconds since epoch; 0 means no expiry.
+  final int expiryTime;
+  final int usedBytes;
+
+  /// 0 means unlimited.
+  final int totalBytes;
+  final int deviceCount;
+  final int deviceCap;
+  final int configsUpdatedAt;
+
+  Map<String, Object?> toJson() => {
+    'plan_name': planName,
+    'status': status,
+    'expiry_time': expiryTime,
+    'used_bytes': usedBytes,
+    'total_bytes': totalBytes,
+    'device_count': deviceCount,
+    'device_cap': deviceCap,
+    'configs_updated_at': configsUpdatedAt,
+  };
+
+  static LicenseInfo? fromJson(Object? j) {
+    if (j is! Map<String, Object?>) return null;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    return LicenseInfo(
+      planName: '${j['plan_name'] ?? ''}',
+      status: '${j['status'] ?? ''}',
+      expiryTime: num_(j['expiry_time']),
+      usedBytes: num_(j['used_bytes']),
+      totalBytes: num_(j['total_bytes']),
+      deviceCount: num_(j['device_count']),
+      deviceCap: num_(j['device_cap']),
+      configsUpdatedAt: num_(j['configs_updated_at']),
+    );
+  }
+}
+
+/// A successful activate/configs answer.
+class LicenseResult {
+  const LicenseResult({this.token, required this.info, required this.configs});
+
+  /// Only on activate; re-activation rotates it.
+  final String? token;
+  final LicenseInfo info;
+  final List<String> configs;
+}
+
+/// One HTTP round trip; injectable for tests.
+typedef LicenseTransport = Future<({int status, String body})> Function(
+  String method,
+  Uri url,
+  Map<String, String> headers,
+  String? body,
+);
+
+Future<({int status, String body})> _httpsTransport(
+  String method,
+  Uri url,
+  Map<String, String> headers,
+  String? body,
+) async {
+  if (url.scheme != 'https') {
+    throw const LicenseException(LicenseErrorKind.network);
+  }
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..userAgent = 'BlueGate VPN';
+  try {
+    final request = await client.openUrl(method, url);
+    headers.forEach(request.headers.set);
+    if (body != null) request.write(body);
+    final response = await request.close().timeout(const Duration(seconds: 20));
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      bytes.addAll(chunk);
+      if (bytes.length > 2 * 1024 * 1024) {
+        throw const LicenseException(LicenseErrorKind.unknown);
+      }
+    }
+    return (
+      status: response.statusCode,
+      body: utf8.decode(bytes, allowMalformed: true),
+    );
+  } on LicenseException {
+    rethrow;
+  } on Exception {
+    throw const LicenseException(LicenseErrorKind.network);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+class LicenseClient {
+  LicenseClient({LicenseTransport? transport, String? baseUrl})
+    : _transport = transport ?? _httpsTransport,
+      _base = baseUrl ?? kBlueGateShopBaseUrl;
+
+  final LicenseTransport _transport;
+  final String _base;
+
+  Future<LicenseResult> activate({
+    required String code,
+    required String deviceId,
+  }) async {
+    final j = await _call(
+      'POST',
+      '/api/license/activate',
+      body: {
+        'code': formatLicenseCode(code),
+        'deviceId': deviceId,
+        'deviceName': deviceName(),
+        'platform': Platform.operatingSystem,
+        'appVersion': appVersion,
+      },
+    );
+    return _result(j, needToken: true);
+  }
+
+  Future<LicenseResult> configs(String token) async {
+    final j = await _call('GET', '/api/license/configs', token: token);
+    return _result(j);
+  }
+
+  Future<({int deviceCount, int deviceCap})> deactivate(String token) async {
+    final j = await _call('POST', '/api/license/deactivate', token: token);
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    return (
+      deviceCount: num_(j['deviceCount']),
+      deviceCap: num_(j['deviceCap']),
+    );
+  }
+
+  Future<Map<String, Object?>> _call(
+    String method,
+    String path, {
+    String? token,
+    Map<String, Object?>? body,
+  }) async {
+    final answer = await _transport(method, Uri.parse('$_base$path'), {
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    }, body == null ? null : jsonEncode(body));
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(answer.body);
+    } on FormatException {
+      throw LicenseException(LicenseErrorKind.unknown, answer.status);
+    }
+    if (decoded is! Map<String, Object?> || decoded['ok'] != true) {
+      final error = decoded is Map<String, Object?>
+          ? decoded['error'] as String?
+          : null;
+      throw LicenseException(LicenseErrorKind.fromServer(error), answer.status);
+    }
+    return decoded;
+  }
+
+  LicenseResult _result(Map<String, Object?> j, {bool needToken = false}) {
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final sub = j['subscription'];
+    final token = j['token'] as String?;
+    if (needToken && (token == null || token.isEmpty)) {
+      throw const LicenseException(LicenseErrorKind.unknown);
+    }
+    return LicenseResult(
+      token: token,
+      info: LicenseInfo(
+        planName: sub is Map ? '${sub['planName'] ?? ''}' : '',
+        status: sub is Map ? '${sub['status'] ?? ''}' : '',
+        expiryTime: sub is Map ? num_(sub['expiryTime']) : 0,
+        usedBytes: sub is Map ? num_(sub['usedBytes']) : 0,
+        totalBytes: sub is Map ? num_(sub['totalBytes']) : 0,
+        deviceCount: num_(j['deviceCount']),
+        deviceCap: num_(j['deviceCap']),
+        configsUpdatedAt: num_(j['configsUpdatedAt']),
+      ),
+      configs: [
+        for (final c in (j['configs'] as List<Object?>? ?? const []))
+          if (c is String && c.trim().isNotEmpty) c.trim(),
+      ],
+    );
+  }
+
+  static String deviceName() {
+    try {
+      final host = Platform.localHostname.trim();
+      if (host.isNotEmpty) return host;
+    } on Exception {
+      // Some platforms refuse; the OS name still identifies the slot.
+    }
+    return Platform.operatingSystem;
+  }
+}
+
+/// A stable per-install device id, generated once and persisted by
+/// the profile store beside the token.
+String newDeviceId() {
+  final random = Random.secure();
+  final hex = [
+    for (var i = 0; i < 16; i++)
+      random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+  return 'bg-$hex';
+}

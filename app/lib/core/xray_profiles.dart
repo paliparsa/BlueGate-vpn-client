@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'license.dart';
 import 'xray_android.dart';
 
 /// Which connection engine the home power button drives: Mozilla's
@@ -77,6 +78,7 @@ class XraySubscription {
     required this.name,
     required this.url,
     this.updatedAt,
+    this.managed = false,
   });
 
   final String id;
@@ -84,11 +86,16 @@ class XraySubscription {
   final String url;
   final DateTime? updatedAt;
 
+  /// The BlueGate license group: brought in by activation, refreshed
+  /// from the shop, never edited or deleted by hand.
+  final bool managed;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'url': url,
     'updated_at': updatedAt?.toIso8601String(),
+    'managed': managed,
   };
 
   static XraySubscription? fromJson(Object? j) {
@@ -102,6 +109,7 @@ class XraySubscription {
           : url,
       url: url,
       updatedAt: DateTime.tryParse('${j['updated_at']}'),
+      managed: j['managed'] == true,
     );
   }
 
@@ -110,6 +118,7 @@ class XraySubscription {
     name: name,
     url: url,
     updatedAt: updatedAt ?? this.updatedAt,
+    managed: managed,
   );
 }
 
@@ -318,6 +327,21 @@ class XrayProfileStore extends ChangeNotifier {
   String? selectedId;
   EngineMode mode = EngineMode.mozilla;
 
+  /// The BlueGate license, when activated: its configs live in the
+  /// managed subscription [licenseSubscriptionId]. Token and device
+  /// id are secrets, kept in this same owner-only file.
+  static const licenseSubscriptionId = 'license';
+  String? deviceId;
+  String? licenseToken;
+  LicenseInfo? licenseInfo;
+  bool licenseActive = false;
+  LicenseErrorKind? licenseError;
+
+  bool get hasLicense => licenseToken != null;
+
+  /// The stable device id, generated on first use.
+  String ensureDeviceId() => deviceId ??= newDeviceId();
+
   /// Measured delays by profile id, in milliseconds; -1 did not answer.
   final Map<String, int> delays = {};
   final Set<String> testing = {};
@@ -363,6 +387,15 @@ class XrayProfileStore extends ChangeNotifier {
         ];
         store.selectedId = j['selected_id'] as String?;
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
+        final license = j['license'];
+        if (license is Map<String, Object?>) {
+          store.deviceId = license['device_id'] as String?;
+          store.licenseToken = license['token'] as String?;
+          store.licenseInfo = LicenseInfo.fromJson(license['info']);
+          store.licenseActive = license['active'] == true;
+          store.licenseError = LicenseErrorKind.values
+              .asNameMap()[license['error']];
+        }
       }
     } on FileSystemException {
       // First run: empty.
@@ -435,6 +468,9 @@ class XrayProfileStore extends ChangeNotifier {
   /// many profiles it brought and how many lines were unusable.
   Future<({int added, int bad})> updateSubscription(String id) async {
     final sub = subscriptions.firstWhere((s) => s.id == id);
+    if (sub.managed) {
+      throw const FormatException('managed subscription');
+    }
     final body = await _fetcher(Uri.parse(sub.url));
     final decoded = decodeSubscriptionBody(body);
     if (decoded.links.isEmpty) {
@@ -473,7 +509,101 @@ class XrayProfileStore extends ChangeNotifier {
     return (added: decoded.links.length, bad: decoded.bad);
   }
 
+  /// Takes in a successful activate/configs answer: the managed
+  /// BlueGate group is replaced wholesale. The selection follows its
+  /// link; on activation ([selectFirst]) the first license profile
+  /// is chosen. Returns whether the selected link changed, so a live
+  /// connection can be re-applied.
+  bool applyLicense(LicenseResult result, {bool selectFirst = false}) {
+    final beforeLink = selected?.link;
+    if (result.token != null) licenseToken = result.token;
+    licenseInfo = result.info;
+    licenseActive = true;
+    licenseError = null;
+    const id = licenseSubscriptionId;
+    final keptIds = {
+      for (final p in profiles)
+        if (p.subscriptionId == id) p.link: p.id,
+    };
+    profiles.removeWhere((p) => p.subscriptionId == id);
+    final brought = <XrayProfile>[];
+    for (final link in result.configs) {
+      try {
+        final parsed = parseProfileLink(link);
+        brought.add(
+          XrayProfile(
+            id: keptIds[link] ?? _newId(),
+            name: parsed.name,
+            link: link,
+            protocol: parsed.protocol,
+            server: parsed.server,
+            subscriptionId: id,
+          ),
+        );
+      } on FormatException {
+        // The shop sent something unusable; skip it, keep the rest.
+      }
+    }
+    profiles.addAll(brought);
+    subscriptions.removeWhere((s) => s.id == id);
+    subscriptions.add(
+      XraySubscription(
+        id: id,
+        name: 'BlueGate',
+        url: '',
+        updatedAt: DateTime.now(),
+        managed: true,
+      ),
+    );
+    if (selectFirst && brought.isNotEmpty) {
+      selectedId = brought.first.id;
+    } else if (!profiles.any((p) => p.id == selectedId)) {
+      final again = profiles.where((p) => p.link == beforeLink);
+      selectedId = again.isNotEmpty
+          ? again.first.id
+          : (brought.isNotEmpty
+                ? brought.first.id
+                : (profiles.isEmpty ? null : profiles.first.id));
+    }
+    _changed();
+    return selected?.link != beforeLink;
+  }
+
+  /// The entitlement is gone (expired, revoked, ...): the last
+  /// configs stay, marked inactive, until the user sorts it out.
+  void markLicenseInactive(LicenseErrorKind kind) {
+    licenseActive = false;
+    licenseError = kind;
+    _changed();
+  }
+
+  /// Forgets the license here: token, info, and its profiles.
+  void clearLicense() {
+    licenseToken = null;
+    licenseInfo = null;
+    licenseActive = false;
+    licenseError = null;
+    const id = licenseSubscriptionId;
+    final gone = profiles
+        .where((p) => p.subscriptionId == id)
+        .map((p) => p.id)
+        .toSet();
+    profiles.removeWhere((p) => p.subscriptionId == id);
+    subscriptions.removeWhere((s) => s.id == id);
+    delays.removeWhere((k, _) => gone.contains(k));
+    if (gone.contains(selectedId)) {
+      selectedId = profiles.isEmpty ? null : profiles.first.id;
+    }
+    _changed();
+  }
+
   void deleteProfile(String id) {
+    // License profiles are managed by the shop, not by hand.
+    if (profiles.any(
+      (p) => p.id == id && p.subscriptionId == licenseSubscriptionId,
+    )) {
+      return;
+    }
     profiles.removeWhere((p) => p.id == id);
     delays.remove(id);
     if (selectedId == id) {
@@ -483,6 +613,7 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   void deleteSubscription(String id) {
+    if (id == licenseSubscriptionId) return;
     subscriptions.removeWhere((s) => s.id == id);
     final gone = profiles
         .where((p) => p.subscriptionId == id)
@@ -563,6 +694,13 @@ class XrayProfileStore extends ChangeNotifier {
           'selected_id': selectedId,
           'profiles': [for (final p in profiles) p.toJson()],
           'subscriptions': [for (final s in subscriptions) s.toJson()],
+          'license': {
+            'device_id': deviceId,
+            'token': licenseToken,
+            'info': licenseInfo?.toJson(),
+            'active': licenseActive,
+            'error': licenseError?.name,
+          },
         }),
       );
       if (!Platform.isWindows) {

@@ -1,0 +1,317 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bluegate_vpn/core/core_api.dart';
+import 'package:bluegate_vpn/core/core_controller.dart';
+import 'package:bluegate_vpn/core/engine_actions.dart';
+import 'package:bluegate_vpn/core/license.dart';
+import 'package:bluegate_vpn/core/xray_profiles.dart';
+import 'package:bluegate_vpn/l10n/app_localizations.dart';
+import 'package:bluegate_vpn/ui/app.dart';
+import 'package:bluegate_vpn/ui/profiles_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+const vless =
+    'vless://11111111-2222-3333-4444-555555555555@example.com:443'
+    '?security=tls&type=ws#License%20One';
+const trojan = 'trojan://secret@trojan.example.org:8443#License%20Two';
+const manual =
+    'vless://11111111-2222-3333-4444-555555555555@mine.example.com:443#Mine';
+
+Map<String, Object?> okBody({
+  String? token = 'tok-1',
+  List<String> configs = const [vless, trojan],
+}) => {
+  'ok': true,
+  'token': ?token,
+  'device': {'id': 'd1', 'name': 'pc', 'platform': 'linux'},
+  'subscription': {
+    'planName': 'Pro 100GB',
+    'status': 'active',
+    'expiryTime': 1893456000000,
+    'usedBytes': 1024,
+    'totalBytes': 107374182400,
+  },
+  'deviceCount': 1,
+  'deviceCap': 3,
+  'configs': configs,
+  'configsUpdatedAt': 123,
+};
+
+void main() {
+  group('license code formatting', () {
+    test('groups, uppercases, and accepts paste forms', () {
+      expect(
+        formatLicenseCode('bg-abcd-1234-efgh-5678'),
+        'BG-ABCD-1234-EFGH-5678',
+      );
+      expect(formatLicenseCode('ABCD1234EFGH5678'), 'BG-ABCD-1234-EFGH-5678');
+      expect(
+        formatLicenseCode(' bg abcd 1234 efgh 5678 '),
+        'BG-ABCD-1234-EFGH-5678',
+      );
+      expect(formatLicenseCode('bgab'), 'BG-AB');
+      expect(isValidLicenseCode('BG-ABCD-1234-EFGH-5678'), isTrue);
+      expect(isValidLicenseCode('BG-ABCD-1234'), isFalse);
+      // Crockford excludes I, L, O, U.
+      expect(isValidLicenseCode('BG-ABCI-1234-EFGH-5678'), isFalse);
+    });
+  });
+
+  group('LicenseClient', () {
+    test('activate sends the contract and parses the answer', () async {
+      late String method;
+      late Uri url;
+      late Map<String, String> headers;
+      late Map<String, Object?> sent;
+      final client = LicenseClient(
+        transport: (m, u, h, body) async {
+          method = m;
+          url = u;
+          headers = h;
+          sent = jsonDecode(body!) as Map<String, Object?>;
+          return (status: 200, body: jsonEncode(okBody()));
+        },
+      );
+      final result = await client.activate(
+        code: 'abcd1234efgh5678',
+        deviceId: 'bg-device-1',
+      );
+      expect(method, 'POST');
+      expect(url.toString(), '$kBlueGateShopBaseUrl/api/license/activate');
+      expect(headers['Content-Type'], 'application/json');
+      expect(sent['code'], 'BG-ABCD-1234-EFGH-5678');
+      expect(sent['deviceId'], 'bg-device-1');
+      expect(sent['platform'], Platform.operatingSystem);
+      expect(sent.containsKey('deviceName'), isTrue);
+      expect(sent.containsKey('appVersion'), isTrue);
+      expect(result.token, 'tok-1');
+      expect(result.info.planName, 'Pro 100GB');
+      expect(result.info.deviceCap, 3);
+      expect(result.configs, [vless, trojan]);
+    });
+
+    test('configs and deactivate send the bearer token', () async {
+      final seen = <String>[];
+      final client = LicenseClient(
+        transport: (m, u, h, body) async {
+          seen.add('$m ${u.path} ${h['Authorization']}');
+          return (
+            status: 200,
+            body: jsonEncode(
+              u.path.endsWith('deactivate')
+                  ? {'ok': true, 'deviceCount': 0, 'deviceCap': 3}
+                  : okBody(token: null),
+            ),
+          );
+        },
+      );
+      await client.configs('tok-9');
+      final after = await client.deactivate('tok-9');
+      expect(seen, [
+        'GET /api/license/configs Bearer tok-9',
+        'POST /api/license/deactivate Bearer tok-9',
+      ]);
+      expect(after.deviceCount, 0);
+    });
+
+    test('server errors map to kinds', () async {
+      const cases = {
+        'invalid_code': LicenseErrorKind.invalidCode,
+        'revoked': LicenseErrorKind.revoked,
+        'expired': LicenseErrorKind.expired,
+        'depleted': LicenseErrorKind.depleted,
+        'disabled': LicenseErrorKind.disabled,
+        'device_limit': LicenseErrorKind.deviceLimit,
+        'rate_limited': LicenseErrorKind.rateLimited,
+        'upstream_unavailable': LicenseErrorKind.upstream,
+        'busy': LicenseErrorKind.busy,
+        'unauthorized': LicenseErrorKind.unauthorized,
+        'whatever': LicenseErrorKind.unknown,
+      };
+      for (final entry in cases.entries) {
+        final client = LicenseClient(
+          transport: (m, u, h, body) async => (
+            status: 403,
+            body: jsonEncode({'ok': false, 'error': entry.key}),
+          ),
+        );
+        await expectLater(
+          client.configs('t'),
+          throwsA(
+            isA<LicenseException>().having((e) => e.kind, 'kind', entry.value),
+          ),
+          reason: entry.key,
+        );
+      }
+    });
+  });
+
+  group('license in the profile store', () {
+    LicenseResult result(List<String> configs, {String? token = 'tok-1'}) =>
+        LicenseResult(
+          token: token,
+          info: const LicenseInfo(
+            planName: 'Pro',
+            status: 'active',
+            expiryTime: 0,
+            usedBytes: 0,
+            totalBytes: 0,
+            deviceCount: 1,
+            deviceCap: 3,
+            configsUpdatedAt: 1,
+          ),
+          configs: configs,
+        );
+
+    test('apply replaces the managed group and guards it', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.applyLicense(result([vless, trojan]), selectFirst: true);
+      expect(store.hasLicense, isTrue);
+      expect(store.licenseActive, isTrue);
+      expect(store.selected?.link, vless);
+      expect(store.countOf(XrayProfileStore.licenseSubscriptionId), 2);
+
+      // Managed: no hand delete of profile or group.
+      final licenseProfile = store.profiles.firstWhere(
+        (p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId,
+      );
+      store.deleteProfile(licenseProfile.id);
+      store.deleteSubscription(XrayProfileStore.licenseSubscriptionId);
+      expect(store.profiles.length, 3);
+
+      // Sync replaces wholesale; selection follows its link.
+      store.select(store.profiles.firstWhere((p) => p.link == trojan).id);
+      final changed = store.applyLicense(result([trojan], token: null));
+      expect(changed, isFalse);
+      expect(store.selected?.link, trojan);
+      expect(store.profiles.map((p) => p.link), [manual, trojan]);
+
+      // Selected vanished: falls to the first license profile.
+      final changed2 = store.applyLicense(result([vless], token: null));
+      expect(changed2, isTrue);
+      expect(store.selected?.link, vless);
+
+      store.markLicenseInactive(LicenseErrorKind.expired);
+      expect(store.licenseActive, isFalse);
+      expect(store.profiles.length, 2); // last configs kept
+
+      store.clearLicense();
+      expect(store.hasLicense, isFalse);
+      expect(store.profiles.map((p) => p.link), [manual]);
+    });
+
+    test('device id, token, and info persist', () async {
+      final dir = await Directory.systemTemp.createTemp('bg-license');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = await XrayProfileStore.load(dir.path);
+      final deviceId = store.ensureDeviceId();
+      expect(deviceId.length, greaterThanOrEqualTo(8));
+      store.applyLicense(result([vless]), selectFirst: true);
+      final saved = File('${dir.path}/xray-profiles.json');
+      for (var i = 0; i < 100 && !saved.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      // The queued save after applyLicense may lag the first write.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final again = await XrayProfileStore.load(dir.path);
+      expect(again.deviceId, deviceId);
+      expect(again.licenseToken, 'tok-1');
+      expect(again.licenseInfo?.planName, 'Pro');
+      expect(again.licenseActive, isTrue);
+      expect(again.selected?.link, vless);
+    });
+
+    test('refresh marks entitlement errors inactive, keeps configs', () async {
+      final store = XrayProfileStore();
+      store.applyLicense(result([vless]), selectFirst: true);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async =>
+            (status: 403, body: jsonEncode({'ok': false, 'error': 'expired'})),
+      );
+      await refreshLicense(core, store, client: client);
+      expect(store.licenseActive, isFalse);
+      expect(store.licenseError, LicenseErrorKind.expired);
+      expect(store.profiles.single.link, vless);
+
+      // A transient failure changes nothing.
+      final flaky = LicenseClient(
+        transport: (m, u, h, body) async =>
+            throw const LicenseException(LicenseErrorKind.network),
+      );
+      store.applyLicense(result([vless], token: null));
+      await refreshLicense(core, store, client: flaky);
+      expect(store.licenseActive, isTrue);
+    });
+
+    test('deactivate forgets locally even when the shop is down', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.applyLicense(result([vless]), selectFirst: true);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async =>
+            throw const LicenseException(LicenseErrorKind.network),
+      );
+      await deactivateLicense(core, store, client: client);
+      expect(store.hasLicense, isFalse);
+      expect(store.profiles.map((p) => p.link), [manual]);
+    });
+  });
+
+  testWidgets('license configs live in their own BlueGate tab, no copy menu', (
+    tester,
+  ) async {
+    final store = XrayProfileStore()..addLinks(manual);
+    store.applyLicense(
+      const LicenseResult(
+        token: 'tok-1',
+        info: LicenseInfo(
+          planName: 'Pro 100GB',
+          status: 'active',
+          expiryTime: 0,
+          usedBytes: 0,
+          totalBytes: 0,
+          deviceCount: 1,
+          deviceCap: 3,
+          configsUpdatedAt: 1,
+        ),
+        configs: [vless],
+      ),
+      selectFirst: true,
+    );
+    final core = CoreController(
+      () async => throw const CoreUnavailable(CoreProblem.starting),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: VpnApp.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ProfilesPage(core: core, store: store),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // BlueGate tab first when a license exists: card + license config,
+    // manual profile not mixed in, no overflow/copy menu on the row.
+    expect(find.text('BlueGate license'), findsOneWidget);
+    expect(find.text('License One'), findsOneWidget);
+    expect(find.text('Mine'), findsNothing);
+    expect(find.byType(PopupMenuButton<void>), findsNothing);
+    expect(find.text('Copy link'), findsNothing);
+
+    // My profiles tab: manual profile with its full menu.
+    await tester.tap(find.text('My profiles').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Mine'), findsOneWidget);
+    expect(find.text('License One'), findsNothing);
+    expect(find.byType(PopupMenuButton<void>), findsOneWidget);
+  });
+}

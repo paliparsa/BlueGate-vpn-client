@@ -2056,4 +2056,106 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get profilesManual => 'My profiles';
+
+  @override
+  String get licenseTitle => 'BlueGate license';
+
+  @override
+  String get licenseActivate => 'Activate license';
+
+  @override
+  String get licenseCodeLabel => 'License code';
+
+  @override
+  String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
+
+  @override
+  String get licenseHint =>
+      'Enter the code from the BlueGateShop bot to bring in your configs.';
+
+  @override
+  String get licenseActive => 'Active';
+
+  @override
+  String get licenseInactive => 'Inactive';
+
+  @override
+  String licenseExpiry(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String get licenseNoExpiry => 'No expiry';
+
+  @override
+  String licenseQuota(String used, String total) {
+    return '$used of $total';
+  }
+
+  @override
+  String get licenseUnlimited => 'Unlimited';
+
+  @override
+  String licenseDevices(int count, int cap) {
+    return '$count of $cap devices';
+  }
+
+  @override
+  String get licenseRefresh => 'Refresh configs';
+
+  @override
+  String get licenseDeactivate => 'Deactivate this device';
+
+  @override
+  String get licenseDeactivateConfirm =>
+      'Deactivate the license on this device? Its configs will be removed.';
+
+  @override
+  String get licenseActivated => 'License activated';
+
+  @override
+  String get licenseRefreshed => 'Configs updated';
+
+  @override
+  String get licenseErrInvalid => 'That license code is not valid.';
+
+  @override
+  String get licenseErrRevoked => 'This license was revoked. Contact support.';
+
+  @override
+  String get licenseErrExpired =>
+      'Your subscription has expired. Renew it in the shop to reconnect.';
+
+  @override
+  String get licenseErrDepleted =>
+      'Your traffic is used up. Renew or add traffic in the shop.';
+
+  @override
+  String get licenseErrDisabled =>
+      'This subscription is disabled. Contact support.';
+
+  @override
+  String get licenseErrDeviceLimit =>
+      'Device limit reached. Remove a device from the bot or panel, then try again.';
+
+  @override
+  String get licenseErrRate => 'Too many tries. Wait a bit and try again.';
+
+  @override
+  String get licenseErrUpstream =>
+      'The shop could not fetch your configs right now. Try again soon.';
+
+  @override
+  String get licenseErrBusy => 'The shop is busy. Try again in a moment.';
+
+  @override
+  String get licenseErrUnauthorized =>
+      'This device is no longer authorized. Activate the license again.';
+
+  @override
+  String get licenseErrNetwork =>
+      'No connection to the shop. Check your internet and try again.';
+
+  @override
+  String get licenseErrUnknown => 'Something went wrong. Try again.';
 }

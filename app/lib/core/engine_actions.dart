@@ -3,6 +3,7 @@ import 'dart:io';
 import 'android_core.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
+import 'license.dart';
 import 'xray_android.dart';
 import 'xray_profiles.dart';
 
@@ -107,4 +108,76 @@ Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   } on Exception {
     return -1;
   }
+}
+
+/// Activates a BlueGate license code: the shop's configs become the
+/// managed BlueGate group, the first is selected, and the mode
+/// switches to BlueGate (a running connection moves with it).
+/// Throws [LicenseException] with the shop's reason.
+Future<void> activateLicense(
+  CoreController core,
+  XrayProfileStore store,
+  String code, {
+  LicenseClient? client,
+}) async {
+  final result = await (client ?? LicenseClient()).activate(
+    code: code,
+    deviceId: store.ensureDeviceId(),
+  );
+  store.applyLicense(result, selectFirst: true);
+  if (store.selected == null) {
+    throw const LicenseException(LicenseErrorKind.unknown);
+  }
+  try {
+    await switchEngineMode(core, store, EngineMode.xray);
+  } on Exception {
+    // The core may be unreachable (desktop still starting); the mode
+    // choice itself still holds for the next connect.
+    store.setMode(EngineMode.xray);
+  }
+}
+
+/// Refreshes the license configs from the shop (app start, manual
+/// refresh). Entitlement errors mark the license inactive and keep
+/// the last configs; transient failures change nothing. A changed
+/// selected profile is re-applied to a live connection.
+Future<void> refreshLicense(
+  CoreController core,
+  XrayProfileStore store, {
+  LicenseClient? client,
+}) async {
+  final token = store.licenseToken;
+  if (token == null) return;
+  try {
+    final result = await (client ?? LicenseClient()).configs(token);
+    final changed = store.applyLicense(result);
+    if (changed) await applySelectedProfile(core, store);
+  } on LicenseException catch (e) {
+    if (e.kind.isEntitlement) store.markLicenseInactive(e.kind);
+  }
+}
+
+/// Deactivates this device: best-effort at the shop, then the
+/// license and its profiles are forgotten here. A live BlueGate
+/// connection on a license profile is stopped first.
+Future<void> deactivateLicense(
+  CoreController core,
+  XrayProfileStore store, {
+  LicenseClient? client,
+}) async {
+  final token = store.licenseToken;
+  final onLicenseProfile =
+      store.selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId;
+  if (onLicenseProfile && engineOn(core, store)) {
+    await setEngineOn(core, store, false);
+  }
+  if (token != null) {
+    try {
+      await (client ?? LicenseClient()).deactivate(token);
+    } on Exception {
+      // Best effort: forgetting locally still frees the user here;
+      // the slot can be removed from the bot or panel.
+    }
+  }
+  store.clearLicense();
 }

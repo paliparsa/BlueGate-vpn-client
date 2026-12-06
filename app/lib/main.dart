@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'core/core_api.dart';
 import 'core/core_controller.dart';
 import 'core/updates.dart';
 import 'core/core_process.dart';
+import 'core/engine_actions.dart';
 import 'core/ports.dart';
 import 'core/tun_service.dart';
 import 'core/xray_profiles.dart';
@@ -42,6 +44,8 @@ Future<void> main(List<String> args) async {
         ? TunService.besideCore(process.executable)
         : null,
   )..start();
+  // Fresh license configs/entitlement on start, in the background.
+  unawaited(refreshLicense(core, profiles));
   // Back in front: the core tries again at once, not after a wait.
   AppLifecycleListener(
     onResume: core.retryNow,
@@ -101,6 +105,7 @@ Future<void> runAndroid() async {
     AndroidCore(dataDir).connect,
     turnOn: AndroidCore.setOn,
   )..start();
+  unawaited(refreshLicense(core, profiles));
   AppLifecycleListener(
     onResume: core.retryNow,
     onShow: () => core.onScreen = true,

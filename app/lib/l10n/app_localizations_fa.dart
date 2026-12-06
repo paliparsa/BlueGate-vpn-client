@@ -2040,4 +2040,108 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get profilesManual => 'پروفایل‌های من';
+
+  @override
+  String get licenseTitle => 'لایسنس بلوگیت';
+
+  @override
+  String get licenseActivate => 'فعال‌سازی لایسنس';
+
+  @override
+  String get licenseCodeLabel => 'کد لایسنس';
+
+  @override
+  String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
+
+  @override
+  String get licenseHint =>
+      'کدی که از بات فروشگاه گرفتی رو وارد کن تا کانفیگ‌هات بیان داخل اپ.';
+
+  @override
+  String get licenseActive => 'فعال';
+
+  @override
+  String get licenseInactive => 'غیرفعال';
+
+  @override
+  String licenseExpiry(String date) {
+    return 'انقضا: $date';
+  }
+
+  @override
+  String get licenseNoExpiry => 'بدون انقضا';
+
+  @override
+  String licenseQuota(String used, String total) {
+    return '$used از $total';
+  }
+
+  @override
+  String get licenseUnlimited => 'نامحدود';
+
+  @override
+  String licenseDevices(int count, int cap) {
+    return '$count از $cap دستگاه';
+  }
+
+  @override
+  String get licenseRefresh => 'به‌روزرسانی کانفیگ‌ها';
+
+  @override
+  String get licenseDeactivate => 'غیرفعال کردن این دستگاه';
+
+  @override
+  String get licenseDeactivateConfirm =>
+      'لایسنس روی این دستگاه غیرفعال بشه؟ کانفیگ‌هاش حذف می‌شن.';
+
+  @override
+  String get licenseActivated => 'لایسنس فعال شد';
+
+  @override
+  String get licenseRefreshed => 'کانفیگ‌ها به‌روز شد';
+
+  @override
+  String get licenseErrInvalid => 'این کد لایسنس معتبر نیست.';
+
+  @override
+  String get licenseErrRevoked =>
+      'این لایسنس لغو شده؛ با پشتیبانی در تماس باش.';
+
+  @override
+  String get licenseErrExpired =>
+      'اشتراکت تموم شده؛ از فروشگاه تمدیدش کن تا دوباره وصل شی.';
+
+  @override
+  String get licenseErrDepleted =>
+      'حجم اشتراکت تموم شده؛ از فروشگاه تمدید کن یا حجم بخر.';
+
+  @override
+  String get licenseErrDisabled =>
+      'این اشتراک غیرفعاله؛ با پشتیبانی در تماس باش.';
+
+  @override
+  String get licenseErrDeviceLimit =>
+      'سقف دستگاه پر شده؛ یه دستگاه رو از بات یا پنل حذف کن و دوباره امتحان کن.';
+
+  @override
+  String get licenseErrRate =>
+      'تلاش‌ها زیاد شده؛ یه کم صبر کن و دوباره امتحان کن.';
+
+  @override
+  String get licenseErrUpstream =>
+      'فروشگاه الان نتونست کانفیگ‌هات رو بیاره؛ یه کم بعد دوباره امتحان کن.';
+
+  @override
+  String get licenseErrBusy => 'فروشگاه شلوغه؛ یه لحظه دیگه دوباره امتحان کن.';
+
+  @override
+  String get licenseErrUnauthorized =>
+      'این دستگاه دیگه مجاز نیست؛ لایسنس رو دوباره فعال کن.';
+
+  @override
+  String get licenseErrNetwork =>
+      'به فروشگاه وصل نشد؛ اینترنتت رو چک کن و دوباره امتحان کن.';
+
+  @override
+  String get licenseErrUnknown => 'یه مشکلی پیش اومد؛ دوباره امتحان کن.';
 }

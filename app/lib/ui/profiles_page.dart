@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
+import '../core/license.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'design.dart';
+import 'format.dart';
 import 'widgets.dart';
 
 /// The BlueGate (Xray) profiles: hand-added links and subscriptions,
@@ -27,6 +29,20 @@ class _ProfilesPageState extends State<ProfilesPage> {
   String _query = '';
   bool _testingAll = false;
   final Set<String> _updating = {};
+  bool _licenseBusy = false;
+
+  /// 0 = BlueGate (license) tab, 1 = my profiles/subscriptions.
+  int _tab = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_store.hasLicense) _tab = 0;
+    // Fresh configs and entitlement state when the page opens.
+    if (_store.hasLicense) {
+      unawaited(refreshLicense(_core, _store));
+    }
+  }
 
   CoreController get _core => widget.core;
   XrayProfileStore get _store => widget.store;
@@ -201,6 +217,293 @@ class _ProfilesPageState extends State<ProfilesPage> {
         false;
   }
 
+  String _licenseErrorText(LicenseErrorKind kind) {
+    final l = AppLocalizations.of(context);
+    return switch (kind) {
+      LicenseErrorKind.invalidCode => l.licenseErrInvalid,
+      LicenseErrorKind.revoked => l.licenseErrRevoked,
+      LicenseErrorKind.expired => l.licenseErrExpired,
+      LicenseErrorKind.depleted => l.licenseErrDepleted,
+      LicenseErrorKind.disabled => l.licenseErrDisabled,
+      LicenseErrorKind.deviceLimit => l.licenseErrDeviceLimit,
+      LicenseErrorKind.rateLimited => l.licenseErrRate,
+      LicenseErrorKind.upstream => l.licenseErrUpstream,
+      LicenseErrorKind.busy => l.licenseErrBusy,
+      LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
+      LicenseErrorKind.network => l.licenseErrNetwork,
+      LicenseErrorKind.unknown => l.licenseErrUnknown,
+    };
+  }
+
+  Future<void> _activateLicense() async {
+    final l = AppLocalizations.of(context);
+    final controller = TextEditingController();
+    String? error;
+    var busy = false;
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.licenseActivate),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.licenseHint),
+                const SizedBox(height: BgSpacing.md),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  inputFormatters: [_LicenseCodeFormatter()],
+                  decoration: InputDecoration(
+                    labelText: l.licenseCodeLabel,
+                    hintText: l.licenseCodeHint,
+                    errorText: error,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (!isValidLicenseCode(controller.text)) {
+                        setState(() => error = l.licenseErrInvalid);
+                        return;
+                      }
+                      setState(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        await activateLicense(_core, _store, controller.text);
+                        if (context.mounted) Navigator.pop(context, true);
+                      } on LicenseException catch (e) {
+                        setState(() {
+                          busy = false;
+                          error = _licenseErrorText(e.kind);
+                        });
+                      }
+                    },
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l.licenseActivate),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (done == true && mounted) {
+      setState(() => _tab = 0);
+      showError(context, l.licenseActivated);
+    }
+  }
+
+  Future<void> _refreshLicense() async {
+    if (_licenseBusy) return;
+    setState(() => _licenseBusy = true);
+    final wasActive = _store.licenseActive;
+    await refreshLicense(_core, _store);
+    if (!mounted) return;
+    setState(() => _licenseBusy = false);
+    final l = AppLocalizations.of(context);
+    if (!_store.licenseActive && _store.licenseError != null) {
+      showError(context, _licenseErrorText(_store.licenseError!));
+    } else if (wasActive || _store.licenseActive) {
+      showError(context, l.licenseRefreshed);
+    }
+  }
+
+  Future<void> _deactivateLicense() async {
+    final l = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.licenseDeactivate),
+        content: Text(l.licenseDeactivateConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.licenseDeactivate),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _licenseBusy = true);
+    await deactivateLicense(_core, _store);
+    if (mounted) setState(() => _licenseBusy = false);
+  }
+
+  /// The BlueGate license card: activation entry, or the plan,
+  /// quota, devices, and refresh/deactivate once activated.
+  Widget _licenseCard() {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final info = _store.licenseInfo;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.brightness == Brightness.dark
+            ? BgColors.darkCard
+            : BgColors.white,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(BgSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const BgIconTile(Icons.key_rounded),
+                const SizedBox(width: BgSpacing.md),
+                Expanded(
+                  child: Text(
+                    l.licenseTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (_store.hasLicense)
+                  BgStatusCapsule(
+                    label: _store.licenseActive
+                        ? l.licenseActive
+                        : l.licenseInactive,
+                    kind: _store.licenseActive
+                        ? BgStatusKind.connected
+                        : BgStatusKind.error,
+                  ),
+              ],
+            ),
+            const SizedBox(height: BgSpacing.md),
+            if (!_store.hasLicense) ...[
+              Text(
+                l.licenseHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: BgSpacing.md),
+              FilledButton.icon(
+                onPressed: _activateLicense,
+                icon: const Icon(Icons.key_rounded, size: 18),
+                label: Text(l.licenseActivate),
+              ),
+            ] else if (info != null) ...[
+              if (info.planName.isNotEmpty)
+                Text(
+                  info.planName,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              const SizedBox(height: BgSpacing.sm),
+              Text(
+                [
+                  info.expiryTime == 0
+                      ? l.licenseNoExpiry
+                      : l.licenseExpiry(
+                          formatDate(
+                            l,
+                            DateTime.fromMillisecondsSinceEpoch(
+                              info.expiryTime,
+                            ),
+                          ),
+                        ),
+                  l.licenseDevices(info.deviceCount, info.deviceCap),
+                ].join(' · '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              if (info.totalBytes > 0) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BgRadius.pill),
+                  child: LinearProgressIndicator(
+                    value: (info.usedBytes / info.totalBytes).clamp(0, 1),
+                    minHeight: 6,
+                    backgroundColor: scheme.surfaceContainerLow,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: BgSpacing.xs),
+                Text(
+                  l.licenseQuota(
+                    formatBytes(info.usedBytes),
+                    formatBytes(info.totalBytes),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ] else
+                Text(
+                  l.licenseUnlimited,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              if (!_store.licenseActive && _store.licenseError != null) ...[
+                const SizedBox(height: BgSpacing.sm),
+                Text(
+                  _licenseErrorText(_store.licenseError!),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: BgColors.statusRed,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: BgSpacing.md),
+              Wrap(
+                spacing: BgSpacing.sm,
+                runSpacing: BgSpacing.sm,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _licenseBusy ? null : _refreshLicense,
+                    icon: _licenseBusy
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(l.licenseRefresh),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _licenseBusy ? null : _deactivateLicense,
+                    icon: const Icon(Icons.key_off_rounded, size: 18),
+                    label: Text(l.licenseDeactivate),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -213,8 +516,24 @@ class _ProfilesPageState extends State<ProfilesPage> {
             p.name.toLowerCase().contains(query) ||
             p.server.toLowerCase().contains(query) ||
             p.protocol.contains(query);
-        final visible = _store.profiles.where(matches).toList();
+        final licenseProfiles = _store.profiles
+            .where(
+              (p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId,
+            )
+            .toList();
+        final visible = _store.profiles
+            .where(
+              (p) =>
+                  p.subscriptionId != XrayProfileStore.licenseSubscriptionId &&
+                  matches(p),
+            )
+            .toList();
         final manual = visible.where((p) => p.subscriptionId == null);
+        final mineCount = _store.profiles
+            .where(
+              (p) => p.subscriptionId != XrayProfileStore.licenseSubscriptionId,
+            )
+            .length;
         return ListView(
           padding: pagePadding(context),
           children: [
@@ -225,67 +544,140 @@ class _ProfilesPageState extends State<ProfilesPage> {
               ],
             ),
             const SizedBox(height: BgSpacing.lg),
-            Wrap(
-              spacing: BgSpacing.sm,
-              runSpacing: BgSpacing.sm,
-              children: [
-                FilledButton.icon(
-                  onPressed: _addProfile,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(l.addProfile),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _addSubscription,
-                  icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                  label: Text(l.addSubscription),
-                ),
-                OutlinedButton.icon(
-                  onPressed: visible.isEmpty || _testingAll
-                      ? null
-                      : () => _pingAll(visible),
-                  icon: _testingAll
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.speed_rounded, size: 18),
-                  label: Text(l.testAllProfiles),
+            _tabSwitch(),
+            const SizedBox(height: BgSpacing.lg),
+            if (_tab == 0) ...[
+              _licenseCard(),
+              if (licenseProfiles.isNotEmpty) ...[
+                BgSectionHeader(l.engineBlueGate),
+                _group(licenseProfiles),
+                const SizedBox(height: BgSpacing.md),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: _testingAll
+                        ? null
+                        : () => _pingAll(licenseProfiles),
+                    icon: _testingAll
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(l.testAllProfiles),
+                  ),
                 ),
               ],
-            ),
-            if (_store.profiles.length > 8) ...[
-              const SizedBox(height: BgSpacing.md),
-              TextField(
-                onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: l.profilesSearchHint,
-                  prefixIcon: const Icon(Icons.search_rounded),
-                ),
+            ] else ...[
+              Wrap(
+                spacing: BgSpacing.sm,
+                runSpacing: BgSpacing.sm,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _addProfile,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(l.addProfile),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _addSubscription,
+                    icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                    label: Text(l.addSubscription),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: visible.isEmpty || _testingAll
+                        ? null
+                        : () => _pingAll(visible),
+                    icon: _testingAll
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(l.testAllProfiles),
+                  ),
+                ],
               ),
-            ],
-            if (_store.profiles.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: BgSpacing.xxxl),
-                child: BgEmptyState(
-                  icon: Icons.list_alt_rounded,
-                  title: l.profilesEmpty,
-                  subtitle: l.profilesEmptyHint,
-                  actionLabel: l.addProfile,
-                  onAction: _addProfile,
+              if (mineCount > 8) ...[
+                const SizedBox(height: BgSpacing.md),
+                TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: l.profilesSearchHint,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                  ),
                 ),
-              ),
-            if (manual.isNotEmpty) ...[
-              BgSectionHeader(l.profilesManual),
-              _group(manual.toList()),
-            ],
-            for (final sub in _store.subscriptions) ...[
-              _subscriptionHeader(sub),
-              _group(visible.where((p) => p.subscriptionId == sub.id).toList()),
+              ],
+              if (mineCount == 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: BgSpacing.xxxl),
+                  child: BgEmptyState(
+                    icon: Icons.list_alt_rounded,
+                    title: l.profilesEmpty,
+                    subtitle: l.profilesEmptyHint,
+                    actionLabel: l.addProfile,
+                    onAction: _addProfile,
+                  ),
+                ),
+              if (manual.isNotEmpty) ...[
+                BgSectionHeader(l.profilesManual),
+                _group(manual.toList()),
+              ],
+              for (final sub in _store.subscriptions.where(
+                (s) => !s.managed,
+              )) ...[
+                _subscriptionHeader(sub),
+                _group(
+                  visible.where((p) => p.subscriptionId == sub.id).toList(),
+                ),
+              ],
             ],
           ],
         );
       },
+    );
+  }
+
+  /// BlueGate (license configs, managed) apart from my own profiles.
+  Widget _tabSwitch() {
+    final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    Widget option(int tab, String label) {
+      final selected = _tab == tab;
+      return Expanded(
+        child: Material(
+          color: selected ? scheme.primary : Colors.transparent,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: selected ? null : () => setState(() => _tab = tab),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: BgSpacing.sm),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.surfaceContainerLow,
+        shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [option(0, l.engineBlueGate), option(1, l.profilesManual)],
+        ),
+      ),
     );
   }
 
@@ -330,24 +722,27 @@ class _ProfilesPageState extends State<ProfilesPage> {
             ),
           ),
           IconButton(
-            tooltip: l.updateSubscription,
-            onPressed: _updating.contains(sub.id) ? null : () => _update(sub),
-            icon: _updating.contains(sub.id)
+            tooltip: sub.managed ? l.licenseRefresh : l.updateSubscription,
+            onPressed: sub.managed
+                ? (_licenseBusy ? null : _refreshLicense)
+                : (_updating.contains(sub.id) ? null : () => _update(sub)),
+            icon: _updating.contains(sub.id) || (sub.managed && _licenseBusy)
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.refresh_rounded),
           ),
-          IconButton(
-            tooltip: l.deleteSubscription,
-            onPressed: () async {
-              if (await _confirm(l.deleteSubscription)) {
-                _store.deleteSubscription(sub.id);
-              }
-            },
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
+          if (!sub.managed)
+            IconButton(
+              tooltip: l.deleteSubscription,
+              onPressed: () async {
+                if (await _confirm(l.deleteSubscription)) {
+                  _store.deleteSubscription(sub.id);
+                }
+              },
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
         ],
       ),
     );
@@ -447,28 +842,32 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 testing: testing,
                 onTap: testing ? null : () => _ping(profile),
               ),
-              PopupMenuButton<void>(
-                tooltip: profile.name,
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    onTap: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: profile.link),
-                      );
-                      if (context.mounted) showError(context, l.copyProfileLink);
-                    },
-                    child: Text(l.copyProfileLink),
-                  ),
-                  PopupMenuItem(
-                    onTap: () async {
-                      if (await _confirm(l.deleteProfile)) {
-                        _store.deleteProfile(profile.id);
-                      }
-                    },
-                    child: Text(l.deleteProfile),
-                  ),
-                ],
-              ),
+              if (profile.subscriptionId !=
+                  XrayProfileStore.licenseSubscriptionId)
+                PopupMenuButton<void>(
+                  tooltip: profile.name,
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      onTap: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: profile.link),
+                        );
+                        if (context.mounted) {
+                          showError(context, l.copyProfileLink);
+                        }
+                      },
+                      child: Text(l.copyProfileLink),
+                    ),
+                    PopupMenuItem(
+                      onTap: () async {
+                        if (await _confirm(l.deleteProfile)) {
+                          _store.deleteProfile(profile.id);
+                        }
+                      },
+                      child: Text(l.deleteProfile),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -587,6 +986,21 @@ class _EngineSwitch extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Keeps the license code grouped BG-XXXX-... while typing or pasting.
+class _LicenseCodeFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = formatLicenseCode(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
