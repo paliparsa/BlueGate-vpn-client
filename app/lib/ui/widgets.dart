@@ -772,7 +772,12 @@ class QuotaBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final value = unlimited ? 1.0 : (percent / 100).clamp(0.0, 1.0);
-    final color = unlimited ? scheme.primary : quotaColor(percent, threshold);
+    // Neutral black/white; red only at the switch threshold (or the
+    // core's default), where the account is effectively out.
+    final limit = threshold > 0 ? threshold : 95.0;
+    final color = !unlimited && percent >= limit
+        ? BgColors.statusRed
+        : scheme.primary;
     return SizedBox(
       height: 8,
       child: LayoutBuilder(
@@ -823,7 +828,8 @@ class Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: c.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(BgRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -834,7 +840,8 @@ class Pill extends StatelessWidget {
           ],
           Text(
             text,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: c),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: c, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1004,16 +1011,27 @@ class NoAccountsPanel extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 12),
-            Icon(
-              Icons.group_add_outlined,
-              size: 40,
-              color: theme.colorScheme.primary,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: 64,
+                child: Icon(
+                  Icons.group_add_outlined,
+                  size: 30,
+                  color: theme.colorScheme.onPrimary,
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             Text(
               l.noAccounts,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 4),
             Text(

@@ -7,6 +7,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'backup.dart';
+import 'design.dart';
 import 'browser_signin.dart';
 import 'format.dart';
 import 'signin_dialog.dart';
@@ -173,8 +174,11 @@ class _SignInMethodRow extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        leading: const Icon(Icons.login_rounded),
-        title: Text(AppLocalizations.of(context).signInMethod),
+        leading: const _IconCircle(icon: Icons.login_rounded),
+        title: Text(
+          AppLocalizations.of(context).signInMethod,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         // The value goes under the title: too long beside it on a phone.
         subtitle: Text(
           _label(AppLocalizations.of(context), settings.signInMethod),
@@ -218,8 +222,11 @@ class _AccountSwitching extends StatelessWidget {
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
     child: ListTile(
-      leading: const Icon(Icons.swap_horiz_rounded),
-      title: Text(AppLocalizations.of(context).sectionAccounts),
+      leading: const _IconCircle(icon: Icons.swap_horiz_rounded),
+      title: Text(
+        AppLocalizations.of(context).sectionAccounts,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -283,7 +290,6 @@ class _SwitchThresholdDialogState extends State<_SwitchThresholdDialog> {
           helperText: l.switchThresholdHint,
           helperMaxLines: 3,
           errorText: _error,
-          border: const OutlineInputBorder(),
         ),
         onChanged: (_) => setState(() => _error = null),
         onSubmitted: (_) => _submit(),
@@ -322,7 +328,10 @@ String? accountReason(AppLocalizations l, Account a, double threshold) {
 /// Whether every account that has been read reports no limit, in which case
 /// the note must not name a monthly allowance that is not being applied.
 bool _noLimitNow(List<Account> list) {
-  final read = [for (final a in list) if (a.usage != null) a.usage!];
+  final read = [
+    for (final a in list)
+      if (a.usage != null) a.usage!,
+  ];
   return read.isNotEmpty && read.every((u) => u.unlimited);
 }
 
@@ -350,13 +359,18 @@ class _CreateAccountGuide extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.help_outline_rounded, color: theme.colorScheme.primary),
+          const _IconCircle(icon: Icons.help_outline_rounded),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.createAccountTitle, style: theme.textTheme.titleSmall),
+                Text(
+                  l.createAccountTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   l.createAccountHint,
@@ -418,10 +432,10 @@ class _AccountCard extends StatelessWidget {
       child: Card(
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BgRadius.lg),
           side: a.active
               ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
-              : BorderSide.none,
+              : BorderSide(color: theme.colorScheme.outlineVariant),
         ),
         child: LayoutBuilder(
           builder: (context, box) {
@@ -438,7 +452,7 @@ class _AccountCard extends StatelessWidget {
                     ),
                   )
                 : a.needsSignIn
-                ? FilledButton.tonal(
+                ? FilledButton(
                     onPressed: () => _signInAgain(context),
                     child: Text(l.signInAgain),
                   )
@@ -484,8 +498,14 @@ class _AccountCard extends StatelessWidget {
                   PopupMenuItem(
                     value: 'remove',
                     child: ListTile(
-                      leading: const Icon(Icons.delete_outline_rounded),
-                      title: Text(l.remove),
+                      leading: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: BgColors.statusRed,
+                      ),
+                      title: Text(
+                        l.remove,
+                        style: const TextStyle(color: BgColors.statusRed),
+                      ),
                     ),
                   ),
                 ],
@@ -534,10 +554,15 @@ class _AccountCard extends StatelessWidget {
                             Expanded(
                               child: Row(
                                 children: [
+                                  _Avatar(name: a.name),
+                                  const SizedBox(width: BgSpacing.md),
                                   Flexible(
                                     child: Text(
                                       a.name,
-                                      style: theme.textTheme.titleMedium,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -569,7 +594,7 @@ class _AccountCard extends StatelessWidget {
                               Icon(
                                 Icons.all_inclusive_rounded,
                                 size: 14,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: theme.colorScheme.onSurface,
                               ),
                               const SizedBox(width: 6),
                               Text(l.unlimitedQuota, style: muted),
@@ -659,8 +684,8 @@ class _AccountCard extends StatelessWidget {
             onPressed: () => Navigator.pop(context, false),
             child: Text(l.cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: StatusColors.bad),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BgColors.statusRed),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l.remove),
           ),
@@ -691,10 +716,7 @@ class _StatusPill extends StatelessWidget {
       );
     }
     return switch (a.status) {
-      AccountStatus.ready => Pill(
-        l.statusReady,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      AccountStatus.ready => Pill(l.statusReady),
       AccountStatus.reauthRequired => Pill(
         l.statusNeedsSignIn,
         color: StatusColors.bad,
@@ -711,5 +733,54 @@ class _StatusPill extends StatelessWidget {
       ),
       _ => Pill(a.status),
     };
+  }
+}
+
+/// A black circle with a white icon (white with black in dark).
+class _IconCircle extends StatelessWidget {
+  const _IconCircle({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Icon(icon, size: 20, color: scheme.onPrimary),
+      ),
+    );
+  }
+}
+
+/// An account's initial in a black circle (white in dark).
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final initial = name.trim().isEmpty
+        ? '?'
+        : name.trim().characters.first.toUpperCase();
+    return DecoratedBox(
+      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Center(
+          child: Text(
+            initial,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: scheme.onPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

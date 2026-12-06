@@ -149,10 +149,10 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                   : widget.settings.language;
               final scheme = Theme.of(context).colorScheme;
               final (color, icon) = switch (item.type) {
-                'critical' => (scheme.error, Icons.error_outline_rounded),
+                'critical' => (BgColors.statusRed, Icons.error_outline_rounded),
                 'warning' => (BgColors.gray500, Icons.warning_amber_rounded),
-                'maintenance' => (scheme.tertiary, Icons.build_outlined),
-                _ => (scheme.primary, Icons.info_outline_rounded),
+                'maintenance' => (scheme.onSurface, Icons.build_outlined),
+                _ => (scheme.onSurface, Icons.info_outline_rounded),
               };
               return SafeArea(
                 child: Padding(
@@ -162,13 +162,13 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                     liveRegion: true,
                     child: Material(
                       key: const ValueKey('announcement-card'),
-                      elevation: 20,
-                      shadowColor: scheme.shadow.withValues(alpha: 0.22),
+                      elevation: 12,
+                      shadowColor: scheme.shadow.withValues(alpha: 0.18),
                       clipBehavior: Clip.antiAlias,
-                      color: scheme.surfaceContainerLowest,
+                      color: scheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        side: BorderSide(color: color.withValues(alpha: 0.18)),
+                        borderRadius: BorderRadius.circular(BgRadius.xl),
+                        side: BorderSide(color: scheme.outlineVariant),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(24),
@@ -183,8 +183,14 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                                   width: 46,
                                   height: 46,
                                   decoration: BoxDecoration(
-                                    color: color.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(14),
+                                    color: item.type == 'critical'
+                                        ? BgColors.statusRed.withValues(
+                                            alpha: 0.12,
+                                          )
+                                        : scheme.surfaceContainer,
+                                    borderRadius: BorderRadius.circular(
+                                      BgRadius.md,
+                                    ),
                                   ),
                                   child: Icon(icon, color: color, size: 25),
                                 ),
@@ -196,10 +202,10 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                                       translated(item.title, language),
                                       style: Theme.of(context)
                                           .textTheme
-                                          .titleMedium
+                                          .titleLarge
                                           ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            height: 1.5,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.4,
                                           ),
                                     ),
                                   ),
@@ -243,10 +249,7 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                                 style: FilledButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 18,
-                                    vertical: 15,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                                    vertical: 14,
                                   ),
                                 ),
                                 icon: Icon(
@@ -264,9 +267,6 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
                                 style: OutlinedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 14,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
                                 child: Text(l.close),

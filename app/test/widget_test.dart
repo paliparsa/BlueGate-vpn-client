@@ -2493,8 +2493,8 @@ void main() {
     expect(find.text('No accounts yet'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Add account'), findsOneWidget);
     expect(find.text('Netherlands'), findsOneWidget);
-    final test = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, 'Test real delay'),
+    final test = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Test real delay'),
     );
     expect(test.onPressed, isNull);
 

@@ -11,6 +11,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'format.dart';
 import 'browser_signin.dart';
 import 'widgets.dart';
@@ -305,12 +306,12 @@ class _ServersPageState extends State<ServersPage> {
         _SectionHeader(
           title: l.locationsSection,
           action: _testing
-              ? TextButton.icon(
+              ? OutlinedButton.icon(
                   onPressed: _stop,
                   icon: const Icon(Icons.stop_rounded, size: 18),
                   label: Text(l.stopDelayTest),
                 )
-              : TextButton.icon(
+              : OutlinedButton.icon(
                   onPressed: _locations != null && !noAccounts && !_warpOnly
                       ? () => _test(fresh: true)
                       : null,
@@ -339,7 +340,11 @@ class _ServersPageState extends State<ServersPage> {
                       const SizedBox(height: 6),
                       LinearProgressIndicator(
                         value: _total == 0 ? null : _done / _total,
-                        borderRadius: BorderRadius.circular(999),
+                        minHeight: 6,
+                        color: theme.colorScheme.primary,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(BgRadius.pill),
                       ),
                     ],
                   ),
@@ -374,7 +379,19 @@ class _ServersPageState extends State<ServersPage> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (countries.isEmpty)
-          Panel(child: Text(l.noServers, style: muted))
+          Panel(
+            child: Row(
+              children: [
+                Icon(
+                  Icons.dns_outlined,
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: BgSpacing.md),
+                Expanded(child: Text(l.noServers, style: muted)),
+              ],
+            ),
+          )
         else
           _ChoiceCard(
             children: [
@@ -420,9 +437,9 @@ class _SectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -444,6 +461,10 @@ class _ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BgRadius.lg),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
     child: Column(
       children: [
         for (var i = 0; i < children.length; i++)
@@ -634,10 +655,10 @@ class _IconTile extends StatelessWidget {
       width: 36,
       height: 27,
       decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(4),
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(BgRadius.xs),
       ),
-      child: Icon(icon, size: 20, color: scheme.onTertiaryContainer),
+      child: Icon(icon, size: 20, color: scheme.onPrimary),
     );
   }
 }
@@ -668,9 +689,7 @@ class _ChoiceRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
+      color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -687,8 +706,8 @@ class _ChoiceRow extends StatelessWidget {
                       title,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -715,11 +734,23 @@ class _ChoiceRow extends StatelessWidget {
                         padding: EdgeInsets.all(3),
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(
-                        selected
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        color: selected ? scheme.primary : scheme.outline,
+                    : selected
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
                       ),
               ),
             ],
@@ -755,15 +786,16 @@ class _Delay extends StatelessWidget {
       text,
       style: theme.textTheme.labelMedium?.copyWith(
         color: color,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
       ),
     );
     if (testing) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: muted.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(999),
+          color: theme.colorScheme.surfaceContainerLow,
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(BgRadius.pill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -782,10 +814,11 @@ class _Delay extends StatelessWidget {
     }
     // A figure from an earlier test reads as one: faded, and saying so.
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(BgRadius.pill),
       ),
       child: label,
     );
