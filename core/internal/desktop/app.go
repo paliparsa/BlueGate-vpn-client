@@ -15,7 +15,6 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/service"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/update"
-	"github.com/paliparsa/BlueGate-vpn-client/core/internal/version"
 )
 
 // The app mode (-app) is the core process of the desktop app: the app
@@ -156,9 +155,8 @@ func RunApp(paths service.DataPaths, verbose bool) error {
 	if tunOK && listsPrograms {
 		d.RunningPrograms = runningPrograms
 	}
-	// The app's own updates (Windows, Linux, macOS): this core is in core/
-	// of the app's folder, or in the macOS bundle's Contents/MacOS. After
-	// an update, an older TUN service updates itself.
+	// No in-app update (owner decision): only the legacy layout migration
+	// for existing installs runs; no updater is created.
 	refreshTun := false
 	if exe, err := os.Executable(); err == nil {
 		appDir := update.AppDir(exe)
@@ -166,19 +164,6 @@ func RunApp(paths service.DataPaths, verbose bool) error {
 			if err := update.Migrate(appDir); err != nil {
 				logx.Warn("app: moving the app from its old name failed err=%s", logx.Err(err))
 			}
-		}
-		if why := update.Supported(appDir, paths.Dir, version.Current); why == "" {
-			d.Updater = update.New(update.Options{DataDir: paths.Dir, AppDir: appDir, Current: version.Current, Transports: d.UpdateTransports})
-			last := d.Updater.Status().Last
-			refreshTun = last != nil && last.OK
-			if last != nil && last.On {
-				// The proxy was on before the update (or the update that
-				// did not install): on again, as at a start with the
-				// computer.
-				d.AutoConnect()
-			}
-		} else {
-			logx.Info("app: the app's updates are downloaded by hand: %s", why)
 		}
 	}
 

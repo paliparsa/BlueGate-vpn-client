@@ -76,12 +76,7 @@ class DesktopIntegration {
 
   void start() {
     // A version found before this start was announced then.
-    _notifiedUpdate = settings.updateVersion;
-    Updates.available.addListener(_notifyUpdate);
-    Updates.quitApp = quit;
     Updates.windowHidden = () => _hidden;
-    // An install at the start that did not happen: connect as usual.
-    Updates.installingAtStart.addListener(_onChange);
     core.addListener(_onChange);
     settings.addListener(_updateTray);
     settings.addListener(_applyAutostart);
@@ -150,50 +145,9 @@ class DesktopIntegration {
     ].join(sep);
   }
 
-  String? _notifiedUpdate;
-
-  /// What the update before this start did was told.
-  bool _toldUpdateResult = false;
-
-  /// After an update that started the app in the tray: whether it
-  /// installed (the home page says so otherwise).
-  void _notifyUpdateResult() {
-    if (_toldUpdateResult) return;
-    final last = core.status?.update?.last;
-    if (!core.connected || core.status == null) return;
-    _toldUpdateResult = true;
-    if (last == null || !_hidden) return;
-    _bridge.notify(
-      _l.appTitle,
-      last.ok ? _l.updateDone(last.to) : _l.updateRolledBack(last.to),
-    );
-  }
-
-  /// A newer version found while the window is in the tray (the home page
-  /// shows it otherwise): one notification per version, unless its notice
-  /// was closed; once that closing has run out, one more.
-  void _notifyUpdate() {
-    final release = Updates.available.value;
-    if (release == null || !_hidden) return;
-    final notice =
-        '${release.version}:${release.mandatory}:${settings.dismissedUpdateAt}';
-    if (notice == _notifiedUpdate ||
-        settings.updateNoticeHidden(release.version, release.mandatory)) {
-      return;
-    }
-    _notifiedUpdate = notice;
-    _bridge.notify(
-      _l.appTitle,
-      release.mandatory
-          ? _l.updateRequired(release.version)
-          : _l.updateAvailable(release.version),
-    );
-  }
-
   void _onChange() {
     _autoConnect();
     _notifyChanges();
-    _notifyUpdateResult();
     _updateTray();
   }
 
@@ -202,7 +156,7 @@ class DesktopIntegration {
   /// and, with the system proxy set, for a connection that works. Not while
   /// a new version installs at the start: the new version connects.
   void _autoConnect() {
-    if (_autoConnectDone || Updates.installingAtStart.value) return;
+    if (_autoConnectDone) return;
     if (!autostarted || !settings.autostart || !settings.autoConnect) {
       _autoConnectDone = true;
       return;

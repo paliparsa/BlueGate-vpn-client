@@ -4,7 +4,36 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../app_settings.dart';
-import '../update_manifest.dart';
+
+bool newerVersion(String a, String b) {
+  List<int> parts(String v) => [
+    for (final p in v.replaceFirst(RegExp('^[vV]'), '').split('.'))
+      int.tryParse(p) ?? 0,
+  ];
+  final x = parts(a), y = parts(b);
+  for (var i = 0; i < 3; i++) {
+    final xi = i < x.length ? x[i] : 0, yi = i < y.length ? y[i] : 0;
+    if (xi != yi) return xi > yi;
+  }
+  return false;
+}
+
+bool validUpdateVersion(Object? value) =>
+    value is String && RegExp(r'^\d+\.\d+\.\d+$').hasMatch(value);
+
+bool validUpdateUrl(Object? value) {
+  if (value is! String) return false;
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment) {
+    return false;
+  }
+  final ip = InternetAddress.tryParse(uri.host);
+  final local = uri.host == 'localhost' || (ip?.isLoopback ?? false);
+  return uri.scheme == 'https' || (uri.scheme == 'http' && local);
+}
 
 Map<String, String> _translations(Object? value) =>
     value is Map<String, Object?>
