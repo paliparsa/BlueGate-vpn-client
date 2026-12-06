@@ -8,6 +8,7 @@ import '../core/core_controller.dart';
 import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// The versions, the update check, the source link, and the data folder.
@@ -90,9 +91,14 @@ class _AboutPageState extends State<AboutPage> {
         Panel(
           child: Column(
             children: [
-              const AppLogo(size: 72),
+              const AppLogo(size: 88),
               const SizedBox(height: 10),
-              Text(l.appTitle, style: theme.textTheme.titleLarge),
+              Text(
+                l.appTitle,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(l.unofficialNote, style: muted, textAlign: TextAlign.center),
               const SizedBox(height: 20),
@@ -107,10 +113,12 @@ class _AboutPageState extends State<AboutPage> {
                   Expanded(
                     child: Text(
                       l.checkUpdates,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  OutlinedButton.icon(
+                  FilledButton.icon(
                     onPressed: _checking ? null : _check,
                     icon: _checking
                         ? const SizedBox.square(
@@ -126,7 +134,10 @@ class _AboutPageState extends State<AboutPage> {
                 const SizedBox(height: 8),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(_result!, style: muted),
+                  child: Text(
+                    _result!,
+                    style: muted?.copyWith(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
               if (_release case final release?) ...[
@@ -136,11 +147,18 @@ class _AboutPageState extends State<AboutPage> {
               const Divider(height: 24),
               Row(
                 children: [
+                  const BgIconTile(Icons.code_rounded, size: 36),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l.sourceCode, style: theme.textTheme.titleSmall),
+                        Text(
+                          l.sourceCode,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           github.isEmpty ? l.repoNotSet : github,
@@ -162,13 +180,17 @@ class _AboutPageState extends State<AboutPage> {
                 const Divider(height: 24),
                 Row(
                   children: [
+                    const BgIconTile(Icons.dashboard_rounded, size: 36),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             l.webDashboard,
-                            style: theme.textTheme.titleSmall,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(l.webDashboardHint, style: muted),
@@ -195,11 +217,18 @@ class _AboutPageState extends State<AboutPage> {
                 const Divider(height: 24),
                 Row(
                   children: [
+                    const BgIconTile(Icons.folder_rounded, size: 36),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(l.dataFolder, style: theme.textTheme.titleSmall),
+                          Text(
+                            l.dataFolder,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             status.dataDir,
@@ -288,7 +317,13 @@ class _UpdateAction extends StatelessWidget {
           if (failure != null) ...[
             Tooltip(
               message: failure,
-              child: Text(l.updateFailed(release.version), style: muted),
+              child: Text(
+                l.updateFailed(release.version),
+                style: muted?.copyWith(
+                  color: BgColors.statusRed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const SizedBox(height: 8),
           ],
@@ -316,12 +351,15 @@ class _Line extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium,
-          textDirection: TextDirection.ltr,
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
+        Directionality(textDirection: TextDirection.ltr, child: Pill(value)),
       ],
     );
   }

@@ -6,6 +6,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -89,15 +90,22 @@ class _DataUsageViewState extends State<DataUsageView> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.usageResetTitle),
+        title: Text(
+          l.usageResetTitle,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
         content: SizedBox(width: 380, child: Text(l.usageResetBody)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(l.cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: StatusColors.bad),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: BgColors.statusRed,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l.usageResetConfirm),
           ),
@@ -126,7 +134,15 @@ class _DataUsageViewState extends State<DataUsageView> {
     final usage = _usage;
     final problem = _problem;
     if (usage == null && problem != null) {
-      return Panel(child: Text(describeProblem(l, problem)));
+      return Panel(
+        child: Text(
+          describeProblem(l, problem),
+          style: const TextStyle(
+            color: BgColors.statusRed,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
     }
     if (usage == null) {
       return const Padding(
@@ -203,8 +219,10 @@ class _DataUsageViewState extends State<DataUsageView> {
           // Red and outlined: it deletes every day (after a confirmation).
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: StatusColors.bad,
-              side: BorderSide(color: StatusColors.bad.withValues(alpha: 0.6)),
+              foregroundColor: BgColors.statusRed,
+              side: BorderSide(
+                color: BgColors.statusRed.withValues(alpha: 0.6),
+              ),
             ),
             onPressed: _reset,
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
@@ -250,7 +268,7 @@ class _TotalCard extends StatelessWidget {
                 Text(
                   l.usageTotal,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 SegmentedButton<_Period>(
@@ -326,16 +344,13 @@ class _BigFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     return LayoutBuilder(
       builder: (context, box) => Container(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 14),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: dark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: color.withValues(alpha: dark ? 0.32 : 0.22),
-          ),
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(BgRadius.md),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
         ),
         child: Row(
           children: [
@@ -353,6 +368,7 @@ class _BigFigure extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -365,7 +381,7 @@ class _BigFigure extends StatelessWidget {
                     child: Text(
                       formatBytes(bytes),
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -379,10 +395,14 @@ class _BigFigure extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: dark ? 0.24 : 0.14),
+                  color: theme.colorScheme.primary,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(cloud, size: 24, color: color),
+                child: Icon(
+                  cloud,
+                  size: 24,
+                  color: theme.colorScheme.onPrimary,
+                ),
               ),
             ],
           ],
@@ -421,7 +441,7 @@ class _DaysHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
     );
     Widget name(IconData arrow, Color color, String text, [double? width]) =>
         SizedBox(
@@ -442,7 +462,7 @@ class _DaysHeader extends StatelessWidget {
           ),
         );
     return Container(
-      color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+      color: theme.colorScheme.surfaceContainerLow,
       padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
       child: Row(
         children: [
@@ -485,7 +505,7 @@ class _DayRowState extends State<_DayRow> {
     final counts = widget.day.counts;
     final all = counts.all;
     final strong = theme.textTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
     );
     final small = theme.textTheme.bodySmall?.copyWith(color: muted);
     final columns = widget.columns;
@@ -526,8 +546,18 @@ class _DayRowState extends State<_DayRow> {
                 Expanded(
                   child: Text(_dayName(l, widget.day.date), style: strong),
                 ),
-                figure(all.down, theme.textTheme.bodyMedium),
-                figure(all.up, theme.textTheme.bodyMedium),
+                figure(
+                  all.down,
+                  theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                figure(
+                  all.up,
+                  theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 SizedBox(
                   width: columns.total,
                   child: Align(
@@ -594,21 +624,19 @@ class _TotalPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withValues(
-            alpha: dark ? 0.22 : 0.12,
-          ),
-          borderRadius: BorderRadius.circular(999),
+          color: theme.colorScheme.primary,
+          borderRadius: BorderRadius.circular(BgRadius.pill),
         ),
         child: Text(
           formatBytes(bytes),
           maxLines: 1,
           style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onPrimary,
             fontWeight: FontWeight.w700,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),

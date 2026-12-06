@@ -92,7 +92,11 @@ class _PortDialogState extends State<_PortDialog> {
     final l = AppLocalizations.of(context);
     return AlertDialog(
       icon: const Icon(Icons.settings_ethernet_rounded),
-      title: Text(l.portDialogTitle),
+      title: Text(
+        l.portDialogTitle,
+        style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.w800),
+      ),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -101,6 +105,9 @@ class _PortDialogState extends State<_PortDialog> {
           children: [
             Text(
               _changing ? l.portChangeBody : l.portDialogBody('$_takenPort'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -112,7 +119,6 @@ class _PortDialogState extends State<_PortDialog> {
               decoration: InputDecoration(
                 labelText: l.portLabel,
                 errorText: _error,
-                border: const OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _submit(),

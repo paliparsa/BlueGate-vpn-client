@@ -10,6 +10,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -254,6 +255,8 @@ class _SignInDialogState extends State<_SignInDialog> {
         s == null
             ? l.addAccount
             : (s.email.isEmpty ? l.signInTitle : ltr(s.email)),
+        style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.w800),
       ),
       content: SizedBox(
         width: 400,
@@ -312,7 +315,12 @@ class _SignInDialogState extends State<_SignInDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l.signInIntro, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              l.signInIntro,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _email,
@@ -328,10 +336,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                 AutofillHints.username,
               ],
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: l.email,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l.email),
               validator: (v) => (v ?? '').contains('@') ? null : l.emailInvalid,
             ),
             const SizedBox(height: 12),
@@ -347,7 +352,6 @@ class _SignInDialogState extends State<_SignInDialog> {
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
                 labelText: l.password,
-                border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   tooltip: _showPassword ? l.hide : l.show,
                   icon: Icon(
@@ -372,7 +376,9 @@ class _SignInDialogState extends State<_SignInDialog> {
               const SizedBox(height: 12),
               Text(
                 l.signInNoAccountHint,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 8),
               Align(
@@ -444,11 +450,17 @@ class _SignInDialogState extends State<_SignInDialog> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(
               Icons.check_circle_rounded,
-              color: StatusColors.good,
+              color: BgColors.statusGreen,
               size: 32,
             ),
-            title: Text(l.accountReady),
-            subtitle: Text(l.accountReadyHint),
+            title: Text(
+              l.accountReady,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              l.accountReadyHint,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
           )
         else if (s.step == SignInStep.working ||
             s.step == SignInStep.needEmailLink)
@@ -465,7 +477,19 @@ class _SignInDialogState extends State<_SignInDialog> {
             ],
           )
         else if (instruction.isNotEmpty)
-          Text(instruction, style: theme.textTheme.bodyMedium),
+          Text(
+            instruction,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color:
+                  s.step == SignInStep.failed || s.step == SignInStep.cancelled
+                  ? BgColors.statusRed
+                  : theme.colorScheme.onSurface,
+              fontWeight:
+                  s.step == SignInStep.failed || s.step == SignInStep.cancelled
+                  ? FontWeight.w600
+                  : null,
+            ),
+          ),
         if (s.step == SignInStep.needCaptcha && s.captcha.isNotEmpty) ...[
           const SizedBox(height: 12),
           _Captcha(dataUrl: s.captcha),
@@ -492,13 +516,15 @@ class _SignInDialogState extends State<_SignInDialog> {
                 : TextDirection.ltr,
             textAlign: numericCode ? TextAlign.center : TextAlign.start,
             style: numericCode
-                ? theme.textTheme.titleLarge?.copyWith(letterSpacing: 6)
+                ? theme.textTheme.titleLarge?.copyWith(
+                    letterSpacing: 6,
+                    fontWeight: FontWeight.w700,
+                  )
                 : null,
             decoration: InputDecoration(
               labelText: s.step == SignInStep.needCaptcha
                   ? l.captchaLabel
                   : l.codeLabel,
-              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _submitAnswer(),
           ),
@@ -556,7 +582,7 @@ class _Captcha extends StatelessWidget {
     try {
       final bytes = base64Decode(dataUrl.substring(comma + 1));
       return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(BgRadius.sm),
         child: Image.memory(bytes, height: 120, fit: BoxFit.contain),
       );
     } on FormatException {
@@ -574,13 +600,14 @@ class _ErrorBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: StatusColors.bad.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(8),
+      color: BgColors.statusRed.withValues(alpha: 0.1),
+      border: Border.all(color: BgColors.statusRed.withValues(alpha: 0.35)),
+      borderRadius: BorderRadius.circular(BgRadius.md),
     ),
     child: Text(
       message,
       style: Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(color: StatusColors.bad),
+          ?.copyWith(color: BgColors.statusRed, fontWeight: FontWeight.w600),
     ),
   );
 }

@@ -10,6 +10,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'connections_view.dart';
+import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -246,7 +247,6 @@ class _LogsPageState extends State<LogsPage> {
       isDense: true,
       prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
       hintText: l.filter,
-      border: const OutlineInputBorder(),
     ),
     onChanged: (v) => setState(() => _text = v),
   );
@@ -265,13 +265,17 @@ class _LogsPageState extends State<LogsPage> {
         height: 48,
         padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
         decoration: BoxDecoration(
-          border: Border.all(color: theme.colorScheme.outline),
-          borderRadius: BorderRadius.circular(4),
+          color: theme.colorScheme.surfaceContainerLow,
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_levelName(l, _minLevel)),
+            Text(
+              _levelName(l, _minLevel),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             const Icon(Icons.arrow_drop_down_rounded),
           ],
         ),
@@ -369,8 +373,27 @@ class _LogsPageState extends State<LogsPage> {
               child: Card(
                 margin: EdgeInsets.zero,
                 clipBehavior: Clip.antiAlias,
+                // The log surface: black in dark mode, gray-50 in light.
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? BgColors.black
+                    : BgColors.gray50,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BgRadius.md),
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
                 child: visible.isEmpty
-                    ? Center(child: Text(l.noLogs))
+                    ? Center(
+                        child: Text(
+                          l.noLogs,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      )
                     : SelectionArea(
                         child: ListView.builder(
                           controller: _scroll,
@@ -399,10 +422,10 @@ class _LogLine extends StatelessWidget {
     final theme = Theme.of(context);
     final e = entry;
     final color = switch (e.level) {
-      'ERROR' => StatusColors.bad,
-      'WARN' => StatusColors.busy,
+      'ERROR' => BgColors.statusRed,
+      'WARN' => BgColors.gray500,
       'DEBUG' => theme.colorScheme.onSurfaceVariant,
-      _ => theme.colorScheme.primary,
+      _ => theme.colorScheme.onSurface,
     };
     // Consolas on Windows; elsewhere the system's monospace font.
     const mono = TextStyle(
@@ -417,7 +440,11 @@ class _LogLine extends StatelessWidget {
       textDirection: TextDirection.ltr,
       child: Text.rich(
         TextSpan(
-          style: mono.copyWith(color: theme.colorScheme.onSurface),
+          style: mono.copyWith(
+            color: e.level == 'ERROR'
+                ? BgColors.statusRed
+                : theme.colorScheme.onSurface,
+          ),
           children: [
             if (t != null)
               TextSpan(

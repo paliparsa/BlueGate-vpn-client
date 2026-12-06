@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// The last row of the settings list: puts the connection's settings back
@@ -24,8 +25,11 @@ class ResetSettingsTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final error = Theme.of(context).colorScheme.error;
     return ListTile(
-      leading: Icon(Icons.settings_backup_restore_rounded, color: error),
-      title: Text(l.resetSettings, style: TextStyle(color: error)),
+      leading: const BgIconTile(Icons.settings_backup_restore_rounded),
+      title: Text(
+        l.resetSettings,
+        style: TextStyle(color: error, fontWeight: FontWeight.w700),
+      ),
       onTap: () => _confirm(context),
     );
   }
@@ -37,17 +41,21 @@ class ResetSettingsTile extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         icon: Icon(Icons.settings_backup_restore_rounded, color: colors.error),
-        title: Text(l.resetSettings),
+        title: Text(
+          l.resetSettings,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
         content: SizedBox(width: 380, child: Text(l.resetSettingsText)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(l.cancel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.error,
-              foregroundColor: colors.onError,
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: BgColors.statusRed,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l.reset),
@@ -67,8 +75,7 @@ class ResetSettingsTile extends StatelessWidget {
     });
     if (!done || !context.mounted) return;
     onReset?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.resetSettingsDone)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.resetSettingsDone)));
   }
 }

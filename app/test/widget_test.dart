@@ -1547,7 +1547,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+    await tester.tap(find.widgetWithText(TextButton, 'Reset'));
     await tester.pumpAndSettle();
     expect(api.usageReset, isTrue);
     expect(find.text('Nothing used yet.'), findsOneWidget);
@@ -3408,7 +3408,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Important service notice'), findsNothing);
         expect(
-          find.widgetWithText(OutlinedButton, 'Check for updates'),
+          find.widgetWithText(FilledButton, 'Check for updates'),
           findsOneWidget,
         );
         expect(button('Download'), findsOneWidget);

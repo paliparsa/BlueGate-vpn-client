@@ -235,26 +235,17 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 20, 8, 8),
-          child: Text(
-            title,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
+        BgSectionHeader(title),
         Card(
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               for (var i = 0; i < tiles.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 56),
+                if (i > 0) const Divider(height: 1, indent: 68),
                 tiles[i],
               ],
             ],
@@ -468,10 +459,16 @@ class _SettingsPageState extends State<SettingsPage> {
           final onOpenLogs = widget.onOpenLogs;
           Widget row(IconData icon, String name, VoidCallback onTap) =>
               ListTile(
-                leading: Icon(icon),
-                title: Text(name),
+                leading: BgIconTile(icon),
+                title: Text(
+                  name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 // Mirrors itself in right-to-left languages.
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
                 onTap: onTap,
               );
           // A section is shown when its name matches what was typed; an
@@ -500,7 +497,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         sections.any((e) => e.$1 == entry.$1) &&
                         settingOnThisPlatform(l, entry.$2) &&
                         !shown.any(
-                          (g) => g.$2.any((e) => e.$1 == entry.$1 && e.$3 == entry.$2),
+                          (g) => g.$2.any(
+                            (e) => e.$1 == entry.$1 && e.$3 == entry.$2,
+                          ),
                         ))
                       entry,
                 ];
@@ -530,7 +529,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               _query = '';
                             }),
                           ),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -567,9 +565,21 @@ class _SettingsPageState extends State<SettingsPage> {
                   tiles: [
                     for (final (section, name) in hits)
                       ListTile(
-                        leading: const Icon(Icons.chevron_right_rounded),
-                        title: Text(name),
-                        subtitle: Text(settingsSectionName(l, section)),
+                        leading: const BgIconTile(Icons.tune_rounded),
+                        title: Text(
+                          name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          settingsSectionName(l, section),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                         onTap: () => setState(() => _open = section),
                       ),
                   ],
@@ -595,7 +605,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: () => setState(() => _open = null),
                   ),
                   const SizedBox(width: 4),
-                  Text(title, style: theme.textTheme.headlineSmall),
+                  Text(
+                    title,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ],
               ),
             if (!fixed) const SizedBox(height: 16),
@@ -963,7 +978,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         child: Text(
           l.sharedRelayHint,
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
       const SizedBox(height: 16),
@@ -1054,7 +1070,12 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l.warpHint, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            l.warpHint,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 8),
           _Choice<String>(
             icon: Icons.tune_rounded,
@@ -1148,9 +1169,24 @@ class _SettingsPageState extends State<SettingsPage> {
             ])
               RadioListTile<String>(
                 value: value,
-                title: Text(label),
-                subtitle: Text(hint),
-                contentPadding: EdgeInsets.zero,
+                selected: value == (mode.isEmpty ? 'auto' : mode),
+                selectedTileColor: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BgRadius.md),
+                ),
+                title: Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  hint,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               ),
           ],
         ),
@@ -1189,7 +1225,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 _Row(
                   icon: Icons.apps_rounded,
                   label: l.bypassApps,
-                  child: const Icon(Icons.chevron_right_rounded),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => BypassAppsPage(
@@ -1688,7 +1727,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 label: l.webDashboard,
                 // An address reads left to right in a right-to-left language.
                 value: ltr('$dashboard'),
-                child: const Icon(Icons.open_in_new_rounded, size: 20),
+                child: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
                 onTap: () => runShowingErrors(
                   context,
                   () async => openUrl('${await _core.dashboardLink()}'),
@@ -1764,7 +1807,7 @@ Future<T?> _pickOne<T>(
 }) => showDialog<T>(
   context: context,
   builder: (context) => AlertDialog(
-    title: Text(title),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
     contentPadding: const EdgeInsets.symmetric(vertical: 12),
     content: SizedBox(
       width: 360,
@@ -1778,16 +1821,48 @@ Future<T?> _pickOne<T>(
               for (final (i, (v, label, style)) in options.indexed)
                 RadioListTile<T>(
                   value: v,
+                  selected: v == value,
+                  selectedTileColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(BgRadius.md),
+                  ),
                   title: leading == null
-                      ? Text(label, style: style)
+                      ? Text(
+                          label,
+                          style:
+                              (style ?? Theme.of(context).textTheme.bodyLarge)
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                        )
                       : Row(
                           children: [
                             leading(v),
                             const SizedBox(width: 12),
-                            Flexible(child: Text(label, style: style)),
+                            Flexible(
+                              child: Text(
+                                label,
+                                style:
+                                    (style ??
+                                            Theme.of(context)
+                                                .textTheme
+                                                .bodyLarge)
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
                           ],
                         ),
-                  subtitle: hints == null ? null : Text(hints[i]),
+                  subtitle: hints == null
+                      ? null
+                      : Text(
+                          hints[i],
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
                 ),
             ],
           ),
@@ -1844,7 +1919,7 @@ class _ProgramRow extends StatelessWidget {
       child: Row(
         textDirection: TextDirection.ltr,
         children: [
-          Icon(Icons.apps_rounded, color: muted),
+          const BgIconTile(Icons.apps_rounded),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -1854,7 +1929,9 @@ class _ProgramRow extends StatelessWidget {
                 Text(
                   name,
                   textDirection: TextDirection.ltr,
-                  style: theme.textTheme.bodyLarge,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (path.isNotEmpty)
                   Tooltip(
@@ -1873,11 +1950,11 @@ class _ProgramRow extends StatelessWidget {
           const SizedBox(width: 8),
           TextButton(
             onPressed: onMode == null ? null : () => _chooseMode(context),
-            child: Text(udpOnly ? l.tunProgramUdp : l.tunProgramAll),
+            child: Pill(udpOnly ? l.tunProgramUdp : l.tunProgramAll),
           ),
           IconButton(
             tooltip: l.remove,
-            icon: const Icon(Icons.close_rounded),
+            icon: Icon(Icons.close_rounded, color: theme.colorScheme.error),
             onPressed: onRemove,
           ),
         ],
@@ -1969,7 +2046,7 @@ class _Row extends StatelessWidget {
     final value = this.value;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(BgRadius.md),
       child: Container(
         padding: EdgeInsetsDirectional.fromSTEB(under ? 28 : 4, 10, 4, 10),
         margin: EdgeInsetsDirectional.only(start: under ? 10 : 0),
@@ -1980,20 +2057,25 @@ class _Row extends StatelessWidget {
                 border: BorderDirectional(
                   start: BorderSide(
                     width: 2,
-                    color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    color: theme.colorScheme.outlineVariant,
                   ),
                 ),
               )
             : null,
         child: Row(
           children: [
-            Icon(icon, color: muted),
+            BgIconTile(icon),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: theme.textTheme.bodyLarge),
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   if (value != null && value.isNotEmpty)
                     Text(
                       value,
@@ -2002,7 +2084,13 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
-            if (child case final child?) ...[const SizedBox(width: 12), child],
+            if (child case final child?) ...[
+              const SizedBox(width: 12),
+              child,
+            ] else if (onTap != null) ...[
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right_rounded, color: muted),
+            ],
           ],
         ),
       ),
@@ -2084,18 +2172,26 @@ class _RunningProgramsDialogState extends State<_RunningProgramsDialog> {
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                               ),
-                              leading: Icon(
+                              leading: BgIconTile(
                                 widget.added.contains(p.name.toLowerCase())
                                     ? Icons.check_rounded
                                     : Icons.apps_rounded,
                               ),
-                              title: Text(p.name),
+                              title: Text(
+                                p.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               subtitle: Tooltip(
                                 message: p.path,
                                 child: Text(
                                   p.path,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: muted,
+                                  ),
                                 ),
                               ),
                               enabled: !widget.added.contains(
@@ -2198,14 +2294,16 @@ class _Expand extends StatelessWidget {
         tilePadding: icon == null
             ? EdgeInsets.zero
             : const EdgeInsetsDirectional.only(start: 4),
-        leading: icon == null
-            ? null
-            : Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+        iconColor: theme.colorScheme.onSurfaceVariant,
+        collapsedIconColor: theme.colorScheme.onSurfaceVariant,
+        leading: icon == null ? null : BgIconTile(icon!),
         title: Text(
           title,
-          style: icon == null
-              ? theme.textTheme.titleSmall
-              : theme.textTheme.bodyLarge,
+          style:
+              (icon == null
+                      ? theme.textTheme.titleSmall
+                      : theme.textTheme.bodyLarge)
+                  ?.copyWith(fontWeight: FontWeight.w700),
         ),
         childrenPadding: const EdgeInsets.only(top: 8, bottom: 8),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2292,7 +2390,6 @@ class _TextSettingState extends State<_TextSetting> {
         helperMaxLines: 6,
         errorText: _error,
         isDense: true,
-        border: const OutlineInputBorder(),
       ),
       onChanged: (_) => setState(() => _error = null),
       onSubmitted: widget.multiline ? null : (_) => _submit(),
@@ -2410,7 +2507,11 @@ class _ProxyLoginState extends State<_ProxyLogin> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.proxyLoginHint, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          l.proxyLoginHint,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 12),
         TextField(
           controller: _user,
@@ -2418,7 +2519,6 @@ class _ProxyLoginState extends State<_ProxyLogin> {
           decoration: InputDecoration(
             labelText: l.proxyUsername,
             isDense: true,
-            border: const OutlineInputBorder(),
           ),
           onChanged: changed,
           onSubmitted: (_) => _submit(),
@@ -2432,7 +2532,6 @@ class _ProxyLoginState extends State<_ProxyLogin> {
             labelText: l.proxyPassword,
             errorText: _error,
             isDense: true,
-            border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               icon: Icon(
                 _show ? Icons.visibility_off : Icons.visibility,
@@ -2685,7 +2784,9 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
           children: [
             Text(
               l.upstreamProxyHint,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 12),
             Row(
@@ -2711,7 +2812,6 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
                       errorText: _hostError,
                       errorMaxLines: 3,
                       isDense: true,
-                      border: const OutlineInputBorder(),
                     ),
                     onChanged: changed,
                     onSubmitted: (_) => _submit(),
@@ -2734,7 +2834,6 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
                       errorText: _portError,
                       errorMaxLines: 4,
                       isDense: true,
-                      border: const OutlineInputBorder(),
                     ),
                     onChanged: changed,
                     onSubmitted: (_) => _submit(),
@@ -2751,7 +2850,6 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
               decoration: InputDecoration(
                 labelText: l.proxyUsername,
                 isDense: true,
-                border: const OutlineInputBorder(),
               ),
               onChanged: changed,
               onSubmitted: (_) => _submit(),
@@ -2766,7 +2864,6 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
                 labelText: l.proxyPassword,
                 errorText: _loginError,
                 isDense: true,
-                border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _show ? Icons.visibility_off : Icons.visibility,
@@ -2841,9 +2938,8 @@ class _UpstreamTestCard extends StatelessWidget {
         ? l.upstreamProxyInvalid
         : l.upstreamProxyNoAnswer;
     // The protocols' own names, the same in every language.
-    final kinds = [
-      for (final k in test.kinds) k == 'http' ? 'HTTP' : 'SOCKS5',
-    ].join(' · ');
+    final kinds = [for (final k in test.kinds) k == 'http' ? 'HTTP' : 'SOCKS5']
+        .join(' · ');
     final facts = <(IconData, String)>[
       if (kinds.isNotEmpty) (Icons.lan_outlined, kinds),
       if (test.ip.isNotEmpty) (Icons.public_rounded, ltr(test.ip)),
@@ -2854,7 +2950,7 @@ class _UpstreamTestCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         border: Border.all(color: color.withValues(alpha: 0.35)),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(BgRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2882,7 +2978,7 @@ class _UpstreamTestCard extends StatelessWidget {
                         title,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: color,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -2903,15 +2999,7 @@ class _UpstreamTestCard extends StatelessWidget {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      for (final (icon, text) in facts)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-                            const SizedBox(width: 4),
-                            Text(text, style: theme.textTheme.bodySmall),
-                          ],
-                        ),
+                      for (final (icon, text) in facts) Pill(text, icon: icon),
                     ],
                   ),
                 ],
@@ -3040,7 +3128,10 @@ class _RoutingListsState extends State<_RoutingLists> {
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.download_rounded),
+          : Icon(
+              Icons.download_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
     );
     if (info == null || sources.isEmpty) return lists;
     return Column(
@@ -3078,10 +3169,11 @@ class _RuleChip extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(BgRadius.pill),
         ),
         child: Text(
           rule,
@@ -3123,7 +3215,7 @@ class _RuleSyntax extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BgRadius.md),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
@@ -3133,7 +3225,9 @@ class _RuleSyntax extends StatelessWidget {
           Text(
             l.rulesSyntaxTitle,
             textDirection: direction,
-            style: theme.textTheme.labelLarge,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 8),
           for (final (rule, what) in examples)
@@ -3219,7 +3313,6 @@ class _DestinationTestState extends State<_DestinationTest> {
                   labelText: l.testDestination,
                   hintText: l.destinationHint,
                   isDense: true,
-                  border: const OutlineInputBorder(),
                 ),
                 onSubmitted: (_) => _test(),
               ),
@@ -3230,7 +3323,7 @@ class _DestinationTestState extends State<_DestinationTest> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : FilledButton.tonal(onPressed: _test, child: Text(l.check)),
+                : FilledButton(onPressed: _test, child: Text(l.check)),
           ],
         ),
         if (r != null) ...[
@@ -3242,9 +3335,19 @@ class _DestinationTestState extends State<_DestinationTest> {
             children: [
               Pill(text, color: color),
               if (r.rule.isNotEmpty)
-                Text(l.ruleMatched(r.rule), style: theme.textTheme.bodySmall),
+                Text(
+                  l.ruleMatched(r.rule),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               if (r.resolved.isNotEmpty)
-                Text('→ ${r.resolved}', style: theme.textTheme.bodySmall),
+                Text(
+                  '→ ${r.resolved}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               if (r.portRefused)
                 Text(
                   l.portRefusedNote,
@@ -3381,7 +3484,7 @@ class _DnsSummary extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BgRadius.md),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
@@ -3395,13 +3498,17 @@ class _DnsSummary extends StatelessWidget {
               children: [
                 Text(
                   [title, if (server.isNotEmpty) l.dnsVia(server)].join(' · '),
-                  style: theme.textTheme.titleSmall,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 if (differs > 0) ...[
                   const SizedBox(height: 4),
                   Text(
                     l.dnsSummaryDiffers(differs),
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -3461,7 +3568,9 @@ class _DnsResultRow extends StatelessWidget {
               children: [
                 Text(
                   r.role.isNotEmpty ? r.role : r.host,
-                  style: theme.textTheme.titleSmall,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 Text(ltr(r.host), style: muted),
                 const SizedBox(height: 4),
@@ -3490,13 +3599,7 @@ class _DnsResultRow extends StatelessWidget {
               ],
             ),
           ),
-          if (ok)
-            Text(
-              l.milliseconds(r.ms),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+          if (ok) Pill(l.milliseconds(r.ms)),
         ],
       ),
     );

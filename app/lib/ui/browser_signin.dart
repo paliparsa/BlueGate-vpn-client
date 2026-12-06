@@ -13,6 +13,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../desktop/desktop_bridge.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'signin_dialog.dart';
 import 'widgets.dart';
 
@@ -459,18 +460,29 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
       // No way to the form up here: two sign-in offers at once mislead.
       // The form stays only on the error screen, for when the browser
       // view itself cannot run.
-      appBar: AppBar(title: Text(l.signInMethodBrowser)),
+      appBar: AppBar(
+        title: Text(
+          l.signInMethodBrowser,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ),
       body: _error != null
           ? _Problem(message: _error!, onUseForm: _useForm)
           : Stack(
               children: [
                 if (view != null) Positioned.fill(child: view),
                 if (_loading || view == null)
-                  const Positioned(
+                  Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: LinearProgressIndicator(),
+                    child: LinearProgressIndicator(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHigh,
+                    ),
                   ),
               ],
             ),
@@ -494,30 +506,58 @@ class _Problem extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.public_off_rounded,
-                size: 40,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(l.browserSignInBroken, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+          child: Panel(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppLogo(size: 56),
+                const SizedBox(height: 12),
+                const Icon(
+                  Icons.public_off_rounded,
+                  size: 28,
+                  color: BgColors.statusRed,
                 ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: onUseForm,
-                child: Text(l.browserSignInFallback),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Text(
+                  l.browserSignInBroken,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.brightness == Brightness.dark
+                        ? BgColors.black
+                        : BgColors.gray50,
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(BgRadius.md),
+                  ),
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontFamily: 'Consolas',
+                      fontFamilyFallback: const [
+                        'Menlo',
+                        'DejaVu Sans Mono',
+                        'monospace',
+                      ],
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: onUseForm,
+                  child: Text(l.browserSignInFallback),
+                ),
+              ],
+            ),
           ),
         ),
       ),

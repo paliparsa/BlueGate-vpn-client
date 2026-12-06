@@ -265,10 +265,13 @@ class _SettingsListState extends State<_SettingsList> {
     }
 
     Widget tile(IconData icon, String title, VoidCallback onTap) => ListTile(
-      leading: Icon(icon),
-      title: Text(title),
+      leading: BgIconTile(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       // Mirrors itself in right-to-left languages.
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
       onTap: onTap,
     );
     void open(SettingsSection section, String name) => push(
@@ -312,68 +315,60 @@ class _SettingsListState extends State<_SettingsList> {
         // Language and theme first, what someone looks for before anything
         // else, with which country and account; then how the traffic goes,
         // what helps when Mozilla is blocked, and the app itself.
-        section(
-          SettingsSection.general,
-          Icons.tune_rounded,
-          l.sectionGeneral,
-        ),
+        section(SettingsSection.general, Icons.tune_rounded, l.sectionGeneral),
         row(Icons.public_rounded, l.navServers, onOpenServers),
         row(Icons.people_outline_rounded, l.navAccounts, onOpenAccounts),
       ]),
       ?group(l.groupNetwork, [
-          section(
-            SettingsSection.connection,
-            Icons.vpn_lock_outlined,
-            l.sectionConnection,
-          ),
-          section(
-            SettingsSection.routing,
-            Icons.alt_route_rounded,
-            l.sectionRouting,
-          ),
-          section(SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
-        ]),
+        section(
+          SettingsSection.connection,
+          Icons.vpn_lock_outlined,
+          l.sectionConnection,
+        ),
+        section(
+          SettingsSection.routing,
+          Icons.alt_route_rounded,
+          l.sectionRouting,
+        ),
+        section(SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
+      ]),
       ?group(l.sectionBypass, [
-          section(SettingsSection.warp, Icons.cloud_outlined, l.warp),
-          section(SettingsSection.relay, Icons.cloud_sync_outlined, l.apiRelay),
-          section(
-            SettingsSection.fragment,
-            Icons.content_cut_rounded,
-            l.tlsFragment,
-          ),
-          section(
-            SettingsSection.upstreamProxy,
-            Icons.lan_outlined,
-            l.upstreamProxy,
-          ),
-        ]),
+        section(SettingsSection.warp, Icons.cloud_outlined, l.warp),
+        section(SettingsSection.relay, Icons.cloud_sync_outlined, l.apiRelay),
+        section(
+          SettingsSection.fragment,
+          Icons.content_cut_rounded,
+          l.tlsFragment,
+        ),
+        section(
+          SettingsSection.upstreamProxy,
+          Icons.lan_outlined,
+          l.upstreamProxy,
+        ),
+      ]),
       ?group(l.groupApp, [
+        section(SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
+        row(
+          Icons.receipt_long_outlined,
+          l.navLogs,
+          () => push(l.navLogs, () => LogsPage(core: core)),
+        ),
+        row(
+          Icons.info_outline_rounded,
+          l.navAbout,
+          () => push(l.navAbout, () => AboutPage(core: core)),
+        ),
+        // The app's port and the web dashboard: computers only (a narrow
+        // window shows this layout too); last of all.
+        if (!Platform.isAndroid)
           section(
-            SettingsSection.usage,
-            Icons.data_usage_rounded,
-            l.dataUsage,
+            SettingsSection.advanced,
+            Icons.build_outlined,
+            l.sectionAdvanced,
           ),
-          row(
-            Icons.receipt_long_outlined,
-            l.navLogs,
-            () => push(l.navLogs, () => LogsPage(core: core)),
-          ),
-          row(
-            Icons.info_outline_rounded,
-            l.navAbout,
-            () => push(l.navAbout, () => AboutPage(core: core)),
-          ),
-          // The app's port and the web dashboard: computers only (a narrow
-          // window shows this layout too); last of all.
-          if (!Platform.isAndroid)
-            section(
-              SettingsSection.advanced,
-              Icons.build_outlined,
-              l.sectionAdvanced,
-            ),
-          // The way back for someone whose changes broke the connection.
-          (l.resetSettings, ResetSettingsTile(core: core)),
-        ]),
+        // The way back for someone whose changes broke the connection.
+        (l.resetSettings, ResetSettingsTile(core: core)),
+      ]),
     ];
     return ListView(
       padding: pagePadding(context),
@@ -419,16 +414,14 @@ class _SettingsListState extends State<_SettingsList> {
               suffixIcon: _search.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).deleteButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .deleteButtonTooltip,
                       icon: const Icon(Icons.close_rounded),
                       onPressed: () => setState(() {
                         _search.clear();
                         _query = '';
                       }),
                     ),
-              border: const OutlineInputBorder(),
             ),
           ),
         ),
@@ -450,9 +443,21 @@ class _SettingsListState extends State<_SettingsList> {
             tiles: [
               for (final (section, name) in hits)
                 ListTile(
-                  leading: const Icon(Icons.chevron_right_rounded),
-                  title: Text(name),
-                  subtitle: Text(settingsSectionName(l, section)),
+                  leading: const BgIconTile(Icons.tune_rounded),
+                  title: Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    settingsSectionName(l, section),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onTap: () => open(section, settingsSectionName(l, section)),
                 ),
             ],

@@ -175,18 +175,15 @@ class _ConnectionsViewState extends State<ConnectionsView> {
                     isDense: true,
                     prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
                     hintText: l.filter,
-                    border: const OutlineInputBorder(),
                   ),
                   onChanged: (v) => setState(() => _text = v),
                 ),
               ),
             ),
             const SizedBox(width: 16),
-            Text(
-              l.connectionsOpen(open),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            BgStatusCapsule(
+              label: l.connectionsOpen(open),
+              kind: open > 0 ? BgStatusKind.connected : BgStatusKind.idle,
             ),
             const Spacer(),
             LabeledSwitch(
@@ -225,7 +222,14 @@ class _ConnectionsViewState extends State<ConnectionsView> {
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: visible.isEmpty
-                ? Center(child: Text(l.connectionsEmpty))
+                ? Center(
+                    child: Text(
+                      l.connectionsEmpty,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
                 : LayoutBuilder(
                     builder: (context, box) {
                       // Each column gets its least width and its share of
@@ -327,8 +331,10 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final style = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w700,
+    );
     return _ltrRow(columns, widths, (key) => _oneLine(_title(l, key), style));
   }
 }
@@ -364,13 +370,13 @@ class _Row extends StatelessWidget {
     final c = connection;
     final muted = _mono.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final (label, color) = switch (c.route) {
-      'vpn' => (l.connRouteVpn, StatusColors.good),
+      'vpn' => (l.connRouteVpn, BgColors.statusGreen),
       'direct' => (l.connRouteDirect, BgColors.gray500),
       'warp' => (l.connRouteWarp, BgColors.gray400),
-      'blocked' => (l.connRouteBlocked, StatusColors.idle),
-      'port' => (l.connRoutePort, StatusColors.busy),
-      'failed' => (l.connRouteFailed, StatusColors.bad),
-      _ => ('…', StatusColors.idle),
+      'blocked' => (l.connRouteBlocked, BgColors.gray500),
+      'port' => (l.connRoutePort, BgColors.gray500),
+      'failed' => (l.connRouteFailed, BgColors.statusRed),
+      _ => ('…', BgColors.gray500),
     };
     final start = c.start;
     Widget cell(String key) => switch (key) {
@@ -385,8 +391,9 @@ class _Row extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(6),
+            color: color.withValues(alpha: 0.12),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(BgRadius.pill),
           ),
           child: _oneLine(
             label,
@@ -411,7 +418,7 @@ class _Row extends StatelessWidget {
               height: 7,
               margin: const EdgeInsetsDirectional.only(end: 6),
               decoration: const BoxDecoration(
-                color: StatusColors.good,
+                color: BgColors.statusGreen,
                 shape: BoxShape.circle,
               ),
             ),
@@ -429,7 +436,7 @@ class _Row extends StatelessWidget {
           c.target,
           _mono.copyWith(
             color: theme.colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

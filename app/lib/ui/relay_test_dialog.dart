@@ -8,6 +8,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/relay_test.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 Future<void> showRelayTestDialog(
@@ -158,7 +159,12 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
         vertical: 24,
       ),
       actionsPadding: compact ? const EdgeInsets.fromLTRB(16, 0, 16, 16) : null,
-      title: Text(l.relayTestTitle),
+      title: Text(
+        l.relayTestTitle,
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
+      ),
       content: SizedBox(
         width: 720,
         height: math.min(480, MediaQuery.sizeOf(context).height * .58),
@@ -178,22 +184,41 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
                         ? Icons.check_circle_outline_rounded
                         : Icons.error_outline_rounded,
                     color: result?.ok == true
-                        ? StatusColors.good
-                        : theme.colorScheme.error,
+                        ? BgColors.statusGreen
+                        : BgColors.statusRed,
                   ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(text)),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: _running
+                          ? theme.colorScheme.onSurface
+                          : result?.ok == true
+                          ? BgColors.statusGreen
+                          : BgColors.statusRed,
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(l.relayTestHint, style: theme.textTheme.bodySmall),
+            Text(
+              l.relayTestHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 12),
             Expanded(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerLow,
+                  color: theme.brightness == Brightness.dark
+                      ? BgColors.black
+                      : BgColors.gray50,
                   border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(BgRadius.md),
                 ),
                 child: Directionality(
                   textDirection: TextDirection.ltr,
@@ -219,9 +244,9 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
                                   fontSize: 12.5,
                                   height: 1.45,
                                   color: switch (step.status) {
-                                    'error' => theme.colorScheme.error,
-                                    'warning' => StatusColors.busy,
-                                    'ok' => StatusColors.good,
+                                    'error' => BgColors.statusRed,
+                                    'warning' => BgColors.gray500,
+                                    'ok' => BgColors.statusGreen,
                                     _ => theme.colorScheme.onSurface,
                                   },
                                 ),
@@ -230,7 +255,17 @@ class _RelayTestDialogState extends State<_RelayTestDialog> {
                           if (_error != null)
                             Text(
                               _error!,
-                              style: TextStyle(color: theme.colorScheme.error),
+                              style: const TextStyle(
+                                fontFamily: 'Consolas',
+                                fontFamilyFallback: [
+                                  'Menlo',
+                                  'DejaVu Sans Mono',
+                                  'monospace',
+                                ],
+                                fontSize: 12.5,
+                                height: 1.45,
+                                color: BgColors.statusRed,
+                              ),
                             ),
                         ],
                       ),

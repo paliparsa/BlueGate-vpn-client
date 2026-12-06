@@ -113,6 +113,53 @@ class BgStatusCapsule extends StatelessWidget {
   }
 }
 
+/// A bold section header above a group of setting rows.
+class BgSectionHeader extends StatelessWidget {
+  const BgSectionHeader(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        BgSpacing.sm,
+        BgSpacing.xl,
+        BgSpacing.sm,
+        BgSpacing.sm,
+      ),
+      child: Text(
+        title,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+/// An icon in a black circle (white in dark mode), for setting rows.
+class BgIconTile extends StatelessWidget {
+  const BgIconTile(this.icon, {super.key, this.size = 36});
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(icon, size: size * 0.55, color: scheme.onPrimary),
+      ),
+    );
+  }
+}
+
 /// The monochrome color schemes: black on white, white on pure black.
 abstract final class BgTheme {
   static ColorScheme colorScheme(Brightness brightness) =>

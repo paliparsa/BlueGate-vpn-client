@@ -5,6 +5,7 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../core/tun_service.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 // The computer's connection mode (system_proxy.mode): proxy only, the
@@ -118,15 +119,15 @@ String connectionModeHint(
   );
 }
 
-/// The TUN mode's note on the home page: a line while it starts, an amber
-/// box (the core's reason on hover) when it does not run, with Install or
-/// Install again where that helps.
+/// The TUN mode's note on the home page: a line while it starts, a
+/// problem box (the core's reason on hover) when it does not run, with
+/// Install or Install again where that helps.
 class TunNote extends StatelessWidget {
   const TunNote({super.key, required this.core, required this.box});
 
   final CoreController core;
 
-  /// Builds the amber box (the home page's own).
+  /// Builds the problem box (the home page's own).
   final Widget Function(String text, String tooltip) box;
 
   @override
@@ -138,27 +139,27 @@ class TunNote extends StatelessWidget {
     final theme = Theme.of(context);
     if (!note.problem) {
       return Padding(
-        padding: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.only(top: BgSpacing.md),
         child: Text(
           note.text,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: StatusColors.busy,
-            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
           ),
         ),
       );
     }
     final busy = core.installingTun || core.removingTun;
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: BgSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           box(note.text, note.detail),
           if (note.install) ...[
-            const SizedBox(height: 6),
-            TextButton.icon(
+            const SizedBox(height: BgSpacing.sm),
+            FilledButton.icon(
               onPressed: busy ? null : () => installTunService(context, core),
               icon: const Icon(Icons.download_rounded, size: 18),
               label: Text(note.again ? l.tunInstallAgain : l.tunInstall),

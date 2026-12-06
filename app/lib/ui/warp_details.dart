@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// What WARP is doing, under its switch: a card with its state, the way
@@ -13,10 +14,7 @@ import 'widgets.dart';
 /// center, the country sites see), a test, and its engine's last log lines.
 /// Read again every few seconds while shown.
 class WarpDetails extends StatefulWidget {
-  const WarpDetails({
-    super.key,
-    required this.core,
-  });
+  const WarpDetails({super.key, required this.core});
 
   final CoreController core;
 
@@ -158,18 +156,18 @@ class _StateCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final color = switch (tone) {
-      _Tone.good => warpOrange,
-      _Tone.busy => scheme.primary,
-      _Tone.bad => scheme.error,
+      _Tone.good => BgColors.statusGreen,
+      _Tone.busy => BgColors.gray500,
+      _Tone.bad => BgColors.statusRed,
       _Tone.off => scheme.onSurfaceVariant,
     };
+    final status = tone == _Tone.good || tone == _Tone.bad;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: tone == _Tone.off
-            ? scheme.surfaceContainerHigh
-            : color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
+        color: scheme.surfaceContainerLow,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
       ),
       child: Row(
         children: [
@@ -177,10 +175,10 @@ class _StateCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.16),
+              color: status ? color.withValues(alpha: 0.12) : scheme.primary,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: color),
+            child: Icon(icon, color: status ? color : scheme.onPrimary),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -190,8 +188,10 @@ class _StateCard extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: tone == _Tone.off ? null : color,
+                    fontWeight: FontWeight.w800,
+                    color: tone == _Tone.bad
+                        ? BgColors.statusRed
+                        : scheme.onSurface,
                   ),
                 ),
                 if (detail.isNotEmpty) ...[
@@ -245,7 +245,6 @@ class _Path extends StatelessWidget {
         value: info.colo.isEmpty ? '—' : info.coloName,
         detail: info.latency,
         lit: info.active,
-        color: warpOrange,
       ),
       if (exit != null && exit.countryCode.isNotEmpty)
         _Step(
@@ -258,10 +257,11 @@ class _Path extends StatelessWidget {
         ),
     ];
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,7 +269,7 @@ class _Path extends StatelessWidget {
           Text(
             l.warpPath,
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 12),
@@ -300,7 +300,6 @@ class _Step {
     required this.value,
     this.detail = '',
     required this.lit,
-    this.color,
   });
 
   final String flag;
@@ -311,9 +310,6 @@ class _Step {
 
   /// The connection goes through this step now.
   final bool lit;
-
-  /// The step's own colour when lit (WARP's orange); the theme's otherwise.
-  final Color? color;
 }
 
 /// A step with its marker, and the line down to the next one.
@@ -327,20 +323,23 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = step.lit ? step.color ?? scheme.primary : scheme.outline;
     final marker = step.flag.isNotEmpty
         ? ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(BgRadius.xs),
             child: CountryFlag(code: step.flag, width: 34),
           )
         : Container(
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
+              color: step.lit ? scheme.primary : scheme.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
-            child: Icon(step.icon, size: 19, color: color),
+            child: Icon(
+              step.icon,
+              size: 19,
+              color: step.lit ? scheme.onPrimary : scheme.onSurfaceVariant,
+            ),
           );
     return IntrinsicHeight(
       child: Row(
@@ -357,7 +356,7 @@ class _StepRow extends StatelessWidget {
                       width: 2,
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.35),
+                        color: scheme.outlineVariant,
                         borderRadius: BorderRadius.circular(1),
                       ),
                     ),
@@ -376,14 +375,17 @@ class _StepRow extends StatelessWidget {
                     step.label,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 1),
                   Text(
                     step.value,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: step.lit ? null : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      color: step.lit
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                   if (step.detail.isNotEmpty)
@@ -415,13 +417,13 @@ class _WarpExitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    const good = warpOrange;
+    const good = BgColors.statusGreen;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: good.withValues(alpha: 0.08),
-        border: Border.all(color: good.withValues(alpha: 0.35)),
-        borderRadius: BorderRadius.circular(16),
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
       ),
       child: Row(
         children: [
@@ -440,7 +442,7 @@ class _WarpExitCard extends StatelessWidget {
                         l.warpExit,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: good,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -450,7 +452,7 @@ class _WarpExitCard extends StatelessWidget {
                 Text(
                   countryName(l, test.country),
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -491,10 +493,11 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        color: theme.colorScheme.surface,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -504,7 +507,9 @@ class _Fact extends StatelessWidget {
           Text(
             text,
             textDirection: TextDirection.ltr,
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -526,8 +531,9 @@ class _Log extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        color: scheme.surfaceContainerLow,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -536,17 +542,13 @@ class _Log extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 0),
             child: Row(
               children: [
-                Icon(
-                  Icons.receipt_long_rounded,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
+                const BgIconTile(Icons.receipt_long_rounded, size: 32),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     l.warpLog,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -560,9 +562,8 @@ class _Log extends StatelessWidget {
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: lines.join('\n')));
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(l.logsCopied)));
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(l.logsCopied)));
                   },
                 ),
               ],
@@ -573,8 +574,11 @@ class _Log extends StatelessWidget {
             margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(10),
+              color: theme.brightness == Brightness.dark
+                  ? BgColors.black
+                  : BgColors.gray50,
+              border: Border.all(color: scheme.outlineVariant),
+              borderRadius: BorderRadius.circular(BgRadius.md),
             ),
             child: SingleChildScrollView(
               reverse: true,

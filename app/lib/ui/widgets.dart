@@ -676,7 +676,11 @@ class PageTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OwnTopBar.of(context)
       ? const SizedBox.shrink()
-      : Text(text, style: Theme.of(context).textTheme.headlineSmall);
+      : Text(
+          text,
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        );
 }
 
 /// A titled card section.
@@ -710,19 +714,15 @@ class Panel extends StatelessWidget {
               Row(
                 children: [
                   if (icon != null) ...[
-                    Icon(
-                      icon,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
+                    BgIconTile(icon!, size: 32),
+                    const SizedBox(width: 10),
                   ],
                   Expanded(
                     child: Text(
                       title!,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        letterSpacing: 0.4,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ),

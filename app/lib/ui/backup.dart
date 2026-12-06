@@ -9,6 +9,7 @@ import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// A backup file: the core's data folder (accounts and settings) as a
@@ -125,16 +126,22 @@ class BackupMenuButton extends StatelessWidget {
           value: true,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.save_alt_rounded),
-            title: Text(l.backupExport),
+            leading: const BgIconTile(Icons.save_alt_rounded, size: 32),
+            title: Text(
+              l.backupExport,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
         PopupMenuItem(
           value: false,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.file_open_outlined),
-            title: Text(l.backupImport),
+            leading: const BgIconTile(Icons.file_open_outlined, size: 32),
+            title: Text(
+              l.backupImport,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ],
@@ -153,7 +160,12 @@ class _ImportDialog extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text(l.backupImportTitle),
+      title: Text(
+        l.backupImportTitle,
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
+      ),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -165,9 +177,16 @@ class _ImportDialog extends StatelessWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  leading: const Icon(Icons.account_circle_outlined),
+                  leading: const BgIconTile(
+                    Icons.account_circle_outlined,
+                    size: 32,
+                  ),
                   // An email reads left to right in every language.
-                  title: Text(a.email, textDirection: TextDirection.ltr),
+                  title: Text(
+                    a.email,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: a.exists
                       ? Text(
                           l.backupAccountExists,

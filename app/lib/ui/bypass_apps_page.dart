@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/android_core.dart';
 import '../l10n/app_localizations.dart';
+import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
 
@@ -98,7 +99,10 @@ class _BypassAppsPageState extends State<BypassAppsPage> {
     final merge = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.appClipboardImport),
+        title: Text(
+          l.appClipboardImport,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         content: Text(l.appClipboardImportPrompt(packages.length)),
         actions: [
           TextButton(
@@ -194,12 +198,28 @@ class _BypassAppsPageState extends State<BypassAppsPage> {
                 itemBuilder: (context, i) {
                   if (i == 0) {
                     return Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        BgSpacing.lg,
+                        BgSpacing.sm,
+                        BgSpacing.lg,
+                        BgSpacing.sm,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           SegmentedButton<bool>(
                             showSelectedIcon: false,
+                            style: SegmentedButton.styleFrom(
+                              selectedBackgroundColor:
+                                  theme.colorScheme.primary,
+                              selectedForegroundColor:
+                                  theme.colorScheme.onPrimary,
+                              foregroundColor:
+                                  theme.colorScheme.onSurfaceVariant,
+                              side: BorderSide(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                            ),
                             segments: [
                               ButtonSegment(
                                 value: false,
@@ -258,7 +278,6 @@ class _BypassAppsPageState extends State<BypassAppsPage> {
                               isDense: true,
                               prefixIcon: const Icon(Icons.search_rounded),
                               hintText: l.search,
-                              border: const OutlineInputBorder(),
                             ),
                             onChanged: (v) => setState(() => _query = v),
                           ),
@@ -280,20 +299,42 @@ class _BypassAppsPageState extends State<BypassAppsPage> {
                       setState(() => routing.toggle(app.package, v ?? false));
                       _save();
                     },
-                    secondary: SizedBox.square(
-                      dimension: 40,
-                      child: FutureBuilder<Uint8List?>(
-                        future: icon,
-                        builder: (context, snap) => snap.data == null
-                            ? const Icon(Icons.android_rounded)
-                            : Image.memory(snap.data!, gaplessPlayback: true),
+                    secondary: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(BgRadius.sm),
+                      ),
+                      child: SizedBox.square(
+                        dimension: 40,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: FutureBuilder<Uint8List?>(
+                            future: icon,
+                            builder: (context, snap) => snap.data == null
+                                ? Icon(
+                                    Icons.android_rounded,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  )
+                                : Image.memory(
+                                    snap.data!,
+                                    gaplessPlayback: true,
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
-                    title: Text(app.label),
+                    title: Text(
+                      app.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
                       onList ? l.fromRegionList(widget.region!) : app.package,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: onList ? theme.colorScheme.primary : null,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: onList ? FontWeight.w700 : null,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
