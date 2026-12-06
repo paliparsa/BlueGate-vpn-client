@@ -121,7 +121,8 @@ dependencies {
 // tool/app_icons.py from tool/logo.b64); decode them to the binary
 // files before resources are merged. Standard-library Python only.
 val decodeIcons = tasks.register<Exec>("decodeIcons") {
-    workingDir = rootProject.projectDir.resolve("../..")
+    workingDir = rootProject.projectDir.resolve("..")
+    isIgnoreExitValue = true
     val python = listOf("python3", "python").firstOrNull { name ->
         try {
             ProcessBuilder(name, "--version").start().waitFor() == 0
