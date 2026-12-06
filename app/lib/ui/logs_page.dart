@@ -385,13 +385,9 @@ class _LogsPageState extends State<LogsPage> {
                 ),
                 child: visible.isEmpty
                     ? Center(
-                        child: Text(
-                          l.noLogs,
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
+                        child: BgEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: l.noLogs,
                         ),
                       )
                     : SelectionArea(

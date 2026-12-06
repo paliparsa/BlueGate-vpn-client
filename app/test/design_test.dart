@@ -57,11 +57,61 @@ void main() {
       );
       expect(find.text('Status'), findsOneWidget);
       final dots = tester
-          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
           .map((box) => box.decoration)
           .whereType<BoxDecoration>()
           .where((decoration) => decoration.shape == BoxShape.circle);
       expect(dots.single.color, color);
     }
+  });
+
+  testWidgets('empty state shows title, subtitle, and pill action', (
+    tester,
+  ) async {
+    var tapped = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BgEmptyState(
+            icon: Icons.dns_outlined,
+            title: 'Nothing here',
+            subtitle: 'Try again later',
+            actionLabel: 'Retry',
+            onAction: () => tapped++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.text('Try again later'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(tapped, 1);
+  });
+
+  testWidgets('motion durations vanish with animations disabled', (
+    tester,
+  ) async {
+    late Duration reduced;
+    late Duration normal;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            normal = BgMotion.of(context, BgMotion.page);
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: Builder(
+                builder: (context) {
+                  reduced = BgMotion.of(context, BgMotion.page);
+                  return const SizedBox.shrink();
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    expect(normal, BgMotion.page);
+    expect(reduced, Duration.zero);
   });
 }

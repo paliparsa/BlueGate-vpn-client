@@ -2826,13 +2826,16 @@ void main() {
             of: rail,
             matching: find.text(language == 'en' ? 'Overview' : 'نمای کلی'),
           );
-          final pill = tester.widget<Material>(
+          final pill = tester.widget<AnimatedContainer>(
             find
-                .ancestor(of: selectedLabel, matching: find.byType(Material))
+                .ancestor(
+                  of: selectedLabel,
+                  matching: find.byType(AnimatedContainer),
+                )
                 .first,
           );
           expect(
-            pill.color,
+            (pill.decoration! as ShapeDecoration).color,
             mode == ThemeMode.light ? BgColors.black : BgColors.white,
           );
           expect(

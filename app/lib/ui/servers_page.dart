@@ -358,17 +358,10 @@ class _ServersPageState extends State<ServersPage> {
         ),
         if (!_testing && _noneAnswered) ...[
           Panel(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.wifi_off_rounded,
-                  size: 20,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(l.noLocationAnswered, style: muted)),
-              ],
+            child: BgEmptyState(
+              icon: Icons.wifi_off_rounded,
+              title: l.noLocationAnswered,
+              error: true,
             ),
           ),
           const SizedBox(height: 12),
@@ -380,17 +373,7 @@ class _ServersPageState extends State<ServersPage> {
           )
         else if (countries.isEmpty)
           Panel(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.dns_outlined,
-                  size: 20,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: BgSpacing.md),
-                Expanded(child: Text(l.noServers, style: muted)),
-              ],
-            ),
+            child: BgEmptyState(icon: Icons.dns_outlined, title: l.noServers),
           )
         else
           _ChoiceCard(

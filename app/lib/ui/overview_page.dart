@@ -1883,7 +1883,7 @@ class _PowerOrb extends StatelessWidget {
             if (waiting) _ConnectingRing(size: ring, color: p.busy),
             AnimatedContainer(
               key: const ValueKey('power-disc'),
-              duration: const Duration(milliseconds: 400),
+              duration: BgMotion.of(context, const Duration(milliseconds: 400)),
               width: disc,
               height: disc,
               decoration: BoxDecoration(
@@ -1894,13 +1894,18 @@ class _PowerOrb extends StatelessWidget {
                 type: MaterialType.transparency,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  autofocus: autofocus,
-                  onTap: busy ? null : onPressed,
-                  child: Icon(
-                    Icons.power_settings_new_rounded,
-                    size: 58 * scale,
-                    color: iconColor,
+                child: Semantics(
+                  button: true,
+                  enabled: !busy,
+                  label: tooltip,
+                  child: InkWell(
+                    autofocus: autofocus,
+                    onTap: busy ? null : onPressed,
+                    child: Icon(
+                      Icons.power_settings_new_rounded,
+                      size: 58 * scale,
+                      color: iconColor,
+                    ),
                   ),
                 ),
               ),

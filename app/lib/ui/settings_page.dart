@@ -2533,6 +2533,7 @@ class _ProxyLoginState extends State<_ProxyLogin> {
             errorText: _error,
             isDense: true,
             suffixIcon: IconButton(
+              tooltip: _show ? l.hide : l.show,
               icon: Icon(
                 _show ? Icons.visibility_off : Icons.visibility,
                 size: 18,
@@ -2865,6 +2866,7 @@ class _UpstreamProxyState extends State<_UpstreamProxy> {
                 errorText: _loginError,
                 isDense: true,
                 suffixIcon: IconButton(
+                  tooltip: _show ? l.hide : l.show,
                   icon: Icon(
                     _show ? Icons.visibility_off : Icons.visibility,
                     size: 18,

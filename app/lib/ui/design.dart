@@ -49,6 +49,32 @@ abstract final class BgSpacing {
   static const xxxl = 32.0;
 }
 
+/// Motion: short, quiet transitions that vanish entirely when the
+/// system asks for reduced motion.
+abstract final class BgMotion {
+  static const fast = Duration(milliseconds: 160);
+  static const page = Duration(milliseconds: 220);
+
+  /// [duration], or zero when animations are disabled system-wide.
+  static Duration of(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
+  /// The shared page/tab transition: a fade with a slight rise.
+  static Widget fadeRise(Widget child, Animation<double> animation) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOut);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.015),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// The states a [BgStatusCapsule] can show. Green and red are reserved
 /// for connection status; idle and busy stay neutral.
 enum BgStatusKind { connected, error, idle, busy }
@@ -88,19 +114,25 @@ class BgStatusCapsule extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DecoratedBox(
+                AnimatedContainer(
+                  duration: BgMotion.of(context, BgMotion.fast),
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                  child: const SizedBox.square(dimension: 8),
                 ),
                 const SizedBox(width: BgSpacing.sm),
                 Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w700,
+                  child: AnimatedSwitcher(
+                    duration: BgMotion.of(context, BgMotion.fast),
+                    child: Text(
+                      label,
+                      key: ValueKey(label),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -108,6 +140,78 @@ class BgStatusCapsule extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A consistent empty/error state: a neutral icon tile (red only for a
+/// true error), a bold title, a muted subtitle, and an optional pill
+/// action.
+class BgEmptyState extends StatelessWidget {
+  const BgEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.error = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(BgSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: error ? BgColors.statusRed : scheme.primary,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 56,
+              child: Icon(
+                icon,
+                size: 28,
+                color: error ? BgColors.white : scheme.onPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: BgSpacing.md),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: BgSpacing.xs),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: BgSpacing.lg),
+            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
       ),
     );
   }

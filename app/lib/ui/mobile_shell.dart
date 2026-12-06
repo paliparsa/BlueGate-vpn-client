@@ -151,7 +151,16 @@ class _MobileShellState extends State<MobileShell> {
             child: Column(
               children: [
                 ?widget.banner,
-                Expanded(child: page),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: BgMotion.of(context, BgMotion.page),
+                    transitionBuilder: BgMotion.fadeRise,
+                    child: KeyedSubtree(
+                      key: ValueKey(widget.noCore != null ? 'no-core' : _tab),
+                      child: page,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

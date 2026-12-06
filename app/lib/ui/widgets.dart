@@ -1003,54 +1003,16 @@ class NoAccountsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Panel(
       // Across the whole panel, so its middle is the panel's.
       child: SizedBox(
         width: double.infinity,
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox.square(
-                dimension: 64,
-                child: Icon(
-                  Icons.group_add_outlined,
-                  size: 30,
-                  color: theme.colorScheme.onPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l.noAccounts,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l.noAccountsHint,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (onAdd != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l.addAccount),
-              ),
-            ],
-            const SizedBox(height: 12),
-          ],
+        child: BgEmptyState(
+          icon: Icons.group_add_outlined,
+          title: l.noAccounts,
+          subtitle: l.noAccountsHint,
+          actionLabel: onAdd == null ? null : l.addAccount,
+          onAction: onAdd,
         ),
       ),
     );

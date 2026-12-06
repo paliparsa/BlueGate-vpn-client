@@ -473,47 +473,54 @@ class _ShellState extends State<Shell> {
         children: [
           if (core.unavailable != null && status != null) const _LostBanner(),
           Expanded(
-            child: status == null
-                ? _NoCore(core: core)
-                : switch (page) {
-                    // Its cards open the pages beside it.
-                    _Page.overview => OverviewPage(
-                      core: core,
-                      settings: widget.settings,
-                      onOpenServers: () =>
-                          setState(() => _page = _Page.servers),
-                      onOpenAccounts: () =>
-                          setState(() => _page = _Page.accounts),
-                      onOpenConnection: () => setState(() {
-                        _page = _Page.settings;
-                        _settingsOpening = SettingsSection.connection;
-                      }),
-                      onOpenUpstreamProxy: () => setState(() {
-                        _page = _Page.settings;
-                        _settingsOpening = SettingsSection.upstreamProxy;
-                      }),
-                    ),
-                    _Page.servers => ServersPage(
-                      core: core,
-                      settings: widget.settings,
-                    ),
-                    _Page.accounts => AccountsPage(
-                      core: core,
-                      settings: widget.settings,
-                    ),
-                    _Page.settings => SettingsPage(
-                      key: ValueKey(_settingsOpening),
-                      core: core,
-                      settings: widget.settings,
-                      opening: _settingsOpening,
-                      onOpenLogs: () => setState(() => _page = _Page.logs),
-                    ),
-                    _Page.logs => LogsPage(
-                      core: core,
-                      settings: widget.settings,
-                    ),
-                    _Page.about => AboutPage(core: core),
-                  },
+            child: AnimatedSwitcher(
+              duration: BgMotion.of(context, BgMotion.page),
+              transitionBuilder: BgMotion.fadeRise,
+              child: KeyedSubtree(
+                key: ValueKey(status == null ? 'no-core' : page),
+                child: status == null
+                    ? _NoCore(core: core)
+                    : switch (page) {
+                        // Its cards open the pages beside it.
+                        _Page.overview => OverviewPage(
+                          core: core,
+                          settings: widget.settings,
+                          onOpenServers: () =>
+                              setState(() => _page = _Page.servers),
+                          onOpenAccounts: () =>
+                              setState(() => _page = _Page.accounts),
+                          onOpenConnection: () => setState(() {
+                            _page = _Page.settings;
+                            _settingsOpening = SettingsSection.connection;
+                          }),
+                          onOpenUpstreamProxy: () => setState(() {
+                            _page = _Page.settings;
+                            _settingsOpening = SettingsSection.upstreamProxy;
+                          }),
+                        ),
+                        _Page.servers => ServersPage(
+                          core: core,
+                          settings: widget.settings,
+                        ),
+                        _Page.accounts => AccountsPage(
+                          core: core,
+                          settings: widget.settings,
+                        ),
+                        _Page.settings => SettingsPage(
+                          key: ValueKey(_settingsOpening),
+                          core: core,
+                          settings: widget.settings,
+                          opening: _settingsOpening,
+                          onOpenLogs: () => setState(() => _page = _Page.logs),
+                        ),
+                        _Page.logs => LogsPage(
+                          core: core,
+                          settings: widget.settings,
+                        ),
+                        _Page.about => AboutPage(core: core),
+                      },
+              ),
+            ),
           ),
         ],
       );
@@ -742,44 +749,52 @@ class _SidebarItem extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          hoverColor: selected
-              ? Colors.transparent
-              : scheme.surfaceContainerHigh,
-          focusColor: scheme.primary.withValues(alpha: 0.08),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                BgSpacing.lg,
-                10,
-                14,
-                10,
-              ),
-              child: Row(
-                children: [
-                  IconTheme(
-                    data: IconThemeData(size: 24, color: foreground),
-                    child: selected ? selectedIcon : icon,
-                  ),
-                  const SizedBox(width: BgSpacing.md),
-                  Expanded(
-                    child: DefaultTextStyle(
-                      style: labelStyle,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+      child: AnimatedContainer(
+        duration: BgMotion.of(context, BgMotion.fast),
+        decoration: ShapeDecoration(
+          color: selected ? scheme.primary : Colors.transparent,
+          shape: const StadiumBorder(),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const StadiumBorder(),
+            hoverColor: selected
+                ? Colors.transparent
+                : scheme.surfaceContainerHigh,
+            focusColor: scheme.primary.withValues(alpha: 0.08),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  BgSpacing.lg,
+                  10,
+                  14,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    IconTheme(
+                      data: IconThemeData(size: 24, color: foreground),
+                      child: selected ? selectedIcon : icon,
+                    ),
+                    const SizedBox(width: BgSpacing.md),
+                    Expanded(
+                      child: AnimatedDefaultTextStyle(
+                        duration: BgMotion.of(context, BgMotion.fast),
+                        style: labelStyle,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
