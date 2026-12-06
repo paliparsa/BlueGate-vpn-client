@@ -1,0 +1,79 @@
+# Xray engine mode — architecture
+
+BlueGate VPN gains a second connection engine beside the existing
+Mozilla/Firefox-account mode: an Xray engine with the same feature set
+users know from PattNG (Android) and PattN (Windows/Linux/macOS) —
+VLESS/VMess/Trojan/Shadowsocks profiles, subscriptions, and the
+patterniha extras (plaintext VLESS/Trojan, `cipherSuites`, unsafe
+fingerprint).
+
+We do **not** copy PattNG/PattN code (GPL-3.0, and Kotlin/C# besides).
+The profile system is our own implementation
+(`core/internal/xrayprofile`); the engine binary is Xray-core
+(MPL-2.0), using the **patterniha/Xray-core** fork build because it
+carries the extras above. Pinned version and fetching:
+`scripts/fetch-xray-core.sh` (currently v26.9.27).
+
+## Package plan
+
+1. **Foundations (v1.7.0, this package)** — profile model, share-link
+   and subscription parsing, link serialization, deterministic Xray
+   JSON config builder, core fetch script. No UI, no engine execution.
+2. **Android engine (v1.8.0)** — AndroidLibXrayLite AAR built in CI
+   from the pinned patterniha core, driven through the existing
+   `VpnService`/TUN: TUN traffic is handed to the core's socks inbound;
+   per-app bypass, kill switch and traffic stats reuse the current
+   plumbing. The AAR is built/downloaded in CI, never committed
+   (binary files cannot go through our GitHub connector).
+3. **Desktop engine (v1.9.0)** — bundled `xray` binary for
+   Windows/Linux/macOS fetched by `scripts/fetch-xray-core.sh` during
+   platform builds; the existing Go core service owns the process
+   lifecycle, TUN routing and DNS (leak-safe), system-proxy mode and
+   tray integration stay as they are.
+4. **Profiles UI (v1.10.0)** — add/import by link, QR, clipboard and
+   subscription; edit/delete, ping-test all, sort; home mode switch
+   Mozilla ⇄ BlueGate (Xray).
+5. **BlueGate license (v1.11.0)** — activation code issued by the
+   BlueGateShop bot; app fetches configs/subscription from the shop
+   server, shows quota/expiry, device limit enforced server-side.
+6. **Patt extras (v1.12.0)** — plaintext VLESS/Trojan, `cipherSuites`,
+   unsafe fingerprint, routing rules/geo data, DNS settings.
+7. **Hardening & release (v1.13.0)** — DNS/IP leak tests, reconnect,
+   core updates, all-platform QA, license notices, release.
+
+## Config flow
+
+```
+share link / subscription ──► xrayprofile.ParseLink / ParseSubscription
+                            ──► Profile (stored by the app, pkg 4/5)
+                            ──► xrayprofile.BuildConfig(profile, options)
+                            ──► Xray JSON (socks/http inbounds on loopback,
+                                proxy/direct/block outbounds, routing)
+                            ──► engine (AAR on Android, binary on desktop)
+```
+
+The generated config exposes a loopback socks inbound (default
+`127.0.0.1:10808`, optional http inbound) so the existing TUN stack
+forwards into it unchanged. Stats are enabled (`stats` + `policy`)
+so the UI can read per-outbound counters from the core API in later
+packages.
+
+Routing modes generated today: `global`, `bypass-lan`
+(`geoip:private` direct), and a placeholder `bypass-cn-ir` geo rule
+set (needs `geoip.dat`/`geosite.dat` beside the core; refined in
+package 6).
+
+## Licensing notes
+
+- Xray-core is MPL-2.0; shipping the unmodified binary/AAR with its
+  license notice is fine. The patterniha fork is the same license.
+- PattNG/PattN are GPL-3.0 — no code, assets or text are taken from
+  them; only the feature set is reimplemented.
+- Selling subscriptions/license codes is unaffected: servers, configs
+  and the bot remain ours.
+
+## Size note
+
+The core adds roughly 15–30 MB per platform package (zip ~15 MB,
+extracted binary larger; Android AAR similar). Geo data files add a
+few MB more when bundled.
