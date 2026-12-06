@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
+import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'about_page.dart';
 import 'format.dart';
@@ -13,6 +14,7 @@ import 'accounts_page.dart';
 import 'design.dart';
 import 'logs_page.dart';
 import 'overview_page.dart';
+import 'profiles_page.dart';
 import 'reset_settings.dart';
 import 'servers_page.dart';
 import 'settings_page.dart';
@@ -26,12 +28,14 @@ class MobileShell extends StatefulWidget {
     super.key,
     required this.core,
     required this.settings,
+    required this.profiles,
     required this.banner,
     this.noCore,
   });
 
   final CoreController core;
   final AppSettings settings;
+  final XrayProfileStore profiles;
 
   /// Shown above the page when the core stopped answering.
   final Widget? banner;
@@ -94,6 +98,10 @@ class _MobileShellState extends State<MobileShell> {
     final settings = widget.settings;
     void openServers() =>
         _push(l.navServers, () => ServersPage(core: core, settings: settings));
+    void openProfiles() => _push(
+      l.navProfiles,
+      () => ProfilesPage(core: core, store: widget.profiles),
+    );
     void openAccounts() => _push(
       l.navAccounts,
       () => AccountsPage(core: core, settings: settings),
@@ -120,7 +128,9 @@ class _MobileShellState extends State<MobileShell> {
             ? OverviewPage(
                 core: core,
                 settings: settings,
+                profiles: widget.profiles,
                 onOpenServers: openServers,
+                onOpenProfiles: openProfiles,
                 onOpenAccounts: openAccounts,
                 onOpenConnection: openConnection,
                 onOpenUpstreamProxy: openUpstreamProxy,
@@ -129,6 +139,7 @@ class _MobileShellState extends State<MobileShell> {
             : _readable(
                 _SettingsList(
                   onOpenServers: openServers,
+                  onOpenProfiles: openProfiles,
                   onOpenAccounts: openAccounts,
                   push: _push,
                   core: core,
@@ -218,6 +229,7 @@ class _MobileShellState extends State<MobileShell> {
 class _SettingsList extends StatefulWidget {
   const _SettingsList({
     required this.onOpenServers,
+    required this.onOpenProfiles,
     required this.onOpenAccounts,
     required this.push,
     required this.core,
@@ -225,6 +237,7 @@ class _SettingsList extends StatefulWidget {
   });
 
   final VoidCallback onOpenServers;
+  final VoidCallback onOpenProfiles;
   final VoidCallback onOpenAccounts;
   final void Function(String title, Widget Function() page) push;
   final CoreController core;
@@ -260,6 +273,7 @@ class _SettingsListState extends State<_SettingsList> {
     final settings = widget.settings;
     final push = widget.push;
     final onOpenServers = widget.onOpenServers;
+    final onOpenProfiles = widget.onOpenProfiles;
     final onOpenAccounts = widget.onOpenAccounts;
     bool matches(String name) =>
         _query.isEmpty || foldForSearch(name).contains(_query);
@@ -326,6 +340,7 @@ class _SettingsListState extends State<_SettingsList> {
         // what helps when Mozilla is blocked, and the app itself.
         section(SettingsSection.general, Icons.tune_rounded, l.sectionGeneral),
         row(Icons.public_rounded, l.navServers, onOpenServers),
+        row(Icons.list_alt_rounded, l.navProfiles, onOpenProfiles),
         row(Icons.people_outline_rounded, l.navAccounts, onOpenAccounts),
       ]),
       ?group(l.groupNetwork, [

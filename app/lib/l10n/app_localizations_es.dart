@@ -1987,4 +1987,84 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get resetSettingsDone => 'Ajustes restablecidos';
+
+  @override
+  String get navProfiles => 'Profiles';
+
+  @override
+  String get engineMozilla => 'Mozilla';
+
+  @override
+  String get engineBlueGate => 'BlueGate';
+
+  @override
+  String get profilesEmpty => 'No profiles yet';
+
+  @override
+  String get profilesEmptyHint =>
+      'Add a profile link or a subscription to connect with BlueGate.';
+
+  @override
+  String get addProfile => 'Add profile';
+
+  @override
+  String get addSubscription => 'Add subscription';
+
+  @override
+  String get profileLinksHint =>
+      'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
+
+  @override
+  String get subscriptionName => 'Name';
+
+  @override
+  String get subscriptionUrl => 'Subscription URL (https)';
+
+  @override
+  String get testAllProfiles => 'Test all';
+
+  @override
+  String get updateSubscription => 'Update';
+
+  @override
+  String get deleteProfile => 'Delete profile';
+
+  @override
+  String get deleteSubscription => 'Delete subscription';
+
+  @override
+  String get copyProfileLink => 'Copy link';
+
+  @override
+  String get invalidProfileLink => 'That is not a usable profile link.';
+
+  @override
+  String profilesAdded(int count) {
+    return '$count profiles added';
+  }
+
+  @override
+  String get profilesSearchHint => 'Search profiles';
+
+  @override
+  String subscriptionProfileCount(int count) {
+    return '$count profiles';
+  }
+
+  @override
+  String subscriptionUpdated(String date) {
+    return 'Updated $date';
+  }
+
+  @override
+  String get subscriptionNeverUpdated => 'Not updated yet';
+
+  @override
+  String get noProfileSelected => 'Choose a profile first.';
+
+  @override
+  String get profilePing => 'Ping';
+
+  @override
+  String get profilesManual => 'My profiles';
 }

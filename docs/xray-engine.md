@@ -44,9 +44,17 @@ carries the extras above. Pinned version and fetching:
    resolve at Xray/the server, port-53 DNS is answered over HTTPS
    through the tunnel, and UDP to every port is carried (QUIC keeps to
    `tun.quic`). No Mozilla account is needed in Xray mode.
-4. **Profiles UI (v1.10.0)** — add/import by link, QR, clipboard and
-   subscription; edit/delete, ping-test all, sort; home mode switch
-   Mozilla ⇄ BlueGate (Xray).
+4. **Profiles UI (v1.10.0, done)** — profiles and subscriptions live in
+   `xray-profiles.json` in the data folder (owner-only where the
+   platform has file modes): add links (one per line), add/update an
+   https subscription (base64 or plain, selection follows its link),
+   delete, copy, search, per-profile and test-all delay. The home page
+   and the profiles page carry the Mozilla ⇄ BlueGate mode switch; the
+   power button drives the chosen engine (desktop through
+   `POST /api/engine` + power, Android through the VPN service, asking
+   for the VPN permission on first BlueGate start), and a running
+   connection moves when the mode or the selected profile changes.
+   QR import and sorting are left for package 6.
 5. **BlueGate license (v1.11.0)** — activation code issued by the
    BlueGateShop bot; app fetches configs/subscription from the shop
    server, shows quota/expiry, device limit enforced server-side.

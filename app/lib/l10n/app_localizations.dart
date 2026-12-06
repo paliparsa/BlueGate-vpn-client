@@ -3500,6 +3500,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings reset'**
   String get resetSettingsDone;
+
+  /// No description provided for @navProfiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles'**
+  String get navProfiles;
+
+  /// No description provided for @engineMozilla.
+  ///
+  /// In en, this message translates to:
+  /// **'Mozilla'**
+  String get engineMozilla;
+
+  /// No description provided for @engineBlueGate.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate'**
+  String get engineBlueGate;
+
+  /// No description provided for @profilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No profiles yet'**
+  String get profilesEmpty;
+
+  /// No description provided for @profilesEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a profile link or a subscription to connect with BlueGate.'**
+  String get profilesEmptyHint;
+
+  /// No description provided for @addProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add profile'**
+  String get addProfile;
+
+  /// No description provided for @addSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add subscription'**
+  String get addSubscription;
+
+  /// No description provided for @profileLinksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)'**
+  String get profileLinksHint;
+
+  /// No description provided for @subscriptionName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get subscriptionName;
+
+  /// No description provided for @subscriptionUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription URL (https)'**
+  String get subscriptionUrl;
+
+  /// No description provided for @testAllProfiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Test all'**
+  String get testAllProfiles;
+
+  /// No description provided for @updateSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateSubscription;
+
+  /// No description provided for @deleteProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete profile'**
+  String get deleteProfile;
+
+  /// No description provided for @deleteSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete subscription'**
+  String get deleteSubscription;
+
+  /// No description provided for @copyProfileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyProfileLink;
+
+  /// No description provided for @invalidProfileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a usable profile link.'**
+  String get invalidProfileLink;
+
+  /// No description provided for @profilesAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} profiles added'**
+  String profilesAdded(int count);
+
+  /// No description provided for @profilesSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search profiles'**
+  String get profilesSearchHint;
+
+  /// No description provided for @subscriptionProfileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} profiles'**
+  String subscriptionProfileCount(int count);
+
+  /// No description provided for @subscriptionUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {date}'**
+  String subscriptionUpdated(String date);
+
+  /// No description provided for @subscriptionNeverUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not updated yet'**
+  String get subscriptionNeverUpdated;
+
+  /// No description provided for @noProfileSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a profile first.'**
+  String get noProfileSelected;
+
+  /// No description provided for @profilePing.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping'**
+  String get profilePing;
+
+  /// No description provided for @profilesManual.
+  ///
+  /// In en, this message translates to:
+  /// **'My profiles'**
+  String get profilesManual;
 }
 
 class _AppLocalizationsDelegate

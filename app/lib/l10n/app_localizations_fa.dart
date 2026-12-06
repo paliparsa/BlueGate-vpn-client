@@ -1672,7 +1672,8 @@ class AppLocalizationsFa extends AppLocalizations {
       'سرویس TUN از این برنامه جدیدتر است. برای استفاده از حالت TUN برنامه را به‌روز کنید.';
 
   @override
-  String get tunBusy => 'حالت TUN را نسخه دیگری از BlueGate VPN استفاده می‌کند.';
+  String get tunBusy =>
+      'حالت TUN را نسخه دیگری از BlueGate VPN استفاده می‌کند.';
 
   @override
   String get tunNoDriver =>
@@ -1698,7 +1699,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get tunServiceRemoved => 'سرویس TUN حذف شد.';
 
   @override
-  String get tunInstallPrompt => 'برای حالت TUN، سرویس BlueGate VPN باید نصب شود.';
+  String get tunInstallPrompt =>
+      'برای حالت TUN، سرویس BlueGate VPN باید نصب شود.';
 
   @override
   String get tunRemovePrompt =>
@@ -1958,4 +1960,84 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get resetSettingsDone => 'تنظیمات به حالت پیش‌فرض برگشت';
+
+  @override
+  String get navProfiles => 'پروفایل‌ها';
+
+  @override
+  String get engineMozilla => 'موزیلا';
+
+  @override
+  String get engineBlueGate => 'بلوگیت';
+
+  @override
+  String get profilesEmpty => 'هنوز پروفایلی نیست';
+
+  @override
+  String get profilesEmptyHint =>
+      'یه لینک پروفایل یا سابسکریپشن اضافه کن تا با بلوگیت وصل شی.';
+
+  @override
+  String get addProfile => 'افزودن پروفایل';
+
+  @override
+  String get addSubscription => 'افزودن سابسکریپشن';
+
+  @override
+  String get profileLinksHint =>
+      'لینک‌های پروفایل رو بچسبون، هر خط یکی (vless:// ،vmess:// ،trojan:// ،ss://)';
+
+  @override
+  String get subscriptionName => 'نام';
+
+  @override
+  String get subscriptionUrl => 'آدرس سابسکریپشن (https)';
+
+  @override
+  String get testAllProfiles => 'تست همه';
+
+  @override
+  String get updateSubscription => 'به‌روزرسانی';
+
+  @override
+  String get deleteProfile => 'حذف پروفایل';
+
+  @override
+  String get deleteSubscription => 'حذف سابسکریپشن';
+
+  @override
+  String get copyProfileLink => 'کپی لینک';
+
+  @override
+  String get invalidProfileLink => 'این لینک پروفایل قابل استفاده نیست.';
+
+  @override
+  String profilesAdded(int count) {
+    return '$count پروفایل اضافه شد';
+  }
+
+  @override
+  String get profilesSearchHint => 'جستجوی پروفایل';
+
+  @override
+  String subscriptionProfileCount(int count) {
+    return '$count پروفایل';
+  }
+
+  @override
+  String subscriptionUpdated(String date) {
+    return 'به‌روزرسانی: $date';
+  }
+
+  @override
+  String get subscriptionNeverUpdated => 'هنوز به‌روز نشده';
+
+  @override
+  String get noProfileSelected => 'اول یه پروفایل انتخاب کن.';
+
+  @override
+  String get profilePing => 'پینگ';
+
+  @override
+  String get profilesManual => 'پروفایل‌های من';
 }

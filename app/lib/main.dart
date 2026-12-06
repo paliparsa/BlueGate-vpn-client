@@ -11,6 +11,7 @@ import 'core/updates.dart';
 import 'core/core_process.dart';
 import 'core/ports.dart';
 import 'core/tun_service.dart';
+import 'core/xray_profiles.dart';
 import 'desktop/desktop_integration.dart';
 import 'ui/app.dart';
 
@@ -23,6 +24,7 @@ Future<void> main(List<String> args) async {
   if (Platform.isAndroid) return runAndroid();
   final dataDir = CoreLocator.dataDir(args);
   final settings = await AppSettings.load(dataDir);
+  final profiles = await XrayProfileStore.load(dataDir);
   final process = CoreProcess(
     executable: CoreProcess.executableFrom(args),
     dataDir: dataDir,
@@ -63,7 +65,14 @@ Future<void> main(List<String> args) async {
       manageAutostart: !args.any((a) => a.startsWith('--data-dir=')),
     ).start();
   }
-  runApp(VpnApp(core: core, settings: settings, navigatorKey: navigatorKey));
+  runApp(
+    VpnApp(
+      core: core,
+      settings: settings,
+      profiles: profiles,
+      navigatorKey: navigatorKey,
+    ),
+  );
 }
 
 /// Android: the core runs in this app's process, in a foreground service
@@ -81,6 +90,7 @@ Future<void> runAndroid() async {
   );
   final dataDir = await AndroidCore.dataDir();
   final settings = await AppSettings.load(dataDir);
+  final profiles = await XrayProfileStore.load(dataDir);
   await AndroidCore.loadMode();
   await AndroidCore.prepareFirstRunRouting(
     settings,
@@ -97,5 +107,5 @@ Future<void> runAndroid() async {
     onHide: () => core.onScreen = false,
   );
   Updates.start(core, settings);
-  runApp(VpnApp(core: core, settings: settings));
+  runApp(VpnApp(core: core, settings: settings, profiles: profiles));
 }

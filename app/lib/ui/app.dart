@@ -8,6 +8,7 @@ import '../core/android_core.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
+import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'about_page.dart';
 import 'accounts_page.dart';
@@ -18,6 +19,7 @@ import 'format.dart';
 import 'logs_page.dart';
 import 'mobile_shell.dart';
 import 'overview_page.dart';
+import 'profiles_page.dart';
 import 'port_dialog.dart';
 import 'servers_page.dart';
 import 'settings_page.dart';
@@ -303,11 +305,13 @@ class VpnApp extends StatelessWidget {
     super.key,
     required this.core,
     required this.settings,
+    this.profiles,
     this.navigatorKey,
   });
 
   final CoreController core;
   final AppSettings settings;
+  final XrayProfileStore? profiles;
   final GlobalKey<NavigatorState>? navigatorKey;
 
   static const localizationsDelegates = [
@@ -347,7 +351,7 @@ class VpnApp extends StatelessWidget {
           ),
         );
       },
-      home: Shell(core: core, settings: settings),
+      home: Shell(core: core, settings: settings, profiles: profiles),
     ),
   );
 }
@@ -368,19 +372,28 @@ const _tvArrows = <ShortcutActivator, Intent>{
 };
 
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.core, required this.settings});
+  const Shell({
+    super.key,
+    required this.core,
+    required this.settings,
+    this.profiles,
+  });
 
   final CoreController core;
   final AppSettings settings;
+  final XrayProfileStore? profiles;
 
   @override
   State<Shell> createState() => _ShellState();
 }
 
-enum _Page { overview, servers, accounts, settings, logs, about }
+enum _Page { overview, servers, profiles, accounts, settings, logs, about }
 
 class _ShellState extends State<Shell> {
   _Page _page = _Page.overview;
+
+  /// The profiles store; an in-memory one when none was loaded (tests).
+  late final XrayProfileStore _profiles = widget.profiles ?? XrayProfileStore();
 
   /// The settings section the home page opened (Connection), until another
   /// page is chosen.
@@ -422,6 +435,7 @@ class _ShellState extends State<Shell> {
       final pages = [
         _Page.overview,
         _Page.servers,
+        _Page.profiles,
         _Page.accounts,
         _Page.settings,
         _Page.logs,
@@ -446,6 +460,11 @@ class _ShellState extends State<Shell> {
               const Icon(Icons.public_outlined),
               const Icon(Icons.public_rounded),
               l.navServers,
+            ),
+            _Page.profiles => (
+              const Icon(Icons.list_alt_outlined),
+              const Icon(Icons.list_alt_rounded),
+              l.navProfiles,
             ),
             _Page.accounts => (
               accountsIcon(Icons.people_outline_rounded),
@@ -485,8 +504,11 @@ class _ShellState extends State<Shell> {
                         _Page.overview => OverviewPage(
                           core: core,
                           settings: widget.settings,
+                          profiles: _profiles,
                           onOpenServers: () =>
                               setState(() => _page = _Page.servers),
+                          onOpenProfiles: () =>
+                              setState(() => _page = _Page.profiles),
                           onOpenAccounts: () =>
                               setState(() => _page = _Page.accounts),
                           onOpenConnection: () => setState(() {
@@ -501,6 +523,10 @@ class _ShellState extends State<Shell> {
                         _Page.servers => ServersPage(
                           core: core,
                           settings: widget.settings,
+                        ),
+                        _Page.profiles => ProfilesPage(
+                          core: core,
+                          store: _profiles,
                         ),
                         _Page.accounts => AccountsPage(
                           core: core,
@@ -548,6 +574,7 @@ class _ShellState extends State<Shell> {
         return MobileShell(
           core: core,
           settings: widget.settings,
+          profiles: _profiles,
           banner: core.unavailable != null && status != null
               ? const _LostBanner()
               : null,

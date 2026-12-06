@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
+import '../core/xray_profiles.dart';
 import '../core/updates.dart';
 import '../core/models.dart';
 import '../core/ports.dart';
@@ -30,7 +32,9 @@ class OverviewPage extends StatelessWidget {
     super.key,
     required this.core,
     required this.settings,
+    required this.profiles,
     this.onOpenServers,
+    this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
@@ -39,6 +43,7 @@ class OverviewPage extends StatelessWidget {
 
   final CoreController core;
   final AppSettings settings;
+  final XrayProfileStore profiles;
 
   /// The phone layout: the hero switch and the data (_PhoneHome).
   final bool phone;
@@ -46,6 +51,7 @@ class OverviewPage extends StatelessWidget {
   /// Opens the server list and the accounts from the home page's cards (a
   /// page on the phone, a tab on the computer).
   final VoidCallback? onOpenServers;
+  final VoidCallback? onOpenProfiles;
   final VoidCallback? onOpenAccounts;
 
   /// Opens the connection settings, when Mozilla's servers are blocked.
@@ -53,7 +59,12 @@ class OverviewPage extends StatelessWidget {
   final VoidCallback? onOpenUpstreamProxy;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: profiles,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final status = core.status!;
     final showIp = settings.showPublicIp;
     if (phone) {
@@ -62,7 +73,9 @@ class OverviewPage extends StatelessWidget {
         status: status,
         showIp: showIp,
         settings: settings,
+        profiles: profiles,
         onOpenServers: onOpenServers,
+        onOpenProfiles: onOpenProfiles,
         onOpenAccounts: onOpenAccounts,
         onOpenConnection: onOpenConnection,
         onOpenUpstreamProxy: onOpenUpstreamProxy,
@@ -73,7 +86,9 @@ class OverviewPage extends StatelessWidget {
       status: status,
       showIp: showIp,
       settings: settings,
+      profiles: profiles,
       onOpenServers: onOpenServers,
+      onOpenProfiles: onOpenProfiles,
       onOpenAccounts: onOpenAccounts,
       onOpenConnection: onOpenConnection,
       onOpenUpstreamProxy: onOpenUpstreamProxy,
@@ -263,6 +278,69 @@ void _testAfterPowerOn(CoreController core) {
   }
 }
 
+/// The Mozilla/BlueGate choice on the home page, in the home palette.
+Widget _engineSwitch(
+  BuildContext context,
+  _HomePalette p,
+  CoreController core,
+  XrayProfileStore profiles,
+) {
+  final l = AppLocalizations.of(context);
+  return _ModeSwitch(
+    palette: p,
+    selected: profiles.mode.name,
+    onSelected: core.switchingProxy
+        ? null
+        : (value) async {
+            final mode = EngineMode.values.byName(value);
+            if (mode == EngineMode.xray && profiles.selected == null) {
+              showError(context, l.noProfileSelected);
+              return;
+            }
+            await runShowingErrors(
+              context,
+              () => switchEngineMode(core, profiles, mode),
+            );
+          },
+    modes: [
+      (
+        value: 'mozilla',
+        icon: Icons.public_rounded,
+        label: l.engineMozilla,
+        tooltip: '',
+      ),
+      (
+        value: 'xray',
+        icon: Icons.list_alt_rounded,
+        label: l.engineBlueGate,
+        tooltip: '',
+      ),
+    ],
+  );
+}
+
+/// The power tap in BlueGate mode; no Mozilla account is needed.
+void _xrayPower(
+  BuildContext context,
+  CoreController core,
+  XrayProfileStore profiles,
+  bool on,
+) {
+  if (!on && profiles.selected == null) {
+    showError(context, AppLocalizations.of(context).noProfileSelected);
+    return;
+  }
+  runShowingErrors(context, () => setEngineOn(core, profiles, !on));
+}
+
+/// Where BlueGate traffic goes: the selected profile, under its engine.
+HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) =>
+    HomePlace(
+      '',
+      profiles.selected?.name ?? l.navProfiles,
+      '${l.engineBlueGate} · ${profiles.selected?.server ?? ''}',
+    );
+
 /// The computer's home: the phone's look with the computer's logic. The
 /// button turns the proxy on or off (off closes its port and gives Windows
 /// its own proxy setting back); the mode chooses who uses it: Proxy, apps
@@ -276,7 +354,9 @@ class _DesktopHome extends StatelessWidget {
     required this.status,
     required this.showIp,
     required this.settings,
+    required this.profiles,
     this.onOpenServers,
+    this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
@@ -288,7 +368,9 @@ class _DesktopHome extends StatelessWidget {
   /// Settings, Show the public IP.
   final bool showIp;
   final AppSettings settings;
+  final XrayProfileStore profiles;
   final VoidCallback? onOpenServers;
+  final VoidCallback? onOpenProfiles;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
@@ -327,9 +409,12 @@ class _DesktopHome extends StatelessWidget {
   bool get _running => status.state.phase == Phase.running;
 
   /// The core is connecting, or the proxy still needs a passing test.
-  bool get _confirming =>
-      status.connectPending ||
-      (status.proxyOn && _running && !status.confirmedBy(core.lastTest));
+  bool get _xray => profiles.mode == EngineMode.xray;
+
+  bool get _confirming => _xray
+      ? engineOn(core, profiles) && !status.engine.running
+      : status.connectPending ||
+            (status.proxyOn && _running && !status.confirmedBy(core.lastTest));
 
   Color _accent(_HomePalette p) => switch (status.state.phase) {
     _ when status.connectPending => p.busy,
@@ -346,11 +431,12 @@ class _DesktopHome extends StatelessWidget {
     final theme = Theme.of(context);
     final look = PhaseLook.of(l, status);
     final proxy = status.proxy;
-    final on = status.proxyOn;
+    final on = _xray ? engineOn(core, profiles) : status.proxyOn;
     final confirming = _confirming;
     final test = status.isCurrentTest(core.lastTest) ? core.lastTest : null;
     final noNetwork = !status.connectPending && status.noNetwork && on;
     final failing =
+        !_xray &&
         !status.connectPending &&
         confirming &&
         ((proxy?.wakeError.isNotEmpty ?? false) || test?.ok == false);
@@ -362,17 +448,32 @@ class _DesktopHome extends StatelessWidget {
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
-    final connected = on && _running && !confirming;
-    final accent = _accent(p);
+    final connected = _xray
+        ? on && status.engine.running
+        : on && _running && !confirming;
+    final accent = _xray
+        ? (!on
+              ? p.idle
+              : connected
+              ? p.connected
+              : p.busy)
+        : _accent(p);
     final ip = !showIp
         ? ''
         : status.exit?.ipv4.isNotEmpty == true
         ? status.exit!.ipv4
         : status.exit?.ipv6 ?? '';
-    final place = homeLocation(l, status, connected: connected);
-    final mismatch = exitMismatchText(l, status);
+    final place = _xray
+        ? _xrayPlace(l, profiles)
+        : homeLocation(l, status, connected: connected);
+    final mismatch = _xray ? null : exitMismatchText(l, status);
     final cards = [
-      _PlaceCard(palette: p, compact: true, place: place, onTap: onOpenServers),
+      _PlaceCard(
+        palette: p,
+        compact: true,
+        place: place,
+        onTap: _xray ? onOpenProfiles : onOpenServers,
+      ),
       _HomeData(
         status: status,
         palette: p,
@@ -392,7 +493,9 @@ class _DesktopHome extends StatelessWidget {
             connecting: confirming || status.state.phase == Phase.starting,
             tooltip: on ? l.tapToDisconnect : l.tapToConnect,
             // No account yet: the accounts page, which explains them.
-            onPressed: () => status.totalAccounts == 0
+            onPressed: () => _xray
+                ? _xrayPower(context, core, profiles, on)
+                : status.totalAccounts == 0
                 ? _openAccounts(context, core, settings, onOpenAccounts)
                 : runShowingErrors(context, () => _power(!on)),
           ),
@@ -527,7 +630,22 @@ class _DesktopHome extends StatelessWidget {
             ),
           ),
         ],
+        if (_xray && connected) ...[
+          const SizedBox(height: 8),
+          Center(
+            child: _HomePill(
+              palette: p,
+              child: Text(
+                '↓ ${formatBytes(status.engine.downBytes)} · '
+                '↑ ${formatBytes(status.engine.upBytes)}',
+                style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
+        Center(child: _engineSwitch(context, p, core, profiles)),
+        const SizedBox(height: 12),
         // The same choice as the button and the tray, by name, where this
         // computer has more than proxy only.
         if (status.systemProxySupported || status.tunSupported)
@@ -1009,7 +1127,9 @@ class _PhoneHome extends StatelessWidget {
     required this.status,
     required this.showIp,
     required this.settings,
+    required this.profiles,
     this.onOpenServers,
+    this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
@@ -1021,7 +1141,9 @@ class _PhoneHome extends StatelessWidget {
   /// Settings, Show the public IP.
   final bool showIp;
   final AppSettings settings;
+  final XrayProfileStore profiles;
   final VoidCallback? onOpenServers;
+  final VoidCallback? onOpenProfiles;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
@@ -1090,10 +1212,12 @@ class _PhoneHome extends StatelessWidget {
     final running = status.state.phase == Phase.running;
     // Connecting, or connected but still waiting on a passing test: the
     // same connecting state the label shows, so the ring moves with it.
-    final connecting =
-        status.connectPending ||
-        status.state.phase == Phase.starting ||
-        (status.proxyOn && running && !status.confirmedBy(core.lastTest));
+    final xray = profiles.mode == EngineMode.xray;
+    final connecting = xray
+        ? false
+        : status.connectPending ||
+              status.state.phase == Phase.starting ||
+              (status.proxyOn && running && !status.confirmedBy(core.lastTest));
     final canSwitch = status.systemProxySupported;
     final width = box.maxWidth;
     // Not enough height for the switch at its full size: it shrinks and
@@ -1116,17 +1240,22 @@ class _PhoneHome extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: boxSide),
       child: box,
     );
-    final on = status.proxyOn;
+    final on = xray ? engineOn(core, profiles) : status.proxyOn;
     final proxy = status.proxy;
     // The phone's VPN is "Connecting" until a test confirms it
     // works (the controller tests again meanwhile): with no internet it
     // does not claim to be connected.
-    final confirming =
-        status.connectPending ||
-        (on && running && !canSwitch && !status.confirmedBy(core.lastTest));
+    final confirming = xray
+        ? false
+        : status.connectPending ||
+              (on &&
+                  running &&
+                  !canSwitch &&
+                  !status.confirmedBy(core.lastTest));
     final test = status.isCurrentTest(core.lastTest) ? core.lastTest : null;
     final noNetwork = !status.connectPending && status.noNetwork && on;
     final failing =
+        !xray &&
         !status.connectPending &&
         confirming &&
         ((proxy?.wakeError.isNotEmpty ?? false) || test?.ok == false);
@@ -1138,8 +1267,12 @@ class _PhoneHome extends StatelessWidget {
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
-    final connected =
-        on && running && (status.computerUsesVpn || !canSwitch) && !confirming;
+    final connected = xray
+        ? on
+        : on &&
+              running &&
+              (status.computerUsesVpn || !canSwitch) &&
+              !confirming;
     final ip = !showIp
         ? ''
         : status.exit?.ipv4.isNotEmpty == true
@@ -1161,8 +1294,10 @@ class _PhoneHome extends StatelessWidget {
     final press = on
         ? (tv ? l.tapToDisconnectTv : l.tapToDisconnectPhone)
         : (tv ? l.tapToConnectTv : l.tapToConnectPhone);
-    final place = homeLocation(l, status, connected: connected);
-    final mismatch = exitMismatchText(l, status);
+    final place = xray
+        ? _xrayPlace(l, profiles)
+        : homeLocation(l, status, connected: connected);
+    final mismatch = xray ? null : exitMismatchText(l, status);
     final top = MediaQuery.paddingOf(context).top;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, top + 14, side, 20),
@@ -1218,7 +1353,9 @@ class _PhoneHome extends StatelessWidget {
               tooltip: press,
               // No account yet: the accounts page, which explains
               // them and links to Mozilla's sign-up.
-              onPressed: () => status.totalAccounts == 0
+              onPressed: () => xray
+                  ? _xrayPower(context, core, profiles, on)
+                  : status.totalAccounts == 0
                   ? _openAccounts(context, core, settings, onOpenAccounts)
                   : runShowingErrors(context, () => _toggle(on)),
             ),
@@ -1381,6 +1518,21 @@ class _PhoneHome extends StatelessWidget {
             const SizedBox(height: 10),
             Center(child: _LanChip(port: portOf(proxy.listen) ?? 10810)),
           ],
+          if (xray && connected) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: _HomePill(
+                palette: p,
+                child: Text(
+                  '↓ ${formatBytes(Platform.isAndroid ? profiles.xrayDown : status.engine.downBytes)} · '
+                  '↑ ${formatBytes(Platform.isAndroid ? profiles.xrayUp : status.engine.upBytes)}',
+                  style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Center(child: _engineSwitch(context, p, core, profiles)),
           const Spacer(),
           if (settings.showAppModeSwitch && Platform.isAndroid) ...[
             ListenableBuilder(
@@ -1675,7 +1827,11 @@ class _PhoneHome extends StatelessWidget {
               ),
             )
           else ...[
-            _PlaceCard(palette: p, place: place, onTap: onOpenServers),
+            _PlaceCard(
+              palette: p,
+              place: place,
+              onTap: xray ? onOpenProfiles : onOpenServers,
+            ),
             const SizedBox(height: 12),
             _HomeData(status: status, palette: p, onTap: onOpenAccounts),
           ],

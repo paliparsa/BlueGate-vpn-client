@@ -40,6 +40,9 @@ class MainActivity : FlutterActivity() {
     private var androidChannel: MethodChannel? = null
     /** Waits for the user's answer to the VPN permission. */
     private var pendingOn: Result? = null
+
+    /** A BlueGate (Xray) start waiting for the VPN permission. */
+    private var pendingXray: Pair<String, Result>? = null
     // A backup waiting for the place the user picks to save it.
     private var pendingSave: Pair<ByteArray, Result>? = null
     // A backup being picked to open.
@@ -135,19 +138,16 @@ class MainActivity : FlutterActivity() {
                 // package; these are the channel ends it will use.
                 "startXray" -> {
                     val link = call.argument<String>("link") ?: ""
+                    askForNotifications()
+                    // The first time, Android asks the user to allow the
+                    // VPN, as it does for Mozilla.
                     val consent = VpnService.prepare(this)
                     if (consent != null) {
-                        result.error("vpn_denied", "the VPN is not allowed yet", null)
+                        pendingXray?.second?.error("vpn_denied", "superseded", null)
+                        pendingXray = link to result
+                        startActivityForResult(consent, VPN_REQUEST)
                     } else {
-                        inBackground(result) {
-                            try {
-                                mobile.Mobile.validateXrayLink(link)
-                                main.post { CoreService.turnOnXray(this, link) }
-                                null
-                            } catch (e: Exception) {
-                                e.message ?: e.javaClass.simpleName
-                            }
-                        }
+                        startXray(link, result)
                     }
                 }
                 "stopXray" -> {
@@ -383,6 +383,18 @@ class MainActivity : FlutterActivity() {
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
+    private fun startXray(link: String, result: Result) {
+        inBackground(result) {
+            try {
+                mobile.Mobile.validateXrayLink(link)
+                main.post { CoreService.turnOnXray(this, link) }
+                null
+            } catch (e: Exception) {
+                e.message ?: e.javaClass.simpleName
+            }
+        }
+    }
+
     private fun turnOn(result: Result) {
         try {
             CoreService.turnOn(this)
@@ -404,6 +416,16 @@ class MainActivity : FlutterActivity() {
             return
         }
         if (requestCode != VPN_REQUEST) return
+        val xray = pendingXray
+        if (xray != null) {
+            pendingXray = null
+            if (resultCode == RESULT_OK) {
+                startXray(xray.first, xray.second)
+            } else {
+                xray.second.error("vpn_denied", "the VPN was not allowed", null)
+            }
+            return
+        }
         val result = pendingOn ?: return
         pendingOn = null
         if (resultCode == RESULT_OK) turnOn(result) else result.error("vpn_denied", "the VPN was not allowed", null)
