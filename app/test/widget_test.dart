@@ -8,7 +8,6 @@ import 'package:bluegate_vpn/app_info.dart';
 import 'package:bluegate_vpn/app_settings.dart';
 import 'package:bluegate_vpn/core/core_api.dart';
 import 'package:bluegate_vpn/core/core_controller.dart';
-import 'package:bluegate_vpn/ui/overview_page.dart' show debugContourPaints;
 import 'package:bluegate_vpn/core/models.dart';
 import 'package:bluegate_vpn/core/relay_test.dart';
 import 'package:bluegate_vpn/core/tun_service.dart';
@@ -2006,10 +2005,7 @@ void main() {
           }),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.text(l.relayTestFailed),
-          findsOneWidget,
-        );
+        expect(find.text(l.relayTestFailed), findsOneWidget);
         expect(find.textContaining('HTTP 429:'), findsOneWidget);
         final closeButton = find.widgetWithText(FilledButton, l.close);
         final copyLabel = tester.getRect(find.text(l.relayTestCopy));
@@ -2460,10 +2456,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(mark);
     await tester.pumpAndSettle();
-    expect(
-      find.widgetWithText(TextField, 'Proxy address'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(TextField, 'Proxy address'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     core.dispose();
@@ -2987,7 +2980,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // On, with no system proxy: connected, not "proxy only".
-    expect(find.text('Connected'), findsOneWidget);
+    // Headline plus the header status capsule.
+    expect(find.text('Connected'), findsNWidgets(2));
     // Connected through the recommended location: the exit's country,
     // without the city, under "Recommended location".
     expect(find.text('Recommended location'), findsOneWidget);
@@ -3009,7 +3003,7 @@ void main() {
     await tester.tap(find.byTooltip('Tap to disconnect'));
     await tester.pumpAndSettle();
     expect(api.on, isFalse);
-    expect(find.text('Disconnected'), findsOneWidget);
+    expect(find.text('Disconnected'), findsNWidgets(2));
     // Off: the chosen location, the recommended one by default.
     expect(find.text('Location'), findsOneWidget);
     expect(find.text('Recommended location'), findsOneWidget);
@@ -3017,7 +3011,8 @@ void main() {
     await tester.tap(find.byTooltip('Tap to connect'));
     await tester.pumpAndSettle();
     expect(api.on, isTrue);
-    expect(find.text('Connected'), findsOneWidget);
+    // Headline plus the header status capsule.
+    expect(find.text('Connected'), findsNWidgets(2));
 
     await tester.pumpWidget(const SizedBox());
     core.dispose();
@@ -3055,7 +3050,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // No internet: the proxy runs, but the VPN does not claim to work.
-    expect(find.text('Connecting…'), findsOneWidget);
+    // Headline plus the header status capsule, worded alike.
+    expect(find.text('Connecting…'), findsNWidgets(2));
     expect(find.textContaining("Couldn't connect"), findsOneWidget);
     expect(find.text('Connected'), findsNothing);
 
@@ -3063,7 +3059,7 @@ void main() {
     api.online = true;
     await core.runTest();
     await tester.pumpAndSettle();
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
 
     // Wi-Fi and mobile data off: Android says so, and the app at once,
     // without a test.
@@ -3108,20 +3104,20 @@ void main() {
         find.byTooltip(desktop ? l.tapToConnect : l.tapToConnectPhone),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateConnecting), findsNWidgets(2));
       expect(api.on, isFalse, reason: 'the engine has not started yet');
 
       api.on = true;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateConnecting), findsNWidgets(2));
       expect(find.text(l.failUnreachable), findsNothing);
       expect(api.tests, 0, reason: 'the core owns the pending attempt');
 
       api.noNetwork = true;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateConnecting), findsNWidgets(2));
       expect(find.text(l.noNetwork), findsNothing);
 
       // A different final reason wins even before the engine stops.
@@ -3130,7 +3126,7 @@ void main() {
         ..connectFailure = Failure.noNetwork;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateOff), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateOff), findsNWidgets(2));
       expect(find.text(l.failNoInternet), findsOneWidget);
       expect(find.text(l.failUnreachable), findsNothing);
       expect(api.tests, 0);
@@ -3229,7 +3225,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // The system proxy is set, but no test has passed.
-    expect(find.text('Connecting…'), findsOneWidget);
+    // Headline plus the sidebar capsule, worded alike.
+    expect(find.text('Connecting…'), findsNWidgets(2));
     expect(find.textContaining("Couldn't connect"), findsOneWidget);
     // The proxy service still runs for apps set up by hand.
     // The proxy's address shows when the mouse is over Proxy.
@@ -4308,7 +4305,7 @@ void _connectingRingTests() {
         find.byTooltip(desktop ? l.tapToConnect : l.tapToConnectPhone),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateConnecting), findsNWidgets(2));
       expect(ring(), findsOneWidget, reason: 'the wait must show progress');
 
       // Connected and confirmed: the ring goes away again.
@@ -4318,7 +4315,7 @@ void _connectingRingTests() {
       await core.refresh();
       await core.runTest();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnected), findsNWidgets(desktop ? 2 : 1));
+      expect(find.text(l.stateConnected), findsNWidgets(2));
       expect(
         ring(),
         findsNothing,
@@ -4330,18 +4327,15 @@ void _connectingRingTests() {
     });
   }
 
-  // Painting the contour lines costs some 3,400 trigonometric calls, so the
-  // drift must never repaint them: they rasterize once and the rotation
-  // transforms that finished layer. A RepaintBoundary on the wrong side of
-  // the rotation would look identical and quietly cost that per frame.
-  testWidgets('the drifting background is transformed, never repainted', (
-    tester,
-  ) async {
-    // Motion stays on: this test is about what the frames cost.
+  // The power disc's flat treatment by state: black idle, gray while
+  // connecting, green once connected and confirmed (light theme).
+  testWidgets('the power disc is black, then gray, then green', (tester) async {
+    stillMotion(tester);
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final l = await AppLocalizations.delegate.load(const Locale('en'));
     final api = FakeApi()..on = false;
     final core = CoreController(
       () async => api,
@@ -4350,28 +4344,31 @@ void _connectingRingTests() {
     );
     await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
     core.start();
-    await tester.pump(const Duration(milliseconds: 100));
-    api.connectPending = true;
-    await core.refresh();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pumpAndSettle();
 
-    expect(ring(), findsOneWidget, reason: 'the connecting state must be on');
-    final painted = debugContourPaints;
-
-    // A second of frames, which the arc animates through.
-    for (var frame = 0; frame < 60; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
+    Color discColor() {
+      final disc = tester.widget<AnimatedContainer>(
+        find.byKey(const ValueKey('power-disc')),
+      );
+      return (disc.decoration! as BoxDecoration).color!;
     }
+
+    expect(discColor(), BgColors.black, reason: 'idle is a black disc');
+
+    await tester.tap(find.byTooltip(l.tapToConnectPhone));
+    await tester.pumpAndSettle();
+    expect(discColor(), BgColors.gray200, reason: 'connecting is gray');
+
+    api
+      ..on = true
+      ..connectPending = false;
+    await core.refresh();
+    await core.runTest();
+    await tester.pumpAndSettle();
     expect(
-      tester.binding.hasScheduledFrame,
-      isTrue,
-      reason: 'the frames must really be running, or this proves nothing',
-    );
-    expect(
-      debugContourPaints,
-      painted,
-      reason: 'the contour lines were repainted while drifting',
+      discColor(),
+      BgColors.statusGreen,
+      reason: 'connected and confirmed is green',
     );
 
     await tester.pumpWidget(const SizedBox());

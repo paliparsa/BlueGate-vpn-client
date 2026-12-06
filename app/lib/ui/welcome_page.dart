@@ -83,17 +83,13 @@ class _WelcomePageState extends State<WelcomePage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.shield_rounded,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
+                  const Center(child: AppLogo(size: 64)),
                   const SizedBox(height: 16),
                   Text(
                     l.welcomeTitle,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -111,7 +107,6 @@ class _WelcomePageState extends State<WelcomePage> {
                     decoration: InputDecoration(
                       labelText: l.language,
                       prefixIcon: const Icon(Icons.translate_rounded),
-                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (v) => _pickLanguage(v!),
                     items: [
@@ -131,7 +126,6 @@ class _WelcomePageState extends State<WelcomePage> {
                       helperText: l.routingDirectHint,
                       helperMaxLines: 3,
                       prefixIcon: const Icon(Icons.alt_route_rounded),
-                      border: const OutlineInputBorder(),
                     ),
                     onChanged: (v) => setState(() {
                       _region = v!;
@@ -151,7 +145,7 @@ class _WelcomePageState extends State<WelcomePage> {
                     // the language and the country it found.
                     autofocus: Platform.isAndroid && AndroidCore.isTv,
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                      minimumSize: const Size.fromHeight(52),
                     ),
                     onPressed: _saving ? null : _start,
                     child: Text(l.start),

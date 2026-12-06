@@ -383,9 +383,19 @@ class _SettingsListState extends State<_SettingsList> {
           children: [
             Expanded(child: PageTitle(l.settingsTitle)),
             if (core.status case final status?)
-              BgStatusCapsule(
-                label: PhaseLook.of(l, status).label,
-                kind: statusKindOf(status),
+              Builder(
+                builder: (context) {
+                  final capsule = statusCapsuleOf(
+                    l,
+                    status,
+                    core.lastTest,
+                    phoneLayout: true,
+                  );
+                  return BgStatusCapsule(
+                    label: capsule.label,
+                    kind: capsule.kind,
+                  );
+                },
               ),
           ],
         ),

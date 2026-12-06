@@ -521,16 +521,23 @@ class _ShellState extends State<Shell> {
         _page = pages[i];
         _settingsOpening = null;
       });
-      // The sidebar's status capsule, from the same look the home page
-      // uses; disconnected and error read red, busy and unknown gray.
-      final statusLabel = status == null
-          ? l.stateUnknown
-          : PhaseLook.of(l, status).label;
-      final statusKind = statusKindOf(status);
       // Android (a phone, or a tablet in either orientation) and a narrow
       // window: the phone layout, Home and Settings. The computer layout
       // offers computer-only choices, such as Windows' system proxy.
-      if (Platform.isAndroid || MediaQuery.sizeOf(context).width < 640) {
+      final phoneLayout =
+          Platform.isAndroid || MediaQuery.sizeOf(context).width < 640;
+      // The sidebar's status capsule, worded as the home page's headline
+      // (Connecting until a test confirms); disconnected and error read
+      // red, busy and unknown gray.
+      final capsule = statusCapsuleOf(
+        l,
+        status,
+        core.lastTest,
+        phoneLayout: phoneLayout,
+      );
+      final statusLabel = capsule.label;
+      final statusKind = capsule.kind;
+      if (phoneLayout) {
         return MobileShell(
           core: core,
           settings: widget.settings,

@@ -40,7 +40,7 @@ class OverviewPage extends StatelessWidget {
   final CoreController core;
   final AppSettings settings;
 
-  /// The phone layout: a colored hero and the data left (_PhoneHome).
+  /// The phone layout: the hero switch and the data (_PhoneHome).
   final bool phone;
 
   /// Opens the server list and the accounts from the home page's cards (a
@@ -124,7 +124,7 @@ class _RecommendedLocationButton extends StatelessWidget {
   );
 }
 
-/// An amber box when another program (another VPN or proxy) replaced the
+/// A warning box when another program (another VPN or proxy) replaced the
 /// system proxy the core set, so applications no longer use the VPN; the
 /// button takes it back. The core never does that by itself.
 class _SystemProxyTakenNote extends StatelessWidget {
@@ -163,7 +163,7 @@ class _SystemProxyTakenNote extends StatelessWidget {
   }
 }
 
-/// An amber box when the public IP is in another country than the chosen
+/// A warning box when the public IP is in another country than the chosen
 /// one: a hint, not an error; the connection works.
 class _ExitMismatchNote extends StatelessWidget {
   const _ExitMismatchNote({required this.text});
@@ -184,9 +184,9 @@ class _ExitMismatchNote extends StatelessWidget {
 /// The widest a [_ProblemBox] grows.
 const _problemBoxWidth = 460.0;
 
-/// A home-page problem in a tinted box, so it stands out from the ordinary
-/// hints: red for an error, amber for a warning. The text is darkened (or,
-/// at night, lightened) toward the page's text for contrast on the tint.
+/// A home-page problem in a neutral card with a hairline border: the icon
+/// carries the state color (red for an error, gray for a warning), the
+/// text stays the page's own.
 class _ProblemBox extends StatelessWidget {
   const _ProblemBox({
     required this.text,
@@ -204,8 +204,7 @@ class _ProblemBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = Color.lerp(color, dark ? Colors.white : Colors.black, 0.25)!;
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _problemBoxWidth),
@@ -214,9 +213,9 @@ class _ProblemBox extends StatelessWidget {
           child: Container(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 14, 9),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: dark ? 0.18 : 0.11),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withValues(alpha: 0.4)),
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(BgRadius.md),
+              border: Border.all(color: scheme.outlineVariant),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -226,8 +225,10 @@ class _ProblemBox extends StatelessWidget {
                 Flexible(
                   child: Text(
                     text,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -304,62 +305,23 @@ class _DesktopHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context);
-    final p = base.brightness == Brightness.dark
+    final p = Theme.of(context).brightness == Brightness.dark
         ? _HomePalette.night
         : _HomePalette.day;
-    final page = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [p.top, p.bottom],
+    // Flat white or pure black, like the rest of the app: no gradient,
+    // no glow behind the switch.
+    return ColoredBox(
+      color: p.bg,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: _content(context, p),
+          ),
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -140,
-            left: -120,
-            child: _Glow(
-              color: _accent(p),
-              size: 420,
-              alpha: p.dark ? 0.20 : 0.18,
-            ),
-          ),
-          Positioned(
-            top: 120,
-            right: -160,
-            child: _Glow(
-              color: p.second,
-              size: 360,
-              alpha: p.dark ? 0.12 : 0.15,
-            ),
-          ),
-          Positioned(
-            bottom: -120,
-            left: 40,
-            child: _Glow(
-              color: p.third,
-              size: 320,
-              alpha: p.dark ? 0.10 : 0.10,
-            ),
-          ),
-          Positioned.fill(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: _content(context, p),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
-    return p.dark ? Theme(data: midnightTheme(base), child: page) : page;
   }
 
   bool get _running => status.state.phase == Phase.running;
@@ -410,13 +372,7 @@ class _DesktopHome extends StatelessWidget {
     final place = homeLocation(l, status, connected: connected);
     final mismatch = exitMismatchText(l, status);
     final cards = [
-      _PlaceCard(
-        palette: p,
-        compact: true,
-        place: place,
-        accent: accent,
-        onTap: onOpenServers,
-      ),
+      _PlaceCard(palette: p, compact: true, place: place, onTap: onOpenServers),
       _HomeData(
         status: status,
         palette: p,
@@ -451,7 +407,13 @@ class _DesktopHome extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w800,
-            color: on ? accent : p.text,
+            // Green when connected, red on error, the page's own ink
+            // otherwise (idle and connecting stay neutral).
+            color: connected
+                ? p.connected
+                : on && status.state.phase == Phase.error
+                ? p.error
+                : p.text,
           ),
         ),
         const SizedBox(height: 8),
@@ -572,7 +534,6 @@ class _DesktopHome extends StatelessWidget {
           Center(
             child: _ModeSwitch(
               palette: p,
-              accent: accent,
               selected: _mode,
               onSelected: core.switchingProxy || core.installingTun
                   ? null
@@ -660,7 +621,7 @@ class _DesktopHome extends StatelessWidget {
   }
 }
 
-/// A small frosted pill on the home background.
+/// A small neutral pill on the home background.
 class _HomePill extends StatelessWidget {
   const _HomePill({required this.palette, required this.child});
 
@@ -705,7 +666,7 @@ class _UpstreamProxyPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lan_outlined, size: 16, color: palette.connected),
+              Icon(Icons.lan_outlined, size: 16, color: palette.muted),
               const SizedBox(width: 6),
               Text(
                 AppLocalizations.of(context).upstreamProxyOn,
@@ -730,7 +691,6 @@ typedef _Mode = ({String value, IconData icon, String label, String tooltip});
 class _ModeSwitch extends StatelessWidget {
   const _ModeSwitch({
     required this.palette,
-    required this.accent,
     required this.modes,
     required this.selected,
     required this.onSelected,
@@ -738,7 +698,6 @@ class _ModeSwitch extends StatelessWidget {
   });
 
   final _HomePalette palette;
-  final Color accent;
   final List<_Mode> modes;
   final String selected;
 
@@ -758,14 +717,16 @@ class _ModeSwitch extends StatelessWidget {
     final onSelected = this.onSelected;
     Widget option(_Mode m) {
       final chosen = m.value == selected;
-      final color = chosen ? p.text : p.muted;
+      // The chosen mode sits on a solid black (white at night) pill,
+      // its label inverted; the rest stay neutral.
+      final color = chosen ? p.bg : p.muted;
       Widget child = InkWell(
         customBorder: const StadiumBorder(),
         onTap: onSelected == null
             ? null
             : chosen
-                ? (onTapSelected != null ? () => onTapSelected!(m.value) : null)
-                : () => onSelected(m.value),
+            ? (onTapSelected != null ? () => onTapSelected!(m.value) : null)
+            : () => onSelected(m.value),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
@@ -832,12 +793,8 @@ class _ModeSwitch extends StatelessWidget {
                           heightFactor: 1,
                           child: DecoratedBox(
                             decoration: ShapeDecoration(
-                              color: accent.withValues(alpha: 0.2),
-                              shape: StadiumBorder(
-                                side: BorderSide(
-                                  color: accent.withValues(alpha: 0.35),
-                                ),
-                              ),
+                              color: p.text,
+                              shape: const StadiumBorder(),
                             ),
                           ),
                         ),
@@ -906,14 +863,12 @@ class _PlaceCard extends StatelessWidget {
   const _PlaceCard({
     required this.palette,
     required this.place,
-    required this.accent,
     this.onTap,
     this.compact = false,
   });
 
   final _HomePalette palette;
   final HomePlace place;
-  final Color accent;
   final VoidCallback? onTap;
   final bool compact;
 
@@ -943,7 +898,7 @@ class _PlaceCard extends StatelessWidget {
                         Icon(
                           Icons.auto_awesome_rounded,
                           size: 14,
-                          color: accent,
+                          color: p.muted,
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -951,7 +906,7 @@ class _PlaceCard extends StatelessWidget {
                         child: Text(
                           place.caption,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: place.auto ? accent : p.muted,
+                            color: p.muted,
                             fontWeight: place.auto ? FontWeight.w600 : null,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -977,7 +932,12 @@ class _PlaceCard extends StatelessWidget {
               ),
             ),
             if (onTap != null)
-              Icon(Icons.chevron_right_rounded, color: p.muted),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                color: p.muted,
+              ),
           ],
         ),
       ),
@@ -985,11 +945,12 @@ class _PlaceCard extends StatelessWidget {
   }
 }
 
+/// The home page's flat palette: white or pure black, neutral cards with
+/// hairline borders, green/red for status only.
 class _HomePalette {
   const _HomePalette({
     required this.dark,
-    required this.top,
-    required this.bottom,
+    required this.bg,
     required this.text,
     required this.muted,
     required this.card,
@@ -998,15 +959,10 @@ class _HomePalette {
     required this.connected,
     required this.busy,
     required this.error,
-    required this.second,
-    required this.third,
-    required this.discOff,
-    required this.discOffEdge,
   });
 
   final bool dark;
-  final Color top;
-  final Color bottom;
+  final Color bg;
   final Color text;
   final Color muted;
   final Color card;
@@ -1016,51 +972,35 @@ class _HomePalette {
   final Color busy;
   final Color error;
 
-  /// Colors of the background's soft lights, with the state's.
-  final Color second;
-  final Color third;
-  final List<Color> discOff;
-  final Color discOffEdge;
-
   static const night = _HomePalette(
     dark: true,
-    top: Midnight.top,
-    bottom: Midnight.bottom,
-    text: Colors.white,
-    muted: Midnight.muted,
-    card: Color(0x10FFFFFF),
-    cardBorder: Color(0x14FFFFFF),
-    idle: Midnight.idle,
-    connected: Midnight.connected,
-    busy: Midnight.busy,
-    error: Midnight.error,
-    second: BgColors.gray800,
-    third: BgColors.gray900,
-    discOff: [BgColors.gray800, BgColors.gray900],
-    discOffEdge: Color(0x1FFFFFFF),
+    bg: BgColors.black,
+    text: BgColors.white,
+    muted: BgColors.gray400,
+    card: BgColors.darkCard,
+    cardBorder: BgColors.gray800,
+    idle: BgColors.gray700,
+    connected: BgColors.statusGreen,
+    busy: BgColors.gray500,
+    error: BgColors.statusRed,
   );
 
   static const day = _HomePalette(
     dark: false,
-    top: BgColors.white,
-    bottom: BgColors.gray50,
+    bg: BgColors.white,
     text: BgColors.black,
     muted: BgColors.gray600,
-    card: Color(0xD9FFFFFF),
-    cardBorder: Color(0x14000000),
-    idle: BgColors.gray500,
+    card: BgColors.white,
+    cardBorder: BgColors.gray200,
+    idle: BgColors.gray300,
     connected: BgColors.statusGreen,
     busy: BgColors.gray500,
     error: BgColors.statusRed,
-    second: BgColors.gray200,
-    third: BgColors.gray100,
-    discOff: [BgColors.white, BgColors.gray100],
-    discOffEdge: Color(0x33000000),
   );
 }
 
-/// The phone's home: the switch in the middle over soft lights and wavy
-/// contour lines in the state's color, the state under it, then where the
+/// The phone's home: the switch in the middle on a flat background,
+/// the state under it, then where the
 /// traffic goes and the data used. Light or dark with the app's theme; the
 /// email is on the accounts page.
 class _PhoneHome extends StatelessWidget {
@@ -1092,33 +1032,25 @@ class _PhoneHome extends StatelessWidget {
   }
 
   void _openBypassApps(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const BypassAppsPage(),
-      ),
-    ).then((_) async {
-      try {
-        final r = await AndroidCore.appRouting();
-        AndroidCore.appRoutingMode.value =
-            (r.onlyChosen || r.bypass.isNotEmpty) ? 'selected' : 'all';
-        AndroidCore.selectedAppsCount.value = r.chosenCount;
-      } catch (_) {}
-    });
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const BypassAppsPage()))
+        .then((_) async {
+          try {
+            final r = await AndroidCore.appRouting();
+            AndroidCore.appRoutingMode.value =
+                (r.onlyChosen || r.bypass.isNotEmpty) ? 'selected' : 'all';
+            AndroidCore.selectedAppsCount.value = r.chosenCount;
+          } catch (_) {}
+        });
   }
 
   Future<void> _openPortSettings(
     BuildContext context,
     CoreStatus status,
   ) async {
-    final port = await showPortDialog(
-      context,
-      taken: status.state.address,
-    );
+    final port = await showPortDialog(context, taken: status.state.address);
     if (port != null && context.mounted) {
-      await runShowingErrors(
-        context,
-        () => core.setProxyPort(port),
-      );
+      await runShowingErrors(context, () => core.setProxyPort(port));
     }
   }
 
@@ -1130,21 +1062,15 @@ class _PhoneHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context);
-    final p = base.brightness == Brightness.dark
+    final p = Theme.of(context).brightness == Brightness.dark
         ? _HomePalette.night
         : _HomePalette.day;
-    final page = AnnotatedRegion<SystemUiOverlayStyle>(
+    // Flat white or pure black, like the rest of the app.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
           .copyWith(statusBarColor: Colors.transparent),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [p.top, p.bottom],
-          ),
-        ),
+      child: ColoredBox(
+        color: p.bg,
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             child: ConstrainedBox(
@@ -1155,7 +1081,6 @@ class _PhoneHome extends StatelessWidget {
         ),
       ),
     );
-    return p.dark ? Theme(data: midnightTheme(base), child: page) : page;
   }
 
   Widget _content(BuildContext context, _HomePalette p, BoxConstraints box) {
@@ -1164,7 +1089,7 @@ class _PhoneHome extends StatelessWidget {
     final look = PhaseLook.of(l, status);
     final running = status.state.phase == Phase.running;
     // Connecting, or connected but still waiting on a passing test: the
-    // same orange state the label shows, so the ring moves with it.
+    // same connecting state the label shows, so the ring moves with it.
     final connecting =
         status.connectPending ||
         status.state.phase == Phase.starting ||
@@ -1181,8 +1106,8 @@ class _PhoneHome extends StatelessWidget {
     // the words. They stay one above the other then, which the smaller
     // switch has made room for.
     final sideBySide = short && width >= 600;
-    // On a tablet the content keeps about a phone's width in the middle (the
-    // colors still reach the edges), and the problem boxes their own limit.
+    // On a tablet the content keeps about a phone's width in the middle,
+    // and the problem boxes their own limit.
     // Both as padding, since IntrinsicHeight measures through padding but
     // not through a width limit.
     final side = math.max(20.0, (width - (sideBySide ? 720 : 560)) / 2);
@@ -1193,7 +1118,7 @@ class _PhoneHome extends StatelessWidget {
     );
     final on = status.proxyOn;
     final proxy = status.proxy;
-    // The phone's VPN is "Connecting", in orange, until a test confirms it
+    // The phone's VPN is "Connecting" until a test confirms it
     // works (the controller tests again meanwhile): with no internet it
     // does not claim to be connected.
     final confirming =
@@ -1239,566 +1164,528 @@ class _PhoneHome extends StatelessWidget {
     final place = homeLocation(l, status, connected: connected);
     final mismatch = exitMismatchText(l, status);
     final top = MediaQuery.paddingOf(context).top;
-    return Stack(
-      children: [
-        // Soft lights in the state's color and two others.
-        Positioned(
-          top: -120,
-          left: -100,
-          child: _Glow(color: accent, size: 360, alpha: p.dark ? 0.22 : 0.20),
-        ),
-        Positioned(
-          top: 160,
-          right: -140,
-          child: _Glow(color: p.second, size: 320, alpha: p.dark ? 0.12 : 0.16),
-        ),
-        Positioned(
-          bottom: -80,
-          left: -60,
-          child: _Glow(color: p.third, size: 300, alpha: p.dark ? 0.10 : 0.12),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(side, top + 14, side, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, top + 14, side, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
+              const AppLogo(size: 28),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l.appTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              // The same capsule as the shell's, worded as the
+              // headline below.
+              Builder(
+                builder: (context) {
+                  final capsule = statusCapsuleOf(
+                    l,
+                    status,
+                    core.lastTest,
+                    phoneLayout: true,
+                  );
+                  return BgStatusCapsule(
+                    label: capsule.label,
+                    kind: capsule.kind,
+                  );
+                },
+              ),
+            ],
+          ),
+          const Spacer(),
+          SizedBox(height: short ? 4 : 16),
+          Center(
+            child: _PowerOrb(
+              palette: p,
+              scale: short ? 0.68 : 1,
+              // A TV starts on the switch, its ring showing.
+              autofocus: Platform.isAndroid && AndroidCore.isTv,
+              on: on,
+              accent: accent,
+              busy: core.switchingProxy,
+              connecting: connecting,
+              tooltip: press,
+              // No account yet: the accounts page, which explains
+              // them and links to Mozilla's sign-up.
+              onPressed: () => status.totalAccounts == 0
+                  ? _openAccounts(context, core, settings, onOpenAccounts)
+                  : runShowingErrors(context, () => _toggle(on)),
+            ),
+          ),
+          SizedBox(height: short ? 8 : 14),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              // Green when connected, red on error, neutral otherwise.
+              color: connected
+                  ? p.connected
+                  : on && status.state.phase == Phase.error
+                  ? p.error
+                  : p.text,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (connected)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _HomeDelay(core: core, palette: p),
+                if (ip.isNotEmpty)
+                  _HomePill(
+                    palette: p,
+                    child: Text(
+                      '${l.publicIp} ${ltr(ip)}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+                if (status.upstreamProxy.isNotEmpty)
+                  _UpstreamProxyPill(
+                    address: status.upstreamProxy,
+                    palette: p,
+                    onPressed: onOpenUpstreamProxy,
+                  ),
+              ],
+            )
+          else if (warpBusy)
+            // WARP coming up, or looking for a new tunnel: a wait, said
+            // before any test fails.
+            problem(
+              _ProblemBox(
+                text: l.failWarp,
+                color: warpOrange,
+                icon: Icons.hourglass_top_rounded,
+                tooltip: '',
+              ),
+            )
+          else if (failing || noNetwork || gaveUp)
+            // Not connecting stands out from the ordinary hints.
+            problem(
+              _ProblemBox(
+                text: noNetwork
+                    ? l.noNetwork
+                    : failure != null
+                    ? failure.text
+                    : status.connectFailure == Failure.warp
+                    ? l.failWarpGaveUp
+                    : failureCodeText(l, status.connectFailure),
+                // WARP still looking for a way through is a wait, not an error.
+                color: warpWait ? warpOrange : p.error,
+                icon: warpWait
+                    ? Icons.hourglass_top_rounded
+                    : Icons.error_outline_rounded,
+                tooltip: noNetwork ? '' : failure?.detail ?? '',
+              ),
+            )
+          else
+            // A start failure's hint is general; the core's reason is
+            // on a long press.
+            Tooltip(
+              message:
+                  !status.connectPending && status.state.phase == Phase.error
+                  ? status.state.message
+                  : '',
+              child: Text(
+                look.hint.isNotEmpty ? look.hint : press,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
+              ),
+            ),
+          // Where to find the proxy, on a line of its own under the delay.
+          if (connected && proxyOnly && proxy != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(
+                child: _HomePill(
+                  palette: p,
+                  child: Text(
+                    '${l.modeProxyOnly} ${ltr('127.0.0.1:${portOf(proxy.listen) ?? 10810}')}',
+                    style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
+                  ),
+                ),
+              ),
+            ),
+          if (failure?.code == Failure.unreachable && onOpenConnection != null)
+            _ConnectionSettingsButton(onPressed: onOpenConnection!),
+          if (failure?.code == Failure.upstreamProxy &&
+              onOpenUpstreamProxy != null)
+            _ConnectionSettingsButton(
+              onPressed: onOpenUpstreamProxy!,
+              label: AppLocalizations.of(context).upstreamProxy,
+            ),
+          if (!connected &&
+              status.upstreamProxy.isNotEmpty &&
+              failure?.code != Failure.upstreamProxy)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(
+                child: _UpstreamProxyPill(
+                  address: status.upstreamProxy,
+                  palette: p,
+                  onPressed: onOpenUpstreamProxy,
+                ),
+              ),
+            ),
+          if (isLocationRefused(failure?.code ?? '') ||
+              (gaveUp && isLocationRefused(status.connectFailure)))
+            _RecommendedLocationButton(core: core),
+          if (connected && mismatch != null)
+            problem(_ExitMismatchNote(text: mismatch)),
+          if (canSwitch &&
+              status.systemProxySet &&
+              status.systemProxyTakenBy != null)
+            problem(
+              _SystemProxyTakenNote(core: core, by: status.systemProxyTakenBy!),
+            ),
+          if (status.state.proxyPortBlocked) ...[
+            const SizedBox(height: 12),
+            Center(
+              child: FilledButton.tonalIcon(
+                onPressed: () async {
+                  final port = await showPortDialog(
+                    context,
+                    taken: status.state.address,
+                  );
+                  if (port != null && context.mounted) {
+                    await runShowingErrors(
+                      context,
+                      () => core.setProxyPort(port),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.settings_ethernet_rounded),
+                label: Text(l.changePort),
+              ),
+            ),
+          ],
+          if (running &&
+              proxy != null &&
+              !canSwitch &&
+              sharedWithLan(proxy.listen)) ...[
+            const SizedBox(height: 10),
+            Center(child: _LanChip(port: portOf(proxy.listen) ?? 10810)),
+          ],
+          const Spacer(),
+          if (settings.showAppModeSwitch && Platform.isAndroid) ...[
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                AndroidCore.mode,
+                AndroidCore.appRoutingMode,
+                AndroidCore.selectedAppsCount,
+              ]),
+              builder: (context, _) {
+                final mode = AndroidCore.mode.value;
+                final routing = AndroidCore.appRoutingMode.value;
+                final selected = mode == 'proxy' ? 'proxy' : routing;
+                final port =
+                    portOf(proxy?.listen ?? '') ??
+                    portOf(status.state.address) ??
+                    10810;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: _ModeSwitch(
+                        palette: p,
+                        selected: selected,
+                        onSelected: core.switchingProxy
+                            ? null
+                            : (newMode) async {
+                                if (newMode == 'proxy') {
+                                  await runShowingErrors(
+                                    context,
+                                    () => AndroidCore.setMode('proxy'),
+                                  );
+                                } else if (newMode == 'selected') {
+                                  if (AndroidCore.mode.value != 'vpn') {
+                                    await runShowingErrors(
+                                      context,
+                                      () => AndroidCore.setMode('vpn'),
+                                    );
+                                  }
+                                  await AndroidCore.setRoutingEnabled(true);
+                                  AndroidCore.appRoutingMode.value = 'selected';
+                                  try {
+                                    final r = await AndroidCore.appRouting();
+                                    AndroidCore.selectedAppsCount.value =
+                                        r.chosenCount;
+                                  } catch (_) {}
+                                } else if (newMode == 'all') {
+                                  if (AndroidCore.mode.value != 'vpn') {
+                                    await runShowingErrors(
+                                      context,
+                                      () => AndroidCore.setMode('vpn'),
+                                    );
+                                  }
+                                  await AndroidCore.setRoutingEnabled(false);
+                                  AndroidCore.appRoutingMode.value = 'all';
+                                }
+                              },
+                        onTapSelected: (modeValue) {
+                          if (modeValue == 'proxy') {
+                            _openPortSettings(context, status);
+                          } else if (modeValue == 'all') {
+                            _openAllAppsSettings();
+                          }
+                        },
+                        modes: [
+                          (
+                            value: 'all',
+                            icon: Icons.public_rounded,
+                            label: l.modeAllApps,
+                            tooltip: l.modeAllAppsHint,
+                          ),
+                          (
+                            value: 'selected',
+                            icon: Icons.apps_rounded,
+                            label: l.modeSelectedApps,
+                            tooltip: l.modeSelectedAppsHint,
+                          ),
+                          (
+                            value: 'proxy',
+                            icon: Icons.settings_ethernet_rounded,
+                            label: l.modeProxy,
+                            tooltip: '${l.proxyPort}: $port',
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (selected == 'proxy')
+                      Center(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _openPortSettings(context, status),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: p.card,
+                              shape: StadiumBorder(
+                                side: BorderSide(color: p.cardBorder),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.tune_rounded,
+                                  size: 14,
+                                  color: p.muted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${l.proxyPort}: $port',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: p.text,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 13,
+                                  color: p.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (selected == 'selected')
+                      Center(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _openBypassApps(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: p.card,
+                              shape: StadiumBorder(
+                                side: BorderSide(color: p.cardBorder),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.apps_rounded,
+                                  size: 14,
+                                  color: p.muted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  l.selectedAppsCount(
+                                    '${AndroidCore.selectedAppsCount.value}',
+                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: p.text,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Directionality.of(context) ==
+                                          TextDirection.rtl
+                                      ? Icons.chevron_left_rounded
+                                      : Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: p.muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Center(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: _openAllAppsSettings,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              l.allTrafficThroughVpn,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: p.muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ] else if (!Platform.isAndroid &&
+              (status.systemProxySupported || status.tunSupported)) ...[
+            Center(
+              child: _ModeSwitch(
+                palette: p,
+                selected: connectionModeShown(status),
+                onSelected: core.switchingProxy || core.installingTun
+                    ? null
+                    : (mode) => chooseConnectionMode(context, core, mode),
+                modes: [
+                  (
+                    value: 'clear',
+                    icon: Icons.settings_ethernet_rounded,
+                    label: l.modeProxy,
+                    tooltip: running && proxy != null
+                        ? '${l.proxyServiceActive} · ${proxy.listen}'
+                        : '',
+                  ),
+                  if (status.systemProxySupported)
+                    (
+                      value: 'set',
+                      icon: Icons.computer_rounded,
+                      label: l.systemProxy,
+                      tooltip: '',
+                    ),
+                  if (status.tunSupported)
+                    (
+                      value: 'tun',
+                      icon: Icons.vpn_lock_rounded,
+                      label: l.modeTun,
+                      tooltip: '',
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              connectionModeHint(
+                l,
+                status,
+                installing: core.installingTun,
+                windows: defaultTargetPlatform == TargetPlatform.windows,
+              ),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: p.muted),
+            ),
+            TunNote(
+              core: core,
+              box: (text, tooltip) => _ProblemBox(
+                text: text,
+                color: StatusColors.busy,
+                icon: Icons.warning_amber_rounded,
+                tooltip: tooltip,
+              ),
+            ),
+          ],
+          SizedBox(height: short ? 12 : 20),
+          _UpdateNotice(core: core, settings: settings, palette: p),
+          _UdpNotice(status: status, settings: settings, palette: p),
+          _Notices(notices: homeNotices(status.notices)),
+          _LowQuotaNotice(
+            core: core,
+            status: status,
+            settings: settings,
+            connected: connected,
+            palette: p,
+          ),
+          if (sideBySide)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const AppLogo(size: 28),
-                  const SizedBox(width: 8),
-                  Text(
-                    l.appTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
+                  Expanded(
+                    child: _PlaceCard(
+                      palette: p,
+                      place: place,
+                      onTap: onOpenServers,
+                      compact: true,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _HomeData(
+                      status: status,
+                      palette: p,
+                      onTap: onOpenAccounts,
+                      compact: true,
                     ),
                   ),
                 ],
               ),
-              const Spacer(),
-              SizedBox(height: short ? 4 : 16),
-              Center(
-                child: _PowerOrb(
-                  palette: p,
-                  scale: short ? 0.68 : 1,
-                  // A TV starts on the switch, its ring showing.
-                  autofocus: Platform.isAndroid && AndroidCore.isTv,
-                  on: on,
-                  accent: accent,
-                  busy: core.switchingProxy,
-                  connecting: connecting,
-                  tooltip: press,
-                  // No account yet: the accounts page, which explains
-                  // them and links to Mozilla's sign-up.
-                  onPressed: () => status.totalAccounts == 0
-                      ? _openAccounts(context, core, settings, onOpenAccounts)
-                      : runShowingErrors(context, () => _toggle(on)),
-                ),
-              ),
-              SizedBox(height: short ? 8 : 14),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: on ? accent : p.text,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (connected)
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _HomeDelay(core: core, palette: p),
-                    if (ip.isNotEmpty)
-                      _HomePill(
-                        palette: p,
-                        child: Text(
-                          '${l.publicIp} ${ltr(ip)}',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: p.muted,
-                          ),
-                        ),
-                      ),
-                    if (status.upstreamProxy.isNotEmpty)
-                      _UpstreamProxyPill(
-                        address: status.upstreamProxy,
-                        palette: p,
-                        onPressed: onOpenUpstreamProxy,
-                      ),
-                  ],
-                )
-              else if (warpBusy)
-                // WARP coming up, or looking for a new tunnel: a wait, said
-                // before any test fails.
-                problem(
-                  _ProblemBox(
-                    text: l.failWarp,
-                    color: warpOrange,
-                    icon: Icons.hourglass_top_rounded,
-                    tooltip: '',
-                  ),
-                )
-              else if (failing || noNetwork || gaveUp)
-                // Not connecting stands out from the ordinary hints.
-                problem(
-                  _ProblemBox(
-                    text: noNetwork
-                        ? l.noNetwork
-                        : failure != null
-                        ? failure.text
-                        : status.connectFailure == Failure.warp
-                        ? l.failWarpGaveUp
-                        : failureCodeText(l, status.connectFailure),
-                    // WARP still looking for a way through is a wait, not an error.
-                    color: warpWait ? warpOrange : p.error,
-                    icon: warpWait
-                        ? Icons.hourglass_top_rounded
-                        : Icons.error_outline_rounded,
-                    tooltip: noNetwork ? '' : failure?.detail ?? '',
-                  ),
-                )
-              else
-                // A start failure's hint is general; the core's reason is
-                // on a long press.
-                Tooltip(
-                  message:
-                      !status.connectPending &&
-                          status.state.phase == Phase.error
-                      ? status.state.message
-                      : '',
-                  child: Text(
-                    look.hint.isNotEmpty ? look.hint : press,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: p.muted),
-                  ),
-                ),
-              // Where to find the proxy, on a line of its own under the delay.
-              if (connected && proxyOnly && proxy != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Center(
-                    child: _HomePill(
-                      palette: p,
-                      child: Text(
-                        '${l.modeProxyOnly} ${ltr('127.0.0.1:${portOf(proxy.listen) ?? 10810}')}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: p.muted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (failure?.code == Failure.unreachable &&
-                  onOpenConnection != null)
-                _ConnectionSettingsButton(onPressed: onOpenConnection!),
-              if (failure?.code == Failure.upstreamProxy &&
-                  onOpenUpstreamProxy != null)
-                _ConnectionSettingsButton(
-                  onPressed: onOpenUpstreamProxy!,
-                  label: AppLocalizations.of(context).upstreamProxy,
-                ),
-              if (!connected &&
-                  status.upstreamProxy.isNotEmpty &&
-                  failure?.code != Failure.upstreamProxy)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Center(
-                    child: _UpstreamProxyPill(
-                      address: status.upstreamProxy,
-                      palette: p,
-                      onPressed: onOpenUpstreamProxy,
-                    ),
-                  ),
-                ),
-              if (isLocationRefused(failure?.code ?? '') ||
-                  (gaveUp && isLocationRefused(status.connectFailure)))
-                _RecommendedLocationButton(core: core),
-              if (connected && mismatch != null)
-                problem(_ExitMismatchNote(text: mismatch)),
-              if (canSwitch &&
-                  status.systemProxySet &&
-                  status.systemProxyTakenBy != null)
-                problem(
-                  _SystemProxyTakenNote(
-                    core: core,
-                    by: status.systemProxyTakenBy!,
-                  ),
-                ),
-              if (status.state.proxyPortBlocked) ...[
-                const SizedBox(height: 12),
-                Center(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () async {
-                      final port = await showPortDialog(
-                        context,
-                        taken: status.state.address,
-                      );
-                      if (port != null && context.mounted) {
-                        await runShowingErrors(
-                          context,
-                          () => core.setProxyPort(port),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.settings_ethernet_rounded),
-                    label: Text(l.changePort),
-                  ),
-                ),
-              ],
-              if (running &&
-                  proxy != null &&
-                  !canSwitch &&
-                  sharedWithLan(proxy.listen)) ...[
-                const SizedBox(height: 10),
-                Center(child: _LanChip(port: portOf(proxy.listen) ?? 10810)),
-              ],
-              const Spacer(),
-              if (settings.showAppModeSwitch && Platform.isAndroid) ...[
-                ListenableBuilder(
-                  listenable: Listenable.merge([
-                    AndroidCore.mode,
-                    AndroidCore.appRoutingMode,
-                    AndroidCore.selectedAppsCount,
-                  ]),
-                  builder: (context, _) {
-                    final mode = AndroidCore.mode.value;
-                    final routing = AndroidCore.appRoutingMode.value;
-                    final selected = mode == 'proxy' ? 'proxy' : routing;
-                    final port = portOf(proxy?.listen ?? '') ??
-                        portOf(status.state.address) ??
-                        10810;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Center(
-                          child: _ModeSwitch(
-                            palette: p,
-                            accent: accent,
-                            selected: selected,
-                            onSelected: core.switchingProxy
-                                ? null
-                                : (newMode) async {
-                                    if (newMode == 'proxy') {
-                                      await runShowingErrors(
-                                        context,
-                                        () => AndroidCore.setMode('proxy'),
-                                      );
-                                    } else if (newMode == 'selected') {
-                                      if (AndroidCore.mode.value != 'vpn') {
-                                        await runShowingErrors(
-                                          context,
-                                          () => AndroidCore.setMode('vpn'),
-                                        );
-                                      }
-                                      await AndroidCore.setRoutingEnabled(true);
-                                      AndroidCore.appRoutingMode.value =
-                                          'selected';
-                                      try {
-                                        final r =
-                                            await AndroidCore.appRouting();
-                                        AndroidCore.selectedAppsCount.value =
-                                            r.chosenCount;
-                                      } catch (_) {}
-                                    } else if (newMode == 'all') {
-                                      if (AndroidCore.mode.value != 'vpn') {
-                                        await runShowingErrors(
-                                          context,
-                                          () => AndroidCore.setMode('vpn'),
-                                        );
-                                      }
-                                      await AndroidCore.setRoutingEnabled(
-                                        false,
-                                      );
-                                      AndroidCore.appRoutingMode.value = 'all';
-                                    }
-                                  },
-                            onTapSelected: (modeValue) {
-                              if (modeValue == 'proxy') {
-                                _openPortSettings(context, status);
-                              } else if (modeValue == 'all') {
-                                _openAllAppsSettings();
-                              }
-                            },
-                            modes: [
-                              (
-                                value: 'all',
-                                icon: Icons.public_rounded,
-                                label: l.modeAllApps,
-                                tooltip: l.modeAllAppsHint,
-                              ),
-                              (
-                                value: 'selected',
-                                icon: Icons.apps_rounded,
-                                label: l.modeSelectedApps,
-                                tooltip: l.modeSelectedAppsHint,
-                              ),
-                              (
-                                value: 'proxy',
-                                icon: Icons.settings_ethernet_rounded,
-                                label: l.modeProxy,
-                                tooltip: '${l.proxyPort}: $port',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (selected == 'proxy')
-                          Center(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => _openPortSettings(context, status),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                decoration: ShapeDecoration(
-                                  color: p.card,
-                                  shape: StadiumBorder(
-                                    side: BorderSide(color: p.cardBorder),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.tune_rounded,
-                                      size: 14,
-                                      color: accent,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${l.proxyPort}: $port',
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: p.text,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      Icons.edit_outlined,
-                                      size: 13,
-                                      color: p.muted,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
-                        else if (selected == 'selected')
-                          Center(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => _openBypassApps(context),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
-                                ),
-                                decoration: ShapeDecoration(
-                                  color: p.card,
-                                  shape: StadiumBorder(
-                                    side: BorderSide(color: p.cardBorder),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.apps_rounded,
-                                      size: 14,
-                                      color: accent,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      l.selectedAppsCount(
-                                        '${AndroidCore.selectedAppsCount.value}',
-                                      ),
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: p.text,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.chevron_left_rounded,
-                                      size: 16,
-                                      color: p.muted,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          Center(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: _openAllAppsSettings,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  l.allTrafficThroughVpn,
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: p.muted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ] else if (!Platform.isAndroid &&
-                  (status.systemProxySupported || status.tunSupported)) ...[
-                Center(
-                  child: _ModeSwitch(
-                    palette: p,
-                    accent: accent,
-                    selected: connectionModeShown(status),
-                    onSelected: core.switchingProxy || core.installingTun
-                        ? null
-                        : (mode) => chooseConnectionMode(context, core, mode),
-                    modes: [
-                      (
-                        value: 'clear',
-                        icon: Icons.settings_ethernet_rounded,
-                        label: l.modeProxy,
-                        tooltip: running && proxy != null
-                            ? '${l.proxyServiceActive} · ${proxy.listen}'
-                            : '',
-                      ),
-                      if (status.systemProxySupported)
-                        (
-                          value: 'set',
-                          icon: Icons.computer_rounded,
-                          label: l.systemProxy,
-                          tooltip: '',
-                        ),
-                      if (status.tunSupported)
-                        (
-                          value: 'tun',
-                          icon: Icons.vpn_lock_rounded,
-                          label: l.modeTun,
-                          tooltip: '',
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  connectionModeHint(
-                    l,
-                    status,
-                    installing: core.installingTun,
-                    windows: defaultTargetPlatform == TargetPlatform.windows,
-                  ),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: p.muted),
-                ),
-                TunNote(
-                  core: core,
-                  box: (text, tooltip) => _ProblemBox(
-                    text: text,
-                    color: StatusColors.busy,
-                    icon: Icons.warning_amber_rounded,
-                    tooltip: tooltip,
-                  ),
-                ),
-              ],
-              SizedBox(height: short ? 12 : 20),
-              _UpdateNotice(core: core, settings: settings, palette: p),
-              _UdpNotice(status: status, settings: settings, palette: p),
-              _Notices(notices: homeNotices(status.notices)),
-              _LowQuotaNotice(
-                core: core,
-                status: status,
-                settings: settings,
-                connected: connected,
-                palette: p,
-              ),
-              if (sideBySide)
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _PlaceCard(
-                          palette: p,
-                          place: place,
-                          accent: accent,
-                          onTap: onOpenServers,
-                          compact: true,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _HomeData(
-                          status: status,
-                          palette: p,
-                          onTap: onOpenAccounts,
-                          compact: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                _PlaceCard(
-                  palette: p,
-                  place: place,
-                  accent: accent,
-                  onTap: onOpenServers,
-                ),
-                const SizedBox(height: 12),
-                _HomeData(status: status, palette: p, onTap: onOpenAccounts),
-              ],
-            ],
-          ),
-        ),
-      ],
+            )
+          else ...[
+            _PlaceCard(palette: p, place: place, onTap: onOpenServers),
+            const SizedBox(height: 12),
+            _HomeData(status: status, palette: p, onTap: onOpenAccounts),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// A soft round light for the background.
-class _Glow extends StatelessWidget {
-  const _Glow({required this.color, required this.size, required this.alpha});
-
-  final Color color;
-  final double size;
-  final double alpha;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 600),
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            color.withValues(alpha: alpha),
-            color.withValues(alpha: 0),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// A frosted card on the home background.
+/// A neutral card on the home background: solid surface, hairline border.
 /// The height of the home cards' content: the data card's ring; smaller
 /// on the computer, whose controls above the cards are small.
 double _homeCardContent(bool compact) => compact ? 46 : 62;
@@ -1817,34 +1704,20 @@ class _HomeCard extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: palette.dark
-          ? null
-          : [
-              BoxShadow(
-                color: BgColors.black.withValues(alpha: 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+  Widget build(BuildContext context) => Material(
+    color: palette.card,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BgRadius.lg),
+      side: BorderSide(color: palette.cardBorder),
     ),
-    child: Material(
-      color: palette.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: palette.cardBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: compact
-              ? const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10)
-              : const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 14),
-          child: child,
-        ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: compact
+            ? const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10)
+            : const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 14),
+        child: child,
       ),
     ),
   );
@@ -1907,8 +1780,8 @@ class _HomeDelay extends StatelessWidget {
       ),
     );
     final status = core.status;
-    // Mozilla through WARP: said under the delay, in WARP's orange. Through
-    // WARP alone the location card says it already.
+    // Mozilla through WARP: said under the delay. Through WARP alone the
+    // location card says it already.
     final viaWarp = status != null && status.warpActive && !status.warpOnly;
     if (!viaWarp) return pill;
     return Column(
@@ -1924,7 +1797,7 @@ class _HomeDelay extends StatelessWidget {
             Text(
               l.warpHelped,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: warpOrange,
+                color: palette.muted,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1935,10 +1808,12 @@ class _HomeDelay extends StatelessWidget {
   }
 }
 
-/// The switch: an orb in the state's color with a glow and a thin ring,
-/// over wavy contour lines. It stays still: an endless animation redraws the
-/// window every frame, and kept a CPU core busy even with the window hidden
-/// in the tray.
+/// The switch: a flat disc in the state's treatment — black with a white
+/// power icon when idle (white with black at night), green when connected,
+/// neutral gray while connecting (the ring around it moves), red on error.
+/// No glow, gradient, or shadow. It stays still otherwise: an endless
+/// animation redraws the window every frame, and kept a CPU core busy even
+/// with the window hidden in the tray.
 class _PowerOrb extends StatelessWidget {
   const _PowerOrb({
     required this.palette,
@@ -1958,6 +1833,8 @@ class _PowerOrb extends StatelessWidget {
   final double scale;
   final bool autofocus;
   final bool on;
+
+  /// The state's color: connected green, error red, busy/idle gray.
   final Color accent;
   final bool busy;
 
@@ -1973,7 +1850,17 @@ class _PowerOrb extends StatelessWidget {
     final area = 250.0 * scale;
     final ring = 186.0 * scale;
     final disc = 148.0 * scale;
-    final reach = 70.0 * scale;
+    final waiting = busy || connecting;
+    // The disc's flat treatment by state.
+    final (discColor, iconColor) = switch ((waiting, on, accent)) {
+      (true, _, _) => (p.dark ? BgColors.gray800 : BgColors.gray200, p.text),
+      (_, true, final a) when a == p.connected => (
+        BgColors.statusGreen,
+        BgColors.white,
+      ),
+      (_, _, final a) when a == p.error => (BgColors.statusRed, BgColors.white),
+      _ => (p.text, p.bg),
+    };
     return Tooltip(
       message: tooltip,
       child: SizedBox.square(
@@ -1982,78 +1869,26 @@ class _PowerOrb extends StatelessWidget {
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            // Contour lines reaching past the button's area. While
-            // connecting they turn, very slowly: see _DriftingContours.
-            Positioned(
-              left: -reach,
-              top: -reach,
-              right: -reach,
-              bottom: -reach,
-              child: IgnorePointer(
-                child: _DriftingContours(
-                  drifting: busy || connecting,
-                  color: accent,
-                  alpha: p.dark ? 0.16 : 0.22,
-                ),
-              ),
-            ),
-            Container(
-              width: area,
-              height: area,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    accent.withValues(alpha: on ? 0.30 : 0.10),
-                    accent.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
             Container(
               width: ring,
               height: ring,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: accent.withValues(alpha: on ? 0.55 : 0.28),
-                  width: 1.5,
-                ),
+                border: Border.all(color: p.cardBorder, width: 1.5),
               ),
             ),
             // Connecting can take a while when Mozilla is slow to answer,
             // so the ring keeps moving to show the wait is expected and
             // something is still happening.
-            if (busy || connecting) _ConnectingRing(size: ring, color: accent),
+            if (waiting) _ConnectingRing(size: ring, color: p.busy),
             AnimatedContainer(
+              key: const ValueKey('power-disc'),
               duration: const Duration(milliseconds: 400),
               width: disc,
               height: disc,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: on
-                      ? [Color.lerp(accent, Colors.white, 0.28)!, accent]
-                      : p.discOff,
-                ),
-                border: Border.all(
-                  color: on
-                      ? Colors.white.withValues(alpha: 0.4)
-                      : p.discOffEdge,
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: on
-                        ? accent.withValues(alpha: 0.5)
-                        : BgColors.black
-                              .withValues(alpha: p.dark ? 0.45 : 0.14),
-                    blurRadius: on ? 36 : 26,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
+                color: discColor,
               ),
               child: Material(
                 type: MaterialType.transparency,
@@ -2065,7 +1900,7 @@ class _PowerOrb extends StatelessWidget {
                   child: Icon(
                     Icons.power_settings_new_rounded,
                     size: 58 * scale,
-                    color: on ? Colors.white : (p.dark ? p.muted : p.idle),
+                    color: iconColor,
                   ),
                 ),
               ),
@@ -2151,7 +1986,7 @@ class _ConnectingArc extends CustomPainter {
 
     // Only this arc is drawn. A ring here would sit on the switch's own
     // outline and add its colour to it, which made the whole circle read as
-    // a solid orange band.
+    // a solid band.
     //
     // The head goes round at a steady rate while the tail falls back and
     // catches up, so the arc stretches and gathers instead of speeding up
@@ -2163,19 +1998,12 @@ class _ConnectingArc extends CustomPainter {
     final sweep = still ? math.pi / 3 : short + (long - short) * grow;
     final start = head - sweep;
 
-    // Fades along its length rather than ending flat: the head is the
-    // brightest point and the eye follows it. It also puts less colour on
-    // screen than an arc of one strength.
+    // One flat neutral stroke; the dot at the head leads the eye.
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: 0,
-        endAngle: sweep,
-        colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.95)],
-        transform: GradientRotation(start),
-      ).createShader(circle);
+      ..color = color;
     canvas.drawArc(circle, start, sweep, false, paint);
 
     // A dot at the head, which gives the motion something to lead with.
@@ -2189,119 +2017,6 @@ class _ConnectingArc extends CustomPainter {
   @override
   bool shouldRepaint(_ConnectingArc old) =>
       old.color != color || old.still != still;
-}
-
-/// The contour lines, turning very slowly while the core connects.
-///
-/// Painting them is not cheap: seven closed paths of 120 segments, each
-/// point from three trigonometric calls, which is some 3,400 of them for
-/// one frame. Repainting that sixty times a second to make it move would
-/// cost far more than the whole switch.
-///
-/// So it is never repainted. The lines are drawn once into a
-/// [RepaintBoundary] layer, and [RotationTransition] turns that finished
-/// layer: the work per frame is one matrix on the GPU, with no Dart and no
-/// rasterizing. A turn takes twenty-odd seconds, so a connect shows well
-/// under one: enough to notice if you look, not enough to pull the eye off
-/// the travelling arc, which is what should carry it.
-class _DriftingContours extends StatefulWidget {
-  const _DriftingContours({
-    required this.drifting,
-    required this.color,
-    required this.alpha,
-  });
-
-  final bool drifting;
-  final Color color;
-  final double alpha;
-
-  @override
-  State<_DriftingContours> createState() => _DriftingContoursState();
-}
-
-class _DriftingContoursState extends State<_DriftingContours>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _drift = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 22),
-  );
-
-  @override
-  void dispose() {
-    _drift.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Still with the system's animations off, and whenever the core is not
-    // connecting, so a settled app turns nothing.
-    final run = widget.drifting && !MediaQuery.of(context).disableAnimations;
-    if (run && !_drift.isAnimating) {
-      _drift.repeat();
-    } else if (!run && _drift.isAnimating) {
-      _drift.stop();
-    }
-    // The boundary is inside the rotation: the lines rasterize once and the
-    // transform reuses that layer. The other way round would repaint them.
-    return RotationTransition(
-      turns: _drift,
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _Contours(color: widget.color, alpha: widget.alpha),
-        ),
-      ),
-    );
-  }
-}
-
-/// How many times the contour lines have been painted. Drawing them costs
-/// some 3,400 trigonometric calls, so they must be rasterized once and then
-/// only transformed. A [RepaintBoundary] put on the wrong side of the
-/// rotation in [_DriftingContours] would still look right while making this
-/// climb on every frame, which is what the test watching it catches.
-@visibleForTesting
-int debugContourPaints = 0;
-
-/// Wavy closed lines around the center, like the contours of a map, fading
-/// outwards.
-class _Contours extends CustomPainter {
-  _Contours({required this.color, required this.alpha});
-
-  final Color color;
-  final double alpha;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    debugContourPaints++;
-    final center = size.center(Offset.zero);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    const lines = 7;
-    for (var i = 0; i < lines; i++) {
-      final base = 112.0 + i * 22;
-      final amp = 3.0 + i * 1.6;
-      final path = Path();
-      for (var k = 0; k <= 120; k++) {
-        final a = k / 120 * 2 * math.pi;
-        final r =
-            base +
-            amp * math.sin(3 * a + i * 0.8) +
-            amp * 0.5 * math.sin(5 * a - i * 0.5);
-        final point = center + Offset(math.cos(a) * r, math.sin(a) * r);
-        k == 0
-            ? path.moveTo(point.dx, point.dy)
-            : path.lineTo(point.dx, point.dy);
-      }
-      path.close();
-      paint.color = color.withValues(alpha: alpha * (1 - i / lines));
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Contours old) => old.color != color || old.alpha != alpha;
 }
 
 /// The data used of the active account: a ring that fills as it is used,
@@ -2458,7 +2173,12 @@ class _HomeData extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: body),
-          Icon(Icons.chevron_right_rounded, color: p.muted),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+            color: p.muted,
+          ),
         ],
       ),
     );
@@ -2577,11 +2297,9 @@ class _NoticesState extends State<_Notices> {
             child: Container(
               padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
               decoration: BoxDecoration(
-                color: StatusColors.busy.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: StatusColors.busy.withValues(alpha: 0.4),
-                ),
+                color: theme.colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(BgRadius.md),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2756,9 +2474,9 @@ class _UpdateNotice extends StatelessWidget {
   );
 }
 
-/// The update notice's look: a rounded bar in the connected color (amber
-/// for a problem, with the core's reason on hover), a button, a close
-/// button, and a progress bar under the text while busy.
+/// The update notice's look: a neutral rounded card (red icon only for a
+/// problem, with the core's reason on hover), a button, a close button,
+/// and a progress bar under the text while busy.
 class _UpdateBanner extends StatelessWidget {
   const _UpdateBanner({
     required this.palette,
@@ -2790,15 +2508,15 @@ class _UpdateBanner extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final p = palette;
-    final color = problem ? StatusColors.busy : p.connected;
+    final color = problem ? BgColors.statusRed : p.text;
     final action = this.action;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: color.withValues(alpha: p.dark ? 0.16 : 0.12),
+        color: p.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: color.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(BgRadius.lg),
+          side: BorderSide(color: p.cardBorder),
         ),
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
@@ -2844,10 +2562,8 @@ class _UpdateBanner extends StatelessWidget {
                                   child: LinearProgressIndicator(
                                     value: progress,
                                     minHeight: 4,
-                                    color: color,
-                                    backgroundColor: color.withValues(
-                                      alpha: 0.2,
-                                    ),
+                                    color: p.text,
+                                    backgroundColor: p.cardBorder,
                                   ),
                                 ),
                               ],
@@ -2857,13 +2573,11 @@ class _UpdateBanner extends StatelessWidget {
                       ),
                       if (action != null) ...[
                         const SizedBox(width: 8),
-                        // Solid, in the banner's color: the one thing to
+                        // Solid black/white: the one thing to
                         // press (focus goes to the whole notice).
                         ExcludeFocus(
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: color,
-                              foregroundColor: Colors.white,
                               visualDensity: VisualDensity.compact,
                               // From the theme, for its font (Vazirmatn in
                               // Persian): a bare style would replace it.
@@ -3008,19 +2722,16 @@ class _UdpNoticeState extends State<_UdpNotice> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Material(
-          color: StatusColors.busy.withValues(alpha: p.dark ? 0.16 : 0.12),
+          color: p.card,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: StatusColors.busy.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+            side: BorderSide(color: p.cardBorder),
           ),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
             child: Row(
               children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  color: StatusColors.busy,
-                ),
+                Icon(Icons.warning_amber_rounded, color: p.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -3153,10 +2864,10 @@ class _LowQuotaNoticeState extends State<_LowQuotaNotice> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: StatusColors.busy.withValues(alpha: p.dark ? 0.16 : 0.12),
+        color: p.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: StatusColors.busy.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(BgRadius.lg),
+          side: BorderSide(color: p.cardBorder),
         ),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 6),
@@ -3170,7 +2881,7 @@ class _LowQuotaNoticeState extends State<_LowQuotaNotice> {
                     padding: EdgeInsets.only(top: 2),
                     child: Icon(
                       Icons.data_usage_rounded,
-                      color: StatusColors.busy,
+                      color: BgColors.statusRed,
                     ),
                   ),
                   const SizedBox(width: 10),

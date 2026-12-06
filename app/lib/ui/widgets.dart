@@ -136,6 +136,37 @@ BgStatusKind statusKindOf(CoreStatus? s) => switch (s) {
   },
 };
 
+/// Whether the home page still says "Connecting": the connect is pending,
+/// or the proxy runs but no passing test has confirmed it yet. The phone
+/// layout on a computer (which can switch the system proxy) does not wait
+/// for the test, matching _PhoneHome.
+bool confirmingOf(
+  CoreStatus s,
+  ConnectionTest? test, {
+  required bool phoneLayout,
+}) =>
+    s.connectPending ||
+    (s.proxyOn &&
+        s.state.phase == Phase.running &&
+        !(phoneLayout && s.systemProxySupported) &&
+        !s.confirmedBy(test));
+
+/// The shell status capsule's label and kind, worded exactly as the home
+/// page's headline so the two never disagree while a connection is still
+/// being confirmed.
+({String label, BgStatusKind kind}) statusCapsuleOf(
+  AppLocalizations l,
+  CoreStatus? s,
+  ConnectionTest? test, {
+  required bool phoneLayout,
+}) {
+  if (s == null) return (label: l.stateUnknown, kind: BgStatusKind.idle);
+  if (confirmingOf(s, test, phoneLayout: phoneLayout)) {
+    return (label: l.stateConnecting, kind: BgStatusKind.busy);
+  }
+  return (label: PhaseLook.of(l, s).label, kind: statusKindOf(s));
+}
+
 /// Words a [CoreUnavailable] for people.
 String describeProblem(AppLocalizations l, CoreUnavailable e) =>
     switch (e.problem) {
