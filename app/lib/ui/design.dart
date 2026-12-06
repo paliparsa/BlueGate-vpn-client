@@ -49,6 +49,70 @@ abstract final class BgSpacing {
   static const xxxl = 32.0;
 }
 
+/// The states a [BgStatusCapsule] can show. Green and red are reserved
+/// for connection status; idle and busy stay neutral.
+enum BgStatusKind { connected, error, idle, busy }
+
+/// A reusable status pill: a colored dot beside its label, on a neutral
+/// surface with a hairline border.
+class BgStatusCapsule extends StatelessWidget {
+  const BgStatusCapsule({super.key, required this.label, required this.kind});
+
+  final String label;
+  final BgStatusKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dot = switch (kind) {
+      BgStatusKind.connected => BgColors.statusGreen,
+      BgStatusKind.error => BgColors.statusRed,
+      BgStatusKind.idle || BgStatusKind.busy => BgColors.gray500,
+    };
+    return Semantics(
+      container: true,
+      label: label,
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(BgRadius.pill),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: BgSpacing.md,
+              vertical: 6,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                  child: const SizedBox.square(dimension: 8),
+                ),
+                const SizedBox(width: BgSpacing.sm),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The monochrome color schemes: black on white, white on pure black.
 abstract final class BgTheme {
   static ColorScheme colorScheme(Brightness brightness) =>

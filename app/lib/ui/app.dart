@@ -41,12 +41,49 @@ ThemeData _theme(Brightness brightness, Locale locale) {
     fontFamily: font,
     scaffoldBackgroundColor: dark ? BgColors.black : BgColors.white,
     iconTheme: IconThemeData(color: onSurface),
+    // One header voice across the shell: page titles, pushed-page bars,
+    // and the sidebar all draw from these styles (font merged in above).
+    textTheme: const TextTheme(
+      headlineSmall: TextStyle(
+        fontSize: 24,
+        height: 1.25,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 22,
+        height: 1.27,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+      ),
+      titleMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      titleSmall: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      labelLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: dark ? BgColors.black : BgColors.white,
       foregroundColor: onSurface,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+      toolbarHeight: 64,
+      titleSpacing: BgSpacing.xl,
+      iconTheme: IconThemeData(color: onSurface),
+      actionsIconTheme: IconThemeData(color: onSurface),
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+        color: onSurface,
+      ),
+      shape: Border(bottom: BorderSide(color: border)),
+    ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: BgColors.statusRed,
+      textColor: BgColors.white,
+      textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
@@ -193,14 +230,25 @@ ThemeData _theme(Brightness brightness, Locale locale) {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: dark ? BgColors.black : BgColors.white,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: scheme.surfaceContainerHigh,
+      elevation: 0,
+      height: 72,
+      // The selected tab's pill is black on light, white on dark, with
+      // the icon knocked out in the opposite color.
+      indicatorColor: scheme.primary,
+      indicatorShape: const StadiumBorder(),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
-          color: states.contains(WidgetState.selected) ? onSurface : muted,
+          size: 24,
+          color: states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : muted,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
+          fontFamily: font,
+          fontSize: 13,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w700
               : FontWeight.w600,
@@ -230,7 +278,8 @@ ThemeData _theme(Brightness brightness, Locale locale) {
   return theme.copyWith(
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: dark ? BgColors.black : BgColors.white,
-      indicatorColor: scheme.surfaceContainerHigh,
+      indicatorColor: scheme.primary,
+      indicatorShape: const StadiumBorder(),
       // NavigationRail replaces DefaultTextStyle, so retain the resolved
       // platform font instead of letting a null family choose a fallback.
       selectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
@@ -243,7 +292,7 @@ ThemeData _theme(Brightness brightness, Locale locale) {
         fontWeight: FontWeight.w600,
         color: muted,
       ),
-      selectedIconTheme: IconThemeData(size: 24, color: onSurface),
+      selectedIconTheme: IconThemeData(size: 24, color: scheme.onPrimary),
       unselectedIconTheme: IconThemeData(size: 24, color: muted),
     ),
   );
@@ -472,6 +521,12 @@ class _ShellState extends State<Shell> {
         _page = pages[i];
         _settingsOpening = null;
       });
+      // The sidebar's status capsule, from the same look the home page
+      // uses; disconnected and error read red, busy and unknown gray.
+      final statusLabel = status == null
+          ? l.stateUnknown
+          : PhaseLook.of(l, status).label;
+      final statusKind = statusKindOf(status);
       // Android (a phone, or a tablet in either orientation) and a narrow
       // window: the phone layout, Home and Settings. The computer layout
       // offers computer-only choices, such as Windows' system proxy.
@@ -491,39 +546,14 @@ class _ShellState extends State<Shell> {
           onOpenUpdates: () => setState(() => _page = _Page.about),
           child: Row(
             children: [
-              NavigationRail(
+              _DesktopSidebar(
+                title: l.appTitle,
+                statusLabel: statusLabel,
+                statusKind: statusKind,
+                items: items,
                 selectedIndex: pages.indexOf(page),
                 onDestinationSelected: select,
-                // Icons with their names beside them.
-                extended: true,
-                minExtendedWidth: 190,
-                leading: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                  child: Row(
-                    children: [
-                      const AppLogo(size: 34),
-                      const SizedBox(width: 10),
-                      Text(
-                        l.appTitle,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
-                destinations: [
-                  for (final (icon, selected, label) in items)
-                    NavigationRailDestination(
-                      icon: icon,
-                      selectedIcon: selected,
-                      label: Text(label),
-                    ),
-                ],
-                // The traffic at the bottom of the menu; in a short window the
-                // pages above it scroll rather than run under it.
-                trailing: _TrafficPanel(traffic: status?.traffic),
-                trailingAtBottom: true,
-                scrollable: true,
+                traffic: status?.traffic,
               ),
               // A maximized window: the pages stay as wide as reads well; the
               // home page, centered by itself, keeps its colors to the edges.
@@ -546,9 +576,216 @@ class _ShellState extends State<Shell> {
   );
 }
 
-/// The side menu's traffic, in one card: the speed now, over a line of
-/// the last minute's, then the total since the core started; down in
-/// [downloadColor], up in [uploadColor], each named, with a dot of its color.
+/// The computer layout's sidebar, in the BlueGateShop style: logo and
+/// name over a status capsule, destinations as pill rows (the selected
+/// one black with white contents on light, white with black on dark),
+/// and the traffic card pinned at the bottom. The destinations scroll
+/// in a short window rather than running under the traffic card.
+/// Everything is directional, so it mirrors in right-to-left languages.
+class _DesktopSidebar extends StatelessWidget {
+  const _DesktopSidebar({
+    required this.title,
+    required this.statusLabel,
+    required this.statusKind,
+    required this.items,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+    required this.traffic,
+  });
+
+  final String title;
+  final String statusLabel;
+  final BgStatusKind statusKind;
+
+  /// Each destination's icon, selected icon, and label.
+  final List<(Widget, Widget, String)> items;
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+  final Traffic? traffic;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return DecoratedBox(
+      key: const ValueKey('desktop-sidebar'),
+      decoration: BoxDecoration(
+        color: scheme.brightness == Brightness.dark
+            ? BgColors.black
+            : scheme.surfaceContainerLow,
+        border: BorderDirectional(
+          end: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      child: SizedBox(
+        width: 232,
+        child: SafeArea(
+          left: !rtl,
+          right: rtl,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  BgSpacing.xl,
+                  BgSpacing.xl,
+                  BgSpacing.lg,
+                  BgSpacing.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const AppLogo(size: 36),
+                        const SizedBox(width: BgSpacing.md),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BgSpacing.md),
+                    BgStatusCapsule(label: statusLabel, kind: statusKind),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: BgSpacing.xl),
+                child: Divider(height: 1),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    BgSpacing.md,
+                    BgSpacing.md,
+                    BgSpacing.md,
+                    BgSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0) const SizedBox(height: BgSpacing.xs),
+                        _SidebarItem(
+                          icon: items[i].$1,
+                          selectedIcon: items[i].$2,
+                          label: items[i].$3,
+                          selected: i == selectedIndex,
+                          onTap: () => onDestinationSelected(i),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  BgSpacing.md,
+                  BgSpacing.sm,
+                  BgSpacing.md,
+                  BgSpacing.lg,
+                ),
+                child: _TrafficPanel(traffic: traffic),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One sidebar destination: a pill row, focusable and activatable from
+/// the keyboard or a remote like the rail destination it replaces, so
+/// the focus ring lands on the whole pill.
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Widget icon;
+  final Widget selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    final labelStyle = theme.textTheme.labelLarge!.copyWith(
+      fontSize: 15.5,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      color: foreground,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? scheme.primary : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          hoverColor: selected
+              ? Colors.transparent
+              : scheme.surfaceContainerHigh,
+          focusColor: scheme.primary.withValues(alpha: 0.08),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                BgSpacing.lg,
+                10,
+                14,
+                10,
+              ),
+              child: Row(
+                children: [
+                  IconTheme(
+                    data: IconThemeData(size: 24, color: foreground),
+                    child: selected ? selectedIcon : icon,
+                  ),
+                  const SizedBox(width: BgSpacing.md),
+                  Expanded(
+                    child: DefaultTextStyle(
+                      style: labelStyle,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The sidebar's traffic, in one neutral card: the speed now, over a
+/// line of the last minute's, then the total since the core started;
+/// download in the strong neutral, upload in the muted one, each named
+/// with its arrow.
 class _TrafficPanel extends StatefulWidget {
   const _TrafficPanel({required this.traffic});
 
@@ -594,89 +831,100 @@ class _TrafficPanelState extends State<_TrafficPanel> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = widget.traffic;
-    const down = downloadColor;
+    // Download is the strong neutral, upload the muted one; the arrows
+    // and labels tell them apart, not hue.
+    final down = theme.colorScheme.onSurface;
+    final up = theme.colorScheme.onSurfaceVariant;
     final title = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
       fontWeight: FontWeight.w600,
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-      child: Container(
-        width: 166,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.5,
-          ),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.liveTraffic, style: title),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 32,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _SpeedLine(
-                  down: List.of(_down),
-                  up: List.of(_up),
-                  samples: samples,
-                  downColor: down,
-                  upColor: uploadColor,
-                  baseline: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.6,
-                  ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        BgSpacing.lg,
+        BgSpacing.md,
+        BgSpacing.lg,
+        BgSpacing.lg,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.brightness == Brightness.dark
+            ? BgColors.darkCard
+            : BgColors.white,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.liveTraffic, style: title),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 32,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _SpeedLine(
+                down: List.of(_down),
+                up: List.of(_up),
+                samples: samples,
+                downColor: down,
+                upColor: up,
+                baseline: theme.colorScheme.outlineVariant.withValues(
+                  alpha: 0.6,
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            _TrafficFigure(
-              label: l.usageDown,
-              color: down,
-              text: formatRate(t?.downRate ?? 0),
-            ),
-            const SizedBox(height: 4),
-            _TrafficFigure(
-              label: l.usageUp,
-              color: uploadColor,
-              text: formatRate(t?.upRate ?? 0),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Divider(height: 1),
-            ),
-            Text(l.totalTraffic, style: title),
-            const SizedBox(height: 6),
-            _TrafficFigure(
-              label: l.usageDown,
-              color: down,
-              text: formatBytes(t?.down ?? 0),
-            ),
-            const SizedBox(height: 4),
-            _TrafficFigure(
-              label: l.usageUp,
-              color: uploadColor,
-              text: formatBytes(t?.up ?? 0),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          _TrafficFigure(
+            icon: Icons.arrow_downward_rounded,
+            label: l.usageDown,
+            color: down,
+            text: formatRate(t?.downRate ?? 0),
+          ),
+          const SizedBox(height: 4),
+          _TrafficFigure(
+            icon: Icons.arrow_upward_rounded,
+            label: l.usageUp,
+            color: up,
+            text: formatRate(t?.upRate ?? 0),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1),
+          ),
+          Text(l.totalTraffic, style: title),
+          const SizedBox(height: 6),
+          _TrafficFigure(
+            icon: Icons.arrow_downward_rounded,
+            label: l.usageDown,
+            color: down,
+            text: formatBytes(t?.down ?? 0),
+          ),
+          const SizedBox(height: 4),
+          _TrafficFigure(
+            icon: Icons.arrow_upward_rounded,
+            label: l.usageUp,
+            color: up,
+            text: formatBytes(t?.up ?? 0),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A figure under its name, download or upload, with a small dot of the
-/// color of its line in the chart.
+/// A figure under its name, download or upload, with its arrow in the
+/// neutral tone of its line in the chart.
 class _TrafficFigure extends StatelessWidget {
   const _TrafficFigure({
+    required this.icon,
     required this.label,
     required this.color,
     required this.text,
   });
 
+  final IconData icon;
   final String label;
   final Color color;
   final String text;
@@ -686,11 +934,7 @@ class _TrafficFigure extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
+        Icon(icon, size: 14, color: color),
         const SizedBox(width: 6),
         // The figure always shows whole; a long name gives way.
         Expanded(

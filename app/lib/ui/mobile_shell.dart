@@ -10,6 +10,7 @@ import 'about_page.dart';
 import 'format.dart';
 import 'announcement_panel.dart';
 import 'accounts_page.dart';
+import 'design.dart';
 import 'logs_page.dart';
 import 'overview_page.dart';
 import 'reset_settings.dart';
@@ -162,21 +163,31 @@ class _MobileShellState extends State<MobileShell> {
               _tab == 0 &&
               widget.noCore == null &&
               Theme.of(context).brightness == Brightness.dark,
-          child: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded),
-                label: l.navHome,
+          // A hairline over the bar; the bar itself keeps the safe area.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
-              NavigationDestination(
-                icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings_rounded),
-                label: l.navSettings,
-              ),
-            ],
+            ),
+            child: NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_outlined),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l.navHome,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.settings_outlined),
+                  selectedIcon: const Icon(Icons.settings_rounded),
+                  label: l.navSettings,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -367,7 +378,17 @@ class _SettingsListState extends State<_SettingsList> {
     return ListView(
       padding: pagePadding(context),
       children: [
-        PageTitle(l.settingsTitle),
+        // The shell header: title and the connection status capsule.
+        Row(
+          children: [
+            Expanded(child: PageTitle(l.settingsTitle)),
+            if (core.status case final status?)
+              BgStatusCapsule(
+                label: PhaseLook.of(l, status).label,
+                kind: statusKindOf(status),
+              ),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: TextField(

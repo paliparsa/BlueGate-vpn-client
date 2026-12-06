@@ -18,6 +18,7 @@ import 'package:bluegate_vpn/core/android_core.dart';
 import 'package:bluegate_vpn/desktop/close_dialog.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
+import 'package:bluegate_vpn/ui/design.dart';
 import 'package:bluegate_vpn/ui/format.dart' show ltr;
 import 'package:bluegate_vpn/ui/settings_page.dart'
     show SettingsGroup, pickProgramFile;
@@ -502,7 +503,8 @@ void main() {
     core.start();
     await tester.pumpAndSettle();
 
-    expect(find.text('Connected'), findsOneWidget);
+    // Twice: the sidebar status capsule and the home page.
+    expect(find.text('Connected'), findsNWidgets(2));
     // Where the traffic goes: the country, under how it was chosen.
     expect(find.text('Netherlands'), findsOneWidget);
     expect(find.text('Recommended location'), findsOneWidget);
@@ -519,7 +521,7 @@ void main() {
     await tester.tap(find.text('Proxy'));
     await tester.pumpAndSettle();
     expect(api.mode, 'clear');
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
     expect(find.text('Netherlands'), findsOneWidget);
     // The proxy's address shows when the mouse is over Proxy.
     expect(
@@ -531,17 +533,17 @@ void main() {
     await tester.tap(find.text('System proxy'));
     await tester.pumpAndSettle();
     expect(api.mode, 'set');
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
 
     // The button turns the proxy off, and on again.
     await tester.tap(find.byTooltip('Click to disconnect'));
     await tester.pumpAndSettle();
     expect(api.on, isFalse);
-    expect(find.text('Disconnected'), findsOneWidget);
+    expect(find.text('Disconnected'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Click to connect'));
     await tester.pumpAndSettle();
     expect(api.on, isTrue);
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
 
     await tester.tap(find.text('Accounts').first);
     await tester.pumpAndSettle();
@@ -593,9 +595,9 @@ void main() {
     core.start();
     await tester.pumpAndSettle();
 
-    expect(find.text('متصل'), findsOneWidget);
+    expect(find.text('متصل'), findsNWidgets(2));
     expect(
-      Directionality.of(tester.element(find.text('متصل'))),
+      Directionality.of(tester.element(find.text('متصل').first)),
       TextDirection.rtl,
     );
 
@@ -625,7 +627,7 @@ void main() {
     core.start();
     await tester.pumpAndSettle();
 
-    final context = tester.element(find.text('Connected'));
+    final context = tester.element(find.text('Connected').first);
     expect(Localizations.localeOf(context), const Locale('en'));
     expect(Directionality.of(context), TextDirection.ltr);
 
@@ -1067,7 +1069,7 @@ void main() {
     expect(settings.firstRun, isFalse);
     expect(settings.language, 'fa');
     expect(api.config['routing'], {'enabled': true, 'region': 'ir'});
-    expect(find.text('متصل'), findsOneWidget);
+    expect(find.text('متصل'), findsNWidgets(2));
 
     await tester.pumpWidget(const SizedBox());
     core.dispose();
@@ -1202,9 +1204,9 @@ void main() {
       );
       core.start();
       await tester.pumpAndSettle();
-      expect(find.text(connected), findsOneWidget);
+      expect(find.text(connected), findsNWidgets(2));
       expect(
-        Directionality.of(tester.element(find.text(connected))),
+        Directionality.of(tester.element(find.text(connected).first)),
         AppSettings.rtlLanguages.contains(language)
             ? TextDirection.rtl
             : TextDirection.ltr,
@@ -2584,7 +2586,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // A soft warning: still connected.
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
     expect(
       find.text('You chose United Kingdom, but your IP is in Germany.'),
       findsOneWidget,
@@ -2740,7 +2742,7 @@ void main() {
     // The accounts page says where to make an account.
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byKey(const ValueKey('desktop-sidebar')),
         matching: find.text('Accounts'),
       ),
     );
@@ -2811,7 +2813,7 @@ void main() {
         for (final mode in [ThemeMode.light, ThemeMode.dark]) {
           settings.update(language: language, themeMode: mode);
           await tester.pumpAndSettle();
-          final rail = find.byType(NavigationRail);
+          final rail = find.byKey(const ValueKey('desktop-sidebar'));
           final theme = Theme.of(tester.element(rail));
           final expected = language == 'en' ? 'Inter' : 'Vazirmatn';
           expect(theme.textTheme.labelLarge!.fontFamily, expected);
@@ -2825,6 +2827,25 @@ void main() {
               expected,
             );
           }
+          // The selected destination is a black pill on light, white
+          // on dark, and the header carries the status capsule.
+          final selectedLabel = find.descendant(
+            of: rail,
+            matching: find.text(language == 'en' ? 'Overview' : 'نمای کلی'),
+          );
+          final pill = tester.widget<Material>(
+            find
+                .ancestor(of: selectedLabel, matching: find.byType(Material))
+                .first,
+          );
+          expect(
+            pill.color,
+            mode == ThemeMode.light ? BgColors.black : BgColors.white,
+          );
+          expect(
+            find.descendant(of: rail, matching: find.byType(BgStatusCapsule)),
+            findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
         }
       }
@@ -3087,20 +3108,20 @@ void main() {
         find.byTooltip(desktop ? l.tapToConnect : l.tapToConnectPhone),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsOneWidget);
+      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
       expect(api.on, isFalse, reason: 'the engine has not started yet');
 
       api.on = true;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsOneWidget);
+      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
       expect(find.text(l.failUnreachable), findsNothing);
       expect(api.tests, 0, reason: 'the core owns the pending attempt');
 
       api.noNetwork = true;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsOneWidget);
+      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
       expect(find.text(l.noNetwork), findsNothing);
 
       // A different final reason wins even before the engine stops.
@@ -3109,7 +3130,7 @@ void main() {
         ..connectFailure = Failure.noNetwork;
       await core.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateOff), findsOneWidget);
+      expect(find.text(l.stateOff), findsNWidgets(desktop ? 2 : 1));
       expect(find.text(l.failNoInternet), findsOneWidget);
       expect(find.text(l.failUnreachable), findsNothing);
       expect(api.tests, 0);
@@ -3220,7 +3241,7 @@ void main() {
     api.online = true;
     await core.runTest();
     await tester.pumpAndSettle();
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsNWidgets(2));
 
     // The public IP shows only when asked for (Settings, Advanced); the
     // exit's country shows either way.
@@ -3296,7 +3317,7 @@ void main() {
     await tester.pumpWidget(VpnApp(core: core, settings: AppSettings()));
     core.start();
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-sidebar')), findsOneWidget);
     expect(
       tester.getBottomLeft(find.text('Total traffic')).dy,
       lessThanOrEqualTo(441),
@@ -3312,7 +3333,7 @@ void main() {
     tester.view.physicalSize = const Size(624, 441);
     await core.refresh();
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-sidebar')), findsNothing);
     expect(
       find.text(
         "This country isn't open to your account. Choose another country.",
@@ -4287,7 +4308,7 @@ void _connectingRingTests() {
         find.byTooltip(desktop ? l.tapToConnect : l.tapToConnectPhone),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnecting), findsOneWidget);
+      expect(find.text(l.stateConnecting), findsNWidgets(desktop ? 2 : 1));
       expect(ring(), findsOneWidget, reason: 'the wait must show progress');
 
       // Connected and confirmed: the ring goes away again.
@@ -4297,7 +4318,7 @@ void _connectingRingTests() {
       await core.refresh();
       await core.runTest();
       await tester.pumpAndSettle();
-      expect(find.text(l.stateConnected), findsOneWidget);
+      expect(find.text(l.stateConnected), findsNWidgets(desktop ? 2 : 1));
       expect(
         ring(),
         findsNothing,

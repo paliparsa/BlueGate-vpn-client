@@ -38,4 +38,30 @@ void main() {
       }
     }
   });
+
+  testWidgets('status capsule dot is green, red, or gray by kind', (
+    tester,
+  ) async {
+    for (final (kind, color) in [
+      (BgStatusKind.connected, BgColors.statusGreen),
+      (BgStatusKind.error, BgColors.statusRed),
+      (BgStatusKind.idle, BgColors.gray500),
+      (BgStatusKind.busy, BgColors.gray500),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BgStatusCapsule(label: 'Status', kind: kind),
+          ),
+        ),
+      );
+      expect(find.text('Status'), findsOneWidget);
+      final dots = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .where((decoration) => decoration.shape == BoxShape.circle);
+      expect(dots.single.color, color);
+    }
+  });
 }

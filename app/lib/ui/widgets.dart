@@ -122,6 +122,20 @@ String stateText(AppLocalizations l, EngineState s) => switch (s.code) {
   _ => s.message,
 };
 
+/// The capsule kind for a core status: green connected, red error or
+/// disconnected, gray while busy or unknown.
+BgStatusKind statusKindOf(CoreStatus? s) => switch (s) {
+  null => BgStatusKind.idle,
+  final s when s.connectPending => BgStatusKind.busy,
+  final s when s.connectFailure.isNotEmpty => BgStatusKind.error,
+  final s => switch (s.state.phase) {
+    Phase.running => BgStatusKind.connected,
+    Phase.starting || Phase.waiting => BgStatusKind.busy,
+    Phase.error || Phase.off => BgStatusKind.error,
+    Phase.unknown => BgStatusKind.idle,
+  },
+};
+
 /// Words a [CoreUnavailable] for people.
 String describeProblem(AppLocalizations l, CoreUnavailable e) =>
     switch (e.problem) {
@@ -197,8 +211,32 @@ ThemeData midnightTheme(ThemeData base) {
     colorScheme: scheme,
     fontFamily: base.textTheme.bodyMedium?.fontFamily,
     navigationBarTheme: base.navigationBarTheme.copyWith(
+      // Pure black under the dark home page, white selected pill with a
+      // black icon, neutral gray for the unselected tab.
       backgroundColor: Midnight.bottom,
       surfaceTintColor: Colors.transparent,
+      indicatorColor: BgColors.white,
+      indicatorShape: const StadiumBorder(),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 24,
+          color: states.contains(WidgetState.selected)
+              ? BgColors.black
+              : Midnight.muted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: base.textTheme.bodyMedium?.fontFamily,
+          fontSize: 13,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w600,
+          color: states.contains(WidgetState.selected)
+              ? BgColors.white
+              : Midnight.muted,
+        ),
+      ),
     ),
   );
 }
