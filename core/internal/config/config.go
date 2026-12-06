@@ -26,6 +26,7 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/resolver"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/routing"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/securefile"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
 )
 
 // CurrentVersion is the config schema version written by this build.
@@ -89,7 +90,21 @@ type Config struct {
 type Engine struct {
 	Mode     string `json:"mode"`
 	XrayLink string `json:"xray_link,omitempty"`
+	// The Xray settings (package 6): routing mode ("" = global), the
+	// remote DNS server ("" = defaults), sniffing (NoSniffing so the
+	// zero value keeps it on), and mux.
+	Routing    string `json:"routing,omitempty"`
+	RemoteDNS  string `json:"remote_dns,omitempty"`
+	NoSniffing bool   `json:"no_sniffing,omitempty"`
+	Mux        bool   `json:"mux,omitempty"`
 }
+
+// Xray routing modes (xrayprofile.RoutingMode values).
+const (
+	RoutingGlobal     = "global"
+	RoutingBypassLAN  = "bypass-lan"
+	RoutingBypassCNIR = "bypass-cn-ir"
+)
 
 // Engine modes.
 const (
@@ -949,6 +964,16 @@ func (c Config) Validate() error {
 	}
 	if len(c.Engine.XrayLink) > 16384 || strings.ContainsRune(c.Engine.XrayLink, 0) {
 		return errors.New("engine.xray_link is too long")
+	}
+	switch c.Engine.Routing {
+	case "", RoutingGlobal, RoutingBypassLAN, RoutingBypassCNIR:
+	default:
+		return fmt.Errorf("engine.routing %q is not supported", c.Engine.Routing)
+	}
+	if c.Engine.RemoteDNS != "" {
+		if err := xrayprofile.ValidateDNSServer(c.Engine.RemoteDNS); err != nil {
+			return err
+		}
 	}
 	return nil
 }

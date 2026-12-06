@@ -2,22 +2,25 @@ package desktop
 
 import (
 	"embed"
+	"encoding/base64"
 	"runtime"
+	"strings"
 )
 
-// AppIconICO is the program's icon, the fox shield, in the sizes Windows
-// uses, the small ones sharpened (made by app/tool/app_icons.py from the
-// same art as the app's icons): the executable's resources (tools/winres).
-//
-//go:embed appicon.ico
-var AppIconICO []byte
+// The icons are base64 text in the repository (app/tool/app_icons.py
+// makes them from app/tool/logo.b64; the binary files beside them are
+// decoded at build time for the platforms that need files). Embedding
+// the text and decoding here means a plain `go build` — Docker, a
+// core-only build — carries the current logo too.
 
-// trayFiles are the tray icons by state, made by app/tool/app_icons.py
-// together with the app's tray icons: a disk in the state's color with the
-// logo's shield in white. Windows takes the .ico files (several sizes), the
-// other systems the 32 px .png files.
-//
-//go:embed tray
+//go:embed appicon.ico.b64
+var appIconICOBase64 string
+
+// AppIconICO is the program's icon in the sizes Windows uses: the
+// executable's resources (tools/winres).
+var AppIconICO = decodeIcon(appIconICOBase64)
+
+//go:embed tray/*.b64
 var trayFiles embed.FS
 
 // Tray icon names.
@@ -31,12 +34,20 @@ const (
 	iconOff           = "off"
 )
 
-// trayIcon is the named tray icon in this system's format.
+func decodeIcon(encoded string) []byte {
+	data, _ := base64.StdEncoding.DecodeString(
+		strings.Join(strings.Fields(encoded), ""))
+	return data
+}
+
+// trayIcon is the named tray icon in this system's format: the logo
+// with a dot of the state's color. Windows takes the .ico files
+// (several sizes), the other systems the 32 px .png files.
 func trayIcon(name string) []byte {
 	ext := ".png"
 	if runtime.GOOS == "windows" {
 		ext = ".ico"
 	}
-	data, _ := trayFiles.ReadFile("tray/" + name + ext)
-	return data
+	data, _ := trayFiles.ReadFile("tray/" + name + ext + ".b64")
+	return decodeIcon(string(data))
 }

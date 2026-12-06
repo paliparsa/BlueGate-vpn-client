@@ -2,6 +2,21 @@
 cmake_minimum_required(VERSION 3.13)
 project(runner LANGUAGES CXX)
 
+# The icons are base64 text in the repository (app/tool/icons, made by
+# app/tool/app_icons.py from the logo); decode them to the binary
+# files at configure time, before anything packages them.
+find_program(BLUEGATE_PYTHON NAMES python3 python)
+if(BLUEGATE_PYTHON)
+  execute_process(
+    COMMAND "${BLUEGATE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../tool/decode_icons.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    RESULT_VARIABLE _decode_icons_result)
+  if(NOT _decode_icons_result EQUAL 0)
+    message(WARNING "decode_icons.py failed; icons may be stale")
+  endif()
+endif()
+
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "bluegate-vpn")

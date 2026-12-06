@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher icon on Android 8+: the symbol over black;
+<!-- The launcher icon on Android 8+: the logo over its blue;
      the launcher crops both layers to its own shape. On Android 13+
      with themed icons, the monochrome layer in the theme's colors.
      Made by tool/app_icons.py. -->

@@ -11,6 +11,49 @@ import 'xray_android.dart';
 /// servers, or BlueGate (Xray) with the selected profile.
 enum EngineMode { mozilla, xray }
 
+/// How Xray routes traffic (package 6): everything through the
+/// profile, LAN/private direct, or China/Iran destinations direct.
+enum XrayRouting {
+  global('global'),
+  bypassLan('bypass-lan'),
+  bypassCnIr('bypass-cn-ir');
+
+  const XrayRouting(this.wire);
+  final String wire;
+
+  static XrayRouting fromWire(Object? value) => values.firstWhere(
+    (r) => r.wire == value,
+    orElse: () => XrayRouting.global,
+  );
+}
+
+/// How profile lists are ordered.
+enum ProfileSort { none, name, delay }
+
+/// Whether [value] is a usable remote DNS entry: empty (the
+/// defaults), an IP, a hostname, or an https:// DoH URL. Mirrors
+/// xrayprofile.ValidateDNSServer in the Go core.
+bool isValidRemoteDns(String value) {
+  final v = value.trim();
+  if (v.isEmpty) return true;
+  if (v.length > 512 || v.contains(RegExp(r'\s'))) return false;
+  if (v.contains('://')) {
+    final uri = Uri.tryParse(v);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+  if (InternetAddress.tryParse(v) != null) return true;
+  return v
+      .split('.')
+      .every(
+        (label) =>
+            label.isNotEmpty &&
+            label.length <= 63 &&
+            !label.startsWith('-') &&
+            !label.endsWith('-') &&
+            RegExp(r'^[A-Za-z0-9-]+$').hasMatch(label),
+      );
+}
+
 /// One Xray profile: a share link the user added by hand or a
 /// subscription brought in. The link is a secret; it is stored in the
 /// app's private data folder and never shown in status surfaces.
@@ -327,6 +370,119 @@ class XrayProfileStore extends ChangeNotifier {
   String? selectedId;
   EngineMode mode = EngineMode.mozilla;
 
+  /// The Xray settings (package 6), persisted with the profiles.
+  XrayRouting routing = XrayRouting.global;
+  String remoteDns = '';
+  bool sniffing = true;
+  bool mux = false;
+  ProfileSort sort = ProfileSort.none;
+
+  /// Subscription auto-update interval in hours; 0 is off.
+  int subAutoUpdateHours = 0;
+
+  /// The settings as the engines take them (desktop API fields and
+  /// the Android options JSON share these names).
+  Map<String, Object?> get engineOptions => {
+    'routing': routing.wire,
+    'remote_dns': remoteDns,
+    'sniffing': sniffing,
+    'mux': mux,
+  };
+
+  String get engineOptionsJson => jsonEncode(engineOptions);
+
+  void setRouting(XrayRouting value) {
+    if (routing == value) return;
+    routing = value;
+    _changed();
+  }
+
+  void setRemoteDns(String value) {
+    final v = value.trim();
+    if (remoteDns == v) return;
+    remoteDns = v;
+    _changed();
+  }
+
+  void setSniffing(bool value) {
+    if (sniffing == value) return;
+    sniffing = value;
+    _changed();
+  }
+
+  void setMux(bool value) {
+    if (mux == value) return;
+    mux = value;
+    _changed();
+  }
+
+  void setSort(ProfileSort value) {
+    if (sort == value) return;
+    sort = value;
+    _changed();
+  }
+
+  void setSubAutoUpdateHours(int value) {
+    if (subAutoUpdateHours == value) return;
+    subAutoUpdateHours = value;
+    _changed();
+  }
+
+  /// [profiles] in the chosen order: by name, or by measured delay
+  /// (fastest first; untested and failed last, by name among
+  /// themselves). The stored order is never touched.
+  List<XrayProfile> sorted(Iterable<XrayProfile> profiles) {
+    final list = [...profiles];
+    int byName(XrayProfile a, XrayProfile b) =>
+        a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    switch (sort) {
+      case ProfileSort.none:
+        break;
+      case ProfileSort.name:
+        list.sort(byName);
+      case ProfileSort.delay:
+        int rank(XrayProfile p) {
+          final ms = delays[p.id];
+          return ms == null || ms < 0 ? 1 << 30 : ms;
+        }
+
+        list.sort((a, b) {
+          final d = rank(a).compareTo(rank(b));
+          return d != 0 ? d : byName(a, b);
+        });
+    }
+    return list;
+  }
+
+  /// Subscriptions whose auto-update is due at [now].
+  List<XraySubscription> dueSubscriptions(DateTime now) {
+    if (subAutoUpdateHours <= 0) return const [];
+    final interval = Duration(hours: subAutoUpdateHours);
+    return [
+      for (final sub in subscriptions)
+        if (!sub.managed &&
+            (sub.updatedAt == null ||
+                now.difference(sub.updatedAt!) >= interval))
+          sub,
+    ];
+  }
+
+  /// Updates every due subscription, best effort: one failing
+  /// subscription does not stop the others. Returns how many
+  /// updated. Checked on app start and when profiles open.
+  Future<int> autoUpdateSubscriptions({DateTime? now}) async {
+    var updated = 0;
+    for (final sub in dueSubscriptions(now ?? DateTime.now())) {
+      try {
+        await updateSubscription(sub.id);
+        updated++;
+      } on Exception {
+        // Offline or the provider is down: try again next check.
+      }
+    }
+    return updated;
+  }
+
   /// The BlueGate license, when activated: its configs live in the
   /// managed subscription [licenseSubscriptionId]. Token and device
   /// id are secrets, kept in this same owner-only file.
@@ -386,6 +542,18 @@ class XrayProfileStore extends ChangeNotifier {
             ?XraySubscription.fromJson(s),
         ];
         store.selectedId = j['selected_id'] as String?;
+        final settings = j['settings'];
+        if (settings is Map<String, Object?>) {
+          store.routing = XrayRouting.fromWire(settings['routing']);
+          store.remoteDns = settings['remote_dns'] as String? ?? '';
+          store.sniffing = settings['sniffing'] != false;
+          store.mux = settings['mux'] == true;
+          store.sort =
+              ProfileSort.values.asNameMap()[settings['sort']] ??
+              ProfileSort.none;
+          final hours = settings['sub_auto_update_hours'];
+          store.subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
+        }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
         final license = j['license'];
         if (license is Map<String, Object?>) {
@@ -691,6 +859,14 @@ class XrayProfileStore extends ChangeNotifier {
       await tmp.writeAsString(
         const JsonEncoder.withIndent('  ').convert({
           'mode': mode.name,
+          'settings': {
+            'routing': routing.wire,
+            'remote_dns': remoteDns,
+            'sniffing': sniffing,
+            'mux': mux,
+            'sort': sort.name,
+            'sub_auto_update_hours': subAutoUpdateHours,
+          },
           'selected_id': selectedId,
           'profiles': [for (final p in profiles) p.toJson()],
           'subscriptions': [for (final s in subscriptions) s.toJson()],

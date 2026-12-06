@@ -2162,4 +2162,74 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get licenseErrUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get xraySettings => 'BlueGate settings';
+
+  @override
+  String get xrayRouting => 'Routing';
+
+  @override
+  String get xrayRoutingGlobal => 'Global';
+
+  @override
+  String get xrayRoutingBypassLan => 'Bypass LAN';
+
+  @override
+  String get xrayRoutingBypassCnIr => 'Bypass China/Iran';
+
+  @override
+  String get xrayRemoteDns => 'Remote DNS';
+
+  @override
+  String get xrayRemoteDnsHint =>
+      'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
+
+  @override
+  String get xrayRemoteDnsInvalid => 'That DNS server is not usable.';
+
+  @override
+  String get xraySniffing => 'Sniffing';
+
+  @override
+  String get xraySniffingHint =>
+      'Read the real destination from the traffic (needed for bypass rules).';
+
+  @override
+  String get xrayMux => 'Mux';
+
+  @override
+  String get xrayMuxHint => 'Multiplex connections over one link.';
+
+  @override
+  String get profilesSort => 'Sort';
+
+  @override
+  String get profilesSortNone => 'Default';
+
+  @override
+  String get profilesSortName => 'Name';
+
+  @override
+  String get profilesSortDelay => 'Delay';
+
+  @override
+  String get subscriptionAutoUpdate => 'Subscription auto-update';
+
+  @override
+  String get subscriptionAutoUpdateOff => 'Off';
+
+  @override
+  String subscriptionAutoUpdateHours(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String get scanQr => 'Scan QR';
+
+  @override
+  String get showQr => 'Show QR';
+
+  @override
+  String get qrScanFailed => 'No usable profile in that QR code.';
 }

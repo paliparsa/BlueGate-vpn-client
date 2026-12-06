@@ -15,16 +15,16 @@ const testXrayLink = "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ@127.0.0.1:1#Test%20Profil
 
 func TestSetEngineValidatesAndStoresLinkPrivately(t *testing.T) {
 	d := newTestDaemon(t)
-	if _, err := d.SetEngine("bogus", ""); err == nil {
+	if _, err := d.SetEngine("bogus", "", EngineOptions{}); err == nil {
 		t.Fatal("bogus mode accepted")
 	}
-	if _, err := d.SetEngine(config.EngineXray, ""); err == nil {
+	if _, err := d.SetEngine(config.EngineXray, "", EngineOptions{}); err == nil {
 		t.Fatal("xray without a profile accepted")
 	}
-	if _, err := d.SetEngine(config.EngineXray, "not a link"); err == nil {
+	if _, err := d.SetEngine(config.EngineXray, "not a link", EngineOptions{}); err == nil {
 		t.Fatal("invalid link accepted")
 	}
-	view, err := d.SetEngine(config.EngineXray, testXrayLink)
+	view, err := d.SetEngine(config.EngineXray, testXrayLink, EngineOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSetEngineValidatesAndStoresLinkPrivately(t *testing.T) {
 		t.Fatal("settings save dropped the stored link")
 	}
 	// Back to Mozilla, then clearing the link.
-	if _, err := d.SetEngine(config.EngineMozilla, "-"); err != nil {
+	if _, err := d.SetEngine(config.EngineMozilla, "-", EngineOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if d.config().Engine.XrayLink != "" {
@@ -65,7 +65,7 @@ func TestSetEngineValidatesAndStoresLinkPrivately(t *testing.T) {
 
 func TestStartXrayEngineNeedsNoAccount(t *testing.T) {
 	d := newTestDaemon(t)
-	if _, err := d.SetEngine(config.EngineXray, testXrayLink); err != nil {
+	if _, err := d.SetEngine(config.EngineXray, testXrayLink, EngineOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	engine, err := d.startEngine()
@@ -122,5 +122,50 @@ func TestXrayDelayRejectsBadLink(t *testing.T) {
 	}
 	if _, err := d.XrayDelay("vless://broken"); err == nil {
 		t.Fatal("delay with a broken link accepted")
+	}
+}
+
+func TestSetEngineStoresXraySettings(t *testing.T) {
+	d := newTestDaemon(t)
+	routing, dns, sniffing, mux := config.RoutingBypassCNIR, "9.9.9.9", false, true
+	view, err := d.SetEngine(config.EngineXray, testXrayLink, EngineOptions{
+		Routing: &routing, RemoteDNS: &dns, Sniffing: &sniffing, Mux: &mux,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Routing != routing || view.RemoteDNS != dns || view.Sniffing || !view.Mux {
+		t.Fatalf("view settings = %+v", view)
+	}
+	cfg, _, err := config.Load(d.paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Engine.Routing != routing || cfg.Engine.RemoteDNS != dns ||
+		!cfg.Engine.NoSniffing || !cfg.Engine.Mux {
+		t.Fatalf("stored settings = %+v", cfg.Engine)
+	}
+	// Absent fields keep the stored values; bad ones are refused.
+	if _, err := d.SetEngine(config.EngineXray, "", EngineOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if d.config().Engine.Routing != routing {
+		t.Fatal("settings reset by an options-less call")
+	}
+	badRouting, badDNS := "sideways", "not a host!"
+	if _, err := d.SetEngine(config.EngineXray, "", EngineOptions{Routing: &badRouting}); err == nil {
+		t.Fatal("bogus routing accepted")
+	}
+	if _, err := d.SetEngine(config.EngineXray, "", EngineOptions{RemoteDNS: &badDNS}); err == nil {
+		t.Fatal("bogus DNS accepted")
+	}
+	// The engine starts with the settings in force.
+	engine, err := d.startEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.stop()
+	if engine.xray == nil || !engine.xray.Running() {
+		t.Fatal("xray engine not running with settings")
 	}
 }

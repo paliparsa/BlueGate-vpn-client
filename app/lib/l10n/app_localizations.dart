@@ -3818,6 +3818,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get licenseErrUnknown;
+
+  /// No description provided for @xraySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate settings'**
+  String get xraySettings;
+
+  /// No description provided for @xrayRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing'**
+  String get xrayRouting;
+
+  /// No description provided for @xrayRoutingGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get xrayRoutingGlobal;
+
+  /// No description provided for @xrayRoutingBypassLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Bypass LAN'**
+  String get xrayRoutingBypassLan;
+
+  /// No description provided for @xrayRoutingBypassCnIr.
+  ///
+  /// In en, this message translates to:
+  /// **'Bypass China/Iran'**
+  String get xrayRoutingBypassCnIr;
+
+  /// No description provided for @xrayRemoteDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote DNS'**
+  String get xrayRemoteDns;
+
+  /// No description provided for @xrayRemoteDnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL'**
+  String get xrayRemoteDnsHint;
+
+  /// No description provided for @xrayRemoteDnsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That DNS server is not usable.'**
+  String get xrayRemoteDnsInvalid;
+
+  /// No description provided for @xraySniffing.
+  ///
+  /// In en, this message translates to:
+  /// **'Sniffing'**
+  String get xraySniffing;
+
+  /// No description provided for @xraySniffingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the real destination from the traffic (needed for bypass rules).'**
+  String get xraySniffingHint;
+
+  /// No description provided for @xrayMux.
+  ///
+  /// In en, this message translates to:
+  /// **'Mux'**
+  String get xrayMux;
+
+  /// No description provided for @xrayMuxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplex connections over one link.'**
+  String get xrayMuxHint;
+
+  /// No description provided for @profilesSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get profilesSort;
+
+  /// No description provided for @profilesSortNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get profilesSortNone;
+
+  /// No description provided for @profilesSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get profilesSortName;
+
+  /// No description provided for @profilesSortDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Delay'**
+  String get profilesSortDelay;
+
+  /// No description provided for @subscriptionAutoUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription auto-update'**
+  String get subscriptionAutoUpdate;
+
+  /// No description provided for @subscriptionAutoUpdateOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get subscriptionAutoUpdateOff;
+
+  /// No description provided for @subscriptionAutoUpdateHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String subscriptionAutoUpdateHours(int hours);
+
+  /// No description provided for @scanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR'**
+  String get scanQr;
+
+  /// No description provided for @showQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR'**
+  String get showQr;
+
+  /// No description provided for @qrScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable profile in that QR code.'**
+  String get qrScanFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -189,3 +189,52 @@ func TestBuildConfigInvalidProfile(t *testing.T) {
 		t.Fatal("expected error for invalid profile")
 	}
 }
+
+func TestBuildConfigRoutingNeedsNoGeoFiles(t *testing.T) {
+	p := mustParse(t, "vless://"+testUUID+"@a.example.com:443#A")
+	for _, mode := range []RoutingMode{RoutingBypassLAN, RoutingBypassCNIR} {
+		cfg, err := BuildConfig(p, ConfigOptions{Routing: mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(cfg), "geoip:") || strings.Contains(string(cfg), "geosite:") {
+			t.Fatalf("%s still needs geo files:\n%s", mode, cfg)
+		}
+	}
+	cfg := buildMap(t, p, ConfigOptions{Routing: RoutingBypassCNIR})
+	rules := cfg["routing"].(map[string]any)["rules"].([]any)
+	domains := rules[0].(map[string]any)["domain"].([]any)
+	found := map[string]bool{}
+	for _, d := range domains {
+		found[d.(string)] = true
+	}
+	if !found["domain:ir"] || !found["domain:cn"] {
+		t.Fatalf("bypass-cn-ir domains = %v", domains)
+	}
+}
+
+func TestBuildConfigDNSAndSniffingOptions(t *testing.T) {
+	p := mustParse(t, "vless://"+testUUID+"@a.example.com:443#A")
+	cfg := buildMap(t, p, ConfigOptions{
+		DNSServers: []string{"https://dns.example/dns-query"},
+		NoSniffing: true,
+	})
+	servers := cfg["dns"].(map[string]any)["servers"].([]any)
+	if len(servers) != 1 || servers[0] != "https://dns.example/dns-query" {
+		t.Fatalf("dns servers = %v", servers)
+	}
+	inbound := cfg["inbounds"].([]any)[0].(map[string]any)
+	if _, ok := inbound["sniffing"]; ok {
+		t.Fatalf("sniffing should be off: %v", inbound)
+	}
+	for _, bad := range []string{"", "not a host!", "http://dns.example", "https://", "-bad-.example"} {
+		if _, err := BuildConfig(p, ConfigOptions{DNSServers: []string{bad}}); err == nil {
+			t.Errorf("DNS %q accepted", bad)
+		}
+	}
+	for _, good := range []string{"1.1.1.1", "dns.google", "https://dns.google/dns-query"} {
+		if err := ValidateDNSServer(good); err != nil {
+			t.Errorf("DNS %q refused: %v", good, err)
+		}
+	}
+}

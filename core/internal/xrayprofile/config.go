@@ -1,6 +1,12 @@
 package xrayprofile
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/url"
+	"strings"
+)
 
 // RoutingMode selects the generated routing rules.
 type RoutingMode string
@@ -10,8 +16,8 @@ const (
 	RoutingGlobal RoutingMode = "global"
 	// RoutingBypassLAN sends private/LAN addresses direct.
 	RoutingBypassLAN RoutingMode = "bypass-lan"
-	// RoutingBypassCNIR is a placeholder rule set sending CN/IR geo
-	// destinations direct (needs geoip.dat/geosite.dat beside the core).
+	// RoutingBypassCNIR sends CN/IR destinations direct by explicit
+	// domain rules (no geoip.dat/geosite.dat needed; see buildRouting).
 	RoutingBypassCNIR RoutingMode = "bypass-cn-ir"
 )
 
@@ -43,6 +49,11 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 	}
 	if len(opts.DNSServers) == 0 {
 		opts.DNSServers = []string{"1.1.1.1", "8.8.8.8"}
+	}
+	for _, server := range opts.DNSServers {
+		if err := ValidateDNSServer(server); err != nil {
+			return nil, err
+		}
 	}
 	if opts.Routing == "" {
 		opts.Routing = RoutingGlobal
@@ -377,6 +388,71 @@ type routingRule struct {
 	Domain      []string `json:"domain,omitempty"`
 }
 
+// ValidateDNSServer checks one remote-DNS entry the way Xray accepts
+// it: an IP address, a hostname, or an https:// DNS-over-HTTPS URL.
+func ValidateDNSServer(server string) error {
+	server = strings.TrimSpace(server)
+	if server == "" || len(server) > 512 || strings.ContainsAny(server, " \t\r\n") {
+		return fmt.Errorf("remote DNS %q is not usable", server)
+	}
+	if strings.Contains(server, "://") {
+		u, err := url.Parse(server)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return fmt.Errorf("remote DNS %q must be an IP, a hostname, or an https:// DoH URL", server)
+		}
+		return nil
+	}
+	if net.ParseIP(server) != nil {
+		return nil
+	}
+	for _, label := range strings.Split(server, ".") {
+		if label == "" || len(label) > 63 || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return fmt.Errorf("remote DNS %q is not a hostname", server)
+		}
+		for _, r := range label {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+				return fmt.Errorf("remote DNS %q is not a hostname", server)
+			}
+		}
+	}
+	return nil
+}
+
+// privateCIDRs is geoip:private spelled out: the embedded core ships
+// without geoip.dat/geosite.dat (nothing in CI fetches them, and the
+// Android library could not carry them beside the core anyway), so
+// every routing rule here is explicit.
+var privateCIDRs = []string{
+	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+	"169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24",
+	"192.88.99.0/24", "192.168.0.0/16", "198.51.100.0/24",
+	"198.18.0.0/15", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
+	"255.255.255.255/32",
+	"::1/128", "64:ff9b::/96", "100::/64", "2001::/32",
+	"2001:10::/28", "2001:db8::/32", "fc00::/7", "fe80::/10",
+	"ff00::/8",
+}
+
+// bypassCNIRDomains is the no-geo-data stand-in for geosite:cn +
+// geosite:ir: the two country TLDs plus the large CN/IR services that
+// live on other TLDs. Destinations reached by raw CN/IR IP (no name)
+// are not covered; that needs geoip data, which we do not bundle.
+var bypassCNIRDomains = []string{
+	"domain:ir", "domain:cn",
+	// Iran, off-TLD.
+	"domain:aparat.com", "domain:digikala.com", "domain:snappfood.com",
+	// China, off-TLD.
+	"domain:qq.com", "domain:baidu.com", "domain:alibaba.com",
+	"domain:alicdn.com", "domain:taobao.com", "domain:tmall.com",
+	"domain:jd.com", "domain:bilibili.com", "domain:weibo.com",
+	"domain:zhihu.com", "domain:csdn.net", "domain:163.com",
+	"domain:126.com", "domain:sohu.com", "domain:sina.com",
+	"domain:wechat.com", "domain:tencent.com", "domain:bytedance.com",
+	"domain:douyin.com", "domain:kuaishou.com", "domain:pinduoduo.com",
+	"domain:alipay.com", "domain:amap.com", "domain:iqiyi.com",
+	"domain:youku.com", "domain:mi.com", "domain:huawei.com",
+}
+
 func buildRouting(mode RoutingMode) *routingConfig {
 	r := &routingConfig{DomainStrategy: "AsIs", Rules: []routingRule{}}
 	switch mode {
@@ -384,14 +460,15 @@ func buildRouting(mode RoutingMode) *routingConfig {
 		// Everything falls through to the first outbound (proxy).
 	case RoutingBypassLAN:
 		r.Rules = append(r.Rules, routingRule{
-			Type: "field", OutboundTag: "direct", IP: []string{"geoip:private"},
+			Type: "field", OutboundTag: "direct", IP: privateCIDRs,
 		})
 	case RoutingBypassCNIR:
-		// Placeholder geo rule set; refined with real geo data in pkg 6.
+		// Names are matched first (sniffing/socks carry them); the
+		// IPIfNonMatch pass then catches LAN/private addresses.
 		r.DomainStrategy = "IPIfNonMatch"
 		r.Rules = append(r.Rules,
-			routingRule{Type: "field", OutboundTag: "direct", IP: []string{"geoip:private", "geoip:cn", "geoip:ir"}},
-			routingRule{Type: "field", OutboundTag: "direct", Domain: []string{"geosite:cn", "domain:ir"}},
+			routingRule{Type: "field", OutboundTag: "direct", Domain: bypassCNIRDomains},
+			routingRule{Type: "field", OutboundTag: "direct", IP: privateCIDRs},
 		)
 	default:
 		// Unknown mode: treat as global rather than failing config build.

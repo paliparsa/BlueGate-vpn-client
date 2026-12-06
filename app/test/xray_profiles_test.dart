@@ -155,4 +155,104 @@ void main() {
     expect(find.text('SS One'), findsOneWidget);
     expect(store.profiles.length, 3);
   });
+
+  group('xray settings (package 6)', () {
+    test('remote DNS validation mirrors the core', () {
+      for (final good in [
+        '',
+        '1.1.1.1',
+        'dns.google',
+        'https://dns.google/dns-query',
+      ]) {
+        expect(isValidRemoteDns(good), isTrue, reason: good);
+      }
+      for (final bad in [
+        'not a host!',
+        'http://dns.example',
+        'https://',
+        '-bad-.example',
+      ]) {
+        expect(isValidRemoteDns(bad), isFalse, reason: bad);
+      }
+    });
+
+    test('settings persist and shape the engine options', () async {
+      final dir = await Directory.systemTemp.createTemp('bg-settings');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = await XrayProfileStore.load(dir.path);
+      store.setRouting(XrayRouting.bypassCnIr);
+      store.setRemoteDns('9.9.9.9');
+      store.setSniffing(false);
+      store.setMux(true);
+      store.setSort(ProfileSort.delay);
+      store.setSubAutoUpdateHours(12);
+      expect(store.engineOptions, {
+        'routing': 'bypass-cn-ir',
+        'remote_dns': '9.9.9.9',
+        'sniffing': false,
+        'mux': true,
+      });
+      for (var i = 0; i < 50; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final f = File('${dir.path}/xray-profiles.json');
+        if (await f.exists() &&
+            (await f.readAsString()).contains('bypass-cn-ir')) {
+          break;
+        }
+      }
+      final again = await XrayProfileStore.load(dir.path);
+      expect(again.routing, XrayRouting.bypassCnIr);
+      expect(again.remoteDns, '9.9.9.9');
+      expect(again.sniffing, isFalse);
+      expect(again.mux, isTrue);
+      expect(again.sort, ProfileSort.delay);
+      expect(again.subAutoUpdateHours, 12);
+    });
+
+    test('sort by name and by delay, failures last', () {
+      final store = XrayProfileStore();
+      store.addLinks('$vless\n$trojan\n$ss');
+      store.setSort(ProfileSort.name);
+      expect(store.sorted(store.profiles).map((p) => p.name), [
+        'My Server',
+        'SS One',
+        'Trojan One',
+      ]);
+      final byName = {for (final p in store.profiles) p.name: p};
+      store.noteDelay(byName['Trojan One']!.id, 50);
+      store.noteDelay(byName['My Server']!.id, -1);
+      store.setSort(ProfileSort.delay);
+      expect(store.sorted(store.profiles).map((p) => p.name), [
+        'Trojan One',
+        'My Server',
+        'SS One',
+      ]);
+    });
+
+    test('subscription auto-update only when due', () async {
+      var fetches = 0;
+      final store = XrayProfileStore(
+        fetcher: (url) async {
+          fetches++;
+          return vless;
+        },
+      );
+      await store.addSubscription('Sub', 'https://example.com/sub');
+      expect(fetches, 1);
+      // Off: never due.
+      expect(await store.autoUpdateSubscriptions(), 0);
+      store.setSubAutoUpdateHours(6);
+      final now = DateTime.now();
+      // Just updated: not due yet.
+      expect(await store.autoUpdateSubscriptions(now: now), 0);
+      // Seven hours on: due.
+      expect(
+        await store.autoUpdateSubscriptions(
+          now: now.add(const Duration(hours: 7)),
+        ),
+        1,
+      );
+      expect(fetches, 2);
+    });
+  });
 }

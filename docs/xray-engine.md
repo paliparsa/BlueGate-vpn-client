@@ -64,8 +64,23 @@ carries the extras above. Pinned version and fetching:
    in `xray-profiles.json` beside the links; entitlement errors keep
    the last configs marked inactive; deactivation frees the slot
    best-effort and forgets the license locally.
-6. **Patt extras (v1.12.0)** — plaintext VLESS/Trojan, `cipherSuites`,
-   unsafe fingerprint, routing rules/geo data, DNS settings.
+6. **Patt extras (v1.12.0, done)** — routing mode (global /
+   bypass-LAN / bypass-China-Iran), remote DNS (IP, hostname, or
+   https DoH), sniffing and mux toggles, QR import by camera on
+   Android (Camera2 + ZXing core; no MLKit/CameraX) and QR display
+   for manual profiles only (never license configs; pure-Dart `qr`
+   package), sort by name/delay, subscription auto-update
+   (off/6h/12h/24h, checked on start and when profiles open).
+   Settings persist in `xray-profiles.json`, reach the desktop core
+   through `POST /api/engine` (stored in config.json `engine.*`) and
+   Android as an options JSON through the channel into the gomobile
+   `StartXrayWithOptions`; changing them re-applies live.
+   **No geo data**: nothing in CI fetches geoip.dat/geosite.dat and
+   the Android library could not carry them beside the core, so
+   routing rules are explicit — private/LAN CIDRs spelled out, and
+   bypass-China-Iran by domain (`domain:ir`, `domain:cn`, plus large
+   CN/IR services on other TLDs). Raw CN/IR IPs without a name are
+   not covered.
 7. **Hardening & release (v1.13.0)** — DNS/IP leak tests, reconnect,
    core updates, all-platform QA, license notices, release.
 
@@ -86,10 +101,9 @@ forwards into it unchanged. Stats are enabled (`stats` + `policy`)
 so the UI can read per-outbound counters from the core API in later
 packages.
 
-Routing modes generated today: `global`, `bypass-lan`
-(`geoip:private` direct), and a placeholder `bypass-cn-ir` geo rule
-set (needs `geoip.dat`/`geosite.dat` beside the core; refined in
-package 6).
+Routing modes: `global`, `bypass-lan` (explicit private CIDRs
+direct), and `bypass-cn-ir` (explicit domain rules + private CIDRs;
+no geoip/geosite files, see package 6 above).
 
 ## Licensing notes
 
@@ -103,5 +117,4 @@ package 6).
 ## Size note
 
 The core adds roughly 15–30 MB per platform package (zip ~15 MB,
-extracted binary larger; Android AAR similar). Geo data files add a
-few MB more when bundled.
+extracted binary larger; Android AAR similar). No geo data files are bundled (explicit rules instead).

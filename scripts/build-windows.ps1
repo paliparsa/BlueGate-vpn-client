@@ -22,6 +22,12 @@ param([string]$AppVersion)
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
+
+# The icons are base64 text in the repository (app\tool\icons); decode
+# them to the binary files before packaging (stdlib Python only).
+python "$root\app\tool\decode_icons.py"
+if ($LASTEXITCODE -ne 0) { python3 "$root\app\tool\decode_icons.py" }
+
 $match = Select-String -Path "$root\app\pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+\.\d+)'
 if (-not $match) { throw 'No version in app\pubspec.yaml' }
 $version = $match.Matches[0].Groups[1].Value

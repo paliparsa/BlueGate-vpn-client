@@ -381,10 +381,17 @@ class CoreApi {
   /// Selects the connection engine: `mozilla`, or `xray` with a profile
   /// share [link] (empty keeps the stored one, `-` clears it). The core
   /// validates and stores the link; it is never read back.
-  Future<XrayEngineInfo> setEngine(String mode, {String link = ''}) async =>
-      XrayEngineInfo.fromJson(
-        await _json('POST', '/api/engine', {'mode': mode, 'link': link}),
-      );
+  Future<XrayEngineInfo> setEngine(
+    String mode, {
+    String link = '',
+    Map<String, Object?> options = const {},
+  }) async => XrayEngineInfo.fromJson(
+    await _json('POST', '/api/engine', {
+      'mode': mode,
+      'link': link,
+      ...options,
+    }),
+  );
 
   /// Measures a profile's real delay (the stored one when [link] is
   /// empty), in milliseconds.

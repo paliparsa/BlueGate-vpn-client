@@ -113,4 +113,26 @@ dependencies {
     // ProxyController: the browser sign-in's WebView uses the core's
     // sign-in proxy. The version webview_flutter_android itself uses.
     implementation("androidx.webkit:webkit:1.15.0")
+    // QR decoding for profile import (QrScanActivity); Camera2 is built in.
+    implementation("com.google.zxing:core:3.5.3")
 }
+
+// The icons are base64 text in the repository (tool/icons, made by
+// tool/app_icons.py from tool/logo.b64); decode them to the binary
+// files before resources are merged. Standard-library Python only.
+val decodeIcons = tasks.register<Exec>("decodeIcons") {
+    workingDir = rootProject.projectDir.resolve("../..")
+    val python = listOf("python3", "python").firstOrNull { name ->
+        try {
+            ProcessBuilder(name, "--version").start().waitFor() == 0
+        } catch (e: Exception) {
+            false
+        }
+    }
+    if (python != null) {
+        commandLine(python, "tool/decode_icons.py")
+    } else {
+        commandLine("true")
+    }
+}
+tasks.named("preBuild") { dependsOn(decodeIcons) }

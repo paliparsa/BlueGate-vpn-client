@@ -263,7 +263,7 @@ class CoreService : VpnService() {
                     override fun protect(fd: Long): Boolean = this@CoreService.protect(fd.toInt())
                 })
                 if (link.isEmpty()) false else {
-                    mobile.Mobile.startXray(link)
+                    mobile.Mobile.startXrayWithOptions(link, xrayOptions(this))
                     true
                 }
             } catch (e: Throwable) {
@@ -548,6 +548,7 @@ class CoreService : VpnService() {
 
         private const val ENGINE = "engine"
         private const val XRAY_LINK = "xray_link"
+        private const val XRAY_OPTIONS = "xray_options"
 
         /** The Mozilla/Firefox-account engine (the default). */
         const val ENGINE_MOZILLA = "mozilla"
@@ -562,15 +563,20 @@ class CoreService : VpnService() {
         fun xrayLink(context: Context): String =
             prefs(context).getString(XRAY_LINK, "") ?: ""
 
+        /** The Xray settings JSON (routing/DNS/sniffing/mux), or "". */
+        fun xrayOptions(context: Context): String =
+            prefs(context).getString(XRAY_OPTIONS, "") ?: ""
+
         /**
          * Turns the Xray engine on for [link] (kept, so a system restart of
          * the service reconnects it) with the whole phone through the VPN.
          * The user must have given the VPN permission first, as [turnOn].
          */
-        fun turnOnXray(context: Context, link: String) {
+        fun turnOnXray(context: Context, link: String, options: String = "") {
             prefs(context).edit()
                 .putString(ENGINE, ENGINE_XRAY)
                 .putString(XRAY_LINK, link)
+                .putString(XRAY_OPTIONS, options)
                 .apply()
             // The Mozilla proxy must not hold the tunnel at the same time.
             if (mobile.Mobile.running()) mobile.Mobile.setOn(false)

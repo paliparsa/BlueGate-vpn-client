@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr/qr.dart';
 
 import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
 import '../core/license.dart';
+import '../core/xray_android.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'design.dart';
@@ -42,6 +45,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (_store.hasLicense) {
       unawaited(refreshLicense(_core, _store));
     }
+    unawaited(_store.autoUpdateSubscriptions());
   }
 
   CoreController get _core => widget.core;
@@ -353,6 +357,195 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (mounted) setState(() => _licenseBusy = false);
   }
 
+  Future<void> _scanQr() async {
+    final l = AppLocalizations.of(context);
+    final text = await XrayAndroid.scanQr();
+    if (text == null || !mounted) return;
+    final result = _store.addLinks(text);
+    showError(
+      context,
+      result.added == 0 ? l.qrScanFailed : l.profilesAdded(result.added),
+    );
+  }
+
+  /// A manual profile's link as a QR code. License configs never get
+  /// here: their rows have no menu at all.
+  Future<void> _showQr(XrayProfile profile) async {
+    final l = AppLocalizations.of(context);
+    QrImage? image;
+    try {
+      image = QrImage(QrCode(payload: QrPayload.fromString(profile.link)));
+    } on Exception {
+      image = null;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(profile.name),
+        content: SizedBox.square(
+          dimension: 260,
+          child: image == null
+              ? Center(child: Text(l.qrScanFailed))
+              : DecoratedBox(
+                  decoration: const BoxDecoration(color: BgColors.white),
+                  child: CustomPaint(painter: _QrPainter(image)),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.cancel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _applySettings() async {
+    await runShowingErrors(context, () => applyXraySettings(_core, _store));
+  }
+
+  /// Routing, remote DNS, sniffing, mux, sort, and subscription
+  /// auto-update. Engine settings re-apply to a live connection.
+  Widget _settingsCard() {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    Widget chips<T>(
+      List<(T, String)> options,
+      T value,
+      ValueChanged<T> onPick,
+    ) {
+      return Wrap(
+        spacing: BgSpacing.sm,
+        runSpacing: BgSpacing.sm,
+        children: [
+          for (final (option, label) in options)
+            ChoiceChip(
+              label: Text(label),
+              selected: option == value,
+              onSelected: option == value ? null : (_) => onPick(option),
+            ),
+        ],
+      );
+    }
+
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: BgSpacing.sm),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.brightness == Brightness.dark
+            ? BgColors.darkCard
+            : BgColors.white,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: BgSpacing.lg),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            BgSpacing.lg,
+            0,
+            BgSpacing.lg,
+            BgSpacing.lg,
+          ),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: const BgIconTile(Icons.tune_rounded),
+          title: Text(
+            l.xraySettings,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                label(l.xrayRouting),
+                chips<XrayRouting>(
+                  [
+                    (XrayRouting.global, l.xrayRoutingGlobal),
+                    (XrayRouting.bypassLan, l.xrayRoutingBypassLan),
+                    (XrayRouting.bypassCnIr, l.xrayRoutingBypassCnIr),
+                  ],
+                  _store.routing,
+                  (v) {
+                    _store.setRouting(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.lg),
+                _RemoteDnsField(
+                  initial: _store.remoteDns,
+                  onApply: (v) {
+                    _store.setRemoteDns(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.xraySniffing),
+                  subtitle: Text(l.xraySniffingHint),
+                  value: _store.sniffing,
+                  onChanged: (v) {
+                    _store.setSniffing(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.xrayMux),
+                  subtitle: Text(l.xrayMuxHint),
+                  value: _store.mux,
+                  onChanged: (v) {
+                    _store.setMux(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.md),
+                label(l.profilesSort),
+                chips<ProfileSort>(
+                  [
+                    (ProfileSort.none, l.profilesSortNone),
+                    (ProfileSort.name, l.profilesSortName),
+                    (ProfileSort.delay, l.profilesSortDelay),
+                  ],
+                  _store.sort,
+                  _store.setSort,
+                ),
+                const SizedBox(height: BgSpacing.lg),
+                label(l.subscriptionAutoUpdate),
+                chips<int>(
+                  [
+                    (0, l.subscriptionAutoUpdateOff),
+                    (6, l.subscriptionAutoUpdateHours(6)),
+                    (12, l.subscriptionAutoUpdateHours(12)),
+                    (24, l.subscriptionAutoUpdateHours(24)),
+                  ],
+                  _store.subAutoUpdateHours,
+                  (v) {
+                    _store.setSubAutoUpdateHours(v);
+                    unawaited(_store.autoUpdateSubscriptions());
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// The BlueGate license card: activation entry, or the plan,
   /// quota, devices, and refresh/deactivate once activated.
   Widget _licenseCard() {
@@ -516,11 +709,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
             p.name.toLowerCase().contains(query) ||
             p.server.toLowerCase().contains(query) ||
             p.protocol.contains(query);
-        final licenseProfiles = _store.profiles
-            .where(
-              (p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId,
-            )
-            .toList();
+        final licenseProfiles = _store.sorted(
+          _store.profiles.where(
+            (p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId,
+          ),
+        );
         final visible = _store.profiles
             .where(
               (p) =>
@@ -545,6 +738,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
             ),
             const SizedBox(height: BgSpacing.lg),
             _tabSwitch(),
+            const SizedBox(height: BgSpacing.lg),
+            _settingsCard(),
             const SizedBox(height: BgSpacing.lg),
             if (_tab == 0) ...[
               _licenseCard(),
@@ -578,6 +773,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text(l.addProfile),
                   ),
+                  if (Platform.isAndroid)
+                    OutlinedButton.icon(
+                      onPressed: _scanQr,
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      label: Text(l.scanQr),
+                    ),
                   OutlinedButton.icon(
                     onPressed: _addSubscription,
                     icon: const Icon(Icons.cloud_download_outlined, size: 18),
@@ -621,14 +822,16 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
               if (manual.isNotEmpty) ...[
                 BgSectionHeader(l.profilesManual),
-                _group(manual.toList()),
+                _group(_store.sorted(manual)),
               ],
               for (final sub in _store.subscriptions.where(
                 (s) => !s.managed,
               )) ...[
                 _subscriptionHeader(sub),
                 _group(
-                  visible.where((p) => p.subscriptionId == sub.id).toList(),
+                  _store.sorted(
+                    visible.where((p) => p.subscriptionId == sub.id),
+                  ),
                 ),
               ],
             ],
@@ -859,6 +1062,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       child: Text(l.copyProfileLink),
                     ),
                     PopupMenuItem(
+                      onTap: () => _showQr(profile),
+                      child: Text(l.showQr),
+                    ),
+                    PopupMenuItem(
                       onTap: () async {
                         if (await _confirm(l.deleteProfile)) {
                           _store.deleteProfile(profile.id);
@@ -1001,6 +1208,92 @@ class _LicenseCodeFormatter extends TextInputFormatter {
     return TextEditingValue(
       text: formatted,
       selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+/// Paints a QR code black on white (scanners want the contrast,
+/// whatever the theme).
+class _QrPainter extends CustomPainter {
+  const _QrPainter(this.image);
+
+  final QrImage image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const quiet = 2;
+    final count = image.moduleCount + quiet * 2;
+    final cell = size.shortestSide / count;
+    final paint = Paint()..color = BgColors.black;
+    for (var row = 0; row < image.moduleCount; row++) {
+      for (var col = 0; col < image.moduleCount; col++) {
+        if (image.isDark(row, col)) {
+          canvas.drawRect(
+            Rect.fromLTWH(
+              (col + quiet) * cell,
+              (row + quiet) * cell,
+              cell + 0.5,
+              cell + 0.5,
+            ),
+            paint,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_QrPainter old) => old.image != image;
+}
+
+/// The remote DNS field: applies on submit or when it loses focus,
+/// refusing anything the core would reject.
+class _RemoteDnsField extends StatefulWidget {
+  const _RemoteDnsField({required this.initial, required this.onApply});
+
+  final String initial;
+  final ValueChanged<String> onApply;
+
+  @override
+  State<_RemoteDnsField> createState() => _RemoteDnsFieldState();
+}
+
+class _RemoteDnsFieldState extends State<_RemoteDnsField> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final l = AppLocalizations.of(context);
+    final value = _controller.text.trim();
+    if (!isValidRemoteDns(value)) {
+      setState(() => _error = l.xrayRemoteDnsInvalid);
+      return;
+    }
+    setState(() => _error = null);
+    widget.onApply(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return TextField(
+      controller: _controller,
+      autocorrect: false,
+      enableSuggestions: false,
+      keyboardType: TextInputType.url,
+      decoration: InputDecoration(
+        labelText: l.xrayRemoteDns,
+        hintText: l.xrayRemoteDnsHint,
+        errorText: _error,
+      ),
+      onSubmitted: (_) => _apply(),
+      onTapOutside: (_) => _apply(),
     );
   }
 }

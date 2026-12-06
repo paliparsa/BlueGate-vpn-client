@@ -42,11 +42,13 @@ class MainActivity : FlutterActivity() {
     private var pendingOn: Result? = null
 
     /** A BlueGate (Xray) start waiting for the VPN permission. */
-    private var pendingXray: Pair<String, Result>? = null
+    private var pendingXray: Triple<String, String, Result>? = null
     // A backup waiting for the place the user picks to save it.
     private var pendingSave: Pair<ByteArray, Result>? = null
     // A backup being picked to open.
     private var pendingOpen: Result? = null
+    // A QR scan waiting for the camera permission, then the scanner.
+    private var pendingQr: Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         holdPhoneUpright(resources.configuration)
@@ -138,16 +140,17 @@ class MainActivity : FlutterActivity() {
                 // package; these are the channel ends it will use.
                 "startXray" -> {
                     val link = call.argument<String>("link") ?: ""
+                    val options = call.argument<String>("options") ?: ""
                     askForNotifications()
                     // The first time, Android asks the user to allow the
                     // VPN, as it does for Mozilla.
                     val consent = VpnService.prepare(this)
                     if (consent != null) {
-                        pendingXray?.second?.error("vpn_denied", "superseded", null)
-                        pendingXray = link to result
+                        pendingXray?.third?.error("vpn_denied", "superseded", null)
+                        pendingXray = Triple(link, options, result)
                         startActivityForResult(consent, VPN_REQUEST)
                     } else {
-                        startXray(link, result)
+                        startXray(link, options, result)
                     }
                 }
                 "stopXray" -> {
@@ -166,6 +169,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "scanQr" -> scanQr(result)
                 "connectionMode" -> result.success(CoreService.connectionMode(this))
                 "showSpeed" -> result.success(CoreService.showSpeed(this))
                 "setShowSpeed" -> {
@@ -383,11 +387,11 @@ class MainActivity : FlutterActivity() {
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
-    private fun startXray(link: String, result: Result) {
+    private fun startXray(link: String, options: String, result: Result) {
         inBackground(result) {
             try {
                 mobile.Mobile.validateXrayLink(link)
-                main.post { CoreService.turnOnXray(this, link) }
+                main.post { CoreService.turnOnXray(this, link, options) }
                 null
             } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
@@ -415,14 +419,26 @@ class MainActivity : FlutterActivity() {
             opened(resultCode, data?.data)
             return
         }
+        if (requestCode == QR_REQUEST) {
+            val result = pendingQr
+            pendingQr = null
+            result?.success(
+                if (resultCode == RESULT_OK) {
+                    data?.getStringExtra(QrScanActivity.EXTRA_TEXT)
+                } else {
+                    null
+                },
+            )
+            return
+        }
         if (requestCode != VPN_REQUEST) return
         val xray = pendingXray
         if (xray != null) {
             pendingXray = null
             if (resultCode == RESULT_OK) {
-                startXray(xray.first, xray.second)
+                startXray(xray.first, xray.second, xray.third)
             } else {
-                xray.second.error("vpn_denied", "the VPN was not allowed", null)
+                xray.third.error("vpn_denied", "the VPN was not allowed", null)
             }
             return
         }
@@ -502,10 +518,44 @@ class MainActivity : FlutterActivity() {
         private const val VPN_REQUEST = 7
         private const val SAVE_REQUEST = 8
         private const val OPEN_REQUEST = 9
+        private const val QR_REQUEST = 10
+        private const val CAMERA_REQUEST = 11
         private const val MAX_OPEN_BYTES = 16 * 1024 * 1024
     }
 
     /** The service's notification needs this on Android 13 and later. */
+    /** Scans a QR code: asks for the camera first when needed. */
+    private fun scanQr(result: Result) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingQr?.success(null)
+            pendingQr = result
+            startActivityForResult(Intent(this, QrScanActivity::class.java), QR_REQUEST)
+        } else {
+            pendingQr?.success(null)
+            pendingQr = result
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_REQUEST)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != CAMERA_REQUEST) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
+            pendingQr != null
+        ) {
+            startActivityForResult(Intent(this, QrScanActivity::class.java), QR_REQUEST)
+        } else {
+            pendingQr?.success(null)
+            pendingQr = null
+        }
+    }
+
     private fun askForNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

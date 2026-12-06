@@ -24,6 +24,11 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# The icons are base64 text in the repository (app/tool/icons); decode
+# them to the binary files before packaging (stdlib Python only).
+python3 "$root/app/tool/decode_icons.py" || python "$root/app/tool/decode_icons.py"
+
 version="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' "$root/app/pubspec.yaml")"
 [ -n "$version" ] || { echo "no version in app/pubspec.yaml" >&2; exit 1; }
 module=github.com/paliparsa/BlueGate-vpn-client/core

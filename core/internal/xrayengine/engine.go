@@ -101,18 +101,46 @@ func (e *Engine) Start(configJSON []byte) error {
 	return nil
 }
 
-// StartLink parses a share link, builds the Android config (socks inbound
-// on SocksPort, global routing — no geo rules, so no geoip/geosite files
-// are needed on Android yet) and starts the engine.
+// Options are the user's Xray settings (package 6): the routing mode,
+// the remote DNS server ("" keeps the defaults), and the sniffing and
+// mux toggles. The zero value is global routing, default DNS, sniffing
+// on (Sniffing is a pointer so unset means on), mux off.
+type Options struct {
+	Routing   string `json:"routing,omitempty"`
+	RemoteDNS string `json:"remote_dns,omitempty"`
+	Sniffing  *bool  `json:"sniffing,omitempty"`
+	Mux       bool   `json:"mux,omitempty"`
+}
+
+// ConfigOptions renders the settings into builder options on socksPort.
+func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
+	opts := xrayprofile.ConfigOptions{
+		SocksPort:  socksPort,
+		Routing:    xrayprofile.RoutingMode(o.Routing),
+		Mux:        o.Mux,
+		NoSniffing: o.Sniffing != nil && !*o.Sniffing,
+	}
+	if o.RemoteDNS != "" {
+		opts.DNSServers = []string{o.RemoteDNS}
+	}
+	return opts
+}
+
+// StartLink parses a share link, builds the config (socks inbound on
+// SocksPort, default options) and starts the engine.
 func (e *Engine) StartLink(link string) error {
+	return e.StartLinkWithOptions(link, Options{})
+}
+
+// StartLinkWithOptions is StartLink with the user's Xray settings.
+// Routing rules are explicit (no geoip/geosite files), so every mode
+// works in the embedded core on every platform.
+func (e *Engine) StartLinkWithOptions(link string, options Options) error {
 	p, err := xrayprofile.ParseLink(link)
 	if err != nil {
 		return err
 	}
-	cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
-		SocksPort: SocksPort,
-		Routing:   xrayprofile.RoutingGlobal,
-	})
+	cfg, err := xrayprofile.BuildConfig(p, options.ConfigOptions(SocksPort))
 	if err != nil {
 		return err
 	}

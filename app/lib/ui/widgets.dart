@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -13,6 +15,7 @@ import '../platform.dart';
 import 'country_names.dart';
 import 'design.dart';
 import 'format.dart';
+import 'logo_data.dart';
 import 'local_country_names.dart';
 
 /// Where a Firefox Account is made: Mozilla's site.
@@ -22,23 +25,22 @@ const firefoxAccountSignUpUrl = 'https://accounts.firefox.com/';
 const firefoxAccountSetPasswordUrl =
     'https://accounts.firefox.com/reset_password/';
 
-/// The program's logo, its tile (assets/logo.png, made by
-/// tool/app_icons.py), [size] logical pixels square.
+/// The program's logo (embedded base64, logo_data.dart, made by
+/// tool/app_icons.py from tool/logo.b64), [size] logical pixels square.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, required this.size});
 
   final double size;
 
+  static final _bytes = base64Decode(blueGateLogoBase64);
+
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/logo.png',
+  Widget build(BuildContext context) => Image.memory(
+    _bytes,
     width: size,
     height: size,
     filterQuality: FilterQuality.medium,
     excludeFromSemantics: true,
-    // Monochrome until the binary icon assets are redrawn in black/white.
-    color: BgColors.white,
-    colorBlendMode: BlendMode.saturation,
   );
 }
 

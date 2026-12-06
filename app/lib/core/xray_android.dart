@@ -13,10 +13,13 @@ class XrayAndroid {
   /// Starts the engine for a profile share link through the VPN. Returns
   /// null on success, or an error message (including 'vpn_denied' when the
   /// VPN permission has not been granted yet).
-  static Future<String?> start(String link) async {
+  static Future<String?> start(String link, {String options = ''}) async {
     if (!supported) return 'unsupported';
     try {
-      return await _channel.invokeMethod<String>('startXray', {'link': link});
+      return await _channel.invokeMethod<String>('startXray', {
+        'link': link,
+        'options': options,
+      });
     } on PlatformException catch (e) {
       return e.code == 'vpn_denied' ? 'vpn_denied' : (e.message ?? e.code);
     }
@@ -47,6 +50,18 @@ class XrayAndroid {
     final down = int.tryParse(parts[1].trim());
     if (up == null || down == null) return (0, 0);
     return (up, down);
+  }
+
+  /// Scans a QR code with the camera (asking for the camera
+  /// permission first). Returns the decoded text, or null when the
+  /// user backs out or the permission is refused.
+  static Future<String?> scanQr() async {
+    if (!supported) return null;
+    try {
+      return await _channel.invokeMethod<String>('scanQr');
+    } on PlatformException {
+      return null;
+    }
   }
 
   /// Ping-tests a profile link in milliseconds; -1 when it cannot connect.

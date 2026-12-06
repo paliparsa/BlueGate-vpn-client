@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -34,10 +35,22 @@ func SetXrayProtector(p XrayProtector) error {
 }
 
 // StartXray starts the engine for one share link (vless/vmess/trojan/ss),
-// replacing any instance already running. The config is generated in Go
-// (xrayprofile): socks inbound on 127.0.0.1:10808, global routing, no geo
-// rules (so no geoip/geosite files are needed on Android yet).
+// replacing any instance already running, with default options.
 func StartXray(link string) error { return xray.StartLink(link) }
+
+// StartXrayWithOptions is StartXray with the user's Xray settings
+// (package 6) as JSON: {"routing":"global|bypass-lan|bypass-cn-ir",
+// "remote_dns":"", "sniffing":true, "mux":false}. Routing rules are
+// explicit, so no geoip/geosite files are needed on Android.
+func StartXrayWithOptions(link, optionsJSON string) error {
+	var options xrayengine.Options
+	if optionsJSON != "" {
+		if err := json.Unmarshal([]byte(optionsJSON), &options); err != nil {
+			return fmt.Errorf("xray options: %w", err)
+		}
+	}
+	return xray.StartLinkWithOptions(link, options)
+}
 
 // StartXrayConfig starts the engine with a ready Xray JSON config.
 func StartXrayConfig(configJSON string) error { return xray.Start([]byte(configJSON)) }

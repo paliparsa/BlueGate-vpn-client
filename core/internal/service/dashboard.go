@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,19 @@ import (
 
 //go:embed web
 var webFiles embed.FS
+
+// The dashboard icon is base64 text in the repository (the icons are
+// binary; app/tool/app_icons.py makes it from the logo), decoded
+// here so a plain `go build` carries the current logo.
+//
+//go:embed web/icon.png.b64
+var webIconBase64 string
+
+var webIcon = func() []byte {
+	data, _ := base64.StdEncoding.DecodeString(
+		strings.Join(strings.Fields(webIconBase64), ""))
+	return data
+}()
 
 // The site root's page and the page of an expired sign-in link.
 //
@@ -192,6 +206,10 @@ const appPath = "/app/"
 func (s *dashboardServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(webFiles, "web")
+	mux.HandleFunc("GET "+appPath+"icon.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(webIcon)
+	})
 	mux.Handle("GET "+appPath, http.StripPrefix(appPath, http.FileServerFS(static)))
 	mux.HandleFunc("GET "+appPath+"flags/{file}", s.handleFlag)
 	mux.HandleFunc("GET "+appPath+"login/{code}", s.handleLinkLogin)

@@ -2144,4 +2144,74 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get licenseErrUnknown => 'یه مشکلی پیش اومد؛ دوباره امتحان کن.';
+
+  @override
+  String get xraySettings => 'تنظیمات BlueGate';
+
+  @override
+  String get xrayRouting => 'مسیریابی';
+
+  @override
+  String get xrayRoutingGlobal => 'سراسری';
+
+  @override
+  String get xrayRoutingBypassLan => 'عبور از شبکه محلی';
+
+  @override
+  String get xrayRoutingBypassCnIr => 'عبور از چین/ایران';
+
+  @override
+  String get xrayRemoteDns => 'DNS راه‌دور';
+
+  @override
+  String get xrayRemoteDnsHint =>
+      'خالی = پیش‌فرض (1.1.1.1، 8.8.8.8). آی‌پی، نام میزبان یا آدرس https:// DoH';
+
+  @override
+  String get xrayRemoteDnsInvalid => 'این سرور DNS قابل استفاده نیست.';
+
+  @override
+  String get xraySniffing => 'اسنیفینگ';
+
+  @override
+  String get xraySniffingHint =>
+      'مقصد واقعی را از ترافیک می‌خواند (برای قوانین عبور لازم است).';
+
+  @override
+  String get xrayMux => 'Mux';
+
+  @override
+  String get xrayMuxHint => 'چند اتصال روی یک لینک.';
+
+  @override
+  String get profilesSort => 'مرتب‌سازی';
+
+  @override
+  String get profilesSortNone => 'پیش‌فرض';
+
+  @override
+  String get profilesSortName => 'نام';
+
+  @override
+  String get profilesSortDelay => 'پینگ';
+
+  @override
+  String get subscriptionAutoUpdate => 'به‌روزرسانی خودکار اشتراک';
+
+  @override
+  String get subscriptionAutoUpdateOff => 'خاموش';
+
+  @override
+  String subscriptionAutoUpdateHours(int hours) {
+    return '$hours ساعت';
+  }
+
+  @override
+  String get scanQr => 'اسکن QR';
+
+  @override
+  String get showQr => 'نمایش QR';
+
+  @override
+  String get qrScanFailed => 'در این کد QR پروفایل قابل استفاده‌ای نبود.';
 }

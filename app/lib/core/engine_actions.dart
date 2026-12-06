@@ -37,7 +37,10 @@ Future<void> setEngineOn(
   }
   if (Platform.isAndroid) {
     if (on) {
-      final error = await XrayAndroid.start(profile!.link);
+      final error = await XrayAndroid.start(
+        profile!.link,
+        options: store.engineOptionsJson,
+      );
       if (error == 'vpn_denied') {
         throw const VpnNotAllowed();
       } else if (error != null) {
@@ -50,7 +53,13 @@ Future<void> setEngineOn(
     return;
   }
   if (on) {
-    await core.call((api) => api.setEngine('xray', link: profile!.link));
+    await core.call(
+      (api) => api.setEngine(
+        'xray',
+        link: profile!.link,
+        options: store.engineOptions,
+      ),
+    );
     await core.setOn(true);
   } else {
     await core.setOn(false);
@@ -83,7 +92,13 @@ Future<void> switchEngineMode(
   // The computer's core keeps the engine in its config: tell it, and a
   // running proxy restarts on the other engine by itself.
   if (next == EngineMode.xray) {
-    await core.call((api) => api.setEngine('xray', link: store.selected!.link));
+    await core.call(
+      (api) => api.setEngine(
+        'xray',
+        link: store.selected!.link,
+        options: store.engineOptions,
+      ),
+    );
   } else {
     await core.call((api) => api.setEngine('mozilla'));
   }
@@ -93,6 +108,16 @@ Future<void> switchEngineMode(
 
 /// Applies a newly selected profile to a running BlueGate connection.
 Future<void> applySelectedProfile(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  if (store.mode != EngineMode.xray || !engineOn(core, store)) return;
+  await setEngineOn(core, store, true);
+}
+
+/// Re-applies the Xray settings to a running BlueGate connection
+/// (routing/DNS/sniffing/mux changed in the profiles page).
+Future<void> applyXraySettings(
   CoreController core,
   XrayProfileStore store,
 ) async {

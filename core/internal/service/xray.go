@@ -50,12 +50,35 @@ type XrayView struct {
 	Server   string `json:"server,omitempty"`
 	Up       int64  `json:"up_bytes"`
 	Down     int64  `json:"down_bytes"`
+	// The Xray settings in force (package 6).
+	Routing   string `json:"routing"`
+	RemoteDNS string `json:"remote_dns,omitempty"`
+	Sniffing  bool   `json:"sniffing"`
+	Mux       bool   `json:"mux"`
+}
+
+// EngineOptions are the Xray settings a POST /api/engine may carry;
+// nil fields keep the stored values.
+type EngineOptions struct {
+	Routing   *string
+	RemoteDNS *string
+	Sniffing  *bool
+	Mux       *bool
 }
 
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
 // is d.engine.
 func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
-	view := XrayView{Mode: d.cfg.Engine.Mode}
+	view := XrayView{
+		Mode:      d.cfg.Engine.Mode,
+		Routing:   d.cfg.Engine.Routing,
+		RemoteDNS: d.cfg.Engine.RemoteDNS,
+		Sniffing:  !d.cfg.Engine.NoSniffing,
+		Mux:       d.cfg.Engine.Mux,
+	}
+	if view.Routing == "" {
+		view.Routing = config.RoutingGlobal
+	}
 	if view.Mode == "" {
 		view.Mode = config.EngineMozilla
 	}
@@ -75,7 +98,7 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 // the profile share link (empty keeps the stored one; "-" clears it). The
 // link is validated before anything is saved, stored in the private
 // config file, and the engine restarts on the change.
-func (d *Daemon) SetEngine(mode, link string) (XrayView, error) {
+func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, error) {
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	link = strings.TrimSpace(link)
 	switch mode {
@@ -103,6 +126,18 @@ func (d *Daemon) SetEngine(mode, link string) (XrayView, error) {
 	}
 	if _, err := xrayprofile.ParseLink(next.Engine.XrayLink); mode == config.EngineXray && err != nil {
 		return XrayView{}, fmt.Errorf("the stored profile link is not usable: %w", err)
+	}
+	if options.Routing != nil {
+		next.Engine.Routing = strings.ToLower(strings.TrimSpace(*options.Routing))
+	}
+	if options.RemoteDNS != nil {
+		next.Engine.RemoteDNS = strings.TrimSpace(*options.RemoteDNS)
+	}
+	if options.Sniffing != nil {
+		next.Engine.NoSniffing = !*options.Sniffing
+	}
+	if options.Mux != nil {
+		next.Engine.Mux = *options.Mux
 	}
 	next.Engine.Mode = mode
 	if err := next.Validate(); err != nil {
@@ -138,13 +173,20 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Mode string `json:"mode"`
-		Link string `json:"link"`
+		Mode      string  `json:"mode"`
+		Link      string  `json:"link"`
+		Routing   *string `json:"routing"`
+		RemoteDNS *string `json:"remote_dns"`
+		Sniffing  *bool   `json:"sniffing"`
+		Mux       *bool   `json:"mux"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	view, err := s.d.SetEngine(in.Mode, in.Link)
+	view, err := s.d.SetEngine(in.Mode, in.Link, EngineOptions{
+		Routing: in.Routing, RemoteDNS: in.RemoteDNS,
+		Sniffing: in.Sniffing, Mux: in.Mux,
+	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -181,10 +223,13 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		_ = ln.Close()
 		return nil, err
 	}
-	xcfg, err := xrayprofile.BuildConfig(profile, xrayprofile.ConfigOptions{
-		SocksPort: port,
-		Routing:   xrayprofile.RoutingGlobal,
-	})
+	sniffing := !cfg.Engine.NoSniffing
+	xcfg, err := xrayprofile.BuildConfig(profile, xrayengine.Options{
+		Routing:   cfg.Engine.Routing,
+		RemoteDNS: cfg.Engine.RemoteDNS,
+		Sniffing:  &sniffing,
+		Mux:       cfg.Engine.Mux,
+	}.ConfigOptions(port))
 	if err != nil {
 		_ = ln.Close()
 		return nil, err
