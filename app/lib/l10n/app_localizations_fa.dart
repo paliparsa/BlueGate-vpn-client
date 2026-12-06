@@ -1217,7 +1217,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get updateCheckNoNetwork =>
-      'اتصال به GitHub برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.';
+      'اتصال به سرور به‌روزرسانی برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.';
 
   @override
   String get updateNow => 'به‌روزرسانی';
@@ -1251,12 +1251,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String updateRolledBack(String version) {
     return 'به‌روزرسانی به نسخه $version کامل نشد و برنامه به نسخه قبلی برگشت.';
   }
-
-  @override
-  String get repoNotSet => 'آدرس مخزن گیت‌هاب هنوز تنظیم نشده است.';
-
-  @override
-  String get sourceCode => 'کد منبع';
 
   @override
   String get tapToConnect => 'برای اتصال کلیک کنید';
@@ -2214,4 +2208,55 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get qrScanFailed => 'در این کد QR پروفایل قابل استفاده‌ای نبود.';
+
+  @override
+  String get licenseStorefrontHint =>
+      'کانفیگ‌های بلوگیت رو آماده تحویل بگیر؛ بدون کپی کردن لینک و آپدیت دستی.';
+
+  @override
+  String get licenseBenefitAuto => 'کانفیگ‌ها خودکار به‌روز می‌شن';
+
+  @override
+  String get licenseBenefitQuota => 'حجم و انقضا همیشه جلو چشمت';
+
+  @override
+  String get licenseBenefitOneTap => 'اتصال با یک کلیک';
+
+  @override
+  String get licenseBenefitDevices => 'روی حداکثر ۳ دستگاه';
+
+  @override
+  String get licenseFreeTrial => 'تست رایگان';
+
+  @override
+  String get licenseBuy => 'خرید اشتراک';
+
+  @override
+  String get licenseHaveCode => 'کد دارم';
+
+  @override
+  String get licenseRenew => 'تمدید';
+
+  @override
+  String get licenseRenewSoon =>
+      'اشتراکت داره تموم می‌شه؛ تمدید کن تا وصل بمونی.';
+
+  @override
+  String get licenseQuotaAlmost =>
+      'حجمت داره تموم می‌شه؛ تمدید کن یا حجم بخر تا وصل بمونی.';
+
+  @override
+  String get licenseBotOpenFailed => 'بات باز نشد؛ دوباره امتحان کن.';
+
+  @override
+  String get licenseHomeTrial => 'تست رایگان';
+
+  @override
+  String get licenseHomeTrialHint => 'بلوگیت · کانفیگ رو از بات بگیر';
+
+  @override
+  String get licenseHomeRenewHint => 'به‌زودی تمدید کن';
+
+  @override
+  String get telegramChannel => 'کانال تلگرام';
 }

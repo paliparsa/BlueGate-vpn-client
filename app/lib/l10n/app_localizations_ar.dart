@@ -1230,7 +1230,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateCheckNoNetwork =>
-      'تعذّر الوصول إلى GitHub. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.';
+      'تعذّر الوصول إلى BlueGate. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.';
 
   @override
   String get updateNow => 'تحديث';
@@ -1264,12 +1264,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String updateRolledBack(String version) {
     return 'لم يكتمل التحديث إلى الإصدار $version، فعاد التطبيق إلى الإصدار السابق.';
   }
-
-  @override
-  String get repoNotSet => 'لم يُحدَّد مستودع GitHub بعد.';
-
-  @override
-  String get sourceCode => 'الشيفرة المصدرية';
 
   @override
   String get tapToConnect => 'انقر للاتصال';
@@ -2232,4 +2226,55 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get qrScanFailed => 'No usable profile in that QR code.';
+
+  @override
+  String get licenseStorefrontHint =>
+      'Get BlueGate configs ready to use — no links to copy or update by hand.';
+
+  @override
+  String get licenseBenefitAuto => 'Configs update automatically';
+
+  @override
+  String get licenseBenefitQuota => 'Quota and expiry always in view';
+
+  @override
+  String get licenseBenefitOneTap => 'One-tap connect';
+
+  @override
+  String get licenseBenefitDevices => 'Works on up to 3 devices';
+
+  @override
+  String get licenseFreeTrial => 'Free trial';
+
+  @override
+  String get licenseBuy => 'Buy subscription';
+
+  @override
+  String get licenseHaveCode => 'I have a code';
+
+  @override
+  String get licenseRenew => 'Renew';
+
+  @override
+  String get licenseRenewSoon =>
+      'Your subscription is ending soon. Renew now to stay connected.';
+
+  @override
+  String get licenseQuotaAlmost =>
+      'Your traffic is almost used up. Renew or add traffic to stay connected.';
+
+  @override
+  String get licenseBotOpenFailed => 'Could not open the bot. Try again.';
+
+  @override
+  String get licenseHomeTrial => 'Free trial';
+
+  @override
+  String get licenseHomeTrialHint => 'BlueGate · get configs from the bot';
+
+  @override
+  String get licenseHomeRenewHint => 'renew soon';
+
+  @override
+  String get telegramChannel => 'Telegram channel';
 }

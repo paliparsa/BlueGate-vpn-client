@@ -514,6 +514,11 @@ class XrayProfileStore extends ChangeNotifier {
 
   bool get hasLicense => licenseToken != null;
 
+  /// Set by the home page when it sends the user to the BlueGate
+  /// storefront/license tab; consumed by the profiles page on open.
+  /// Transient: never persisted.
+  bool openBlueGateTabOnce = false;
+
   bool get _hasLicenseState =>
       deviceId != null ||
       licenseToken != null ||

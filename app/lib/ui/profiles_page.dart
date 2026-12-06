@@ -11,6 +11,7 @@ import '../core/license.dart';
 import '../core/xray_android.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
+import '../platform.dart';
 import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
@@ -19,10 +20,18 @@ import 'widgets.dart';
 /// the selected one, and its delay. Choosing a profile while BlueGate
 /// is connected moves the connection to it.
 class ProfilesPage extends StatefulWidget {
-  const ProfilesPage({super.key, required this.core, required this.store});
+  const ProfilesPage({
+    super.key,
+    required this.core,
+    required this.store,
+    this.openExternal,
+  });
 
   final CoreController core;
   final XrayProfileStore store;
+
+  /// Opens the shop bot link; injectable for tests.
+  final Future<bool> Function(String)? openExternal;
 
   @override
   State<ProfilesPage> createState() => _ProfilesPageState();
@@ -40,7 +49,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
   @override
   void initState() {
     super.initState();
-    if (_store.hasLicense) _tab = 0;
+    if (_store.hasLicense || _store.openBlueGateTabOnce) _tab = 0;
+    _store.openBlueGateTabOnce = false;
     unawaited(XrayAndroid.setSecureScreen(_tab == 0));
     // Fresh configs and entitlement state when the page opens.
     if (_store.hasLicense) {
@@ -369,6 +379,14 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (mounted) setState(() => _licenseBusy = false);
   }
 
+  /// Trial, purchase, and renewal all start in the shop bot.
+  Future<void> _openBot(String url) async {
+    final opened = await (widget.openExternal ?? openUrl)(url);
+    if (!opened && mounted) {
+      showError(context, AppLocalizations.of(context).licenseBotOpenFailed);
+    }
+  }
+
   Future<void> _scanQr() async {
     final l = AppLocalizations.of(context);
     final text = await XrayAndroid.scanQr();
@@ -604,16 +622,54 @@ class _ProfilesPageState extends State<ProfilesPage> {
             const SizedBox(height: BgSpacing.md),
             if (!_store.hasLicense) ...[
               Text(
-                l.licenseHint,
+                l.licenseStorefrontHint,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: BgSpacing.md),
-              FilledButton.icon(
-                onPressed: _activateLicense,
-                icon: const Icon(Icons.key_rounded, size: 18),
-                label: Text(l.licenseActivate),
+              for (final benefit in [
+                l.licenseBenefitAuto,
+                l.licenseBenefitQuota,
+                l.licenseBenefitOneTap,
+                l.licenseBenefitDevices,
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: BgSpacing.sm),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: BgColors.statusGreen,
+                      ),
+                      const SizedBox(width: BgSpacing.sm),
+                      Expanded(child: Text(benefit)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: BgSpacing.sm),
+              Wrap(
+                spacing: BgSpacing.sm,
+                runSpacing: BgSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _openBot(blueGateTrialUrl),
+                    icon: const Icon(Icons.bolt_rounded, size: 18),
+                    label: Text(l.licenseFreeTrial),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openBot(blueGateBuyUrl),
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                    label: Text(l.licenseBuy),
+                  ),
+                  TextButton.icon(
+                    onPressed: _activateLicense,
+                    icon: const Icon(Icons.key_rounded, size: 18),
+                    label: Text(l.licenseHaveCode),
+                  ),
+                ],
               ),
             ] else if (info != null) ...[
               if (info.planName.isNotEmpty)
@@ -680,11 +736,51 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   ),
                 ),
               ],
+              if (_store.licenseActive && info.needsRenewal()) ...[
+                const SizedBox(height: BgSpacing.md),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: BgColors.statusRed),
+                    borderRadius: BorderRadius.circular(BgRadius.md),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(BgSpacing.md),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 20,
+                          color: BgColors.statusRed,
+                        ),
+                        const SizedBox(width: BgSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            info.quotaAlmostUsed && !info.expiringSoon()
+                                ? l.licenseQuotaAlmost
+                                : l.licenseRenewSoon,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: BgSpacing.md),
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
                 children: [
+                  if (!_store.licenseActive || info.needsRenewal())
+                    FilledButton.icon(
+                      onPressed: () => _openBot(blueGateBuyUrl),
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                      label: Text(
+                        _store.licenseActive ? l.licenseRenew : l.licenseBuy,
+                      ),
+                    ),
                   OutlinedButton.icon(
                     onPressed: _licenseBusy ? null : _refreshLicense,
                     icon: _licenseBusy

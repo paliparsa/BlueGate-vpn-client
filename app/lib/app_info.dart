@@ -13,9 +13,12 @@ export 'update_manifest.dart';
 /// "0.0.0" is a development build.
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
 
-/// The GitHub repository, "owner/name", for the source link and the update
-/// check.
+/// The release repository, "owner/name", for the update check only;
+/// it is never shown in the UI.
 const githubRepo = 'paliparsa/BlueGate-vpn-client';
+
+/// The public Telegram channel shown in the UI.
+const telegramChannelUrl = 'https://t.me/blluegate';
 
 /// The update manifest and its mirror. A build may name others
 /// (--dart-define=UPDATE_MANIFEST_URL=..., UPDATE_MANIFEST_MIRROR=...) to

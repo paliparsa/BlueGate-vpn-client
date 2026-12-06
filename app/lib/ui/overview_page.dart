@@ -283,8 +283,9 @@ Widget _engineSwitch(
   BuildContext context,
   _HomePalette p,
   CoreController core,
-  XrayProfileStore profiles,
-) {
+  XrayProfileStore profiles, {
+  VoidCallback? onOpenProfiles,
+}) {
   final l = AppLocalizations.of(context);
   return _ModeSwitch(
     palette: p,
@@ -294,7 +295,13 @@ Widget _engineSwitch(
         : (value) async {
             final mode = EngineMode.values.byName(value);
             if (mode == EngineMode.xray && profiles.selected == null) {
-              showError(context, l.noProfileSelected);
+              // No config yet: the BlueGate storefront, not a dead end.
+              profiles.openBlueGateTabOnce = true;
+              if (onOpenProfiles != null) {
+                onOpenProfiles();
+              } else {
+                showError(context, l.noProfileSelected);
+              }
               return;
             }
             await runShowingErrors(
@@ -324,22 +331,58 @@ void _xrayPower(
   BuildContext context,
   CoreController core,
   XrayProfileStore profiles,
-  bool on,
-) {
+  bool on, {
+  VoidCallback? onOpenProfiles,
+}) {
   if (!on && profiles.selected == null) {
-    showError(context, AppLocalizations.of(context).noProfileSelected);
+    // No config yet: guide to the BlueGate storefront/license tab.
+    profiles.openBlueGateTabOnce = true;
+    if (onOpenProfiles != null) {
+      onOpenProfiles();
+    } else {
+      showError(context, AppLocalizations.of(context).noProfileSelected);
+    }
     return;
   }
   runShowingErrors(context, () => setEngineOn(core, profiles, !on));
 }
 
 /// Where BlueGate traffic goes: the selected profile, under its engine.
-HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) =>
-    HomePlace(
-      '',
-      profiles.selected?.name ?? l.navProfiles,
-      '${l.engineBlueGate} · ${profiles.selected?.server ?? ''}',
-    );
+HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
+  final info = profiles.licenseInfo;
+  if (!profiles.hasLicense && profiles.selected == null) {
+    return HomePlace('', l.licenseHomeTrial, l.licenseHomeTrialHint);
+  }
+  final renewal =
+      profiles.hasLicense &&
+      (!profiles.licenseActive || (info?.needsRenewal() ?? false));
+  return HomePlace(
+    '',
+    profiles.selected?.name ?? l.navProfiles,
+    [
+      l.engineBlueGate,
+      if (profiles.selected != null) profiles.selected!.server,
+      if (renewal) l.licenseHomeRenewHint,
+    ].join(' · '),
+  );
+}
+
+/// Opens profiles, landing on the BlueGate tab when the funnel or a
+/// renewal is what the user needs there.
+VoidCallback? _openProfilesFor(
+  XrayProfileStore profiles,
+  VoidCallback? onOpenProfiles,
+) {
+  if (onOpenProfiles == null) return null;
+  return () {
+    if (!profiles.hasLicense ||
+        !profiles.licenseActive ||
+        (profiles.licenseInfo?.needsRenewal() ?? false)) {
+      profiles.openBlueGateTabOnce = true;
+    }
+    onOpenProfiles();
+  };
+}
 
 /// The computer's home: the phone's look with the computer's logic. The
 /// button turns the proxy on or off (off closes its port and gives Windows
@@ -472,7 +515,9 @@ class _DesktopHome extends StatelessWidget {
         palette: p,
         compact: true,
         place: place,
-        onTap: _xray ? onOpenProfiles : onOpenServers,
+        onTap: _xray
+            ? _openProfilesFor(profiles, onOpenProfiles)
+            : onOpenServers,
       ),
       _HomeData(
         status: status,
@@ -494,7 +539,13 @@ class _DesktopHome extends StatelessWidget {
             tooltip: on ? l.tapToDisconnect : l.tapToConnect,
             // No account yet: the accounts page, which explains them.
             onPressed: () => _xray
-                ? _xrayPower(context, core, profiles, on)
+                ? _xrayPower(
+                    context,
+                    core,
+                    profiles,
+                    on,
+                    onOpenProfiles: onOpenProfiles,
+                  )
                 : status.totalAccounts == 0
                 ? _openAccounts(context, core, settings, onOpenAccounts)
                 : runShowingErrors(context, () => _power(!on)),
@@ -644,7 +695,15 @@ class _DesktopHome extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 16),
-        Center(child: _engineSwitch(context, p, core, profiles)),
+        Center(
+          child: _engineSwitch(
+            context,
+            p,
+            core,
+            profiles,
+            onOpenProfiles: onOpenProfiles,
+          ),
+        ),
         const SizedBox(height: 12),
         // The same choice as the button and the tray, by name, where this
         // computer has more than proxy only.
@@ -1354,7 +1413,13 @@ class _PhoneHome extends StatelessWidget {
               // No account yet: the accounts page, which explains
               // them and links to Mozilla's sign-up.
               onPressed: () => xray
-                  ? _xrayPower(context, core, profiles, on)
+                  ? _xrayPower(
+                      context,
+                      core,
+                      profiles,
+                      on,
+                      onOpenProfiles: onOpenProfiles,
+                    )
                   : status.totalAccounts == 0
                   ? _openAccounts(context, core, settings, onOpenAccounts)
                   : runShowingErrors(context, () => _toggle(on)),
@@ -1532,7 +1597,15 @@ class _PhoneHome extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          Center(child: _engineSwitch(context, p, core, profiles)),
+          Center(
+            child: _engineSwitch(
+              context,
+              p,
+              core,
+              profiles,
+              onOpenProfiles: onOpenProfiles,
+            ),
+          ),
           const Spacer(),
           if (settings.showAppModeSwitch && Platform.isAndroid) ...[
             ListenableBuilder(
@@ -1810,7 +1883,9 @@ class _PhoneHome extends StatelessWidget {
                     child: _PlaceCard(
                       palette: p,
                       place: place,
-                      onTap: onOpenServers,
+                      onTap: xray
+                          ? _openProfilesFor(profiles, onOpenProfiles)
+                          : onOpenServers,
                       compact: true,
                     ),
                   ),
@@ -1830,7 +1905,9 @@ class _PhoneHome extends StatelessWidget {
             _PlaceCard(
               palette: p,
               place: place,
-              onTap: xray ? onOpenProfiles : onOpenServers,
+              onTap: xray
+                  ? _openProfilesFor(profiles, onOpenProfiles)
+                  : onOpenServers,
             ),
             const SizedBox(height: 12),
             _HomeData(status: status, palette: p, onTap: onOpenAccounts),

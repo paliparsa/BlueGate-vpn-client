@@ -314,4 +314,120 @@ void main() {
     expect(find.text('License One'), findsNothing);
     expect(find.byType(PopupMenuButton<void>), findsOneWidget);
   });
+
+  group('trial funnel storefront', () {
+    Future<List<String>> pumpProfiles(
+      WidgetTester tester,
+      XrayProfileStore store,
+    ) async {
+      final opened = <String>[];
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: VpnApp.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ProfilesPage(
+              core: core,
+              store: store,
+              openExternal: (url) async {
+                opened.add(url);
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return opened;
+    }
+
+    LicenseResult result({required int expiryTime, int used = 0}) =>
+        LicenseResult(
+          token: 'tok-1',
+          info: LicenseInfo(
+            planName: 'Pro',
+            status: 'active',
+            expiryTime: expiryTime,
+            usedBytes: used,
+            totalBytes: 100,
+            deviceCount: 1,
+            deviceCap: 3,
+            configsUpdatedAt: 1,
+          ),
+          configs: const [vless],
+        );
+
+    testWidgets('no license: benefits, trial, buy, and code entry', (
+      tester,
+    ) async {
+      final store = XrayProfileStore()..openBlueGateTabOnce = true;
+      final opened = await pumpProfiles(tester, store);
+      expect(find.text('Configs update automatically'), findsOneWidget);
+      expect(find.text('Works on up to 3 devices'), findsOneWidget);
+      expect(find.text('Free trial'), findsOneWidget);
+      expect(find.text('Buy subscription'), findsOneWidget);
+      expect(find.text('I have a code'), findsOneWidget);
+      await tester.tap(find.text('Free trial'));
+      await tester.tap(find.text('Buy subscription'));
+      await tester.pumpAndSettle();
+      expect(opened, [blueGateTrialUrl, blueGateBuyUrl]);
+      expect(blueGateTrialUrl, '$kBlueGateBotUrl?start=trial');
+      expect(blueGateBuyUrl, '$kBlueGateBotUrl?start=buy');
+    });
+
+    testWidgets('expiring soon: renewal banner and renew button', (
+      tester,
+    ) async {
+      final store = XrayProfileStore();
+      store.applyLicense(
+        result(
+          expiryTime: DateTime.now()
+              .add(const Duration(days: 2))
+              .millisecondsSinceEpoch,
+        ),
+        selectFirst: true,
+      );
+      final opened = await pumpProfiles(tester, store);
+      expect(
+        find.text(
+          'Your subscription is ending soon. Renew now to stay connected.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Renew'));
+      await tester.pumpAndSettle();
+      expect(opened, [blueGateBuyUrl]);
+    });
+
+    testWidgets('expired: clear message, prominent buy, no copy menu', (
+      tester,
+    ) async {
+      final store = XrayProfileStore();
+      store.applyLicense(
+        result(
+          expiryTime: DateTime.now()
+              .subtract(const Duration(days: 1))
+              .millisecondsSinceEpoch,
+        ),
+        selectFirst: true,
+      );
+      store.markLicenseInactive(LicenseErrorKind.expired);
+      final opened = await pumpProfiles(tester, store);
+      expect(
+        find.text(
+          'Your subscription has expired. Renew it in the shop to reconnect.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Buy subscription'), findsOneWidget);
+      expect(find.byType(PopupMenuButton<void>), findsNothing);
+      await tester.tap(find.text('Buy subscription'));
+      await tester.pumpAndSettle();
+      expect(opened, [blueGateBuyUrl]);
+    });
+  });
 }

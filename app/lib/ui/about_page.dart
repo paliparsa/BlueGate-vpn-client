@@ -34,10 +34,6 @@ class _AboutPageState extends State<AboutPage> {
 
   Future<void> _check() async {
     final l = AppLocalizations.of(context);
-    if (githubRepo.isEmpty) {
-      setState(() => _result = l.repoNotSet);
-      return;
-    }
     setState(() {
       _checking = true;
       _result = null;
@@ -82,7 +78,6 @@ class _AboutPageState extends State<AboutPage> {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final github = githubRepo.isEmpty ? '' : 'https://github.com/$githubRepo';
     return ListView(
       padding: pagePadding(context),
       children: [
@@ -147,32 +142,27 @@ class _AboutPageState extends State<AboutPage> {
               const Divider(height: 24),
               Row(
                 children: [
-                  const BgIconTile(Icons.code_rounded, size: 36),
+                  const BgIconTile(Icons.send_rounded, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l.sourceCode,
+                          l.telegramChannel,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          github.isEmpty ? l.repoNotSet : github,
-                          style: muted,
-                        ),
+                        Text(telegramChannelUrl, style: muted),
                       ],
                     ),
                   ),
                   OutlinedButton.icon(
-                    onPressed: github.isEmpty
-                        ? null
-                        : () => openLink(context, github),
+                    onPressed: () => openLink(context, telegramChannelUrl),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('GitHub'),
+                    label: Text(l.telegramChannel),
                   ),
                 ],
               ),

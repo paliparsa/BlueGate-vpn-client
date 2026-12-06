@@ -2247,10 +2247,10 @@ abstract class AppLocalizations {
   /// **'Could not check for updates: {error}'**
   String updateCheckFailed(String error);
 
-  /// The update check could not reach GitHub (no connection, a timeout, or a refused TLS handshake).
+  /// The update check could not reach the update server (no connection, a timeout, or a refused TLS handshake).
   ///
   /// In en, this message translates to:
-  /// **'Could not reach GitHub. Check your internet connection and try again.'**
+  /// **'Could not reach the update server. Check your internet connection and try again.'**
   String get updateCheckNoNetwork;
 
   /// No description provided for @updateNow.
@@ -2294,18 +2294,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The update to version {version} didn\'t finish, so the app went back to the previous version.'**
   String updateRolledBack(String version);
-
-  /// No description provided for @repoNotSet.
-  ///
-  /// In en, this message translates to:
-  /// **'The GitHub repository is not set yet.'**
-  String get repoNotSet;
-
-  /// No description provided for @sourceCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Source code'**
-  String get sourceCode;
 
   /// No description provided for @tapToConnect.
   ///
@@ -3950,6 +3938,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No usable profile in that QR code.'**
   String get qrScanFailed;
+
+  /// No description provided for @licenseStorefrontHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Get BlueGate configs ready to use — no links to copy or update by hand.'**
+  String get licenseStorefrontHint;
+
+  /// No description provided for @licenseBenefitAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Configs update automatically'**
+  String get licenseBenefitAuto;
+
+  /// No description provided for @licenseBenefitQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota and expiry always in view'**
+  String get licenseBenefitQuota;
+
+  /// No description provided for @licenseBenefitOneTap.
+  ///
+  /// In en, this message translates to:
+  /// **'One-tap connect'**
+  String get licenseBenefitOneTap;
+
+  /// No description provided for @licenseBenefitDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Works on up to 3 devices'**
+  String get licenseBenefitDevices;
+
+  /// No description provided for @licenseFreeTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial'**
+  String get licenseFreeTrial;
+
+  /// No description provided for @licenseBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy subscription'**
+  String get licenseBuy;
+
+  /// No description provided for @licenseHaveCode.
+  ///
+  /// In en, this message translates to:
+  /// **'I have a code'**
+  String get licenseHaveCode;
+
+  /// No description provided for @licenseRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew'**
+  String get licenseRenew;
+
+  /// No description provided for @licenseRenewSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Your subscription is ending soon. Renew now to stay connected.'**
+  String get licenseRenewSoon;
+
+  /// No description provided for @licenseQuotaAlmost.
+  ///
+  /// In en, this message translates to:
+  /// **'Your traffic is almost used up. Renew or add traffic to stay connected.'**
+  String get licenseQuotaAlmost;
+
+  /// No description provided for @licenseBotOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the bot. Try again.'**
+  String get licenseBotOpenFailed;
+
+  /// No description provided for @licenseHomeTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial'**
+  String get licenseHomeTrial;
+
+  /// No description provided for @licenseHomeTrialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate · get configs from the bot'**
+  String get licenseHomeTrialHint;
+
+  /// No description provided for @licenseHomeRenewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'renew soon'**
+  String get licenseHomeRenewHint;
+
+  /// No description provided for @telegramChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram channel'**
+  String get telegramChannel;
 }
 
 class _AppLocalizationsDelegate

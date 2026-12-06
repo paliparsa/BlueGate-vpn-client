@@ -1314,7 +1314,7 @@ function renderSignIn(view) {
           el("a", {
             class: "btn primary",
             style: "margin-top:10px; width:fit-content",
-            href: "https://github.com/paliparsa/BlueGate-vpn-client/blob/main/docs/BROWSER-SIGNIN.md",
+            href: "https://t.me/blluegate",
             target: "_blank",
             rel: "noreferrer",
             text: "How to do it",

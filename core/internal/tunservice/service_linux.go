@@ -19,7 +19,7 @@ const unitName = tunapi.ServiceName + ".service"
 // good (stopForGood).
 const unit = `[Unit]
 Description=BlueGate VPN TUN
-Documentation=https://github.com/paliparsa/BlueGate-vpn-client
+Documentation=https://t.me/blluegate
 After=network.target
 
 [Service]

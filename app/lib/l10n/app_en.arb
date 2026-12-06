@@ -715,9 +715,9 @@
       }
     }
   },
-  "updateCheckNoNetwork": "Could not reach GitHub. Check your internet connection and try again.",
+  "updateCheckNoNetwork": "Could not reach the update server. Check your internet connection and try again.",
   "@updateCheckNoNetwork": {
-    "description": "The update check could not reach GitHub (no connection, a timeout, or a refused TLS handshake)."
+    "description": "The update check could not reach the update server (no connection, a timeout, or a refused TLS handshake)."
   },
   "updateNow": "Update",
   "updateDownloading": "Downloading version {version}…",
@@ -768,8 +768,6 @@
       }
     }
   },
-  "repoNotSet": "The GitHub repository is not set yet.",
-  "sourceCode": "Source code",
   "tapToConnect": "Click to connect",
   "tapToDisconnect": "Click to disconnect",
   "startOnBoot": "Start on boot",
@@ -1250,5 +1248,21 @@
   "@subscriptionAutoUpdateHours": {"placeholders": {"hours": {"type": "int"}}},
   "scanQr": "Scan QR",
   "showQr": "Show QR",
-  "qrScanFailed": "No usable profile in that QR code."
+  "qrScanFailed": "No usable profile in that QR code.",
+  "licenseStorefrontHint": "Get BlueGate configs ready to use — no links to copy or update by hand.",
+  "licenseBenefitAuto": "Configs update automatically",
+  "licenseBenefitQuota": "Quota and expiry always in view",
+  "licenseBenefitOneTap": "One-tap connect",
+  "licenseBenefitDevices": "Works on up to 3 devices",
+  "licenseFreeTrial": "Free trial",
+  "licenseBuy": "Buy subscription",
+  "licenseHaveCode": "I have a code",
+  "licenseRenew": "Renew",
+  "licenseRenewSoon": "Your subscription is ending soon. Renew now to stay connected.",
+  "licenseQuotaAlmost": "Your traffic is almost used up. Renew or add traffic to stay connected.",
+  "licenseBotOpenFailed": "Could not open the bot. Try again.",
+  "licenseHomeTrial": "Free trial",
+  "licenseHomeTrialHint": "BlueGate · get configs from the bot",
+  "licenseHomeRenewHint": "renew soon",
+  "telegramChannel": "Telegram channel"
 }

@@ -14,6 +14,21 @@ import '../app_info.dart';
 /// workers.dev host for a custom domain later.
 const kBlueGateShopBaseUrl = 'https://bluegateshop.paliparsa.workers.dev';
 
+/// Where trial and purchase start: the shop bot. One place, so the
+/// owner can swap in the real shop bot username when it is confirmed.
+const kBlueGateBotUrl = 'https://t.me/bluegateshop_bot';
+
+String _botDeepLink(String start) {
+  final separator = kBlueGateBotUrl.contains('?') ? '&' : '?';
+  return '$kBlueGateBotUrl${separator}start=$start';
+}
+
+/// Bot deep link that starts a free-trial license.
+String get blueGateTrialUrl => _botDeepLink('trial');
+
+/// Bot deep link that starts a purchase or renewal.
+String get blueGateBuyUrl => _botDeepLink('buy');
+
 /// Crockford base32 body, four groups of four: BG-XXXX-XXXX-XXXX-XXXX.
 final _codePattern = RegExp(r'^BG(-[0-9A-HJKMNP-TV-Z]{4}){4}$');
 
@@ -106,6 +121,21 @@ class LicenseInfo {
   final int deviceCount;
   final int deviceCap;
   final int configsUpdatedAt;
+
+  /// Expiry within the next three days (already-expired counts too;
+  /// the inactive state is shown separately by the caller).
+  bool expiringSoon([DateTime? now]) =>
+      expiryTime > 0 &&
+      expiryTime <=
+          (now ?? DateTime.now())
+              .add(const Duration(days: 3))
+              .millisecondsSinceEpoch;
+
+  /// At least 90% of a finite quota used.
+  bool get quotaAlmostUsed => totalBytes > 0 && usedBytes >= totalBytes * 0.9;
+
+  /// Worth showing the renewal banner for.
+  bool needsRenewal([DateTime? now]) => expiringSoon(now) || quotaAlmostUsed;
 
   Map<String, Object?> toJson() => {
     'plan_name': planName,
