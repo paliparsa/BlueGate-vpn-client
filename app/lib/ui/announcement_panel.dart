@@ -7,6 +7,7 @@ import '../core/announcements.dart';
 import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// Centers the message over the window without changing the page layout.
@@ -149,10 +150,7 @@ class _AnnouncementPanelState extends State<AnnouncementPanel>
               final scheme = Theme.of(context).colorScheme;
               final (color, icon) = switch (item.type) {
                 'critical' => (scheme.error, Icons.error_outline_rounded),
-                'warning' => (
-                  const Color(0xFFB77900),
-                  Icons.warning_amber_rounded,
-                ),
+                'warning' => (BgColors.gray500, Icons.warning_amber_rounded),
                 'maintenance' => (scheme.tertiary, Icons.build_outlined),
                 _ => (scheme.primary, Icons.info_outline_rounded),
               };

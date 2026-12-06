@@ -1,0 +1,132 @@
+import 'package:material_ui/material_ui.dart';
+
+/// BlueGate design tokens, shared with the BlueGateShop web app:
+/// white and black, neutral grays, and red/green only for status.
+abstract final class BgColors {
+  static const black = Color(0xFF000000);
+  static const white = Color(0xFFFFFFFF);
+
+  /// Neutral grays, lightest to darkest.
+  static const gray50 = Color(0xFFFAFAFA);
+  static const gray100 = Color(0xFFF2F2F2);
+  static const gray200 = Color(0xFFE5E5E5);
+  static const gray300 = Color(0xFFD4D4D4);
+  static const gray400 = Color(0xFFA3A3A3);
+  static const gray500 = Color(0xFF737373);
+  static const gray600 = Color(0xFF525252);
+  static const gray700 = Color(0xFF404040);
+  static const gray800 = Color(0xFF262626);
+  static const gray900 = Color(0xFF171717);
+  static const gray950 = Color(0xFF0A0A0A);
+
+  /// Card surface on the pure-black dark background.
+  static const darkCard = Color(0xFF111111);
+
+  /// Status only: connected/good and error/danger. Each reads on both
+  /// the white and the pure-black background.
+  static const statusGreen = Color(0xFF1FA855);
+  static const statusRed = Color(0xFFE5484D);
+}
+
+/// Corner radii: cards are generously rounded, controls are pills.
+abstract final class BgRadius {
+  static const xs = 8.0;
+  static const sm = 12.0;
+  static const md = 16.0;
+  static const lg = 20.0;
+  static const xl = 24.0;
+  static const pill = 999.0;
+}
+
+/// Spacing scale.
+abstract final class BgSpacing {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 20.0;
+  static const xxl = 24.0;
+  static const xxxl = 32.0;
+}
+
+/// The monochrome color schemes: black on white, white on pure black.
+abstract final class BgTheme {
+  static ColorScheme colorScheme(Brightness brightness) =>
+      brightness == Brightness.dark ? darkScheme : lightScheme;
+
+  static const lightScheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: BgColors.black,
+    onPrimary: BgColors.white,
+    primaryContainer: BgColors.gray900,
+    onPrimaryContainer: BgColors.white,
+    secondary: BgColors.gray700,
+    onSecondary: BgColors.white,
+    secondaryContainer: BgColors.gray100,
+    onSecondaryContainer: BgColors.black,
+    tertiary: BgColors.gray600,
+    onTertiary: BgColors.white,
+    tertiaryContainer: BgColors.gray100,
+    onTertiaryContainer: BgColors.black,
+    error: BgColors.statusRed,
+    onError: BgColors.white,
+    errorContainer: Color(0xFFFDECEC),
+    onErrorContainer: Color(0xFF7A1F22),
+    surface: BgColors.white,
+    onSurface: BgColors.black,
+    onSurfaceVariant: BgColors.gray600,
+    surfaceDim: BgColors.gray100,
+    surfaceBright: BgColors.white,
+    surfaceContainerLowest: BgColors.white,
+    surfaceContainerLow: BgColors.gray50,
+    surfaceContainer: BgColors.gray100,
+    surfaceContainerHigh: BgColors.gray200,
+    surfaceContainerHighest: BgColors.gray200,
+    outline: BgColors.gray500,
+    outlineVariant: BgColors.gray200,
+    shadow: BgColors.black,
+    scrim: BgColors.black,
+    inverseSurface: BgColors.black,
+    onInverseSurface: BgColors.white,
+    inversePrimary: BgColors.white,
+    surfaceTint: Colors.transparent,
+  );
+
+  static const darkScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: BgColors.white,
+    onPrimary: BgColors.black,
+    primaryContainer: BgColors.gray800,
+    onPrimaryContainer: BgColors.white,
+    secondary: BgColors.gray300,
+    onSecondary: BgColors.black,
+    secondaryContainer: BgColors.gray900,
+    onSecondaryContainer: BgColors.white,
+    tertiary: BgColors.gray400,
+    onTertiary: BgColors.black,
+    tertiaryContainer: BgColors.gray900,
+    onTertiaryContainer: BgColors.white,
+    error: BgColors.statusRed,
+    onError: BgColors.white,
+    errorContainer: Color(0xFF3A1113),
+    onErrorContainer: BgColors.gray100,
+    surface: BgColors.black,
+    onSurface: BgColors.white,
+    onSurfaceVariant: BgColors.gray400,
+    surfaceDim: BgColors.black,
+    surfaceBright: BgColors.gray900,
+    surfaceContainerLowest: BgColors.black,
+    surfaceContainerLow: BgColors.gray950,
+    surfaceContainer: BgColors.darkCard,
+    surfaceContainerHigh: BgColors.gray900,
+    surfaceContainerHighest: BgColors.gray800,
+    outline: BgColors.gray500,
+    outlineVariant: BgColors.gray800,
+    shadow: BgColors.black,
+    scrim: BgColors.black,
+    inverseSurface: BgColors.white,
+    onInverseSurface: BgColors.black,
+    inversePrimary: BgColors.black,
+    surfaceTint: Colors.transparent,
+  );
+}

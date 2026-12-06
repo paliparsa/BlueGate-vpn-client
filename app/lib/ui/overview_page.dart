@@ -17,6 +17,7 @@ import '../platform.dart';
 import 'browser_signin.dart';
 import 'bypass_apps_page.dart';
 import 'connection_mode.dart';
+import 'design.dart';
 import 'format.dart';
 import 'port_dialog.dart';
 import 'widgets.dart';
@@ -1033,28 +1034,28 @@ class _HomePalette {
     connected: Midnight.connected,
     busy: Midnight.busy,
     error: Midnight.error,
-    second: Color(0xFF2EA8FF),
-    third: Color(0xFFB45CFF),
-    discOff: [Color(0xFF262E5A), Color(0xFF161C3C)],
+    second: BgColors.gray800,
+    third: BgColors.gray900,
+    discOff: [BgColors.gray800, BgColors.gray900],
     discOffEdge: Color(0x1FFFFFFF),
   );
 
   static const day = _HomePalette(
     dark: false,
-    top: Color(0xFFE9EEFF),
-    bottom: Color(0xFFF9FAFF),
-    text: Color(0xFF151A35),
-    muted: Color(0xFF646C92),
+    top: BgColors.white,
+    bottom: BgColors.gray50,
+    text: BgColors.black,
+    muted: BgColors.gray600,
     card: Color(0xD9FFFFFF),
-    cardBorder: Color(0x12202A66),
-    idle: Color(0xFF6A5CF0),
-    connected: Color(0xFF0DB37C),
-    busy: Color(0xFFF08C00),
-    error: Color(0xFFE5484D),
-    second: Color(0xFF38B6FF),
-    third: Color(0xFFFF7EB6),
-    discOff: [Colors.white, Color(0xFFF0F2FF)],
-    discOffEdge: Color(0x336A5CF0),
+    cardBorder: Color(0x14000000),
+    idle: BgColors.gray500,
+    connected: BgColors.statusGreen,
+    busy: BgColors.gray500,
+    error: BgColors.statusRed,
+    second: BgColors.gray200,
+    third: BgColors.gray100,
+    discOff: [BgColors.white, BgColors.gray100],
+    discOffEdge: Color(0x33000000),
   );
 }
 
@@ -1823,7 +1824,7 @@ class _HomeCard extends StatelessWidget {
           ? null
           : [
               BoxShadow(
-                color: const Color(0xFF2A3375).withValues(alpha: 0.08),
+                color: BgColors.black.withValues(alpha: 0.08),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -2047,7 +2048,7 @@ class _PowerOrb extends StatelessWidget {
                   BoxShadow(
                     color: on
                         ? accent.withValues(alpha: 0.5)
-                        : (p.dark ? Colors.black : const Color(0xFF2A3375))
+                        : BgColors.black
                               .withValues(alpha: p.dark ? 0.45 : 0.14),
                     blurRadius: on ? 36 : 26,
                     offset: const Offset(0, 10),

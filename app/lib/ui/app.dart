@@ -10,8 +10,9 @@ import '../core/core_controller.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import 'about_page.dart';
-import 'announcement_panel.dart';
 import 'accounts_page.dart';
+import 'announcement_panel.dart';
+import 'design.dart';
 import 'focus_ring.dart';
 import 'format.dart';
 import 'logs_page.dart';
@@ -24,52 +25,226 @@ import 'welcome_page.dart';
 import 'widgets.dart';
 
 ThemeData _theme(Brightness brightness, Locale locale) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF5B5BD6),
-    brightness: brightness,
-  );
+  final scheme = BgTheme.colorScheme(brightness);
   final dark = brightness == Brightness.dark;
   // Bundled Inter for English, Vazirmatn for Persian and Arabic, and the
   // platform's typography for the remaining languages.
   final font = languageFont(locale.languageCode);
+  final onSurface = scheme.onSurface;
+  final muted = scheme.onSurfaceVariant;
+  final border = scheme.outlineVariant;
+  final pill = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(BgRadius.pill),
+  );
   final theme = ThemeData(
     colorScheme: scheme,
     fontFamily: font,
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF111218)
-        : const Color(0xFFF5F5FA),
+    scaffoldBackgroundColor: dark ? BgColors.black : BgColors.white,
+    iconTheme: IconThemeData(color: onSurface),
+    appBarTheme: AppBarTheme(
+      backgroundColor: dark ? BgColors.black : BgColors.white,
+      foregroundColor: onSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: dark ? const Color(0xFF1A1B23) : Colors.white,
+      color: dark ? BgColors.darkCard : BgColors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+        side: BorderSide(color: border),
       ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        disabledBackgroundColor: scheme.surfaceContainerHigh,
+        disabledForegroundColor: muted,
+        shape: pill,
+        padding: const EdgeInsets.symmetric(
+          horizontal: BgSpacing.xl,
+          vertical: BgSpacing.md,
+        ),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: onSurface,
+        disabledForegroundColor: muted,
+        side: BorderSide(color: scheme.outline),
+        shape: pill,
+        padding: const EdgeInsets.symmetric(
+          horizontal: BgSpacing.xl,
+          vertical: BgSpacing.md,
+        ),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: onSurface,
+        disabledForegroundColor: muted,
+        shape: pill,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? scheme.onPrimary : muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.surfaceContainerHigh,
+      ),
+      trackOutlineColor: WidgetStateProperty.all(border),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : Colors.transparent,
+      ),
+      checkColor: WidgetStateProperty.all(scheme.onPrimary),
+      side: BorderSide(color: scheme.outline),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.xs),
+      ),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? scheme.primary : muted,
+      ),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: scheme.surfaceContainerHigh,
+      thumbColor: scheme.primary,
+      overlayColor: scheme.primary.withValues(alpha: 0.12),
+      valueIndicatorColor: scheme.primary,
+      valueIndicatorTextStyle: TextStyle(color: scheme.onPrimary),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: scheme.surfaceContainerLow,
+      hintStyle: TextStyle(color: muted),
+      labelStyle: TextStyle(color: muted),
+      floatingLabelStyle: TextStyle(color: onSurface),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: onSurface, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: BgColors.statusRed),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: BgColors.statusRed, width: 1.5),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerLow,
+      selectedColor: scheme.primary,
+      disabledColor: scheme.surfaceContainerHigh,
+      labelStyle: TextStyle(color: onSurface),
+      secondaryLabelStyle: TextStyle(color: scheme.onPrimary),
+      side: BorderSide(color: border),
+      shape: pill,
+      showCheckmark: false,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: dark ? BgColors.darkCard : BgColors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+        side: BorderSide(color: border),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: dark ? BgColors.darkCard : BgColors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BgRadius.xl)),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: TextStyle(color: scheme.onInverseSurface),
+      actionTextColor: scheme.onInverseSurface,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.md),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: dark ? BgColors.black : BgColors.white,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: scheme.surfaceContainerHigh,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? onSurface : muted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w600,
+          color: states.contains(WidgetState.selected) ? onSurface : muted,
+        ),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: onSurface,
+      textColor: onSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.md),
+      ),
+    ),
+    dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: onSurface,
+      linearTrackColor: scheme.surfaceContainerHigh,
+      circularTrackColor: scheme.surfaceContainerHigh,
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      shape: pill,
     ),
   );
   return theme.copyWith(
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: dark ? const Color(0xFF15161D) : const Color(0xFFECECF4),
+      backgroundColor: dark ? BgColors.black : BgColors.white,
+      indicatorColor: scheme.surfaceContainerHigh,
       // NavigationRail replaces DefaultTextStyle, so retain the resolved
       // platform font instead of letting a null family choose a fallback.
       selectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
         fontSize: 15.5,
         fontWeight: FontWeight.w700,
-        color: scheme.onSurface,
+        color: onSurface,
       ),
       unselectedLabelTextStyle: theme.textTheme.labelLarge!.copyWith(
         fontSize: 15.5,
         fontWeight: FontWeight.w600,
-        color: scheme.onSurfaceVariant,
+        color: muted,
       ),
-      selectedIconTheme: IconThemeData(
-        size: 24,
-        color: scheme.onSecondaryContainer,
-      ),
-      unselectedIconTheme: IconThemeData(
-        size: 24,
-        color: scheme.onSurfaceVariant,
-      ),
+      selectedIconTheme: IconThemeData(size: 24, color: onSurface),
+      unselectedIconTheme: IconThemeData(size: 24, color: muted),
     ),
   );
 }

@@ -11,6 +11,7 @@ import '../core/updates.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
 import 'country_names.dart';
+import 'design.dart';
 import 'format.dart';
 import 'local_country_names.dart';
 
@@ -35,23 +36,27 @@ class AppLogo extends StatelessWidget {
     height: size,
     filterQuality: FilterQuality.medium,
     excludeFromSemantics: true,
+    // Monochrome until the binary icon assets are redrawn in black/white.
+    color: BgColors.white,
+    colorBlendMode: BlendMode.saturation,
   );
 }
 
-/// Status colors that read in both themes.
-/// Download and upload wherever traffic is shown: a cool teal and a warm
-/// olive, told apart at a glance and quiet beside the app's violet.
-/// Cloudflare WARP's orange, for what WARP does.
-const warpOrange = Color(0xFFF38020);
+/// Status colors that read in both themes: green and red only for
+/// status, neutral gray for everything else. Download and upload are
+/// told apart by their labels and arrow icons, not by hue: download is
+/// the stronger neutral, upload the lighter one, both readable on
+/// white and on pure black. WARP marks are neutral too.
+const warpOrange = BgColors.gray500;
 
-const downloadColor = Color(0xFF00A3A8);
-const uploadColor = Color(0xFF9CAF00);
+const downloadColor = BgColors.gray500;
+const uploadColor = BgColors.gray400;
 
 abstract final class StatusColors {
-  static const good = Color(0xFF22A06B);
-  static const busy = Color(0xFFE2A400);
-  static const bad = Color(0xFFE5484D);
-  static const idle = Color(0xFF8B8D98);
+  static const good = BgColors.statusGreen;
+  static const busy = BgColors.gray500;
+  static const bad = BgColors.statusRed;
+  static const idle = BgColors.gray500;
 }
 
 /// How the app presents the engine state.
@@ -130,7 +135,7 @@ String describeProblem(AppLocalizations l, CoreUnavailable e) =>
       CoreProblem.exited => l.errCoreExited(e.detail),
     };
 
-/// The color of a real delay: green when quick, amber when slow, red when
+/// The color of a real delay: green when quick, gray when slow, red when
 /// very slow.
 Color delayColor(int ms) => ms < delayGoodMs
     ? StatusColors.good
@@ -166,32 +171,28 @@ String locationName(AppLocalizations l, String code, String name) =>
     ? l.recommendedLocation
     : countryName(l, code, name);
 
-/// The phone home's colors: a deep navy night and the state's light.
+/// The phone home's colors: pure black and the state's light.
 abstract final class Midnight {
-  static const top = Color(0xFF141B3D);
-  static const bottom = Color(0xFF070A18);
-  static const connected = Color(0xFF10D9A0);
-  static const busy = Color(0xFFFFB547);
-  static const error = Color(0xFFFF5C7A);
-  static const idle = Color(0xFF7C83FF);
-  static const muted = Color(0xFF9AA3C7);
+  static const top = BgColors.gray950;
+  static const bottom = BgColors.black;
+  static const connected = BgColors.statusGreen;
+  static const busy = BgColors.gray400;
+  static const error = BgColors.statusRed;
+  static const idle = BgColors.gray400;
+  static const muted = BgColors.gray400;
 }
 
 /// A dark theme for the phone's home and its navigation bar, with the
 /// app's fonts.
 ThemeData midnightTheme(ThemeData base) {
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: Midnight.idle,
-        brightness: Brightness.dark,
-      ).copyWith(
-        surface: Midnight.bottom,
-        surfaceContainer: Midnight.bottom,
-        onSurface: Colors.white,
-        onSurfaceVariant: Midnight.muted,
-        secondaryContainer: Colors.white.withValues(alpha: 0.10),
-        onSecondaryContainer: Colors.white,
-      );
+  final scheme = BgTheme.darkScheme.copyWith(
+    surface: Midnight.bottom,
+    surfaceContainer: Midnight.bottom,
+    onSurface: BgColors.white,
+    onSurfaceVariant: Midnight.muted,
+    secondaryContainer: BgColors.white.withValues(alpha: 0.10),
+    onSecondaryContainer: BgColors.white,
+  );
   return ThemeData(
     colorScheme: scheme,
     fontFamily: base.textTheme.bodyMedium?.fontFamily,

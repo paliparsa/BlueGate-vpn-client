@@ -16,6 +16,7 @@ import '../platform.dart';
 import 'bypass_apps_page.dart';
 import 'connection_mode.dart';
 import 'data_usage.dart';
+import 'design.dart';
 import 'format.dart';
 import 'port_dialog.dart';
 import 'relay_test_dialog.dart';
@@ -2833,7 +2834,7 @@ class _UpstreamTestCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = test.ok ? Colors.green.shade600 : scheme.error;
+    final color = test.ok ? BgColors.statusGreen : scheme.error;
     final title = test.ok
         ? l.upstreamProxyWorks
         : test.stage == 'address'
