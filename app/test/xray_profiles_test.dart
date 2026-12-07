@@ -557,8 +557,11 @@ void main() {
       await pumpProfiles(tester, store);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // Test-all sits in the top action row, above the groups.
-      final testAllY = tester.getTopLeft(find.byTooltip('Test all')).dy;
+      // Test-all sits in the top toolbar, above the groups. The
+      // toolbar icon button carries a semantics label, not a Tooltip.
+      final testAllY = tester
+          .getTopLeft(find.bySemanticsLabel('Test all'))
+          .dy;
       final groupY = tester.getTopLeft(find.text('My Sub')).dy;
       expect(testAllY, lessThan(groupY));
       // Collapsed manual group expands on desktop too.
