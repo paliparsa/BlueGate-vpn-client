@@ -121,6 +121,16 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
       f.verifyPeerCertByName,
     );
     f.pinnedCA256 = _collected('pinnedCA256', f.pinnedCA256);
+    f.wgPresharedKey = _collected('wgPresharedKey', f.wgPresharedKey);
+    f.wgInterfaceAddress = _collected(
+      'wgInterfaceAddress',
+      f.wgInterfaceAddress,
+    );
+    f.wgReserved = _collected('wgReserved', f.wgReserved);
+    if (_c.containsKey('wgMtu')) {
+      f.wgMtu = int.tryParse(_text('wgMtu')) ?? 0;
+    }
+    f.wgDns = _collected('wgDns', f.wgDns);
     f.customJson = _c['customJson']?.text ?? f.customJson;
   }
 
@@ -161,6 +171,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
         'address' ||
         'port' ||
         'credential' ||
+        'credential' ||
         'method' ||
         'security' ||
         'alpn' ||
@@ -169,7 +180,10 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
         'finalMask' ||
         'xhttpExtra' ||
         'xdriveExtra' ||
-        'echOutbound' => e.message,
+        'echOutbound' ||
+        'publicKey' ||
+        'wgReserved' ||
+        'wgMtu' => e.message,
         'json' => 'customJson',
         _ => null,
       };
@@ -387,7 +401,8 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
     final f = _f;
     final isProxy = f.protocol == 'socks' || f.protocol == 'http';
     final isCustom = f.protocol == 'custom';
-    final hasStream = !isProxy && !isCustom;
+    final isWireguard = f.protocol == 'wireguard';
+    final hasStream = !isProxy && !isCustom && !isWireguard;
 
     final fields = <Widget>[
       _field('name', 'remarks', f.name),
@@ -423,6 +438,24 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           (v) => f.method = v,
           errorKey: 'method',
         ),
+      ],
+      if (isWireguard) ...[
+        _field('credential', 'privateKey', f.credential),
+        _field('publicKey', 'publicKey', f.publicKey),
+        _field('wgPresharedKey', 'presharedKey', f.wgPresharedKey),
+        _field(
+          'wgInterfaceAddress',
+          'interfaceAddress',
+          f.wgInterfaceAddress,
+        ),
+        _field('wgReserved', 'reserved', f.wgReserved),
+        _field(
+          'wgMtu',
+          'MTU (optional, default 1280)',
+          f.wgMtu == 0 ? '' : '${f.wgMtu}',
+          number: true,
+        ),
+        _field('wgDns', 'DNS', f.wgDns),
       ],
       if (isProxy) ...[
         _field('username', 'User (optional)', f.username),

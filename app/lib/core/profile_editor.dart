@@ -49,6 +49,11 @@ class ProfileFields {
     this.echOutbound = '',
     this.mldsa65Verify = '',
     this.plugin = '',
+    this.wgPresharedKey = '',
+    this.wgInterfaceAddress = '',
+    this.wgReserved = '',
+    this.wgMtu = 0,
+    this.wgDns = '',
     this.customJson = '',
     this.dialMode = '',
     this.tcpUserTimeout = 0,
@@ -64,7 +69,7 @@ class ProfileFields {
   }) : extra = extra ?? {},
        extraJson = extraJson ?? {};
 
-  /// vless, vmess, trojan, ss, socks, http, or custom.
+  /// vless, vmess, trojan, ss, socks, http, wireguard, or custom.
   String protocol;
   String name;
   String address;
@@ -111,6 +116,13 @@ class ProfileFields {
   String echOutbound;
   String mldsa65Verify;
   String plugin;
+  // WireGuard fields; [credential] is the private key and
+  // [publicKey] the peer public key.
+  String wgPresharedKey;
+  String wgInterfaceAddress;
+  String wgReserved;
+  int wgMtu;
+  String wgDns;
   String dialMode;
   int tcpUserTimeout;
   String targetStrategy;
@@ -134,6 +146,7 @@ const editorProtocols = [
   'ss',
   'socks',
   'http',
+  'wireguard',
   'custom',
 ];
 
@@ -408,7 +421,8 @@ ProfileFields parseProfileFields(String link) {
     'vmess' => _parseVmess(raw),
     'ss' => _parseSs(raw),
     'custom' => _parseCustom(raw),
-    'vless' || 'trojan' || 'socks' || 'http' => _parseUrl(raw, scheme),
+    'vless' || 'trojan' || 'socks' || 'http' || 'wireguard' =>
+        _parseUrl(raw, scheme),
     _ => throw FormatException('unsupported scheme $scheme'),
   };
 }
@@ -531,7 +545,11 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         // Older panels carry the mKCP seed as key=.
         if (f.seed.isEmpty) f.seed = v;
       case 'mtu' || 'kcpmtu':
-        f.kcpMtu = int.tryParse(v) ?? 0;
+        if (f.protocol == 'wireguard') {
+          f.wgMtu = int.tryParse(v) ?? 0;
+        } else {
+          f.kcpMtu = int.tryParse(v) ?? 0;
+        }
       case 'tti' || 'kcptti':
         f.kcpTti = int.tryParse(v) ?? 0;
       case 'ciphersuites' || 'cipher-suites' || 'cs':
@@ -544,6 +562,22 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         f.echOutbound = v;
       case 'plugin':
         f.plugin = v;
+      case 'presharedkey':
+        f.wgPresharedKey = v;
+      case 'address':
+        if (f.protocol == 'wireguard') {
+          f.wgInterfaceAddress = v;
+        } else {
+          f.extra[e.key] = v;
+        }
+      case 'reserved':
+        f.wgReserved = v;
+      case 'dns':
+        if (f.protocol == 'wireguard') {
+          f.wgDns = v;
+        } else {
+          f.extra[e.key] = v;
+        }
       case 'dialmode' || 'dm':
         f.dialMode = v;
       case 'tcpusertimeout' || 'tut':
@@ -867,6 +901,22 @@ String buildProfileLink(ProfileFields f) {
     case 'ss':
       if (f.method.trim().isEmpty) throw const FormatException('method');
       if (f.credential.isEmpty) throw const FormatException('credential');
+    case 'wireguard':
+      if (f.credential.trim().isEmpty) {
+        throw const FormatException('credential');
+      }
+      if (f.publicKey.trim().isEmpty) {
+        throw const FormatException('publicKey');
+      }
+      if (f.wgMtu < 0) throw const FormatException('wgMtu');
+      for (final part in f.wgReserved.split(',')) {
+        final t = part.trim();
+        if (t.isEmpty) continue;
+        final n = int.tryParse(t);
+        if (n == null || n < 0 || n > 255) {
+          throw const FormatException('wgReserved');
+        }
+      }
   }
   if (f.protocol == 'trojan' && f.security.trim().isEmpty) {
     throw const FormatException('security');
@@ -906,6 +956,7 @@ String buildProfileLink(ProfileFields f) {
     'vmess' => _buildVmess(f),
     'ss' => _buildSs(f),
     'socks' || 'http' => _buildProxy(f),
+    'wireguard' => _buildWireguard(f),
     _ => _buildUrl(f),
   };
 }
@@ -984,6 +1035,34 @@ String _buildUrl(ProfileFields f) {
     host: f.address.trim(),
     port: f.port,
     queryParameters: _query(f).isEmpty ? null : _query(f),
+    fragment: f.name.trim().isEmpty ? null : f.name.trim(),
+  );
+  return uri.toString();
+}
+
+String _buildWireguard(ProfileFields f) {
+  final q = <String, String>{};
+  void set(String k, String v) {
+    if (v.trim().isNotEmpty) q[k] = v.trim();
+  }
+
+  set('publickey', f.publicKey);
+  set('presharedkey', f.wgPresharedKey);
+  set('address', f.wgInterfaceAddress);
+  set('reserved', f.wgReserved);
+  if (f.wgMtu > 0) q['mtu'] = '${f.wgMtu}';
+  set('dns', f.wgDns);
+  set('dialMode', f.dialMode);
+  set('finalMask', f.finalMask);
+  for (final e in f.extra.entries) {
+    q.putIfAbsent(e.key, () => e.value);
+  }
+  final uri = Uri(
+    scheme: 'wireguard',
+    userInfo: Uri.encodeComponent(f.credential.trim()),
+    host: f.address.trim(),
+    port: f.port,
+    queryParameters: q.isEmpty ? null : q,
     fragment: f.name.trim().isEmpty ? null : f.name.trim(),
   );
   return uri.toString();

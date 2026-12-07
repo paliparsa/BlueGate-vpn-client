@@ -29,6 +29,8 @@ func (p *Profile) Link() (string, error) {
 		return p.proxyLink("socks"), nil
 	case ProtocolHTTP:
 		return p.proxyLink("http"), nil
+	case ProtocolWireGuard:
+		return p.wireguardLink(), nil
 	case ProtocolCustom:
 		encoded := base64.RawURLEncoding.EncodeToString([]byte(p.CustomJSON))
 		link := "custom://" + encoded
@@ -211,6 +213,38 @@ func (p *Profile) proxyLink(scheme string) string {
 	}
 	if p.Username != "" {
 		u.User = url.UserPassword(p.Username, p.Password)
+	}
+	return u.String()
+}
+
+func (p *Profile) wireguardLink() string {
+	q := url.Values{}
+	set := func(key, value string) {
+		if value != "" {
+			q.Set(key, value)
+		}
+	}
+	set("publickey", p.PublicKey)
+	set("presharedkey", p.WgPresharedKey)
+	set("address", p.WgInterfaceAddress)
+	set("reserved", p.WgReserved)
+	if p.WgMtu > 0 {
+		q.Set("mtu", strconv.Itoa(p.WgMtu))
+	}
+	set("dns", p.WgDns)
+	set("dialMode", p.DialMode)
+	set("finalMask", p.FinalMask)
+	for k, v := range p.Extra {
+		if q.Get(k) == "" {
+			q.Set(k, v)
+		}
+	}
+	u := &url.URL{
+		Scheme:   "wireguard",
+		User:     url.User(p.Password),
+		Host:     net.JoinHostPort(p.Address, strconv.Itoa(p.Port)),
+		RawQuery: q.Encode(),
+		Fragment: p.Name,
 	}
 	return u.String()
 }

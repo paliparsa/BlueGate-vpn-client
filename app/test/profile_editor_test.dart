@@ -867,4 +867,78 @@ void main() {
       expect(store.duplicateProfile('missing', 'x'), isNull);
     });
   });
+  group('wireguard editor', () {
+    test('round-trip keeps wg fields', () {
+      const link =
+          'wireguard://privkey%3D@wg.example.com:51820'
+          '?publickey=pubkey%3D&presharedkey=psk%3D'
+          '&address=172.16.0.2%2F32&reserved=1%2C2%2C3&mtu=1408'
+          '&dns=1.1.1.1#WG%20One';
+      final f = parseProfileFields(link);
+      expect(f.protocol, 'wireguard');
+      expect(f.credential, 'privkey=');
+      expect(f.publicKey, 'pubkey=');
+      expect(f.wgMtu, 1408);
+      final f2 = parseProfileFields(buildProfileLink(f));
+      expect(f2.wgPresharedKey, 'psk=');
+      expect(f2.wgInterfaceAddress, '172.16.0.2/32');
+      expect(f2.wgReserved, '1,2,3');
+      expect(f2.wgDns, '1.1.1.1');
+    });
+
+    test('validation requires keys and sane reserved', () {
+      final f = defaultProfileFields('wireguard')
+        ..name = 'WG'
+        ..address = 'wg.example.com';
+      expect(
+        () => buildProfileLink(f),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'code', 'credential'),
+        ),
+      );
+      f.credential = 'priv';
+      expect(
+        () => buildProfileLink(f),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'code', 'publicKey'),
+        ),
+      );
+      f.publicKey = 'pub';
+      f.wgReserved = '999';
+      expect(
+        () => buildProfileLink(f),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'code', 'wgReserved'),
+        ),
+      );
+      f.wgReserved = '';
+      expect(buildProfileLink(f), startsWith('wireguard://priv@'));
+    });
+
+    testWidgets('editor shows wg fields, no network/security', (tester) async {
+      final f = defaultProfileFields('wireguard')
+        ..name = 'WG'
+        ..address = 'wg.example.com';
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showProfileEditor(context, fields: f),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('WIREGUARD'), findsOneWidget);
+      expect(find.text('privateKey'), findsOneWidget);
+      expect(find.text('publicKey'), findsOneWidget);
+      expect(find.text('interfaceAddress'), findsOneWidget);
+      expect(find.text('Network'), findsNothing);
+      expect(find.text('TLS'), findsNothing);
+    });
+  });
 }

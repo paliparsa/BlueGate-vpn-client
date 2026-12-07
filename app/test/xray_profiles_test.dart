@@ -1033,4 +1033,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  group('wireguard profiles', () {
+    test('link parses and subscription carries it', () {
+      const link =
+          'wireguard://priv%3D@wg.example.com:51820?publickey=pub%3D#WG';
+      final parsed = parseProfileLink(link);
+      expect(parsed.protocol, 'wireguard');
+      expect(parsed.server, 'wg.example.com:51820');
+      final decoded = decodeSubscriptionBody('$link\n');
+      expect(decoded.links, [link]);
+      expect(decoded.bad, 0);
+    });
+  });
 }

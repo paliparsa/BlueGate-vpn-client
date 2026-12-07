@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -363,7 +364,8 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 	if p.TargetStrategy != "" && !strings.EqualFold(p.TargetStrategy, "AsIs") {
 		proxy.TargetStrategy = p.TargetStrategy
 	}
-	if p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP {
+	if p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP &&
+		p.Protocol != ProtocolWireGuard {
 		proxy.StreamSettings = buildStreamSettings(p)
 	} else if p.DialMode != "" || p.TCPUserTimeout > 0 || p.FinalMask != "" {
 		// Socks/http outbounds have no transport, but sockopt and
@@ -371,7 +373,7 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 		proxy.StreamSettings = &streamSettings{}
 		applySockoptFinalMask(proxy.StreamSettings, p)
 	}
-	if opts.Mux {
+	if opts.Mux && p.Protocol != ProtocolWireGuard {
 		proxy.Mux = &muxConfig{Enabled: true}
 	}
 	if p.Transport == "xdrive" {
@@ -468,6 +470,35 @@ func outboundSettings(p *Profile) any {
 			"method":   p.Method,
 			"password": p.Password,
 		}}}
+	case ProtocolWireGuard:
+		addresses := splitList(p.WgInterfaceAddress)
+		if len(addresses) == 0 {
+			addresses = []string{"172.16.0.2/32"}
+		}
+		peer := map[string]any{
+			"publicKey": p.PublicKey,
+			"endpoint":  net.JoinHostPort(p.Address, strconv.Itoa(p.Port)),
+		}
+		if p.WgPresharedKey != "" {
+			peer["preSharedKey"] = p.WgPresharedKey
+		}
+		mtu := p.WgMtu
+		if mtu <= 0 {
+			mtu = 1280
+		}
+		settings := map[string]any{
+			"secretKey": p.Password,
+			"address":   addresses,
+			"peers":     []any{peer},
+			"mtu":       mtu,
+		}
+		if reserved, err := parseReserved(p.WgReserved); err == nil && len(reserved) > 0 {
+			settings["reserved"] = reserved
+		}
+		if dns := splitList(p.WgDns); len(dns) > 0 {
+			settings["remoteDNS"] = dns
+		}
+		return settings
 	case ProtocolSocks, ProtocolHTTP:
 		server := map[string]any{"address": p.Address, "port": p.Port}
 		if p.Username != "" {

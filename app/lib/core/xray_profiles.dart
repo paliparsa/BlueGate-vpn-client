@@ -365,7 +365,7 @@ class XrayProfile {
   final String name;
   final String link;
 
-  /// vless, vmess, trojan, ss, socks, http, or custom.
+  /// vless, vmess, trojan, ss, socks, http, wireguard, or custom.
   final String protocol;
 
   /// host:port the profile connects to.
@@ -738,6 +738,7 @@ const profileSchemes = {
   'ss',
   'socks',
   'http',
+  'wireguard',
   'custom',
 };
 

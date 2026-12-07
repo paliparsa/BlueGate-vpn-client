@@ -24,6 +24,7 @@ const (
 	ProtocolShadowsocks Protocol = "ss"
 	ProtocolSocks       Protocol = "socks"
 	ProtocolHTTP        Protocol = "http"
+	ProtocolWireGuard   Protocol = "wireguard"
 	// ProtocolCustom is a raw Xray outbound JSON profile, carried in
 	// links as custom://<base64url JSON>#name.
 	ProtocolCustom Protocol = "custom"
@@ -114,6 +115,14 @@ type Profile struct {
 	// Plugin is the Shadowsocks SIP002 plugin string, if any.
 	Plugin string `json:"plugin,omitempty"`
 
+	// WireGuard fields; Password holds the private (secret) key and
+	// PublicKey the peer public key.
+	WgPresharedKey     string `json:"wgPresharedKey,omitempty"`
+	WgInterfaceAddress string `json:"wgInterfaceAddress,omitempty"`
+	WgReserved         string `json:"wgReserved,omitempty"`
+	WgMtu              int    `json:"wgMtu,omitempty"`
+	WgDns              string `json:"wgDns,omitempty"`
+
 	// Username is the optional socks/http proxy user (Password holds
 	// its password).
 	Username string `json:"username,omitempty"`
@@ -174,6 +183,16 @@ func (p *Profile) Validate() error {
 		}
 	case ProtocolSocks, ProtocolHTTP:
 		// Address/port checked above; auth is optional.
+	case ProtocolWireGuard:
+		if p.Password == "" || p.PublicKey == "" {
+			return fmt.Errorf("xrayprofile: wireguard profile missing private or public key")
+		}
+		if p.WgMtu < 0 {
+			return fmt.Errorf("xrayprofile: wireguard invalid mtu %d", p.WgMtu)
+		}
+		if _, err := parseReserved(p.WgReserved); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("xrayprofile: unsupported protocol %q", p.Protocol)
 	}

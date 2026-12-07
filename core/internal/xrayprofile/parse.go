@@ -37,6 +37,8 @@ func ParseLink(link string) (*Profile, error) {
 		p, err = parseProxyLink(raw, ProtocolSocks)
 	case "http":
 		p, err = parseProxyLink(raw, ProtocolHTTP)
+	case "wireguard":
+		p, err = parseURLLink(raw, ProtocolWireGuard)
 	case "custom":
 		p, err = parseCustomLink(raw)
 	default:
@@ -166,7 +168,33 @@ func applyQuery(p *Profile, q url.Values) {
 		case "headertype":
 			p.HeaderType = v
 		case "mtu", "kcpmtu":
-			p.KcpMtu, _ = strconv.Atoi(v)
+			if p.Protocol == ProtocolWireGuard {
+				p.WgMtu, _ = strconv.Atoi(v)
+			} else {
+				p.KcpMtu, _ = strconv.Atoi(v)
+			}
+		case "presharedkey":
+			p.WgPresharedKey = v
+		case "address":
+			if p.Protocol == ProtocolWireGuard {
+				p.WgInterfaceAddress = v
+			} else {
+				if p.Extra == nil {
+					p.Extra = map[string]string{}
+				}
+				p.Extra[key] = v
+			}
+		case "reserved":
+			p.WgReserved = v
+		case "dns":
+			if p.Protocol == ProtocolWireGuard {
+				p.WgDns = v
+			} else {
+				if p.Extra == nil {
+					p.Extra = map[string]string{}
+				}
+				p.Extra[key] = v
+			}
 		case "tti", "kcptti":
 			p.KcpTti, _ = strconv.Atoi(v)
 		case "seed", "key":
@@ -603,4 +631,22 @@ func customAddress(outbound map[string]any) (string, int) {
 		}
 	}
 	return "", 0
+}
+
+// parseReserved reads the WireGuard reserved bytes (comma separated
+// values 0-255) from a share link.
+func parseReserved(v string) ([]int, error) {
+	var out []int
+	for _, part := range strings.Split(v, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || n > 255 {
+			return nil, fmt.Errorf("xrayprofile: wireguard invalid reserved value")
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
