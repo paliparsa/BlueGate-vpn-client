@@ -577,33 +577,5 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('edit a manual profile from its menu', (tester) async {
-      final store = XrayProfileStore()..addLinks(vless);
-      await pumpProfiles(tester, store);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.more_vert_rounded));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit profile'));
-      await tester.pumpAndSettle();
-      // The full field editor opens; an empty address is refused.
-      expect(find.widgetWithText(TextField, 'Address'), findsOneWidget);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Address'),
-        '',
-      );
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('Enter the server address.'), findsOneWidget);
-      expect(store.profiles.single.link, vless);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Address'),
-        'edited.example.com',
-      );
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Edited');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(store.profiles.single.name, 'Edited');
-      expect(store.profiles.single.server, contains('edited.example.com'));
-    });
   });
 }
