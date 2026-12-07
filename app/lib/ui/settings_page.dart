@@ -265,6 +265,13 @@ class _SettingsPageState extends State<SettingsPage> {
   String _query = '';
   final _search = TextEditingController();
 
+  /// The open section page's focus, so Esc reaches its shortcut. The
+  /// shell's own autofocus (desktop shortcuts) already holds the focus,
+  /// so a plain autofocus here never takes it; opening a section asks
+  /// for it explicitly, once per section.
+  final _sectionFocus = FocusNode();
+  SettingsSection? _focusedSection;
+
   /// The core's config.json as raw JSON; null until read.
   Map<String, Object?>? _config;
   bool _saving = false;
@@ -281,6 +288,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void dispose() {
     _search.dispose();
+    _sectionFocus.dispose();
     super.dispose();
   }
 
@@ -452,6 +460,14 @@ class _SettingsPageState extends State<SettingsPage> {
     // core): back to the list.
     final open =
         widget.section ?? (sections.any((e) => e.$1 == _open) ? _open : null);
+    if (open != _focusedSection) {
+      _focusedSection = open;
+      if (open != null && widget.section == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _open == open) _sectionFocus.requestFocus();
+        });
+      }
+    }
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
@@ -641,7 +657,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SingleActivator(LogicalKeyboardKey.escape): () =>
                 setState(() => _open = null),
           },
-          child: Focus(autofocus: true, child: page),
+          child: Focus(focusNode: _sectionFocus, child: page),
         );
       },
     );
