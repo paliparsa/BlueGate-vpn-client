@@ -194,7 +194,11 @@
   "reasonQuotaThreshold": "Used {percent}% of its data, so the next account took over.",
   "@reasonQuotaThreshold": {
     "description": "An account set aside at the switch threshold (percent, the setting) while the next account is used.",
-    "placeholders": {"percent": {"type": "int"}}
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
   },
   "reasonQuotaExhausted": "This month's data is used up; it is used again after the monthly reset.",
   "reasonSignInRequired": "Sign in again to use this account.",
@@ -479,7 +483,16 @@
   "usageWeek": "Last 7 days",
   "usageMonth": "Last 30 days",
   "usagePage": "Page {page} of {pages}",
-  "@usagePage": {"placeholders": {"page": {"type": "int"}, "pages": {"type": "int"}}},
+  "@usagePage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "usageNewer": "Newer days",
   "usageOlder": "Older days",
   "delayProgress": "{done} of {total} tested",
@@ -696,7 +709,9 @@
   "updateRequired": "Please update to version {version}. This update is required.",
   "@updateRequired": {
     "placeholders": {
-      "version": { "type": "String" }
+      "version": {
+        "type": "String"
+      }
     }
   },
   "@updateAvailable": {
@@ -816,15 +831,27 @@
   "appClipboardReplace": "Replace",
   "appClipboardImportPrompt": "{count, plural, one{Found 1 installed app.} other{Found {count} installed apps.}} Add the matches to the current selection or replace it?",
   "@appClipboardImportPrompt": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "appClipboardImported": "{count, plural, one{Imported 1 app.} other{Imported {count} apps.}}",
   "@appClipboardImported": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "appClipboardExported": "{count, plural, one{Copied 1 package name.} other{Copied {count} package names.}}",
   "@appClipboardExported": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "connectRetrying": "Couldn't connect. Check your internet.",
   "failUnreachable": "Couldn't reach Mozilla's servers. Try another internet connection.",
@@ -1105,53 +1132,101 @@
   "relayTestCopy": "Copy report",
   "relayTestInterrupted": "The test ended before a complete result was received.",
   "warp": "WARP",
-  "@warp": {"description": "Settings section: Cloudflare's WARP as the way to Mozilla."},
+  "@warp": {
+    "description": "Settings section: Cloudflare's WARP as the way to Mozilla."
+  },
   "warpHint": "When your network blocks Mozilla, the connection goes through Cloudflare's WARP.",
-  "@warpHint": {"description": "What WARP does, under the switch."},
+  "@warpHint": {
+    "description": "What WARP does, under the switch."
+  },
   "warpUnavailable": "WARP is not included in this build.",
-  "@warpUnavailable": {"description": "This build has no WARP engine."},
+  "@warpUnavailable": {
+    "description": "This build has no WARP engine."
+  },
   "warpServer": "WARP server",
-  "@warpServer": {"description": "Label before the Cloudflare address WARP uses."},
+  "@warpServer": {
+    "description": "Label before the Cloudflare address WARP uses."
+  },
   "warpSitesSee": "Sites see",
-  "@warpSitesSee": {"description": "Label before the exit country's flag and name."},
+  "@warpSitesSee": {
+    "description": "Label before the exit country's flag and name."
+  },
   "warpLog": "WARP log",
-  "@warpLog": {"description": "Expandable list of the WARP engine's log lines."},
+  "@warpLog": {
+    "description": "Expandable list of the WARP engine's log lines."
+  },
   "warpHelped": "Connected through WARP",
-  "@warpHelped": {"description": "Home page, under the location: the connection goes through WARP."},
+  "@warpHelped": {
+    "description": "Home page, under the location: the connection goes through WARP."
+  },
   "warpNetwork": "Your network",
-  "@warpNetwork": {"description": "Label before this network's operator, e.g. AS44244 Irancell."},
+  "@warpNetwork": {
+    "description": "Label before this network's operator, e.g. AS44244 Irancell."
+  },
   "warpTest": "Test WARP",
-  "@warpTest": {"description": "Button: send one request through WARP."},
+  "@warpTest": {
+    "description": "Button: send one request through WARP."
+  },
   "warpTesting": "Testing…",
-  "@warpTesting": {"description": "The WARP test is running."},
+  "@warpTesting": {
+    "description": "The WARP test is running."
+  },
   "warpTestFailed": "Did not work",
-  "@warpTestFailed": {"description": "WARP page: the WARP test failed; why is said under it."},
+  "@warpTestFailed": {
+    "description": "WARP page: the WARP test failed; why is said under it."
+  },
   "connRouteWarp": "WARP",
-  "@connRouteWarp": {"description": "Connections list: a routing rule sent it through WARP alone."},
+  "@connRouteWarp": {
+    "description": "Connections list: a routing rule sent it through WARP alone."
+  },
   "warpExit": "WARP's own exit",
-  "@warpExit": {"description": "Label before where WARP itself comes out (its flag, data center, address)."},
+  "@warpExit": {
+    "description": "Label before where WARP itself comes out (its flag, data center, address)."
+  },
   "warpLogCopy": "Copy the log",
-  "@warpLogCopy": {"description": "Button: copy the WARP log."},
+  "@warpLogCopy": {
+    "description": "Button: copy the WARP log."
+  },
   "warpLogClear": "Clear the log",
-  "@warpLogClear": {"description": "Button: clear the WARP log."},
+  "@warpLogClear": {
+    "description": "Button: clear the WARP log."
+  },
   "warpPath": "Connection path",
-  "@warpPath": {"description": "Title of the steps the connection takes: network, WARP, exit."},
+  "@warpPath": {
+    "description": "Title of the steps the connection takes: network, WARP, exit."
+  },
   "warpOnlyWarnTitle": "Use WARP only?",
-  "@warpOnlyWarnTitle": {"description": "Warning dialog title before turning WARP-only on."},
+  "@warpOnlyWarnTitle": {
+    "description": "Warning dialog title before turning WARP-only on."
+  },
   "warpOnlyWarn": "Mozilla won't be used, and all connections will go through WARP. Are you sure?",
-  "@warpOnlyWarn": {"description": "Warning dialog text before turning WARP-only on."},
+  "@warpOnlyWarn": {
+    "description": "Warning dialog text before turning WARP-only on."
+  },
   "warpOnlyConfirm": "Turn on",
-  "@warpOnlyConfirm": {"description": "Warning dialog button that turns WARP-only on."},
+  "@warpOnlyConfirm": {
+    "description": "Warning dialog button that turns WARP-only on."
+  },
   "failWarp": "WARP is finding a way through. Please wait.",
-  "@failWarp": {"description": "A connection through WARP failed: WARP is not up yet, or refused it."},
+  "@failWarp": {
+    "description": "A connection through WARP failed: WARP is not up yet, or refused it."
+  },
   "upstreamProxyTest": "Test",
-  "@upstreamProxyTest": {"description": "Upstream proxy: the button that tests the proxy as the form holds it."},
+  "@upstreamProxyTest": {
+    "description": "Upstream proxy: the button that tests the proxy as the form holds it."
+  },
   "upstreamProxyWorks": "The proxy works",
-  "@upstreamProxyWorks": {"description": "Upstream proxy test: traffic came back through the proxy."},
+  "@upstreamProxyWorks": {
+    "description": "Upstream proxy test: traffic came back through the proxy."
+  },
   "upstreamProxyNoAnswer": "Nothing came back through this proxy. Check the address, the port, and the login.",
-  "@upstreamProxyNoAnswer": {"description": "Upstream proxy test: nothing came back through the proxy."},
+  "@upstreamProxyNoAnswer": {
+    "description": "Upstream proxy test: nothing came back through the proxy."
+  },
   "warpMode": "WARP mode",
-  "@warpMode": {"description": "WARP settings: the choice of how WARP is used (network.warp_enabled, warp_always, warp_only)."},
+  "@warpMode": {
+    "description": "WARP settings: the choice of how WARP is used (network.warp_enabled, warp_always, warp_only)."
+  },
   "warpModeAuto": "Automatic",
   "warpModeAutoHint": "Connects to Mozilla directly first, and through WARP if that fails.",
   "warpModeAlways": "Always through WARP",
@@ -1161,9 +1236,13 @@
   "warpModeOff": "Off",
   "warpModeOffHint": "WARP isn't used.",
   "failWarpGaveUp": "WARP couldn't connect. Try again.",
-  "@failWarpGaveUp": {"description": "Home page, after a connect through WARP was given up (the proxy is off again)."},
+  "@failWarpGaveUp": {
+    "description": "Home page, after a connect through WARP was given up (the proxy is off again)."
+  },
   "resetSettings": "Reset settings",
-  "@resetSettings": {"description": "Settings list, the last row of the App group: puts the connection's settings back at their defaults, after a confirmation."},
+  "@resetSettings": {
+    "description": "Settings list, the last row of the App group: puts the connection's settings back at their defaults, after a confirmation."
+  },
   "resetSettingsText": "Are you sure you want to go back to the default settings?",
   "reset": "Reset",
   "resetSettingsDone": "Settings reset",
@@ -1184,15 +1263,36 @@
   "copyProfileLink": "Copy link",
   "invalidProfileLink": "That is not a usable profile link.",
   "profilesAdded": "{count} profiles added",
-  "@profilesAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@profilesAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "profilesSearchHint": "Search profiles",
   "subscriptionProfileCount": "{count} profiles",
-  "@subscriptionProfileCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionProfileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionUpdated": "Updated {date}",
-  "@subscriptionUpdated": {"placeholders": {"date": {"type": "String"}}},
+  "@subscriptionUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionNeverUpdated": "Not updated yet",
   "noProfileSelected": "Choose a profile first.",
   "profilePing": "Ping",
+  "editProfile": "Edit profile",
+  "profileName": "Name",
+  "profileLink": "Profile link",
   "profilesManual": "My profiles",
   "licenseTitle": "BlueGate license",
   "licenseActivate": "Activate license",
@@ -1202,13 +1302,37 @@
   "licenseActive": "Active",
   "licenseInactive": "Inactive",
   "licenseExpiry": "Expires {date}",
-  "@licenseExpiry": {"placeholders": {"date": {"type": "String"}}},
+  "@licenseExpiry": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "licenseNoExpiry": "No expiry",
   "licenseQuota": "{used} of {total}",
-  "@licenseQuota": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "@licenseQuota": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "licenseUnlimited": "Unlimited",
   "licenseDevices": "{count} of {cap} devices",
-  "@licenseDevices": {"placeholders": {"count": {"type": "int"}, "cap": {"type": "int"}}},
+  "@licenseDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
   "licenseRefresh": "Refresh configs",
   "licenseDeactivate": "Deactivate this device",
   "licenseDeactivateConfirm": "Deactivate the license on this device? Its configs will be removed.",
@@ -1245,7 +1369,13 @@
   "subscriptionAutoUpdate": "Subscription auto-update",
   "subscriptionAutoUpdateOff": "Off",
   "subscriptionAutoUpdateHours": "{hours}h",
-  "@subscriptionAutoUpdateHours": {"placeholders": {"hours": {"type": "int"}}},
+  "@subscriptionAutoUpdateHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "scanQr": "Scan QR",
   "showQr": "Show QR",
   "qrScanFailed": "No usable profile in that QR code.",
@@ -1264,5 +1394,69 @@
   "licenseHomeTrial": "Free trial",
   "licenseHomeTrialHint": "BlueGate · get configs from the bot",
   "licenseHomeRenewHint": "renew soon",
-  "telegramChannel": "Telegram channel"
+  "telegramChannel": "Telegram channel",
+  "importFromClipboard": "Import from clipboard",
+  "clipboardEmpty": "The clipboard is empty. Copy a subscription link or config links first.",
+  "clipboardIncompatible": "Nothing importable in the clipboard. Copy a subscription link or config links first.",
+  "importReport": "{added} added, {skipped} skipped",
+  "@importReport": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "licenseErrServer": "The shop server answered unexpectedly. Try again later, or contact support.",
+  "addBlueGateLicense": "Add BlueGate license",
+  "newProfile": "New profile",
+  "duplicateProfile": "Duplicate",
+  "profileCopyName": "{name} copy",
+  "editorProtocol": "Protocol",
+  "editorSectionBasic": "Basic",
+  "editorSectionNetwork": "Network",
+  "editorSectionSecurity": "Security",
+  "editorAddress": "Address",
+  "editorPort": "Port",
+  "editorUuid": "UUID",
+  "editorUsername": "Username",
+  "editorEncryption": "Encryption",
+  "editorFlow": "Flow",
+  "editorMethod": "Method",
+  "editorAlterId": "Alter ID",
+  "editorVmessSecurity": "Security cipher",
+  "editorTransport": "Transport",
+  "editorHost": "Host",
+  "editorPath": "Path",
+  "editorServiceName": "Service name",
+  "editorMode": "Mode",
+  "editorHeaderType": "Header type",
+  "editorSeed": "Seed",
+  "editorSecurity": "Security",
+  "editorSni": "SNI",
+  "editorAlpn": "ALPN",
+  "editorFingerprint": "Fingerprint",
+  "editorAllowInsecure": "Allow insecure",
+  "editorCipherSuites": "Cipher suites",
+  "editorPublicKey": "Public key",
+  "editorShortId": "Short ID",
+  "editorSpiderX": "Spider X",
+  "editorEch": "ECH config list",
+  "editorPlugin": "Plugin",
+  "editorCustomJson": "Outbound JSON",
+  "editorErrorAddress": "Enter the server address.",
+  "editorErrorPort": "Enter a port between 1 and 65535.",
+  "editorErrorCredential": "Enter the UUID or password.",
+  "editorErrorMethod": "Enter the encryption method.",
+  "editorErrorPublicKey": "Reality needs a public key.",
+  "editorErrorJson": "Enter valid outbound JSON with a protocol.",
+  "@profileCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

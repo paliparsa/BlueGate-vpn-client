@@ -3627,6 +3627,24 @@ abstract class AppLocalizations {
   /// **'Ping'**
   String get profilePing;
 
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @profileName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get profileName;
+
+  /// No description provided for @profileLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile link'**
+  String get profileLink;
+
   /// No description provided for @profilesManual.
   ///
   /// In en, this message translates to:
@@ -4034,6 +4052,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Telegram channel'**
   String get telegramChannel;
+
+  /// No description provided for @importFromClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from clipboard'**
+  String get importFromClipboard;
+
+  /// No description provided for @clipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard is empty. Copy a subscription link or config links first.'**
+  String get clipboardEmpty;
+
+  /// No description provided for @clipboardIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing importable in the clipboard. Copy a subscription link or config links first.'**
+  String get clipboardIncompatible;
+
+  /// No description provided for @importReport.
+  ///
+  /// In en, this message translates to:
+  /// **'{added} added, {skipped} skipped'**
+  String importReport(int added, int skipped);
+
+  /// No description provided for @licenseErrServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop server answered unexpectedly. Try again later, or contact support.'**
+  String get licenseErrServer;
+
+  /// No description provided for @addBlueGateLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Add BlueGate license'**
+  String get addBlueGateLicense;
+
+  /// No description provided for @newProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'New profile'**
+  String get newProfile;
+
+  /// No description provided for @duplicateProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get duplicateProfile;
+
+  /// No description provided for @profileCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} copy'**
+  String profileCopyName(String name);
+
+  /// No description provided for @editorProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get editorProtocol;
+
+  /// No description provided for @editorSectionBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get editorSectionBasic;
+
+  /// No description provided for @editorSectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get editorSectionNetwork;
+
+  /// No description provided for @editorSectionSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get editorSectionSecurity;
+
+  /// No description provided for @editorAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get editorAddress;
+
+  /// No description provided for @editorPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get editorPort;
+
+  /// No description provided for @editorUuid.
+  ///
+  /// In en, this message translates to:
+  /// **'UUID'**
+  String get editorUuid;
+
+  /// No description provided for @editorUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get editorUsername;
+
+  /// No description provided for @editorEncryption.
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption'**
+  String get editorEncryption;
+
+  /// No description provided for @editorFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get editorFlow;
+
+  /// No description provided for @editorMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get editorMethod;
+
+  /// No description provided for @editorAlterId.
+  ///
+  /// In en, this message translates to:
+  /// **'Alter ID'**
+  String get editorAlterId;
+
+  /// No description provided for @editorVmessSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security cipher'**
+  String get editorVmessSecurity;
+
+  /// No description provided for @editorTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get editorTransport;
+
+  /// No description provided for @editorHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get editorHost;
+
+  /// No description provided for @editorPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get editorPath;
+
+  /// No description provided for @editorServiceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Service name'**
+  String get editorServiceName;
+
+  /// No description provided for @editorMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get editorMode;
+
+  /// No description provided for @editorHeaderType.
+  ///
+  /// In en, this message translates to:
+  /// **'Header type'**
+  String get editorHeaderType;
+
+  /// No description provided for @editorSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seed'**
+  String get editorSeed;
+
+  /// No description provided for @editorSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get editorSecurity;
+
+  /// No description provided for @editorSni.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI'**
+  String get editorSni;
+
+  /// No description provided for @editorAlpn.
+  ///
+  /// In en, this message translates to:
+  /// **'ALPN'**
+  String get editorAlpn;
+
+  /// No description provided for @editorFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint'**
+  String get editorFingerprint;
+
+  /// No description provided for @editorAllowInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow insecure'**
+  String get editorAllowInsecure;
+
+  /// No description provided for @editorCipherSuites.
+  ///
+  /// In en, this message translates to:
+  /// **'Cipher suites'**
+  String get editorCipherSuites;
+
+  /// No description provided for @editorPublicKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key'**
+  String get editorPublicKey;
+
+  /// No description provided for @editorShortId.
+  ///
+  /// In en, this message translates to:
+  /// **'Short ID'**
+  String get editorShortId;
+
+  /// No description provided for @editorSpiderX.
+  ///
+  /// In en, this message translates to:
+  /// **'Spider X'**
+  String get editorSpiderX;
+
+  /// No description provided for @editorEch.
+  ///
+  /// In en, this message translates to:
+  /// **'ECH config list'**
+  String get editorEch;
+
+  /// No description provided for @editorPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get editorPlugin;
+
+  /// No description provided for @editorCustomJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound JSON'**
+  String get editorCustomJson;
+
+  /// No description provided for @editorErrorAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server address.'**
+  String get editorErrorAddress;
+
+  /// No description provided for @editorErrorPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a port between 1 and 65535.'**
+  String get editorErrorPort;
+
+  /// No description provided for @editorErrorCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the UUID or password.'**
+  String get editorErrorCredential;
+
+  /// No description provided for @editorErrorMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the encryption method.'**
+  String get editorErrorMethod;
+
+  /// No description provided for @editorErrorPublicKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Reality needs a public key.'**
+  String get editorErrorPublicKey;
+
+  /// No description provided for @editorErrorJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter valid outbound JSON with a protocol.'**
+  String get editorErrorJson;
 }
 
 class _AppLocalizationsDelegate

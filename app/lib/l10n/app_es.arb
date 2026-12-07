@@ -578,15 +578,36 @@
   "copyProfileLink": "Copy link",
   "invalidProfileLink": "That is not a usable profile link.",
   "profilesAdded": "{count} profiles added",
-  "@profilesAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@profilesAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "profilesSearchHint": "Search profiles",
   "subscriptionProfileCount": "{count} profiles",
-  "@subscriptionProfileCount": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionProfileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionUpdated": "Updated {date}",
-  "@subscriptionUpdated": {"placeholders": {"date": {"type": "String"}}},
+  "@subscriptionUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionNeverUpdated": "Not updated yet",
   "noProfileSelected": "Choose a profile first.",
   "profilePing": "Ping",
+  "editProfile": "Edit profile",
+  "profileName": "Name",
+  "profileLink": "Profile link",
   "profilesManual": "My profiles",
   "licenseTitle": "BlueGate license",
   "licenseActivate": "Activate license",
@@ -596,13 +617,37 @@
   "licenseActive": "Active",
   "licenseInactive": "Inactive",
   "licenseExpiry": "Expires {date}",
-  "@licenseExpiry": {"placeholders": {"date": {"type": "String"}}},
+  "@licenseExpiry": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "licenseNoExpiry": "No expiry",
   "licenseQuota": "{used} of {total}",
-  "@licenseQuota": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "@licenseQuota": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "licenseUnlimited": "Unlimited",
   "licenseDevices": "{count} of {cap} devices",
-  "@licenseDevices": {"placeholders": {"count": {"type": "int"}, "cap": {"type": "int"}}},
+  "@licenseDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
   "licenseRefresh": "Refresh configs",
   "licenseDeactivate": "Deactivate this device",
   "licenseDeactivateConfirm": "Deactivate the license on this device? Its configs will be removed.",
@@ -639,7 +684,13 @@
   "subscriptionAutoUpdate": "Subscription auto-update",
   "subscriptionAutoUpdateOff": "Off",
   "subscriptionAutoUpdateHours": "{hours}h",
-  "@subscriptionAutoUpdateHours": {"placeholders": {"hours": {"type": "int"}}},
+  "@subscriptionAutoUpdateHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "scanQr": "Scan QR",
   "showQr": "Show QR",
   "qrScanFailed": "No usable profile in that QR code.",
@@ -658,5 +709,69 @@
   "licenseHomeTrial": "Free trial",
   "licenseHomeTrialHint": "BlueGate · get configs from the bot",
   "licenseHomeRenewHint": "renew soon",
-  "telegramChannel": "Telegram channel"
+  "telegramChannel": "Telegram channel",
+  "importFromClipboard": "Import from clipboard",
+  "clipboardEmpty": "The clipboard is empty. Copy a subscription link or config links first.",
+  "clipboardIncompatible": "Nothing importable in the clipboard. Copy a subscription link or config links first.",
+  "importReport": "{added} added, {skipped} skipped",
+  "@importReport": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "licenseErrServer": "The shop server answered unexpectedly. Try again later, or contact support.",
+  "addBlueGateLicense": "Add BlueGate license",
+  "newProfile": "New profile",
+  "duplicateProfile": "Duplicate",
+  "profileCopyName": "{name} copy",
+  "editorProtocol": "Protocol",
+  "editorSectionBasic": "Basic",
+  "editorSectionNetwork": "Network",
+  "editorSectionSecurity": "Security",
+  "editorAddress": "Address",
+  "editorPort": "Port",
+  "editorUuid": "UUID",
+  "editorUsername": "Username",
+  "editorEncryption": "Encryption",
+  "editorFlow": "Flow",
+  "editorMethod": "Method",
+  "editorAlterId": "Alter ID",
+  "editorVmessSecurity": "Security cipher",
+  "editorTransport": "Transport",
+  "editorHost": "Host",
+  "editorPath": "Path",
+  "editorServiceName": "Service name",
+  "editorMode": "Mode",
+  "editorHeaderType": "Header type",
+  "editorSeed": "Seed",
+  "editorSecurity": "Security",
+  "editorSni": "SNI",
+  "editorAlpn": "ALPN",
+  "editorFingerprint": "Fingerprint",
+  "editorAllowInsecure": "Allow insecure",
+  "editorCipherSuites": "Cipher suites",
+  "editorPublicKey": "Public key",
+  "editorShortId": "Short ID",
+  "editorSpiderX": "Spider X",
+  "editorEch": "ECH config list",
+  "editorPlugin": "Plugin",
+  "editorCustomJson": "Outbound JSON",
+  "editorErrorAddress": "Enter the server address.",
+  "editorErrorPort": "Enter a port between 1 and 65535.",
+  "editorErrorCredential": "Enter the UUID or password.",
+  "editorErrorMethod": "Enter the encryption method.",
+  "editorErrorPublicKey": "Reality needs a public key.",
+  "editorErrorJson": "Enter valid outbound JSON with a protocol.",
+  "@profileCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

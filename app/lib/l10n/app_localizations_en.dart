@@ -2053,6 +2053,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePing => 'Ping';
 
   @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get profileName => 'Name';
+
+  @override
+  String get profileLink => 'Profile link';
+
+  @override
   String get profilesManual => 'My profiles';
 
   @override
@@ -2277,4 +2286,152 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telegramChannel => 'Telegram channel';
+
+  @override
+  String get importFromClipboard => 'Import from clipboard';
+
+  @override
+  String get clipboardEmpty =>
+      'The clipboard is empty. Copy a subscription link or config links first.';
+
+  @override
+  String get clipboardIncompatible =>
+      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+
+  @override
+  String importReport(int added, int skipped) {
+    return '$added added, $skipped skipped';
+  }
+
+  @override
+  String get licenseErrServer =>
+      'The shop server answered unexpectedly. Try again later, or contact support.';
+
+  @override
+  String get addBlueGateLicense => 'Add BlueGate license';
+
+  @override
+  String get newProfile => 'New profile';
+
+  @override
+  String get duplicateProfile => 'Duplicate';
+
+  @override
+  String profileCopyName(String name) {
+    return '$name copy';
+  }
+
+  @override
+  String get editorProtocol => 'Protocol';
+
+  @override
+  String get editorSectionBasic => 'Basic';
+
+  @override
+  String get editorSectionNetwork => 'Network';
+
+  @override
+  String get editorSectionSecurity => 'Security';
+
+  @override
+  String get editorAddress => 'Address';
+
+  @override
+  String get editorPort => 'Port';
+
+  @override
+  String get editorUuid => 'UUID';
+
+  @override
+  String get editorUsername => 'Username';
+
+  @override
+  String get editorEncryption => 'Encryption';
+
+  @override
+  String get editorFlow => 'Flow';
+
+  @override
+  String get editorMethod => 'Method';
+
+  @override
+  String get editorAlterId => 'Alter ID';
+
+  @override
+  String get editorVmessSecurity => 'Security cipher';
+
+  @override
+  String get editorTransport => 'Transport';
+
+  @override
+  String get editorHost => 'Host';
+
+  @override
+  String get editorPath => 'Path';
+
+  @override
+  String get editorServiceName => 'Service name';
+
+  @override
+  String get editorMode => 'Mode';
+
+  @override
+  String get editorHeaderType => 'Header type';
+
+  @override
+  String get editorSeed => 'Seed';
+
+  @override
+  String get editorSecurity => 'Security';
+
+  @override
+  String get editorSni => 'SNI';
+
+  @override
+  String get editorAlpn => 'ALPN';
+
+  @override
+  String get editorFingerprint => 'Fingerprint';
+
+  @override
+  String get editorAllowInsecure => 'Allow insecure';
+
+  @override
+  String get editorCipherSuites => 'Cipher suites';
+
+  @override
+  String get editorPublicKey => 'Public key';
+
+  @override
+  String get editorShortId => 'Short ID';
+
+  @override
+  String get editorSpiderX => 'Spider X';
+
+  @override
+  String get editorEch => 'ECH config list';
+
+  @override
+  String get editorPlugin => 'Plugin';
+
+  @override
+  String get editorCustomJson => 'Outbound JSON';
+
+  @override
+  String get editorErrorAddress => 'Enter the server address.';
+
+  @override
+  String get editorErrorPort => 'Enter a port between 1 and 65535.';
+
+  @override
+  String get editorErrorCredential => 'Enter the UUID or password.';
+
+  @override
+  String get editorErrorMethod => 'Enter the encryption method.';
+
+  @override
+  String get editorErrorPublicKey => 'Reality needs a public key.';
+
+  @override
+  String get editorErrorJson => 'Enter valid outbound JSON with a protocol.';
 }

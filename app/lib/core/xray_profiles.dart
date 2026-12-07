@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'license.dart';
+import 'profile_editor.dart';
 import 'secure_store.dart';
 import 'xray_android.dart';
 
@@ -55,6 +56,29 @@ bool isValidRemoteDns(String value) {
       );
 }
 
+/// Masks a `host:port` server address for display: only the first
+/// two and last two characters of the host stay visible
+/// (`example.com:443` -> `ex***om:443`). Short hosts reveal nothing.
+String maskServerAddress(String server) {
+  var host = server.trim();
+  var port = '';
+  if (host.startsWith('[')) {
+    final close = host.indexOf(']');
+    if (close > 0) {
+      port = host.substring(close + 1);
+      host = host.substring(1, close);
+    }
+  } else {
+    final colon = host.lastIndexOf(':');
+    if (colon > 0 && int.tryParse(host.substring(colon + 1)) != null) {
+      port = host.substring(colon);
+      host = host.substring(0, colon);
+    }
+  }
+  if (host.length <= 6) return '***$port';
+  return '${host.substring(0, 2)}***${host.substring(host.length - 2)}$port';
+}
+
 /// One Xray profile: a share link the user added by hand or a
 /// subscription brought in. The link is a secret; it is stored in the
 /// app's private data folder and never shown in status surfaces.
@@ -73,7 +97,7 @@ class XrayProfile {
   final String name;
   final String link;
 
-  /// vless, vmess, trojan, or ss.
+  /// vless, vmess, trojan, ss, socks, http, or custom.
   final String protocol;
 
   /// host:port the profile connects to.
@@ -81,6 +105,28 @@ class XrayProfile {
 
   /// The subscription it came from; null for a hand-added profile.
   final String? subscriptionId;
+
+  /// The server as shown in the UI. License configs are masked
+  /// (first two and last two characters of the host); the user's own
+  /// profiles keep their full address.
+  String get displayServer =>
+      subscriptionId == XrayProfileStore.licenseSubscriptionId
+      ? maskServerAddress(server)
+      : server;
+
+  XrayProfile copyWith({
+    String? name,
+    String? link,
+    String? protocol,
+    String? server,
+  }) => XrayProfile(
+    id: id,
+    name: name ?? this.name,
+    link: link ?? this.link,
+    protocol: protocol ?? this.protocol,
+    server: server ?? this.server,
+    subscriptionId: subscriptionId,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -169,7 +215,15 @@ class XraySubscription {
 /// What [parseProfileLink] reads out of a share link.
 typedef ParsedProfile = ({String name, String protocol, String server});
 
-const profileSchemes = {'vless', 'vmess', 'trojan', 'ss'};
+const profileSchemes = {
+  'vless',
+  'vmess',
+  'trojan',
+  'ss',
+  'socks',
+  'http',
+  'custom',
+};
 
 /// Reads the name, protocol, and server out of a share link, rejecting
 /// anything the Xray engine could not use (the Go parser in
@@ -186,6 +240,8 @@ ParsedProfile parseProfileLink(String raw) {
   return switch (scheme) {
     'vmess' => _parseVmess(link),
     'ss' => _parseShadowsocks(link),
+    'custom' => _parseCustomLink(link),
+    'socks' || 'http' => _parseProxyLink(link, scheme),
     _ => _parseUrlLink(link, scheme),
   };
 }
@@ -202,6 +258,30 @@ ParsedProfile _parseUrlLink(String link, String scheme) {
     name: name.isEmpty ? uri.host : name,
     protocol: scheme,
     server: '${uri.host}:$port',
+  );
+}
+
+ParsedProfile _parseProxyLink(String link, String scheme) {
+  final uri = Uri.tryParse(link);
+  if (uri == null || uri.host.isEmpty) {
+    throw const FormatException('missing server');
+  }
+  final port = uri.hasPort ? uri.port : (scheme == 'socks' ? 1080 : 8080);
+  _checkPort(port);
+  final name = _fragmentName(uri);
+  return (
+    name: name.isEmpty ? uri.host : name,
+    protocol: scheme,
+    server: '${uri.host}:$port',
+  );
+}
+
+ParsedProfile _parseCustomLink(String link) {
+  final fields = parseProfileFields(link);
+  return (
+    name: fields.name.isEmpty ? 'Custom' : fields.name,
+    protocol: 'custom',
+    server: customServerLabel(fields.customJson),
   );
 }
 
@@ -331,8 +411,8 @@ List<int> _decodeBase64Loose(String text) {
 typedef SubscriptionFetcher = Future<String> Function(Uri url);
 
 Future<String> _fetchHttps(Uri url) async {
-  if (url.scheme != 'https') {
-    throw const FormatException('subscription URL must be https');
+  if (url.scheme != 'https' && url.scheme != 'http') {
+    throw const FormatException('subscription URL must be http or https');
   }
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
@@ -354,6 +434,90 @@ Future<String> _fetchHttps(Uri url) async {
   } finally {
     client.close(force: true);
   }
+}
+
+/// What a clipboard (or QR) text turned out to be, for the one
+/// import action: a subscription URL to fetch, config links to add,
+/// nothing, or something this app cannot use.
+enum ClipboardImportKind { subscription, profiles, empty, incompatible }
+
+/// The classified import: [url] for a subscription, [links] for
+/// profiles (already shape-checked), [bad] lines that were not
+/// usable profiles.
+typedef ClipboardImport = ({
+  ClipboardImportKind kind,
+  String? url,
+  List<String> links,
+  int bad,
+});
+
+/// Sorts clipboard text into a subscription URL, config links
+/// (plain, several at once, or one base64 blob), or neither. A lone
+/// http(s) URL is a subscription; links mixed into other text are
+/// still picked out.
+ClipboardImport classifyClipboardImport(String? raw) {
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) {
+    return (
+      kind: ClipboardImportKind.empty,
+      url: null,
+      links: const [],
+      bad: 0,
+    );
+  }
+  if (!text.contains(RegExp(r'\s'))) {
+    final uri = Uri.tryParse(text);
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty) {
+      return (
+        kind: ClipboardImportKind.subscription,
+        url: text,
+        links: const [],
+        bad: 0,
+      );
+    }
+  }
+  // Plain links, one per line or loose in the text.
+  final links = <String>[];
+  var bad = 0;
+  for (final token in text.split(RegExp(r'\s+'))) {
+    final line = token.trim();
+    if (line.isEmpty || line.startsWith('#') || line.startsWith('//')) {
+      continue;
+    }
+    try {
+      parseProfileLink(line);
+      links.add(line);
+    } on FormatException {
+      bad++;
+    }
+  }
+  if (links.isNotEmpty) {
+    return (
+      kind: ClipboardImportKind.profiles,
+      url: null,
+      links: links,
+      bad: bad,
+    );
+  }
+  // One base64 blob holding the links, as subscriptions carry them.
+  final decoded = decodeSubscriptionBody(text);
+  if (decoded.links.isNotEmpty) {
+    return (
+      kind: ClipboardImportKind.profiles,
+      url: null,
+      links: decoded.links,
+      bad: decoded.bad,
+    );
+  }
+  return (
+    kind: ClipboardImportKind.incompatible,
+    url: null,
+    links: const [],
+    bad: bad,
+  );
 }
 
 /// The profiles, subscriptions, selection, and engine mode, kept in
@@ -387,7 +551,7 @@ class XrayProfileStore extends ChangeNotifier {
   List<XrayProfile> profiles = [];
   List<XraySubscription> subscriptions = [];
   String? selectedId;
-  EngineMode mode = EngineMode.mozilla;
+  EngineMode mode = EngineMode.xray;
 
   /// The Xray settings (package 6), persisted with the profiles.
   XrayRouting routing = XrayRouting.global;
@@ -553,6 +717,10 @@ class XrayProfileStore extends ChangeNotifier {
   /// Android's engine state, polled while BlueGate mode is chosen (the
   /// core status there still speaks for Mozilla).
   bool xrayOn = false;
+
+  /// A start/stop tap is still settling on Android: the UI says
+  /// "connecting" instead of guessing from the last poll.
+  bool xrayConnecting = false;
   int xrayUp = 0;
   int xrayDown = 0;
   Timer? _poll;
@@ -634,6 +802,9 @@ class XrayProfileStore extends ChangeNotifier {
       await store._save();
     }
     store._startPolling();
+    // The engine may already be running (app restarted over a live
+    // VPN): read it now, not at the first poll tick.
+    unawaited(store.refreshAndroidState());
     return store;
   }
 
@@ -641,12 +812,26 @@ class XrayProfileStore extends ChangeNotifier {
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${(_seq++).toRadixString(36)}';
 
   /// Adds every usable link in [text] (one per line) as a hand-added
-  /// profile. Returns how many were added and how many lines failed.
+  /// profile, skipping links already held. Returns how many were
+  /// added and how many lines failed or were duplicates.
   ({int added, int bad}) addLinks(String text) {
-    var added = 0, bad = 0;
-    for (final raw in text.split('\n')) {
-      final line = raw.trim();
+    final result = _addProfileLinks([
+      for (final raw in text.split('\n')) raw.trim(),
+    ]);
+    return (added: result.added, bad: result.skipped);
+  }
+
+  /// Adds [links] as hand-added profiles, skipping duplicates of
+  /// links already held (in any group) and of each other.
+  ({int added, int skipped}) _addProfileLinks(List<String> links) {
+    final held = {for (final p in profiles) p.link};
+    var added = 0, skipped = 0;
+    for (final line in links) {
       if (line.isEmpty) continue;
+      if (!held.add(line)) {
+        skipped++;
+        continue;
+      }
       try {
         final parsed = parseProfileLink(line);
         profiles.add(
@@ -660,22 +845,61 @@ class XrayProfileStore extends ChangeNotifier {
         );
         added++;
       } on FormatException {
-        bad++;
+        skipped++;
       }
     }
     if (added > 0) {
       selectedId ??= profiles.last.id;
       _changed();
     }
-    return (added: added, bad: bad);
+    return (added: added, skipped: skipped);
+  }
+
+  /// The one import action (clipboard or QR): a subscription URL is
+  /// fetched and kept as a subscription (an already-held URL is
+  /// refreshed instead of duplicated), config links and base64
+  /// blobs become hand-added profiles. Returns what was added and
+  /// skipped; throws [FormatException] for empty/incompatible text
+  /// and whatever the fetch throws for a subscription.
+  Future<({ClipboardImportKind kind, int added, int skipped})> importText(
+    String? raw,
+  ) async {
+    final classified = classifyClipboardImport(raw);
+    switch (classified.kind) {
+      case ClipboardImportKind.empty:
+      case ClipboardImportKind.incompatible:
+        throw FormatException(classified.kind.name);
+      case ClipboardImportKind.profiles:
+        final result = _addProfileLinks(classified.links);
+        return (
+          kind: classified.kind,
+          added: result.added,
+          skipped: result.skipped + classified.bad,
+        );
+      case ClipboardImportKind.subscription:
+        final url = classified.url!;
+        final held = subscriptions.where((s) => !s.managed && s.url == url);
+        if (held.isNotEmpty) {
+          final result = await updateSubscription(held.first.id);
+          return (
+            kind: classified.kind,
+            added: result.added,
+            skipped: result.bad,
+          );
+        }
+        final sub = await addSubscription('', url);
+        return (kind: classified.kind, added: countOf(sub.id), skipped: 0);
+    }
   }
 
   /// Adds a subscription and fetches it at once. Throws when the URL
   /// is not https or the fetch fails; nothing is kept then.
   Future<XraySubscription> addSubscription(String name, String url) async {
     final uri = Uri.tryParse(url.trim());
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-      throw const FormatException('subscription URL must be https');
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      throw const FormatException('subscription URL must be http or https');
     }
     final sub = XraySubscription(
       id: _newId(),
@@ -845,6 +1069,63 @@ class XrayProfileStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Edits a hand-added profile's link (and name when given).
+  /// Subscription and license profiles are managed by their source
+  /// and refuse. Throws [FormatException] on an unusable link;
+  /// nothing changes then.
+  void editManualProfile(String id, {required String link, String? name}) {
+    final index = profiles.indexWhere((p) => p.id == id);
+    if (index < 0 || profiles[index].subscriptionId != null) {
+      throw const FormatException('not a manual profile');
+    }
+    final trimmed = link.trim();
+    final parsed = parseProfileLink(trimmed);
+    final trimmedName = name?.trim() ?? '';
+    profiles[index] = profiles[index].copyWith(
+      name: trimmedName.isEmpty ? parsed.name : trimmedName,
+      link: trimmed,
+      protocol: parsed.protocol,
+      server: parsed.server,
+    );
+    delays.remove(id);
+    _changed();
+  }
+
+  /// Adds one hand-made profile from an editor-built [link].
+  XrayProfile addManualProfile(String link, {String? name}) {
+    final parsed = parseProfileLink(link);
+    final profile = XrayProfile(
+      id: _newId(),
+      name: name?.trim().isNotEmpty == true ? name!.trim() : parsed.name,
+      link: link,
+      protocol: parsed.protocol,
+      server: parsed.server,
+    );
+    profiles.add(profile);
+    selectedId ??= profile.id;
+    _changed();
+    return profile;
+  }
+
+  /// Duplicates a non-license profile as a hand-added copy named
+  /// [copyName]. License configs stay managed and refuse.
+  XrayProfile? duplicateProfile(String id, String copyName) {
+    final source = profiles.where((p) => p.id == id).firstOrNull;
+    if (source == null || source.subscriptionId == licenseSubscriptionId) {
+      return null;
+    }
+    final copy = XrayProfile(
+      id: _newId(),
+      name: copyName,
+      link: source.link,
+      protocol: source.protocol,
+      server: source.server,
+    );
+    profiles.add(copy);
+    _changed();
+    return copy;
+  }
+
   void deleteSubscription(String id) {
     if (id == licenseSubscriptionId) return;
     subscriptions.removeWhere((s) => s.id == id);
@@ -887,7 +1168,7 @@ class XrayProfileStore extends ChangeNotifier {
   void _startPolling() {
     _poll?.cancel();
     _poll = null;
-    if (!Platform.isAndroid || mode != EngineMode.xray) return;
+    if (!Platform.isAndroid) return;
     _poll = Timer.periodic(const Duration(seconds: 2), (_) async {
       final running = await XrayAndroid.running();
       final (up, down) = running ? await XrayAndroid.stats() : (0, 0);
@@ -908,6 +1189,27 @@ class XrayProfileStore extends ChangeNotifier {
     xrayUp = up;
     xrayDown = down;
     notifyListeners();
+  }
+
+  /// Waits until Android's engine reports [want] (the service starts
+  /// it asynchronously, so an immediate read still says off), or
+  /// gives up after a few seconds and reports what is true then.
+  /// [xrayConnecting] covers the wait for the UI.
+  Future<void> settleAndroidState(bool want) async {
+    if (!Platform.isAndroid) return;
+    xrayConnecting = true;
+    notifyListeners();
+    try {
+      for (var i = 0; i < 24; i++) {
+        await refreshAndroidState();
+        if (xrayOn == want) return;
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      await refreshAndroidState();
+    } finally {
+      xrayConnecting = false;
+      notifyListeners();
+    }
   }
 
   void _changed() {
