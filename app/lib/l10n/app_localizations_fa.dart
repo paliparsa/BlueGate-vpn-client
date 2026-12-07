@@ -2485,4 +2485,26 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get licenseExpiredTitle => 'اشتراک منقضی شده است';
+
+  @override
+  String get unsavedChangesTitle => 'تغییرات ذخیره‌نشده';
+
+  @override
+  String get unsavedChangesBody => 'تغییرات ذخیره‌نشده داری. دور بندازیشون؟';
+
+  @override
+  String get discardChanges => 'دور بنداز';
+
+  @override
+  String get keepEditing => 'ادامه ویرایش';
+
+  @override
+  String get linkPreview => 'پیش‌نمایش لینک';
+
+  @override
+  String get linkPreviewInvalid =>
+      'برای پیش‌نمایش لینک، فیلدهای لازم رو کامل کن.';
+
+  @override
+  String get addCustomJsonProfile => 'پروفایل JSON سفارشی';
 }

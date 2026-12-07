@@ -795,5 +795,12 @@
   },
   "licenseDaysLeft": "{days} روز مانده",
   "licenseRemaining": "{amount} باقی مانده",
-  "licenseExpiredTitle": "اشتراک منقضی شده است"
+  "licenseExpiredTitle": "اشتراک منقضی شده است",
+  "unsavedChangesTitle": "تغییرات ذخیره‌نشده",
+  "unsavedChangesBody": "تغییرات ذخیره‌نشده داری. دور بندازیشون؟",
+  "discardChanges": "دور بنداز",
+  "keepEditing": "ادامه ویرایش",
+  "linkPreview": "پیش‌نمایش لینک",
+  "linkPreviewInvalid": "برای پیش‌نمایش لینک، فیلدهای لازم رو کامل کن.",
+  "addCustomJsonProfile": "پروفایل JSON سفارشی"
 }

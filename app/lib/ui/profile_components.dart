@@ -532,6 +532,7 @@ class BgProfilesToolbar extends StatelessWidget {
     required this.onSort,
     required this.addLabel,
     required this.addActions,
+    this.onAdd,
   });
 
   final String searchHint;
@@ -551,6 +552,10 @@ class BgProfilesToolbar extends StatelessWidget {
 
   /// Empty hides the add button (license tab).
   final List<BgMenuAction> addActions;
+
+  /// When set, the add button opens this (the unified add sheet)
+  /// instead of the [addActions] popup menu.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -602,33 +607,41 @@ class BgProfilesToolbar extends StatelessWidget {
             ),
           ),
         ),
-        if (addActions.isNotEmpty) ...[
+        if (addActions.isNotEmpty || onAdd != null) ...[
           const SizedBox(width: BgSpacing.sm),
-          PopupMenuButton<int>(
-            tooltip: addLabel,
-            onSelected: (i) => addActions[i].onTap(),
-            itemBuilder: (context) => [
-              for (var i = 0; i < addActions.length; i++)
-                PopupMenuItem(
-                  value: i,
-                  child: Row(
-                    children: [
-                      Icon(addActions[i].icon, size: 19),
-                      const SizedBox(width: BgSpacing.md),
-                      Flexible(child: Text(addActions[i].label)),
-                    ],
+          if (onAdd != null)
+            BgProfileIconButton(
+              icon: Icons.add_rounded,
+              tooltip: addLabel,
+              filled: true,
+              onPressed: onAdd,
+            )
+          else
+            PopupMenuButton<int>(
+              tooltip: addLabel,
+              onSelected: (i) => addActions[i].onTap(),
+              itemBuilder: (context) => [
+                for (var i = 0; i < addActions.length; i++)
+                  PopupMenuItem(
+                    value: i,
+                    child: Row(
+                      children: [
+                        Icon(addActions[i].icon, size: 19),
+                        const SizedBox(width: BgSpacing.md),
+                        Flexible(child: Text(addActions[i].label)),
+                      ],
+                    ),
                   ),
+              ],
+              child: IgnorePointer(
+                child: BgProfileIconButton(
+                  icon: Icons.add_rounded,
+                  tooltip: addLabel,
+                  filled: true,
+                  onPressed: () {},
                 ),
-            ],
-            child: IgnorePointer(
-              child: BgProfileIconButton(
-                icon: Icons.add_rounded,
-                tooltip: addLabel,
-                filled: true,
-                onPressed: () {},
               ),
             ),
-          ),
         ],
       ],
     );

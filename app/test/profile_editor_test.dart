@@ -227,6 +227,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Enter the server address.'), findsOneWidget);
     });
+
+    testWidgets('link preview and unsaved-changes warning', (tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showProfileEditor(
+                  context,
+                  fields: defaultProfileFields('vless'),
+                  title: 'New profile',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // Preview waits for the required fields.
+      expect(find.text('Link preview'), findsOneWidget);
+      expect(
+        find.text('Complete the required fields to preview the link.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Address'),
+        'a.example.com',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'UUID'),
+        '11111111-2222-3333-4444-555555555555',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('vless://'), findsOneWidget);
+      expect(find.textContaining('a.example.com:443'), findsOneWidget);
+      // Closing with changes asks first; keep editing stays.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unsaved changes'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Link preview'), findsOneWidget);
+      // Discard really closes the editor.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Link preview'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
   });
 
   group('advanced fields round-trip', () {

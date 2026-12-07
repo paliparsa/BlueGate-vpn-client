@@ -2504,4 +2504,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get licenseExpiredTitle => 'Subscription expired';
+
+  @override
+  String get unsavedChangesTitle => 'Unsaved changes';
+
+  @override
+  String get unsavedChangesBody => 'You have unsaved changes. Discard them?';
+
+  @override
+  String get discardChanges => 'Discard';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get linkPreview => 'Link preview';
+
+  @override
+  String get linkPreviewInvalid =>
+      'Complete the required fields to preview the link.';
+
+  @override
+  String get addCustomJsonProfile => 'Custom JSON profile';
 }

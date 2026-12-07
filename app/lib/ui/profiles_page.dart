@@ -167,21 +167,23 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   /// Creates a hand-added profile from scratch: pick a protocol,
   /// then the same field editor.
-  Future<void> _createProfile() async {
+  Future<void> _createProfile([String? chosen]) async {
     final l = AppLocalizations.of(context);
-    final protocol = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l.editorProtocol),
-        children: [
-          for (final p in editorProtocols)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, p),
-              child: Text(p.toUpperCase()),
-            ),
-        ],
-      ),
-    );
+    final protocol =
+        chosen ??
+        await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(l.editorProtocol),
+            children: [
+              for (final p in editorProtocols)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, p),
+                  child: Text(p.toUpperCase()),
+                ),
+            ],
+          ),
+        );
     if (protocol == null || !mounted) return;
     final fields = defaultProfileFields(protocol);
     final link = await showProfileEditor(
@@ -195,6 +197,71 @@ class _ProfilesPageState extends State<ProfilesPage> {
       _store.select(created.id);
     } on FormatException {
       showError(context, l.invalidProfileLink);
+    }
+  }
+
+  /// The unified add sheet: clipboard import, QR scan (Android),
+  /// manual create, and custom JSON, in one place. Personal
+  /// profiles only; the license tab never shows it.
+  Future<void> _showAddSheet() async {
+    final l = AppLocalizations.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                BgSpacing.lg,
+                0,
+                BgSpacing.lg,
+                BgSpacing.sm,
+              ),
+              child: Text(
+                l.addProfile,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.content_paste_rounded),
+              title: Text(l.importFromClipboard),
+              onTap: () => Navigator.pop(context, 'clipboard'),
+            ),
+            if (Platform.isAndroid)
+              ListTile(
+                leading: const Icon(Icons.qr_code_scanner_rounded),
+                title: Text(l.scanQr),
+                onTap: () => Navigator.pop(context, 'qr'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add_rounded),
+              title: Text(l.newProfile),
+              onTap: () => Navigator.pop(context, 'manual'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.code_rounded),
+              title: Text(l.addCustomJsonProfile),
+              onTap: () => Navigator.pop(context, 'custom'),
+            ),
+            const SizedBox(height: BgSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case 'clipboard':
+        await _importFromClipboard();
+      case 'qr':
+        await _scanQr();
+      case 'manual':
+        await _createProfile();
+      case 'custom':
+        await _createProfile('custom');
     }
   }
 
@@ -1049,26 +1116,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     sortSelected: _store.sort.index,
                     onSort: (i) => _store.setSort(ProfileSort.values[i]),
                     addLabel: l.addProfile,
-                    addActions: _tab == 0
-                        ? const []
-                        : [
-                            BgMenuAction(
-                              label: l.newProfile,
-                              icon: Icons.add_rounded,
-                              onTap: _createProfile,
-                            ),
-                            BgMenuAction(
-                              label: l.importFromClipboard,
-                              icon: Icons.content_paste_rounded,
-                              onTap: _importFromClipboard,
-                            ),
-                            if (Platform.isAndroid)
-                              BgMenuAction(
-                                label: l.scanQr,
-                                icon: Icons.qr_code_scanner_rounded,
-                                onTap: _scanQr,
-                              ),
-                          ],
+                    addActions: const [],
+                    onAdd: _tab == 0 ? null : _showAddSheet,
                   ),
                   if (_tab == 1 && mineCount > 0) ...[
                     const SizedBox(height: BgSpacing.sm),
@@ -1196,8 +1245,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
                           icon: Icons.list_alt_rounded,
                           title: l.profilesEmpty,
                           subtitle: l.profilesEmptyHint,
-                          actionLabel: l.importFromClipboard,
-                          onAction: _importFromClipboard,
+                          actionLabel: l.addProfile,
+                          onAction: _showAddSheet,
                         ),
                       ),
                     if (manual.isNotEmpty)

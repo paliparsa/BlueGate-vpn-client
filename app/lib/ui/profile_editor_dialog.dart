@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/profile_editor.dart';
@@ -35,6 +37,13 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
   String? _errorKey;
   String? _errorText;
 
+  /// Any field change since opening; closing then asks first.
+  bool _dirty = false;
+  bool _allowPop = false;
+  bool _confirmingDiscard = false;
+
+  void _markDirty() => _dirty = true;
+
   TextEditingController _controller(String key, String value) =>
       _c.putIfAbsent(key, () => TextEditingController(text: value));
 
@@ -48,45 +57,137 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
 
   String _text(String key) => _c[key]?.text.trim() ?? '';
 
-  void _collect() {
-    _f.name = _text('name');
-    _f.address = _text('address');
-    _f.port = int.tryParse(_text('port')) ?? 0;
-    _f.credential = _c['credential']?.text ?? '';
-    _f.username = _text('username');
-    _f.encryption = _text('encryption');
-    _f.flow = _text('flow');
-    _f.method = _text('method');
-    _f.alterId = int.tryParse(_text('alterId')) ?? 0;
-    _f.securityCipher = _text('securityCipher');
-    _f.host = _text('host');
-    _f.path = _text('path');
-    _f.serviceName = _text('serviceName');
-    _f.mode = _text('mode');
-    _f.headerType = _text('headerType');
-    _f.seed = _text('seed');
-    _f.sni = _text('sni');
-    _f.alpn = _text('alpn');
-    _f.fingerprint = _text('fingerprint');
-    _f.cipherSuites = _text('cipherSuites');
-    _f.publicKey = _text('publicKey');
-    _f.shortId = _text('shortId');
-    _f.spiderX = _text('spiderX');
-    _f.ech = _text('ech');
-    _f.plugin = _text('plugin');
-    _f.dialMode = _text('dialMode');
-    _f.tcpUserTimeout = int.tryParse(_text('tcpUserTimeout')) ?? 0;
-    _f.finalMask = _text('finalMask');
-    _f.verifyPeerCertByName = _text('verifyPeerCertByName');
-    _f.pinnedCA256 = _text('pinnedCA256');
-    _f.customJson = _c['customJson']?.text ?? '';
+  void _collect([ProfileFields? target]) {
+    final f = target ?? _f;
+    f.name = _text('name');
+    f.address = _text('address');
+    f.port = int.tryParse(_text('port')) ?? 0;
+    f.credential = _c['credential']?.text ?? '';
+    f.username = _text('username');
+    f.encryption = _text('encryption');
+    f.flow = _text('flow');
+    f.method = _text('method');
+    f.alterId = int.tryParse(_text('alterId')) ?? 0;
+    f.securityCipher = _text('securityCipher');
+    f.host = _text('host');
+    f.path = _text('path');
+    f.serviceName = _text('serviceName');
+    f.mode = _text('mode');
+    f.headerType = _text('headerType');
+    f.seed = _text('seed');
+    f.sni = _text('sni');
+    f.alpn = _text('alpn');
+    f.fingerprint = _text('fingerprint');
+    f.cipherSuites = _text('cipherSuites');
+    f.publicKey = _text('publicKey');
+    f.shortId = _text('shortId');
+    f.spiderX = _text('spiderX');
+    f.ech = _text('ech');
+    f.plugin = _text('plugin');
+    f.dialMode = _text('dialMode');
+    f.tcpUserTimeout = int.tryParse(_text('tcpUserTimeout')) ?? 0;
+    f.finalMask = _text('finalMask');
+    f.verifyPeerCertByName = _text('verifyPeerCertByName');
+    f.pinnedCA256 = _text('pinnedCA256');
+    f.customJson = _c['customJson']?.text ?? '';
+  }
+
+  ProfileFields _copyFields() => ProfileFields(
+    protocol: _f.protocol,
+    name: _f.name,
+    address: _f.address,
+    port: _f.port,
+    credential: _f.credential,
+    username: _f.username,
+    encryption: _f.encryption,
+    flow: _f.flow,
+    method: _f.method,
+    alterId: _f.alterId,
+    securityCipher: _f.securityCipher,
+    transport: _f.transport,
+    host: _f.host,
+    path: _f.path,
+    serviceName: _f.serviceName,
+    mode: _f.mode,
+    headerType: _f.headerType,
+    seed: _f.seed,
+    security: _f.security,
+    sni: _f.sni,
+    alpn: _f.alpn,
+    fingerprint: _f.fingerprint,
+    allowInsecure: _f.allowInsecure,
+    cipherSuites: _f.cipherSuites,
+    publicKey: _f.publicKey,
+    shortId: _f.shortId,
+    spiderX: _f.spiderX,
+    ech: _f.ech,
+    plugin: _f.plugin,
+    customJson: _f.customJson,
+    dialMode: _f.dialMode,
+    tcpUserTimeout: _f.tcpUserTimeout,
+    targetStrategy: _f.targetStrategy,
+    browserDialer: _f.browserDialer,
+    finalMask: _f.finalMask,
+    curvePreferences: _f.curvePreferences,
+    sessionResumption: _f.sessionResumption,
+    verifyPeerCertByName: _f.verifyPeerCertByName,
+    pinnedCA256: _f.pinnedCA256,
+    extra: {..._f.extra},
+    extraJson: {..._f.extraJson},
+  );
+
+  /// The link as it would be saved right now, or null while the
+  /// required fields are still incomplete/invalid.
+  String? _previewLink() {
+    final copy = _copyFields();
+    _collect(copy);
+    try {
+      return buildProfileLink(copy);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _pop([String? result]) async {
+    setState(() => _allowPop = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.pop(context, result);
+  }
+
+  Future<void> _requestClose() async {
+    if (!_dirty) {
+      Navigator.pop(context);
+      return;
+    }
+    if (_confirmingDiscard) return;
+    _confirmingDiscard = true;
+    final l = AppLocalizations.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.unsavedChangesTitle),
+        content: Text(l.unsavedChangesBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.keepEditing),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.discardChanges),
+          ),
+        ],
+      ),
+    );
+    _confirmingDiscard = false;
+    if (discard == true && mounted) await _pop();
   }
 
   void _save() {
     final l = AppLocalizations.of(context);
     _collect();
     try {
-      Navigator.pop(context, buildProfileLink(_f));
+      unawaited(_pop(buildProfileLink(_f)));
     } on FormatException catch (e) {
       // Per-field error, shown under the offending field like Patt.
       setState(() {
@@ -136,7 +237,11 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
         errorText: _errorKey == key ? _errorText : null,
       ),
       onChanged: (_) {
-        if (_errorKey == key) setState(() => _errorKey = null);
+        _markDirty();
+        // Rebuild so the link preview follows every keystroke.
+        setState(() {
+          if (_errorKey == key) _errorKey = null;
+        });
       },
     );
   }
@@ -162,7 +267,10 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
         for (final o in items) DropdownMenuItem(value: o, child: Text(o)),
       ],
       onChanged: (v) {
-        if (v != null) setState(() => onChanged(v));
+        if (v != null) {
+          _markDirty();
+          setState(() => onChanged(v));
+        }
       },
     );
   }
@@ -361,7 +469,10 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
             contentPadding: EdgeInsets.zero,
             title: Text(l.editorSessionResumption),
             value: f.sessionResumption,
-            onChanged: (v) => setState(() => f.sessionResumption = v),
+            onChanged: (v) => setState(() {
+              _markDirty();
+              f.sessionResumption = v;
+            }),
           ),
           _field(
             'verifyPeerCertByName',
@@ -373,7 +484,10 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
             contentPadding: EdgeInsets.zero,
             title: Text(l.editorAllowInsecure),
             value: f.allowInsecure,
-            onChanged: (v) => setState(() => f.allowInsecure = v),
+            onChanged: (v) => setState(() {
+              _markDirty();
+              f.allowInsecure = v;
+            }),
           ),
         ],
         if (f.security == 'reality') ...[
@@ -384,44 +498,91 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
       ],
     ];
 
-    return AlertDialog(
-      title: Text('${widget.title} · ${f.protocol.toUpperCase()}'),
-      content: SizedBox(
-        width: 640,
-        child: SingleChildScrollView(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final twoColumn = constraints.maxWidth > 560;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _section(l.editorSectionBasic, basic, twoColumn),
-                  _section(l.editorSectionProtocol, protocolFields, twoColumn),
-                  _section(l.editorSectionNetwork, network, twoColumn),
-                  _section(l.editorSectionSecurity, security, twoColumn),
-                  if (_errorKey == null && _errorText != null) ...[
-                    const SizedBox(height: BgSpacing.md),
+    return PopScope(
+      canPop: !_dirty || _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_requestClose());
+      },
+      child: AlertDialog(
+        title: Text('${widget.title} · ${f.protocol.toUpperCase()}'),
+        content: SizedBox(
+          width: 640,
+          child: SingleChildScrollView(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final twoColumn = constraints.maxWidth > 560;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _section(l.editorSectionBasic, basic, twoColumn),
+                    _section(
+                      l.editorSectionProtocol,
+                      protocolFields,
+                      twoColumn,
+                    ),
+                    _section(l.editorSectionNetwork, network, twoColumn),
+                    _section(l.editorSectionSecurity, security, twoColumn),
+                    const SizedBox(height: BgSpacing.lg),
                     Text(
-                      _errorText!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                      l.linkPreview,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: BgSpacing.md),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(BgSpacing.md),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerLow,
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(BgRadius.md),
+                      ),
+                      child: Builder(
+                        builder: (context) {
+                          final preview = _previewLink();
+                          return SelectableText(
+                            preview ?? l.linkPreviewInvalid,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontFamily: 'monospace',
+                                  color: preview == null
+                                      ? Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                      : null,
+                                ),
+                          );
+                        },
                       ),
                     ),
+                    if (_errorKey == null && _errorText != null) ...[
+                      const SizedBox(height: BgSpacing.md),
+                      Text(
+                        _errorText!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => unawaited(_requestClose()),
+            child: Text(l.cancel),
+          ),
+          FilledButton(onPressed: _save, child: Text(l.save)),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.cancel),
-        ),
-        FilledButton(onPressed: _save, child: Text(l.save)),
-      ],
     );
   }
 }

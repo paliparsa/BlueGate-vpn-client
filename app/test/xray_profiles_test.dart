@@ -169,8 +169,12 @@ void main() {
         null,
       ),
     );
-    await tester.tap(find.byTooltip('Add profile'));
+    await tester.tap(find.bySemanticsLabel('Add profile'));
     await tester.pumpAndSettle();
+    // Unified add sheet: clipboard, manual create, custom JSON.
+    expect(find.text('Import from clipboard'), findsOneWidget);
+    expect(find.text('New profile'), findsOneWidget);
+    expect(find.text('Custom JSON profile'), findsOneWidget);
     await tester.tap(find.text('Import from clipboard'));
     await tester.pumpAndSettle();
     expect(find.text('SS One'), findsOneWidget);

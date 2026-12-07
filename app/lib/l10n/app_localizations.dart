@@ -4460,6 +4460,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subscription expired'**
   String get licenseExpiredTitle;
+
+  /// No description provided for @unsavedChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get unsavedChangesTitle;
+
+  /// No description provided for @unsavedChangesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes. Discard them?'**
+  String get unsavedChangesBody;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discardChanges;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
+
+  /// No description provided for @linkPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Link preview'**
+  String get linkPreview;
+
+  /// No description provided for @linkPreviewInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required fields to preview the link.'**
+  String get linkPreviewInvalid;
+
+  /// No description provided for @addCustomJsonProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom JSON profile'**
+  String get addCustomJsonProfile;
 }
 
 class _AppLocalizationsDelegate

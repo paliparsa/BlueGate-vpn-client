@@ -795,5 +795,12 @@
   },
   "licenseDaysLeft": "{days} days left",
   "licenseRemaining": "{amount} remaining",
-  "licenseExpiredTitle": "Subscription expired"
+  "licenseExpiredTitle": "Subscription expired",
+  "unsavedChangesTitle": "Unsaved changes",
+  "unsavedChangesBody": "You have unsaved changes. Discard them?",
+  "discardChanges": "Discard",
+  "keepEditing": "Keep editing",
+  "linkPreview": "Link preview",
+  "linkPreviewInvalid": "Complete the required fields to preview the link.",
+  "addCustomJsonProfile": "Custom JSON profile"
 }
