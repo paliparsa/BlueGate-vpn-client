@@ -50,7 +50,6 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
   late final ProfileFields _f = widget.fields;
   final Map<String, TextEditingController> _c = {};
   String? _errorKey;
-  String? _errorText;
   bool _fetchingCert = false;
 
   TextEditingController _controller(String key, String value) =>
@@ -125,39 +124,63 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
     f.customJson = _c['customJson']?.text ?? f.customJson;
   }
 
+  /// Field decoration; the field a failed save marked gets a red
+  /// outline and nothing else, as in PattNG.
+  InputDecoration _decoration(
+    String label,
+    bool error, {
+    String? helperText,
+    Widget? suffixIcon,
+  }) {
+    OutlineInputBorder red(double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: BgColors.statusRed, width: width),
+    );
+    return InputDecoration(
+      labelText: label,
+      isDense: true,
+      helperText: helperText,
+      suffixIcon: suffixIcon,
+      border: error ? red(1) : null,
+      enabledBorder: error ? red(1) : null,
+      focusedBorder: error ? red(1.5) : null,
+    );
+  }
+
   void _save() {
-    final l = AppLocalizations.of(context);
     _collect();
     try {
       Navigator.pop(context, ProfileEditorResult.saved(buildProfileLink(_f)));
     } on FormatException catch (e) {
-      setState(() {
-        _errorKey = switch (e.message) {
-          'remarks' => 'name',
-          'address' || 'port' || 'credential' || 'method' => e.message,
-          'security' => 'security',
-          'publicKey' => 'publicKey',
-          'alterId' => 'alterId',
-          'finalMask' => 'finalMask',
-          'tcpUserTimeout' => 'tcpUserTimeout',
-          'json' => 'customJson',
-          _ => null,
-        };
-        _errorText = switch (e.message) {
-          'remarks' => l.editorErrorRemarks,
-          'address' => l.editorErrorAddress,
-          'port' => l.editorErrorPort,
-          'credential' => l.editorErrorCredential,
-          'method' => l.editorErrorMethod,
-          'security' => l.editorErrorSecurity,
-          'publicKey' => l.editorErrorPublicKey,
-          'alterId' => l.editorErrorAlterId,
-          'finalMask' => l.editorErrorFinalMask,
-          'tcpUserTimeout' => l.editorErrorTcpUserTimeout,
-          'json' => l.editorErrorJson,
-          _ => l.invalidProfileLink,
-        };
-      });
+      // PattNG marks the offending field with a red outline only,
+      // with no error text under it; the mark stays until the next
+      // save attempt, typing does not clear it. An error no single
+      // field owns is shown as a toast instead.
+      final key = switch (e.message) {
+        'remarks' => 'name',
+        'address' ||
+        'port' ||
+        'credential' ||
+        'method' ||
+        'security' ||
+        'alpn' ||
+        'cipherSuites' ||
+        'curvePreferences' ||
+        'finalMask' ||
+        'xhttpExtra' ||
+        'xdriveExtra' ||
+        'echOutbound' => e.message,
+        'json' => 'customJson',
+        _ => null,
+      };
+      setState(() => _errorKey = key);
+      if (key == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).invalidProfileLink),
+          ),
+        );
+      }
     }
   }
 
@@ -200,14 +223,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
       keyboardType: number ? TextInputType.number : TextInputType.text,
       minLines: minLines,
       maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        errorText: _errorKey == key ? _errorText : null,
-      ),
-      onChanged: (_) {
-        if (_errorKey == key) setState(() => _errorKey = null);
-      },
+      decoration: _decoration(label, _errorKey == key),
     );
   }
 
@@ -221,22 +237,13 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
     final items = {...options, if (value.isNotEmpty) value}.toList();
     return DropdownButtonFormField<String>(
       initialValue: items.contains(value) ? value : items.first,
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        errorText: errorKey != null && _errorKey == errorKey
-            ? _errorText
-            : null,
-      ),
+      decoration: _decoration(label, errorKey != null && _errorKey == errorKey),
       items: [
         for (final o in items) DropdownMenuItem(value: o, child: Text(o)),
       ],
       onChanged: (v) {
         if (v != null) {
-          setState(() {
-            onChanged(v);
-            if (errorKey != null && _errorKey == errorKey) _errorKey = null;
-          });
+          setState(() => onChanged(v));
         }
       },
     );
@@ -259,11 +266,10 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
       controller: controller,
       autocorrect: false,
       enableSuggestions: false,
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
+      decoration: _decoration(
+        label,
+        _errorKey == key,
         helperText: editorPresetName(controller.text, presets, match),
-        errorText: _errorKey == key ? _errorText : null,
         suffixIcon: PopupMenuButton<String>(
           icon: const Icon(Icons.arrow_drop_down_rounded),
           onSelected: (name) async {
@@ -305,9 +311,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           ],
         ),
       ),
-      onChanged: (_) => setState(() {
-        if (_errorKey == key) _errorKey = null;
-      }),
+      onChanged: (_) => setState(() {}),
     );
   }
 
@@ -573,7 +577,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           ),
           _dropdown('ALPN', f.alpn, editorAlpnOptions, (v) {
             f.alpn = v;
-          }),
+          }, errorKey: 'alpn'),
           _presetField(
             'cipherSuites',
             'Cipher Suites',
@@ -587,6 +591,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
             f.curvePreferences,
             editorCurvePreferences,
             (v) => f.curvePreferences = v,
+            errorKey: 'curvePreferences',
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -622,11 +627,6 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           _field('mldsa65Verify', 'mldsa65Verify', f.mldsa65Verify),
         ],
       ],
-      if (_errorKey == null && _errorText != null)
-        Text(
-          _errorText!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
     ];
 
     return Scaffold(

@@ -148,13 +148,26 @@ void main() {
           isA<FormatException>().having((e) => e.message, 'm', 'security'),
         ),
       );
+      // PattNG requires only a positive port, with no 65535 cap.
+      expect(
+        buildProfileLink(
+          ProfileFields(
+            protocol: 'vless',
+            name: 'A',
+            address: 'a.example.com',
+            port: 70000,
+            credential: 'x',
+          ),
+        ),
+        contains('a.example.com:70000'),
+      );
       expect(
         () => buildProfileLink(
           ProfileFields(
             protocol: 'vless',
             name: 'A',
             address: 'a.example.com',
-            port: 70000,
+            port: 0,
             credential: 'x',
           ),
         ),
@@ -286,12 +299,23 @@ void main() {
         '443',
       );
       expect(find.text('AsIs'), findsOneWidget);
-      // Save with empty remarks: error under the remarks field.
+      // Save with empty remarks: red outline only, no error text,
+      // and typing does not clear the mark before the next save.
       await tester.tap(find.byTooltip('Save'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter the profile name.'), findsOneWidget);
-      // Fill the required fields and save from the top bar.
+      expect(find.text('Enter the profile name.'), findsNothing);
+      bool remarksRed() {
+        final border =
+            tester.widget<TextField>(remarks).decoration!.enabledBorder!
+                as OutlineInputBorder;
+        return border.borderSide.color == const Color(0xFFE5484D);
+      }
+
+      expect(remarksRed(), isTrue);
       await tester.enterText(remarks, 'Mine');
+      await tester.pump();
+      expect(remarksRed(), isTrue);
+      // Fill the required fields and save from the top bar.
       await tester.enterText(address, 'a.example.com');
       await tester.enterText(
         find.widgetWithText(TextField, 'id'),
@@ -381,6 +405,8 @@ void main() {
           targetStrategy: 'UseIPv4',
           browserDialer: 'OkHttp',
           finalMask: '{"tcp":[{"type":"fragment"}]}',
+          // curvePreferences is only accepted with unsafe, as in PattNG.
+          fingerprint: 'unsafe',
           curvePreferences: 'X25519',
           sessionResumption: true,
           verifyPeerCertByName: 'a.example.com',
@@ -657,6 +683,173 @@ void main() {
     });
   });
 
+  group('package 3 validation and save parity', () {
+    ProfileFields tls({
+      String transport = 'ws',
+      String alpn = '',
+      String fingerprint = '',
+      String cipherSuites = '',
+      String curvePreferences = '',
+    }) => ProfileFields(
+      protocol: 'vless',
+      name: 'A',
+      address: 'a.example.com',
+      credential: '11111111-2222-3333-4444-555555555555',
+      transport: transport,
+      security: 'tls',
+      alpn: alpn,
+      fingerprint: fingerprint,
+      cipherSuites: cipherSuites,
+      curvePreferences: curvePreferences,
+    );
+
+    test('cipherSuites and curvePreferences need unsafe fingerprint', () {
+      for (final f in [
+        tls(cipherSuites: 'TLS_AES_128_GCM_SHA256'),
+        tls(curvePreferences: 'X25519'),
+      ]) {
+        expect(() => buildProfileLink(f), throwsA(isA<FormatException>()));
+      }
+      expect(
+        () => buildProfileLink(tls(cipherSuites: 'X')),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'm', 'cipherSuites'),
+        ),
+      );
+      expect(
+        () => buildProfileLink(tls(curvePreferences: 'X25519')),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'm',
+            'curvePreferences',
+          ),
+        ),
+      );
+      // With the unsafe fingerprint both are accepted.
+      final ok = parseProfileFields(
+        buildProfileLink(
+          tls(
+            fingerprint: 'unsafe',
+            cipherSuites: 'TLS_AES_128_GCM_SHA256',
+            curvePreferences: 'X25519',
+          ),
+        ),
+      );
+      expect(ok.cipherSuites, 'TLS_AES_128_GCM_SHA256');
+      expect(ok.curvePreferences, 'X25519');
+    });
+
+    test('ALPN on ws/httpupgrade only empty or http/1.1', () {
+      for (final transport in ['ws', 'httpupgrade']) {
+        expect(
+          () => buildProfileLink(tls(transport: transport, alpn: 'h2')),
+          throwsA(isA<FormatException>().having((e) => e.message, 'm', 'alpn')),
+          reason: transport,
+        );
+        expect(
+          buildProfileLink(tls(transport: transport, alpn: 'http/1.1')),
+          contains('alpn=http%2F1.1'),
+          reason: transport,
+        );
+        expect(
+          buildProfileLink(tls(transport: transport)),
+          contains('vless://'),
+          reason: transport,
+        );
+      }
+      // Other transports keep their ALPN choices.
+      expect(
+        buildProfileLink(tls(transport: 'tcp', alpn: 'h2')),
+        contains('alpn=h2'),
+      );
+    });
+
+    test('JSON fields validated, tcpUserTimeout dropped silently', () {
+      ProfileFields base() => ProfileFields(
+        protocol: 'vless',
+        name: 'A',
+        address: 'a.example.com',
+        credential: '11111111-2222-3333-4444-555555555555',
+      );
+      final cases = <String, void Function(ProfileFields)>{
+        'finalMask': (f) => f.finalMask = '{bad',
+        'xhttpExtra': (f) => f.xhttpExtra = '{bad',
+        'xdriveExtra': (f) => f.xdriveExtra = '{bad',
+        'echOutbound': (f) => f.echOutbound = '{bad',
+      };
+      for (final entry in cases.entries) {
+        final f = base();
+        entry.value(f);
+        expect(
+          () => buildProfileLink(f),
+          throwsA(
+            isA<FormatException>().having((e) => e.message, 'm', entry.key),
+          ),
+          reason: entry.key,
+        );
+      }
+      final dropped = base()..tcpUserTimeout = -5;
+      final link = buildProfileLink(dropped);
+      expect(link, isNot(contains('tcpUserTimeout')));
+      expect(dropped.tcpUserTimeout, 0);
+    });
+
+    test('reality without publicKey saves', () {
+      final link = buildProfileLink(
+        ProfileFields(
+          protocol: 'vless',
+          name: 'A',
+          address: 'a.example.com',
+          credential: '11111111-2222-3333-4444-555555555555',
+          security: 'reality',
+          sni: 'cdn.example.com',
+        ),
+      );
+      expect(link, contains('security=reality'));
+      expect(link, isNot(contains('pbk=')));
+    });
+
+    testWidgets('general error is a toast, no field mark', (tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showProfileEditor(
+                  context,
+                  // alterId has no editor field; a negative prior
+                  // value is a general error, shown as a toast.
+                  fields: ProfileFields(
+                    protocol: 'vmess',
+                    name: 'VM',
+                    address: 'a.example.com',
+                    credential: '11111111-2222-3333-4444-555555555555',
+                    alterId: -1,
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('That is not a usable profile link.'), findsOneWidget);
+      // The editor stays open.
+      expect(find.text('VMESS'), findsOneWidget);
+    });
+  });
+
   group('store create and duplicate', () {
     test('addManualProfile and duplicateProfile', () {
       final store = XrayProfileStore();
@@ -665,6 +858,8 @@ void main() {
         name: 'Local',
       );
       expect(store.profiles, hasLength(1));
+      // A newly created profile is not auto-selected, as in PattNG.
+      expect(store.selectedId, isNull);
       final copy = store.duplicateProfile(added.id, 'Local copy');
       expect(copy, isNotNull);
       expect(copy!.subscriptionId, isNull);

@@ -1137,7 +1137,7 @@ class XrayProfileStore extends ChangeNotifier {
       server: parsed.server,
     );
     profiles.add(profile);
-    selectedId ??= profile.id;
+    // A newly created profile is not auto-selected, as in PattNG.
     _changed();
     return profile;
   }

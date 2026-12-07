@@ -831,9 +831,21 @@ String customServerLabel(String json) {
   }
 }
 
+void _checkJsonField(String value, String code) {
+  if (value.trim().isEmpty) return;
+  try {
+    jsonDecode(value);
+  } on FormatException {
+    throw FormatException(code);
+  }
+}
+
 /// Rebuilds the share link from [f]. Throws [FormatException] whose
-/// message is a stable error code: remarks, address, port,
-/// credential, method, security, publicKey, or json.
+/// message is a stable error code naming the offending field
+/// (remarks, address, port, credential, method, security, alpn,
+/// cipherSuites, curvePreferences, finalMask, xhttpExtra,
+/// xdriveExtra, echOutbound), or a general code (alterId, json)
+/// for an error no single field owns.
 String buildProfileLink(ProfileFields f) {
   if (f.name.trim().isEmpty) throw const FormatException('remarks');
   if (f.protocol == 'custom') {
@@ -845,7 +857,8 @@ String buildProfileLink(ProfileFields f) {
     return 'custom://$encoded${name.isEmpty ? '' : '#${Uri.encodeComponent(name)}'}';
   }
   if (f.address.trim().isEmpty) throw const FormatException('address');
-  if (f.port < 1 || f.port > 65535) throw const FormatException('port');
+  // PattNG only requires a positive port; there is no 65535 cap.
+  if (f.port < 1) throw const FormatException('port');
   switch (f.protocol) {
     case 'vless' || 'vmess' || 'trojan':
       if (f.credential.trim().isEmpty) {
@@ -858,22 +871,37 @@ String buildProfileLink(ProfileFields f) {
   if (f.protocol == 'trojan' && f.security.trim().isEmpty) {
     throw const FormatException('security');
   }
-  if (f.tcpUserTimeout < 0) throw const FormatException('tcpUserTimeout');
-  if (f.finalMask.trim().isNotEmpty) {
-    try {
-      jsonDecode(f.finalMask);
-    } on FormatException {
-      throw const FormatException('finalMask');
+  // An invalid tcpUserTimeout is silently dropped, as in PattNG.
+  if (f.tcpUserTimeout < 0) f.tcpUserTimeout = 0;
+  _checkJsonField(f.xhttpExtra, 'xhttpExtra');
+  _checkJsonField(f.xdriveExtra, 'xdriveExtra');
+  _checkJsonField(f.finalMask, 'finalMask');
+  // PattNG's TLS rules: cipherSuites and curvePreferences are only
+  // accepted with the unsafe fingerprint, and ALPN on ws and
+  // httpupgrade may only be empty or http/1.1.
+  final hasStream = switch (f.protocol) {
+    'vmess' || 'vless' || 'trojan' || 'ss' => true,
+    _ => false,
+  };
+  if (hasStream && f.security.trim() == 'tls') {
+    if ((f.transport == 'ws' || f.transport == 'httpupgrade') &&
+        f.alpn.trim().isNotEmpty &&
+        f.alpn.trim() != 'http/1.1') {
+      throw const FormatException('alpn');
+    }
+    if (f.cipherSuites.trim().isNotEmpty && f.fingerprint.trim() != 'unsafe') {
+      throw const FormatException('cipherSuites');
+    }
+    if (f.curvePreferences.trim().isNotEmpty &&
+        f.fingerprint.trim() != 'unsafe') {
+      throw const FormatException('curvePreferences');
     }
   }
+  _checkJsonField(f.echOutbound, 'echOutbound');
   if (f.protocol == 'vmess' && f.alterId < 0) {
     throw const FormatException('alterId');
   }
-  if (f.security == 'reality' &&
-      f.protocol != 'ss' &&
-      f.publicKey.trim().isEmpty) {
-    throw const FormatException('publicKey');
-  }
+  // Reality's PublicKey is not required in PattNG.
   return switch (f.protocol) {
     'vmess' => _buildVmess(f),
     'ss' => _buildSs(f),

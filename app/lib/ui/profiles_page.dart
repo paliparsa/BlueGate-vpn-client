@@ -201,8 +201,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (result?.link == null || !mounted) return;
     final link = result!.link!;
     try {
-      final created = _store.addManualProfile(link, name: fields.name);
-      _store.select(created.id);
+      // PattNG does not auto-select a newly created profile.
+      _store.addManualProfile(link, name: fields.name);
     } on FormatException {
       showError(context, l.invalidProfileLink);
     }
