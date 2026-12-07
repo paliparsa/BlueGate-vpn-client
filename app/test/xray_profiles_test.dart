@@ -82,12 +82,11 @@ void main() {
 
       store.select(store.profiles.first.id);
       store.setMode(EngineMode.xray);
-      // Let the queued save land.
-      final saved = File('${dir.path}/xray-profiles.json');
-      for (var i = 0; i < 100 && !saved.existsSync(); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      expect(saved.existsSync(), isTrue);
+      // Wait for every queued save (add, select, mode), not just the
+      // first file landing: on a slow runner the reload below could
+      // otherwise read the add-only save with the old selection/mode.
+      await store.flushSaves();
+      expect(File('${dir.path}/xray-profiles.json').existsSync(), isTrue);
 
       final again = await XrayProfileStore.load(dir.path);
       expect(again.profiles.length, 2);
