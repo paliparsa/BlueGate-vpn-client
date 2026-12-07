@@ -30,6 +30,7 @@ type ConfigOptions struct {
 	HTTPPort      int // 0 disables the http inbound
 	DNSServers    []string
 	Routing       RoutingMode
+	Rules         []RoutingRule
 	LogLevel      string
 	Mux           bool
 	NoSniffing    bool
@@ -58,6 +59,9 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 	if opts.Routing == "" {
 		opts.Routing = RoutingGlobal
 	}
+	if err := ValidateRoutingRules(opts.Rules); err != nil {
+		return nil, err
+	}
 	if opts.LogLevel == "" {
 		opts.LogLevel = "warning"
 	}
@@ -67,7 +71,7 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 		DNS:       &dnsConfig{Servers: opts.DNSServers},
 		Inbounds:  buildInbounds(opts),
 		Outbounds: buildOutbounds(p, opts),
-		Routing:   buildRouting(opts.Routing),
+		Routing:   buildRouting(opts.Routing, opts.Rules),
 	}
 	if !opts.NoStats {
 		cfg.Stats = &struct{}{}
@@ -593,6 +597,10 @@ type routingRule struct {
 	OutboundTag string   `json:"outboundTag"`
 	IP          []string `json:"ip,omitempty"`
 	Domain      []string `json:"domain,omitempty"`
+	Port        string   `json:"port,omitempty"`
+	Network     string   `json:"network,omitempty"`
+	Protocol    []string `json:"protocol,omitempty"`
+	Process     []string `json:"process,omitempty"`
 }
 
 // ValidateDNSServer checks one remote-DNS entry the way Xray accepts
@@ -660,8 +668,19 @@ var bypassCNIRDomains = []string{
 	"domain:youku.com", "domain:mi.com", "domain:huawei.com",
 }
 
-func buildRouting(mode RoutingMode) *routingConfig {
+func buildRouting(mode RoutingMode, rules []RoutingRule) *routingConfig {
 	r := &routingConfig{DomainStrategy: "AsIs", Rules: []routingRule{}}
+	// User rules first, in order; the preset mode's rules follow.
+	for _, rule := range rules {
+		if !rule.IsEnabled() {
+			continue
+		}
+		if len(rule.IP) > 0 {
+			// Resolve names so IP rules can match them too.
+			r.DomainStrategy = "IPIfNonMatch"
+		}
+		r.Rules = append(r.Rules, rule.toConfigRule())
+	}
 	switch mode {
 	case RoutingGlobal:
 		// Everything falls through to the first outbound (proxy).

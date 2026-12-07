@@ -29,6 +29,217 @@ enum XrayRouting {
   );
 }
 
+/// One user-defined Xray routing rule (Patt-feature package 2).
+/// Rules run in order, before the preset routing mode's rules; the
+/// first match picks the outbound. Mirrors xrayprofile.RoutingRule
+/// in the Go core, which validates again before building a config.
+class XrayRoutingRule {
+  XrayRoutingRule({
+    this.name = '',
+    this.enabled = true,
+    this.outbound = 'direct',
+    List<String>? domain,
+    List<String>? ip,
+    this.port = '',
+    this.network = '',
+    List<String>? protocol,
+    List<String>? process,
+  }) : domain = domain ?? [],
+       ip = ip ?? [],
+       protocol = protocol ?? [],
+       process = process ?? [];
+
+  String name;
+  bool enabled;
+
+  /// proxy, direct, or block.
+  String outbound;
+  List<String> domain;
+  List<String> ip;
+
+  /// Xray port syntax: "443", "80,443", "1000-2000".
+  String port;
+
+  /// '', tcp, udp, or tcp,udp.
+  String network;
+  List<String> protocol;
+
+  /// Process names (desktop); preserved on Android, where the
+  /// embedded core cannot see the originating app.
+  List<String> process;
+
+  XrayRoutingRule copy() => XrayRoutingRule(
+    name: name,
+    enabled: enabled,
+    outbound: outbound,
+    domain: [...domain],
+    ip: [...ip],
+    port: port,
+    network: network,
+    protocol: [...protocol],
+    process: [...process],
+  );
+
+  Map<String, Object?> toJson() => {
+    if (name.isNotEmpty) 'name': name,
+    if (!enabled) 'enabled': false,
+    'outbound': outbound,
+    if (domain.isNotEmpty) 'domain': domain,
+    if (ip.isNotEmpty) 'ip': ip,
+    if (port.isNotEmpty) 'port': port,
+    if (network.isNotEmpty) 'network': network,
+    if (protocol.isNotEmpty) 'protocol': protocol,
+    if (process.isNotEmpty) 'process': process,
+  };
+
+  static XrayRoutingRule? fromJson(Object? value) {
+    if (value is! Map) return null;
+    List<String> strings(Object? v) => [
+      for (final e in (v as List? ?? const []))
+        if (e is String && e.trim().isNotEmpty) e.trim(),
+    ];
+    final outbound = value['outbound'];
+    return XrayRoutingRule(
+      name: value['name'] as String? ?? '',
+      enabled: value['enabled'] != false,
+      outbound: outbound is String ? outbound : 'direct',
+      domain: strings(value['domain']),
+      ip: strings(value['ip']),
+      port: value['port'] as String? ?? '',
+      network: value['network'] as String? ?? '',
+      protocol: strings(value['protocol']),
+      process: strings(value['process']),
+    );
+  }
+
+  /// A short one-line summary for the rules list.
+  String get summary {
+    final parts = <String>[
+      if (domain.isNotEmpty) domain.join(', '),
+      if (ip.isNotEmpty) ip.join(', '),
+      if (port.isNotEmpty) 'port $port',
+      if (network.isNotEmpty) network,
+      if (protocol.isNotEmpty) protocol.join(', '),
+      if (process.isNotEmpty) process.join(', '),
+    ];
+    return parts.join(' · ');
+  }
+}
+
+/// Why [rule] cannot be saved, or null when it is usable. Mirrors
+/// the Go validation so bad rules never reach the engine.
+String? validateRoutingRule(XrayRoutingRule rule) {
+  if (!const {'proxy', 'direct', 'block'}.contains(rule.outbound)) {
+    return 'Outbound must be proxy, direct, or block.';
+  }
+  if (rule.domain.isEmpty &&
+      rule.ip.isEmpty &&
+      rule.protocol.isEmpty &&
+      rule.process.isEmpty &&
+      rule.port.trim().isEmpty &&
+      rule.network.trim().isEmpty) {
+    return 'Set at least one matcher: domain, IP, port, network, '
+        'protocol, or process.';
+  }
+  for (final d in rule.domain) {
+    final lower = d.toLowerCase();
+    if (lower.startsWith('geosite:') || lower.startsWith('geoip:')) {
+      return '"$d" needs geo data files this app does not bundle; '
+          'use domain:, full:, keyword:, or regexp:.';
+    }
+    if (lower.startsWith('regexp:')) {
+      try {
+        RegExp(d.substring(7));
+      } on FormatException {
+        return '"$d" is not a valid regexp.';
+      }
+    } else if (d.contains(':') &&
+        !const [
+          'domain:',
+          'full:',
+          'keyword:',
+        ].any((p) => lower.startsWith(p) && d.length > p.length)) {
+      return '"$d" has an unknown prefix; use domain:, full:, '
+          'keyword:, or regexp:.';
+    }
+  }
+  for (final ip in rule.ip) {
+    if (ip.toLowerCase().startsWith('geoip:')) {
+      return '"$ip" needs geo data files this app does not bundle; '
+          'use an IP or CIDR range.';
+    }
+    final addr = ip.split('/').first;
+    if (InternetAddress.tryParse(addr) == null) {
+      return '"$ip" is not an IP address or CIDR range.';
+    }
+    if (ip.contains('/')) {
+      final bits = int.tryParse(ip.split('/').last);
+      final max = addr.contains(':') ? 128 : 32;
+      if (bits == null || bits < 0 || bits > max) {
+        return '"$ip" is not an IP address or CIDR range.';
+      }
+    }
+  }
+  for (final part in rule.port.split(',')) {
+    final p = part.trim();
+    if (p.isEmpty) continue;
+    final range = p.split('-');
+    final start = int.tryParse(range.first.trim());
+    final end = range.length > 1 ? int.tryParse(range.last.trim()) : start;
+    if (start == null ||
+        end == null ||
+        start < 1 ||
+        end > 65535 ||
+        end < start) {
+      return 'Port "${rule.port}" is not usable.';
+    }
+  }
+  if (!const {
+    '',
+    'tcp',
+    'udp',
+    'tcp,udp',
+    'udp,tcp',
+  }.contains(rule.network.trim().toLowerCase())) {
+    return 'Network must be tcp, udp, or tcp,udp.';
+  }
+  for (final p in rule.protocol) {
+    if (!const {
+      'http',
+      'tls',
+      'bittorrent',
+      'quic',
+    }.contains(p.trim().toLowerCase())) {
+      return 'Protocol "$p" must be http, tls, bittorrent, or quic.';
+    }
+  }
+  return null;
+}
+
+/// The rules as shareable JSON (export), and back (import).
+/// Import accepts this shape or a bare list of rules.
+String exportRoutingRules(List<XrayRoutingRule> rules) =>
+    const JsonEncoder.withIndent('  ').convert({
+      'bluegate_routing_rules': 1,
+      'rules': [for (final r in rules) r.toJson()],
+    });
+
+List<XrayRoutingRule>? importRoutingRules(String text) {
+  try {
+    final decoded = jsonDecode(text);
+    final list = decoded is Map ? decoded['rules'] : decoded;
+    if (list is! List) return null;
+    final rules = [for (final e in list) ?XrayRoutingRule.fromJson(e)];
+    if (rules.length != list.length || rules.length > 200) return null;
+    for (final rule in rules) {
+      if (validateRoutingRule(rule) != null) return null;
+    }
+    return rules;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// How profile lists are ordered.
 enum ProfileSort { none, name, delay }
 
@@ -847,6 +1058,9 @@ class XrayProfileStore extends ChangeNotifier {
 
   /// The Xray settings (package 6), persisted with the profiles.
   XrayRouting routing = XrayRouting.global;
+
+  /// User routing rules, tried in order before the preset mode.
+  List<XrayRoutingRule> routingRules = [];
   String remoteDns = '';
   bool sniffing = true;
   bool mux = false;
@@ -867,6 +1081,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// the Android options JSON share these names).
   Map<String, Object?> get engineOptions => {
     'routing': routing.wire,
+    'routing_rules': [for (final r in routingRules) r.toJson()],
     'remote_dns': remoteDns,
     'sniffing': sniffing,
     'mux': mux,
@@ -877,6 +1092,11 @@ class XrayProfileStore extends ChangeNotifier {
   void setRouting(XrayRouting value) {
     if (routing == value) return;
     routing = value;
+    _changed();
+  }
+
+  void setRoutingRules(List<XrayRoutingRule> rules) {
+    routingRules = rules;
     _changed();
   }
 
@@ -1151,6 +1371,10 @@ class XrayProfileStore extends ChangeNotifier {
         final settings = j['settings'];
         if (settings is Map<String, Object?>) {
           store.routing = XrayRouting.fromWire(settings['routing']);
+          store.routingRules = [
+            for (final r in (settings['routing_rules'] as List? ?? const []))
+              ?XrayRoutingRule.fromJson(r),
+          ];
           store.remoteDns = settings['remote_dns'] as String? ?? '';
           store.sniffing = settings['sniffing'] != false;
           store.mux = settings['mux'] == true;
@@ -1727,6 +1951,7 @@ class XrayProfileStore extends ChangeNotifier {
           'mode': mode.name,
           'settings': {
             'routing': routing.wire,
+            'routing_rules': [for (final r in routingRules) r.toJson()],
             'remote_dns': remoteDns,
             'sniffing': sniffing,
             'mux': mux,

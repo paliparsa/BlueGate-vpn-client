@@ -106,10 +106,11 @@ func (e *Engine) Start(configJSON []byte) error {
 // mux toggles. The zero value is global routing, default DNS, sniffing
 // on (Sniffing is a pointer so unset means on), mux off.
 type Options struct {
-	Routing   string `json:"routing,omitempty"`
-	RemoteDNS string `json:"remote_dns,omitempty"`
-	Sniffing  *bool  `json:"sniffing,omitempty"`
-	Mux       bool   `json:"mux,omitempty"`
+	Routing   string                    `json:"routing,omitempty"`
+	Rules     []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS string                    `json:"remote_dns,omitempty"`
+	Sniffing  *bool                     `json:"sniffing,omitempty"`
+	Mux       bool                      `json:"mux,omitempty"`
 }
 
 // ConfigOptions renders the settings into builder options on socksPort.
@@ -117,6 +118,7 @@ func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	opts := xrayprofile.ConfigOptions{
 		SocksPort:  socksPort,
 		Routing:    xrayprofile.RoutingMode(o.Routing),
+		Rules:      o.Rules,
 		Mux:        o.Mux,
 		NoSniffing: o.Sniffing != nil && !*o.Sniffing,
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -1154,7 +1155,7 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	logx.Verbose.Store(next.Logging.Verbose || d.forceVerbose)
 	d.mgr.SetPolicy(accounts.Policy{ThresholdPercent: next.Accounts.SwitchThresholdPercent})
 	change := settingsChange{
-		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network || next.Engine != prev.Engine,
+		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network || !reflect.DeepEqual(next.Engine, prev.Engine),
 		restartDashboard: !d.privateDashboard && next.Dashboard.Listen != prev.Dashboard.Listen,
 	}
 	logx.Info("settings saved restart_proxy=%v restart_dashboard=%v", change.restartEngine, change.restartDashboard)

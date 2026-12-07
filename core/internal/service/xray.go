@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -51,16 +52,18 @@ type XrayView struct {
 	Up       int64  `json:"up_bytes"`
 	Down     int64  `json:"down_bytes"`
 	// The Xray settings in force (package 6).
-	Routing   string `json:"routing"`
-	RemoteDNS string `json:"remote_dns,omitempty"`
-	Sniffing  bool   `json:"sniffing"`
-	Mux       bool   `json:"mux"`
+	Routing   string                    `json:"routing"`
+	Rules     []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS string                    `json:"remote_dns,omitempty"`
+	Sniffing  bool                      `json:"sniffing"`
+	Mux       bool                      `json:"mux"`
 }
 
 // EngineOptions are the Xray settings a POST /api/engine may carry;
 // nil fields keep the stored values.
 type EngineOptions struct {
 	Routing   *string
+	Rules     *[]xrayprofile.RoutingRule
 	RemoteDNS *string
 	Sniffing  *bool
 	Mux       *bool
@@ -72,6 +75,7 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 	view := XrayView{
 		Mode:      d.cfg.Engine.Mode,
 		Routing:   d.cfg.Engine.Routing,
+		Rules:     d.cfg.Engine.Rules,
 		RemoteDNS: d.cfg.Engine.RemoteDNS,
 		Sniffing:  !d.cfg.Engine.NoSniffing,
 		Mux:       d.cfg.Engine.Mux,
@@ -130,6 +134,9 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if options.Routing != nil {
 		next.Engine.Routing = strings.ToLower(strings.TrimSpace(*options.Routing))
 	}
+	if options.Rules != nil {
+		next.Engine.Rules = *options.Rules
+	}
 	if options.RemoteDNS != nil {
 		next.Engine.RemoteDNS = strings.TrimSpace(*options.RemoteDNS)
 	}
@@ -147,7 +154,7 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 		return XrayView{}, err
 	}
 	d.mu.Lock()
-	changed := d.cfg.Engine != next.Engine
+	changed := !reflect.DeepEqual(d.cfg.Engine, next.Engine)
 	d.cfg = next
 	view := d.xrayViewLocked(d.engine)
 	d.mu.Unlock()
@@ -173,18 +180,19 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Mode      string  `json:"mode"`
-		Link      string  `json:"link"`
-		Routing   *string `json:"routing"`
-		RemoteDNS *string `json:"remote_dns"`
-		Sniffing  *bool   `json:"sniffing"`
-		Mux       *bool   `json:"mux"`
+		Mode      string                     `json:"mode"`
+		Link      string                     `json:"link"`
+		Routing   *string                    `json:"routing"`
+		Rules     *[]xrayprofile.RoutingRule `json:"routing_rules"`
+		RemoteDNS *string                    `json:"remote_dns"`
+		Sniffing  *bool                      `json:"sniffing"`
+		Mux       *bool                      `json:"mux"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	view, err := s.d.SetEngine(in.Mode, in.Link, EngineOptions{
-		Routing: in.Routing, RemoteDNS: in.RemoteDNS,
+		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS,
 		Sniffing: in.Sniffing, Mux: in.Mux,
 	})
 	if err != nil {
@@ -226,6 +234,7 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 	sniffing := !cfg.Engine.NoSniffing
 	xcfg, err := xrayprofile.BuildConfig(profile, xrayengine.Options{
 		Routing:   cfg.Engine.Routing,
+		Rules:     cfg.Engine.Rules,
 		RemoteDNS: cfg.Engine.RemoteDNS,
 		Sniffing:  &sniffing,
 		Mux:       cfg.Engine.Mux,

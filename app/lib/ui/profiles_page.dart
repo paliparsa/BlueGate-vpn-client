@@ -17,6 +17,7 @@ import 'design.dart';
 import 'format.dart';
 import 'profile_components.dart';
 import 'profile_editor_dialog.dart';
+import 'routing_rules_page.dart';
 import 'widgets.dart';
 
 /// The BlueGate (Xray) profiles: hand-added links and subscriptions,
@@ -635,6 +636,26 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     _store.setRouting(v);
                     unawaited(_applySettings());
                   },
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.alt_route_rounded),
+                  title: const Text('Custom routing rules'),
+                  subtitle: Text(
+                    _store.routingRules.isEmpty
+                        ? 'Domain, IP, port, protocol and process rules'
+                        : '${_store.routingRules.length} rules',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RoutingRulesPage(
+                        store: _store,
+                        onChanged: _applySettings,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: BgSpacing.lg),
                 _RemoteDnsField(

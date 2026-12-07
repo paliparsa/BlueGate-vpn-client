@@ -215,8 +215,22 @@ void main() {
       store.setMux(true);
       store.setSort(ProfileSort.delay);
       store.setSubAutoUpdateHours(12);
+      store.setRoutingRules([
+        XrayRoutingRule(
+          name: 'Ads',
+          outbound: 'block',
+          domain: ['domain:ads.example'],
+        ),
+      ]);
       expect(store.engineOptions, {
         'routing': 'bypass-cn-ir',
+        'routing_rules': [
+          {
+            'name': 'Ads',
+            'outbound': 'block',
+            'domain': ['domain:ads.example'],
+          },
+        ],
         'remote_dns': '9.9.9.9',
         'sniffing': false,
         'mux': true,
@@ -236,6 +250,8 @@ void main() {
       expect(again.mux, isTrue);
       expect(again.sort, ProfileSort.delay);
       expect(again.subAutoUpdateHours, 12);
+      expect(again.routingRules.single.name, 'Ads');
+      expect(again.routingRules.single.outbound, 'block');
     });
 
     test('sort by name and by delay, failures last', () {
@@ -678,7 +694,8 @@ void main() {
         addTearDown(() => dir.delete(recursive: true));
         final fileStore = await XrayProfileStore.load(
           dir.path,
-          fetcher: (_) async => (body: vless, headers: const <String, String>{}),
+          fetcher: (_) async =>
+              (body: vless, headers: const <String, String>{}),
         );
         final s2 = await fileStore.addSubscription(
           'S',
@@ -822,8 +839,11 @@ void main() {
       ]) {
         for (final element in finder.evaluate()) {
           final text = element.widget as Text;
-          expect(text.overflow, isNot(TextOverflow.ellipsis),
-              reason: text.data ?? '');
+          expect(
+            text.overflow,
+            isNot(TextOverflow.ellipsis),
+            reason: text.data ?? '',
+          );
           expect(text.maxLines, isNot(1), reason: text.data ?? '');
         }
       }

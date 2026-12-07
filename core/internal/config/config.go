@@ -97,10 +97,11 @@ type Engine struct {
 	// The Xray settings (package 6): routing mode ("" = global), the
 	// remote DNS server ("" = defaults), sniffing (NoSniffing so the
 	// zero value keeps it on), and mux.
-	Routing    string `json:"routing,omitempty"`
-	RemoteDNS  string `json:"remote_dns,omitempty"`
-	NoSniffing bool   `json:"no_sniffing,omitempty"`
-	Mux        bool   `json:"mux,omitempty"`
+	Routing    string                    `json:"routing,omitempty"`
+	Rules      []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS  string                    `json:"remote_dns,omitempty"`
+	NoSniffing bool                      `json:"no_sniffing,omitempty"`
+	Mux        bool                      `json:"mux,omitempty"`
 }
 
 // Xray routing modes (xrayprofile.RoutingMode values).
@@ -991,6 +992,9 @@ func (c Config) Validate() error {
 	case "", RoutingGlobal, RoutingBypassLAN, RoutingBypassCNIR:
 	default:
 		return fmt.Errorf("engine.routing %q is not supported", c.Engine.Routing)
+	}
+	if err := xrayprofile.ValidateRoutingRules(c.Engine.Rules); err != nil {
+		return err
 	}
 	if c.Engine.RemoteDNS != "" {
 		if err := xrayprofile.ValidateDNSServer(c.Engine.RemoteDNS); err != nil {
