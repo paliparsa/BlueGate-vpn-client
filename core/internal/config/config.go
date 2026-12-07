@@ -97,11 +97,17 @@ type Engine struct {
 	// The Xray settings (package 6): routing mode ("" = global), the
 	// remote DNS server ("" = defaults), sniffing (NoSniffing so the
 	// zero value keeps it on), and mux.
-	Routing    string                    `json:"routing,omitempty"`
-	Rules      []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
-	RemoteDNS  string                    `json:"remote_dns,omitempty"`
-	NoSniffing bool                      `json:"no_sniffing,omitempty"`
-	Mux        bool                      `json:"mux,omitempty"`
+	Routing          string                    `json:"routing,omitempty"`
+	Rules            []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS        string                    `json:"remote_dns,omitempty"`
+	DirectDNS        string                    `json:"direct_dns,omitempty"`
+	BootstrapDNS     string                    `json:"bootstrap_dns,omitempty"`
+	DNSHosts         map[string]string         `json:"dns_hosts,omitempty"`
+	DNSQueryStrategy string                    `json:"dns_query_strategy,omitempty"`
+	DNSParallel      bool                      `json:"dns_parallel,omitempty"`
+	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
+	NoSniffing       bool                      `json:"no_sniffing,omitempty"`
+	Mux              bool                      `json:"mux,omitempty"`
 }
 
 // Xray routing modes (xrayprofile.RoutingMode values).
@@ -996,10 +1002,20 @@ func (c Config) Validate() error {
 	if err := xrayprofile.ValidateRoutingRules(c.Engine.Rules); err != nil {
 		return err
 	}
-	if c.Engine.RemoteDNS != "" {
-		if err := xrayprofile.ValidateDNSServer(c.Engine.RemoteDNS); err != nil {
-			return err
+	for _, server := range []string{c.Engine.RemoteDNS, c.Engine.DirectDNS, c.Engine.BootstrapDNS} {
+		if server != "" {
+			if err := xrayprofile.ValidateDNSServer(server); err != nil {
+				return err
+			}
 		}
+	}
+	if err := xrayprofile.ValidateDNSHosts(c.Engine.DNSHosts); err != nil {
+		return err
+	}
+	switch c.Engine.DNSQueryStrategy {
+	case "", "UseIP", "UseIPv4", "UseIPv6":
+	default:
+		return fmt.Errorf("engine.dns_query_strategy %q is not supported", c.Engine.DNSQueryStrategy)
 	}
 	return nil
 }

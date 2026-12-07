@@ -25,16 +25,22 @@ const (
 // socks 10808, no http inbound, listen 127.0.0.1, DNS 1.1.1.1+8.8.8.8,
 // global routing, warning log level, mux off, sniffing on, stats on.
 type ConfigOptions struct {
-	ListenAddress string
-	SocksPort     int
-	HTTPPort      int // 0 disables the http inbound
-	DNSServers    []string
-	Routing       RoutingMode
-	Rules         []RoutingRule
-	LogLevel      string
-	Mux           bool
-	NoSniffing    bool
-	NoStats       bool
+	ListenAddress    string
+	SocksPort        int
+	HTTPPort         int // 0 disables the http inbound
+	DNSServers       []string
+	DNSDirect        string
+	DNSBootstrap     string
+	DNSHosts         map[string]string
+	DNSQueryStrategy string
+	DNSParallel      bool
+	DNSServeStale    bool
+	Routing          RoutingMode
+	Rules            []RoutingRule
+	LogLevel         string
+	Mux              bool
+	NoSniffing       bool
+	NoStats          bool
 }
 
 // BuildConfig renders a deterministic Xray JSON config for one profile.
@@ -56,6 +62,21 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 			return nil, err
 		}
 	}
+	for _, server := range []string{opts.DNSDirect, opts.DNSBootstrap} {
+		if server != "" {
+			if err := ValidateDNSServer(server); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := ValidateDNSHosts(opts.DNSHosts); err != nil {
+		return nil, err
+	}
+	switch opts.DNSQueryStrategy {
+	case "", "UseIP", "UseIPv4", "UseIPv6":
+	default:
+		return nil, fmt.Errorf("dns query strategy %q is not usable", opts.DNSQueryStrategy)
+	}
 	if opts.Routing == "" {
 		opts.Routing = RoutingGlobal
 	}
@@ -68,7 +89,7 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 
 	cfg := config{
 		Log:       &logConfig{LogLevel: opts.LogLevel},
-		DNS:       &dnsConfig{Servers: opts.DNSServers},
+		DNS:       buildDNS(opts),
 		Inbounds:  buildInbounds(opts),
 		Outbounds: buildOutbounds(p, opts),
 		Routing:   buildRouting(opts.Routing, opts.Rules),
@@ -104,7 +125,74 @@ type logConfig struct {
 }
 
 type dnsConfig struct {
-	Servers []string `json:"servers"`
+	Servers             []any             `json:"servers"`
+	Hosts               map[string]string `json:"hosts,omitempty"`
+	QueryStrategy       string            `json:"queryStrategy,omitempty"`
+	ServeStale          bool              `json:"serveStale,omitempty"`
+	EnableParallelQuery bool              `json:"enableParallelQuery,omitempty"`
+}
+
+// buildDNS renders remote (proxy) DNS first, then the direct DNS
+// scoped to direct-routed domains when rules name any, then the
+// bootstrap DNS scoped to resolving the remote DoH hostname (or as
+// a plain fallback when the remote is not DoH). Defaults unchanged
+// when no advanced fields are set.
+func buildDNS(opts ConfigOptions) *dnsConfig {
+	servers := make([]any, 0, len(opts.DNSServers)+2)
+	for _, s := range opts.DNSServers {
+		servers = append(servers, s)
+	}
+	if opts.DNSDirect != "" {
+		var domains []string
+		for _, r := range opts.Rules {
+			if r.IsEnabled() && r.Outbound == "direct" {
+				domains = append(domains, r.Domain...)
+			}
+		}
+		if opts.Routing == RoutingBypassCNIR {
+			domains = append(domains, "domain:ir", "domain:cn")
+		}
+		if len(domains) > 0 {
+			servers = append(servers, map[string]any{"address": opts.DNSDirect, "domains": domains, "skipFallback": true})
+		} else {
+			servers = append(servers, opts.DNSDirect)
+		}
+	}
+	if opts.DNSBootstrap != "" {
+		host := ""
+		for _, s := range opts.DNSServers {
+			if u, err := url.Parse(s); err == nil && u.Scheme == "https" && net.ParseIP(u.Hostname()) == nil {
+				host = u.Hostname()
+				break
+			}
+		}
+		if host != "" {
+			servers = append(servers, map[string]any{"address": opts.DNSBootstrap, "domains": []string{"full:" + host}, "skipFallback": true})
+		} else {
+			servers = append(servers, opts.DNSBootstrap)
+		}
+	}
+	return &dnsConfig{
+		Servers: servers, Hosts: opts.DNSHosts,
+		QueryStrategy: opts.DNSQueryStrategy,
+		ServeStale:    opts.DNSServeStale, EnableParallelQuery: opts.DNSParallel,
+	}
+}
+
+// ValidateDNSHosts checks host mappings: domain -> IP.
+func ValidateDNSHosts(hosts map[string]string) error {
+	if len(hosts) > 200 {
+		return fmt.Errorf("too many dns hosts")
+	}
+	for domain, ip := range hosts {
+		if err := ValidateDNSServer(domain); err != nil || strings.Contains(domain, "://") {
+			return fmt.Errorf("dns host %q is not a domain", domain)
+		}
+		if net.ParseIP(strings.TrimSpace(ip)) == nil {
+			return fmt.Errorf("dns host %q does not map to an IP", domain)
+		}
+	}
+	return nil
 }
 
 type inbound struct {

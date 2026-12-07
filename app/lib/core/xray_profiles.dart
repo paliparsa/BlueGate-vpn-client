@@ -1023,6 +1023,26 @@ ClipboardImport classifyClipboardImport(String? raw) {
   );
 }
 
+/// Parses DNS host lines, one `domain = ip` per line. Null when a
+/// line is unusable, mirroring ValidateDNSHosts in the Go core.
+Map<String, String>? parseDnsHosts(String text) {
+  final hosts = <String, String>{};
+  for (final line in text.split('\n')) {
+    final t = line.trim();
+    if (t.isEmpty) continue;
+    final parts = t.split('=');
+    if (parts.length != 2) return null;
+    final domain = parts[0].trim();
+    final ip = parts[1].trim();
+    if (domain.contains('://') || !isValidRemoteDns(domain) || domain.isEmpty) {
+      return null;
+    }
+    if (InternetAddress.tryParse(ip) == null) return null;
+    hosts[domain] = ip;
+  }
+  return hosts.length > 200 ? null : hosts;
+}
+
 /// The profiles, subscriptions, selection, and engine mode, kept in
 /// `xray-profiles.json` in the data folder beside the core's files
 /// (owner-only where the platform has file modes: links are secrets).
@@ -1062,6 +1082,12 @@ class XrayProfileStore extends ChangeNotifier {
   /// User routing rules, tried in order before the preset mode.
   List<XrayRoutingRule> routingRules = [];
   String remoteDns = '';
+  String directDns = '';
+  String bootstrapDns = '';
+  Map<String, String> dnsHosts = {};
+  String dnsQueryStrategy = '';
+  bool dnsParallel = false;
+  bool dnsServeStale = false;
   bool sniffing = true;
   bool mux = false;
   ProfileSort sort = ProfileSort.none;
@@ -1083,6 +1109,12 @@ class XrayProfileStore extends ChangeNotifier {
     'routing': routing.wire,
     'routing_rules': [for (final r in routingRules) r.toJson()],
     'remote_dns': remoteDns,
+    'direct_dns': directDns,
+    'bootstrap_dns': bootstrapDns,
+    'dns_hosts': dnsHosts,
+    'dns_query_strategy': dnsQueryStrategy,
+    'dns_parallel': dnsParallel,
+    'dns_serve_stale': dnsServeStale,
     'sniffing': sniffing,
     'mux': mux,
   };
@@ -1104,6 +1136,43 @@ class XrayProfileStore extends ChangeNotifier {
     final v = value.trim();
     if (remoteDns == v) return;
     remoteDns = v;
+    _changed();
+  }
+
+  void setDirectDns(String value) {
+    final v = value.trim();
+    if (directDns == v) return;
+    directDns = v;
+    _changed();
+  }
+
+  void setBootstrapDns(String value) {
+    final v = value.trim();
+    if (bootstrapDns == v) return;
+    bootstrapDns = v;
+    _changed();
+  }
+
+  void setDnsHosts(Map<String, String> value) {
+    dnsHosts = value;
+    _changed();
+  }
+
+  void setDnsQueryStrategy(String value) {
+    if (dnsQueryStrategy == value) return;
+    dnsQueryStrategy = value;
+    _changed();
+  }
+
+  void setDnsParallel(bool value) {
+    if (dnsParallel == value) return;
+    dnsParallel = value;
+    _changed();
+  }
+
+  void setDnsServeStale(bool value) {
+    if (dnsServeStale == value) return;
+    dnsServeStale = value;
     _changed();
   }
 
@@ -1376,6 +1445,23 @@ class XrayProfileStore extends ChangeNotifier {
               ?XrayRoutingRule.fromJson(r),
           ];
           store.remoteDns = settings['remote_dns'] as String? ?? '';
+          store.directDns = settings['direct_dns'] as String? ?? '';
+          store.bootstrapDns = settings['bootstrap_dns'] as String? ?? '';
+          final hosts = settings['dns_hosts'];
+          store.dnsHosts = hosts is Map
+              ? {
+                  for (final e in hosts.entries)
+                    if (e.key is String && e.value is String)
+                      e.key as String: e.value as String,
+                }
+              : {};
+          final strategy = settings['dns_query_strategy'];
+          store.dnsQueryStrategy =
+              const {'UseIP', 'UseIPv4', 'UseIPv6'}.contains(strategy)
+              ? strategy as String
+              : '';
+          store.dnsParallel = settings['dns_parallel'] == true;
+          store.dnsServeStale = settings['dns_serve_stale'] == true;
           store.sniffing = settings['sniffing'] != false;
           store.mux = settings['mux'] == true;
           store.sort =
@@ -1953,6 +2039,12 @@ class XrayProfileStore extends ChangeNotifier {
             'routing': routing.wire,
             'routing_rules': [for (final r in routingRules) r.toJson()],
             'remote_dns': remoteDns,
+            'direct_dns': directDns,
+            'bootstrap_dns': bootstrapDns,
+            'dns_hosts': dnsHosts,
+            'dns_query_strategy': dnsQueryStrategy,
+            'dns_parallel': dnsParallel,
+            'dns_serve_stale': dnsServeStale,
             'sniffing': sniffing,
             'mux': mux,
             'sort': sort.name,

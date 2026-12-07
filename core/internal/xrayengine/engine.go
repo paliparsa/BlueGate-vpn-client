@@ -106,11 +106,17 @@ func (e *Engine) Start(configJSON []byte) error {
 // mux toggles. The zero value is global routing, default DNS, sniffing
 // on (Sniffing is a pointer so unset means on), mux off.
 type Options struct {
-	Routing   string                    `json:"routing,omitempty"`
-	Rules     []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
-	RemoteDNS string                    `json:"remote_dns,omitempty"`
-	Sniffing  *bool                     `json:"sniffing,omitempty"`
-	Mux       bool                      `json:"mux,omitempty"`
+	Routing          string                    `json:"routing,omitempty"`
+	Rules            []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS        string                    `json:"remote_dns,omitempty"`
+	DirectDNS        string                    `json:"direct_dns,omitempty"`
+	BootstrapDNS     string                    `json:"bootstrap_dns,omitempty"`
+	DNSHosts         map[string]string         `json:"dns_hosts,omitempty"`
+	DNSQueryStrategy string                    `json:"dns_query_strategy,omitempty"`
+	DNSParallel      bool                      `json:"dns_parallel,omitempty"`
+	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
+	Sniffing         *bool                     `json:"sniffing,omitempty"`
+	Mux              bool                      `json:"mux,omitempty"`
 }
 
 // ConfigOptions renders the settings into builder options on socksPort.
@@ -125,6 +131,12 @@ func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	if o.RemoteDNS != "" {
 		opts.DNSServers = []string{o.RemoteDNS}
 	}
+	opts.DNSDirect = o.DirectDNS
+	opts.DNSBootstrap = o.BootstrapDNS
+	opts.DNSHosts = o.DNSHosts
+	opts.DNSQueryStrategy = o.DNSQueryStrategy
+	opts.DNSParallel = o.DNSParallel
+	opts.DNSServeStale = o.DNSServeStale
 	return opts
 }
 

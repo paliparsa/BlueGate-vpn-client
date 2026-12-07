@@ -399,7 +399,16 @@ class _ProfilesPageState extends State<ProfilesPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: Text(l.licenseActivate),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+          ),
+          title: Row(
+            children: [
+              const BgIconTile(Icons.key_rounded),
+              const SizedBox(width: BgSpacing.md),
+              Expanded(child: Text(l.licenseActivate)),
+            ],
+          ),
           content: SizedBox(
             width: 480,
             child: Column(
@@ -415,10 +424,30 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   autocorrect: false,
                   enableSuggestions: false,
                   inputFormatters: [_LicenseCodeFormatter()],
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                  ),
                   decoration: InputDecoration(
                     labelText: l.licenseCodeLabel,
                     hintText: l.licenseCodeHint,
                     errorText: error,
+                    suffixIcon: IconButton(
+                      tooltip: 'Paste',
+                      icon: const Icon(Icons.content_paste_rounded),
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              final data = await Clipboard.getData(
+                                Clipboard.kTextPlain,
+                              );
+                              final text = data?.text?.trim() ?? '';
+                              if (text.isNotEmpty) {
+                                controller.text = formatLicenseCode(text);
+                              }
+                            },
+                    ),
                   ),
                 ),
               ],
@@ -662,6 +691,71 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   initial: _store.remoteDns,
                   onApply: (v) {
                     _store.setRemoteDns(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                _RemoteDnsField(
+                  label: 'Direct DNS',
+                  hint: 'For direct-routed domains. Empty = off',
+                  initial: _store.directDns,
+                  onApply: (v) {
+                    _store.setDirectDns(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                _RemoteDnsField(
+                  label: 'Bootstrap DNS',
+                  hint: 'Resolves the remote DoH host. Empty = off',
+                  initial: _store.bootstrapDns,
+                  onApply: (v) {
+                    _store.setBootstrapDns(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                _DnsHostsField(
+                  initial: _store.dnsHosts,
+                  onApply: (v) {
+                    _store.setDnsHosts(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                const SizedBox(height: BgSpacing.md),
+                label('DNS query strategy'),
+                chips<String>(
+                  [
+                    ('', 'Default'),
+                    ('UseIP', 'UseIP'),
+                    ('UseIPv4', 'UseIPv4'),
+                    ('UseIPv6', 'UseIPv6'),
+                  ],
+                  _store.dnsQueryStrategy,
+                  (v) {
+                    _store.setDnsQueryStrategy(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Parallel DNS query'),
+                  subtitle: const Text('Query all DNS servers at once'),
+                  value: _store.dnsParallel,
+                  onChanged: (v) {
+                    _store.setDnsParallel(v);
+                    unawaited(_applySettings());
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Serve stale DNS'),
+                  subtitle: const Text(
+                    'Answer from expired cache while refreshing',
+                  ),
+                  value: _store.dnsServeStale,
+                  onChanged: (v) {
+                    _store.setDnsServeStale(v);
                     unawaited(_applySettings());
                   },
                 ),
@@ -1178,36 +1272,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     ],
                   ),
                   const SizedBox(height: BgSpacing.md),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final tabs = BgSegmentedTabs(
-                        labels: [l.engineBlueGate, l.profilesManual],
-                        counts: [licenseAll.length, mineCount],
-                        selected: _tab,
-                        onChanged: _setTab,
-                      );
-                      final engine = _EngineSwitch(core: _core, store: _store);
-                      if (constraints.maxWidth < 640) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            tabs,
-                            const SizedBox(height: BgSpacing.sm),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: engine,
-                            ),
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: tabs),
-                          const SizedBox(width: BgSpacing.sm),
-                          engine,
-                        ],
-                      );
-                    },
+                  BgSegmentedTabs(
+                    labels: [l.engineBlueGate, l.profilesManual],
+                    counts: [licenseAll.length, mineCount],
+                    selected: _tab,
+                    onChanged: _setTab,
                   ),
                   const SizedBox(height: BgSpacing.md),
                   BgProfilesToolbar(
@@ -1338,6 +1407,42 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
                 children: [
                   if (_tab == 0) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _activateLicense,
+                            icon: const Icon(Icons.key_rounded, size: 20),
+                            label: Text(l.licenseActivate),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: BgSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: licenseProfiles.isEmpty || _testingAll
+                                ? null
+                                : () => _pingAll(licenseProfiles),
+                            icon: const Icon(Icons.speed_rounded, size: 20),
+                            label: Text(l.testAllProfiles),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BgSpacing.md),
                     _licenseCard(),
                     if (licenseProfiles.isNotEmpty) ...[
                       BgSectionHeader(l.engineBlueGate),
@@ -1382,6 +1487,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                         ),
                         forceExpanded: query.isNotEmpty,
                         trailing: _subscriptionActions(sub),
+                        footer: _subscriptionUsageCard(sub),
                       ),
                   ],
                   const SizedBox(height: BgSpacing.lg),
@@ -1395,19 +1501,126 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
+  /// A personal subscription's volume and time, big and readable:
+  /// remaining data, used of total with a quota bar, and expiry
+  /// with days left. Nothing truncates on narrow phones.
+  Widget? _subscriptionUsageCard(XraySubscription sub) {
+    final info = sub.userInfo;
+    if (info == null || (info.total <= 0 && info.expiry == null)) {
+      return null;
+    }
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final fraction = info.total > 0
+        ? (info.used / info.total).clamp(0.0, 1.0)
+        : null;
+    final expiry = info.expiry;
+    final daysLeft = expiry?.difference(DateTime.now()).inDays;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        BgSpacing.sm,
+        0,
+        BgSpacing.sm,
+        BgSpacing.sm,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dark ? BgColors.darkCard : BgColors.white,
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(BgRadius.lg),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(BgSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (info.total > 0) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    const Icon(Icons.data_usage_rounded, size: 20),
+                    const SizedBox(width: BgSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        l.licenseRemaining(formatBytes(info.remaining ?? 0)),
+                        softWrap: true,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${(fraction! * 100).round()}%',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BgRadius.pill),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 8,
+                    backgroundColor: dark ? BgColors.gray800 : BgColors.gray200,
+                    color: fraction >= 0.9
+                        ? BgColors.statusRed
+                        : BgColors.statusGreen,
+                  ),
+                ),
+                const SizedBox(height: BgSpacing.xs),
+                Text(
+                  l.subscriptionUsage(
+                    formatBytes(info.used),
+                    formatBytes(info.total),
+                  ),
+                  softWrap: true,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (expiry != null) ...[
+                if (info.total > 0) const SizedBox(height: BgSpacing.md),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 20),
+                    const SizedBox(width: BgSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        info.expiredAt(DateTime.now())
+                            ? l.subscriptionExpired
+                            : '${l.licenseDaysLeft(daysLeft ?? 0)} · '
+                                  '${l.subscriptionExpires(formatDate(l, expiry))}',
+                        softWrap: true,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: info.expiredAt(DateTime.now())
+                              ? BgColors.statusRed
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String _subscriptionSubtitle(XraySubscription sub) {
     final l = AppLocalizations.of(context);
     final updated = sub.updatedAt;
-    final info = sub.userInfo;
     return [
       l.subscriptionProfileCount(_store.countOf(sub.id)),
       if (!sub.enabled) l.subscriptionDisabled,
-      if (info != null && info.total > 0)
-        l.subscriptionUsage(formatBytes(info.used), formatBytes(info.total)),
-      if (info != null && info.expiry != null)
-        info.expiredAt(DateTime.now())
-            ? l.subscriptionExpired
-            : l.subscriptionExpires(formatDate(l, info.expiry!)),
       updated == null
           ? l.subscriptionNeverUpdated
           : l.subscriptionUpdated(
@@ -1505,6 +1718,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     required List<XrayProfile> profiles,
     bool forceExpanded = false,
     Widget? trailing,
+    Widget? footer,
   }) {
     if (profiles.isEmpty && !forceExpanded) {
       // Still show an empty subscription so it can be updated or
@@ -1590,6 +1804,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
             ],
           ),
         ),
+        ?footer,
         if (expanded) _group(profiles),
       ],
     );
@@ -1722,100 +1937,6 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 }
 
-/// The Mozilla/BlueGate choice, shared by the profiles page header.
-/// The home page carries its own, in the home palette. It listens to
-/// the store itself and the mode flips before the connection moves,
-/// so a tap is never dead-looking.
-class _EngineSwitch extends StatefulWidget {
-  const _EngineSwitch({required this.core, required this.store});
-
-  final CoreController core;
-  final XrayProfileStore store;
-
-  @override
-  State<_EngineSwitch> createState() => _EngineSwitchState();
-}
-
-class _EngineSwitchState extends State<_EngineSwitch> {
-  bool _busy = false;
-
-  Future<void> _pick(EngineMode mode) async {
-    final l = AppLocalizations.of(context);
-    if (_busy || widget.store.mode == mode) return;
-    if (mode == EngineMode.xray && widget.store.selected == null) {
-      showError(context, l.noProfileSelected);
-      return;
-    }
-    setState(() => _busy = true);
-    await runShowingErrors(
-      context,
-      () => switchEngineMode(widget.core, widget.store, mode),
-    );
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: widget.store,
-      builder: (context, _) {
-        Widget option(EngineMode mode, String label) {
-          final selected = widget.store.mode == mode;
-          return Semantics(
-            button: true,
-            selected: selected,
-            label: label,
-            child: Material(
-              color: selected ? scheme.primary : Colors.transparent,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: _busy ? null : () => _pick(mode),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: BgSpacing.lg,
-                    vertical: BgSpacing.sm,
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: selected
-                          ? scheme.onPrimary
-                          : scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        return DecoratedBox(
-          decoration: ShapeDecoration(
-            color: scheme.surfaceContainerLow,
-            shape: StadiumBorder(
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                option(EngineMode.mozilla, l.engineMozilla),
-                option(EngineMode.xray, l.engineBlueGate),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Keeps the license code grouped BG-XXXX-... while typing or pasting.
 class _LicenseCodeFormatter extends TextInputFormatter {
   @override
@@ -1868,10 +1989,17 @@ class _QrPainter extends CustomPainter {
 /// The remote DNS field: applies on submit or when it loses focus,
 /// refusing anything the core would reject.
 class _RemoteDnsField extends StatefulWidget {
-  const _RemoteDnsField({required this.initial, required this.onApply});
+  const _RemoteDnsField({
+    required this.initial,
+    required this.onApply,
+    this.label,
+    this.hint,
+  });
 
   final String initial;
   final ValueChanged<String> onApply;
+  final String? label;
+  final String? hint;
 
   @override
   State<_RemoteDnsField> createState() => _RemoteDnsFieldState();
@@ -1907,11 +2035,63 @@ class _RemoteDnsFieldState extends State<_RemoteDnsField> {
       enableSuggestions: false,
       keyboardType: TextInputType.url,
       decoration: InputDecoration(
-        labelText: l.xrayRemoteDns,
-        hintText: l.xrayRemoteDnsHint,
+        labelText: widget.label ?? l.xrayRemoteDns,
+        hintText: widget.hint ?? l.xrayRemoteDnsHint,
         errorText: _error,
       ),
       onSubmitted: (_) => _apply(),
+      onTapOutside: (_) => _apply(),
+    );
+  }
+}
+
+/// DNS host mappings, one `domain = ip` per line; applies on
+/// submit or focus loss, refusing unusable lines.
+class _DnsHostsField extends StatefulWidget {
+  const _DnsHostsField({required this.initial, required this.onApply});
+
+  final Map<String, String> initial;
+  final ValueChanged<Map<String, String>> onApply;
+
+  @override
+  State<_DnsHostsField> createState() => _DnsHostsFieldState();
+}
+
+class _DnsHostsFieldState extends State<_DnsHostsField> {
+  late final _controller = TextEditingController(
+    text: widget.initial.entries.map((e) => '${e.key} = ${e.value}').join('\n'),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final hosts = parseDnsHosts(_controller.text);
+    if (hosts == null) {
+      setState(() => _error = 'Use one domain = IP per line');
+      return;
+    }
+    setState(() => _error = null);
+    widget.onApply(hosts);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      autocorrect: false,
+      enableSuggestions: false,
+      minLines: 1,
+      maxLines: 4,
+      decoration: InputDecoration(
+        labelText: 'DNS hosts',
+        hintText: 'example.com = 1.2.3.4',
+        errorText: _error,
+      ),
       onTapOutside: (_) => _apply(),
     );
   }

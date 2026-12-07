@@ -52,33 +52,51 @@ type XrayView struct {
 	Up       int64  `json:"up_bytes"`
 	Down     int64  `json:"down_bytes"`
 	// The Xray settings in force (package 6).
-	Routing   string                    `json:"routing"`
-	Rules     []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
-	RemoteDNS string                    `json:"remote_dns,omitempty"`
-	Sniffing  bool                      `json:"sniffing"`
-	Mux       bool                      `json:"mux"`
+	Routing          string                    `json:"routing"`
+	Rules            []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS        string                    `json:"remote_dns,omitempty"`
+	DirectDNS        string                    `json:"direct_dns,omitempty"`
+	BootstrapDNS     string                    `json:"bootstrap_dns,omitempty"`
+	DNSHosts         map[string]string         `json:"dns_hosts,omitempty"`
+	DNSQueryStrategy string                    `json:"dns_query_strategy,omitempty"`
+	DNSParallel      bool                      `json:"dns_parallel,omitempty"`
+	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
+	Sniffing         bool                      `json:"sniffing"`
+	Mux              bool                      `json:"mux"`
 }
 
 // EngineOptions are the Xray settings a POST /api/engine may carry;
 // nil fields keep the stored values.
 type EngineOptions struct {
-	Routing   *string
-	Rules     *[]xrayprofile.RoutingRule
-	RemoteDNS *string
-	Sniffing  *bool
-	Mux       *bool
+	Routing          *string
+	Rules            *[]xrayprofile.RoutingRule
+	RemoteDNS        *string
+	DirectDNS        *string
+	BootstrapDNS     *string
+	DNSHosts         *map[string]string
+	DNSQueryStrategy *string
+	DNSParallel      *bool
+	DNSServeStale    *bool
+	Sniffing         *bool
+	Mux              *bool
 }
 
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
 // is d.engine.
 func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 	view := XrayView{
-		Mode:      d.cfg.Engine.Mode,
-		Routing:   d.cfg.Engine.Routing,
-		Rules:     d.cfg.Engine.Rules,
-		RemoteDNS: d.cfg.Engine.RemoteDNS,
-		Sniffing:  !d.cfg.Engine.NoSniffing,
-		Mux:       d.cfg.Engine.Mux,
+		Mode:             d.cfg.Engine.Mode,
+		Routing:          d.cfg.Engine.Routing,
+		Rules:            d.cfg.Engine.Rules,
+		RemoteDNS:        d.cfg.Engine.RemoteDNS,
+		DirectDNS:        d.cfg.Engine.DirectDNS,
+		BootstrapDNS:     d.cfg.Engine.BootstrapDNS,
+		DNSHosts:         d.cfg.Engine.DNSHosts,
+		DNSQueryStrategy: d.cfg.Engine.DNSQueryStrategy,
+		DNSParallel:      d.cfg.Engine.DNSParallel,
+		DNSServeStale:    d.cfg.Engine.DNSServeStale,
+		Sniffing:         !d.cfg.Engine.NoSniffing,
+		Mux:              d.cfg.Engine.Mux,
 	}
 	if view.Routing == "" {
 		view.Routing = config.RoutingGlobal
@@ -140,6 +158,24 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if options.RemoteDNS != nil {
 		next.Engine.RemoteDNS = strings.TrimSpace(*options.RemoteDNS)
 	}
+	if options.DirectDNS != nil {
+		next.Engine.DirectDNS = strings.TrimSpace(*options.DirectDNS)
+	}
+	if options.BootstrapDNS != nil {
+		next.Engine.BootstrapDNS = strings.TrimSpace(*options.BootstrapDNS)
+	}
+	if options.DNSHosts != nil {
+		next.Engine.DNSHosts = *options.DNSHosts
+	}
+	if options.DNSQueryStrategy != nil {
+		next.Engine.DNSQueryStrategy = strings.TrimSpace(*options.DNSQueryStrategy)
+	}
+	if options.DNSParallel != nil {
+		next.Engine.DNSParallel = *options.DNSParallel
+	}
+	if options.DNSServeStale != nil {
+		next.Engine.DNSServeStale = *options.DNSServeStale
+	}
 	if options.Sniffing != nil {
 		next.Engine.NoSniffing = !*options.Sniffing
 	}
@@ -180,19 +216,25 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Mode      string                     `json:"mode"`
-		Link      string                     `json:"link"`
-		Routing   *string                    `json:"routing"`
-		Rules     *[]xrayprofile.RoutingRule `json:"routing_rules"`
-		RemoteDNS *string                    `json:"remote_dns"`
-		Sniffing  *bool                      `json:"sniffing"`
-		Mux       *bool                      `json:"mux"`
+		Mode             string                     `json:"mode"`
+		Link             string                     `json:"link"`
+		Routing          *string                    `json:"routing"`
+		Rules            *[]xrayprofile.RoutingRule `json:"routing_rules"`
+		RemoteDNS        *string                    `json:"remote_dns"`
+		DirectDNS        *string                    `json:"direct_dns"`
+		BootstrapDNS     *string                    `json:"bootstrap_dns"`
+		DNSHosts         *map[string]string         `json:"dns_hosts"`
+		DNSQueryStrategy *string                    `json:"dns_query_strategy"`
+		DNSParallel      *bool                      `json:"dns_parallel"`
+		DNSServeStale    *bool                      `json:"dns_serve_stale"`
+		Sniffing         *bool                      `json:"sniffing"`
+		Mux              *bool                      `json:"mux"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
 	view, err := s.d.SetEngine(in.Mode, in.Link, EngineOptions{
-		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS,
+		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS, DirectDNS: in.DirectDNS, BootstrapDNS: in.BootstrapDNS, DNSHosts: in.DNSHosts, DNSQueryStrategy: in.DNSQueryStrategy, DNSParallel: in.DNSParallel, DNSServeStale: in.DNSServeStale,
 		Sniffing: in.Sniffing, Mux: in.Mux,
 	})
 	if err != nil {
@@ -233,11 +275,17 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 	}
 	sniffing := !cfg.Engine.NoSniffing
 	xcfg, err := xrayprofile.BuildConfig(profile, xrayengine.Options{
-		Routing:   cfg.Engine.Routing,
-		Rules:     cfg.Engine.Rules,
-		RemoteDNS: cfg.Engine.RemoteDNS,
-		Sniffing:  &sniffing,
-		Mux:       cfg.Engine.Mux,
+		Routing:          cfg.Engine.Routing,
+		Rules:            cfg.Engine.Rules,
+		RemoteDNS:        cfg.Engine.RemoteDNS,
+		DirectDNS:        cfg.Engine.DirectDNS,
+		BootstrapDNS:     cfg.Engine.BootstrapDNS,
+		DNSHosts:         cfg.Engine.DNSHosts,
+		DNSQueryStrategy: cfg.Engine.DNSQueryStrategy,
+		DNSParallel:      cfg.Engine.DNSParallel,
+		DNSServeStale:    cfg.Engine.DNSServeStale,
+		Sniffing:         &sniffing,
+		Mux:              cfg.Engine.Mux,
 	}.ConfigOptions(port))
 	if err != nil {
 		_ = ln.Close()

@@ -232,6 +232,12 @@ void main() {
           },
         ],
         'remote_dns': '9.9.9.9',
+        'direct_dns': '',
+        'bootstrap_dns': '',
+        'dns_hosts': <String, String>{},
+        'dns_query_strategy': '',
+        'dns_parallel': false,
+        'dns_serve_stale': false,
         'sniffing': false,
         'mux': true,
       });
@@ -567,26 +573,24 @@ void main() {
       expect(find.text('My Server'), findsOneWidget);
     });
 
-    testWidgets('profiles header Mozilla switch really switches mode', (
-      tester,
-    ) async {
+    testWidgets('profiles page has no Mozilla switch; big license '
+        'and test buttons on BlueGate tab', (tester) async {
       final store = XrayProfileStore()..addLinks(vless);
-      expect(store.mode, EngineMode.xray);
       await pumpProfiles(tester, store);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mozilla'));
+      expect(find.text('Mozilla'), findsNothing);
+      // BlueGate tab: prominent enter-license and test-configs.
+      await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
-      expect(store.mode, EngineMode.mozilla);
-      // 'BlueGate' is both the tab and the engine switch; the switch
-      // is the last one.
-      await tester.tap(find.text('BlueGate').last);
+      expect(find.text('Activate license'), findsWidgets);
+      expect(find.text('Test all'), findsOneWidget);
+      await tester.tap(find.text('Activate license').first);
       await tester.pumpAndSettle();
-      expect(store.mode, EngineMode.xray);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byIcon(Icons.content_paste_rounded), findsOneWidget);
     });
 
-    testWidgets('desktop-size layout: groups, switch, test-all on top', (
-      tester,
-    ) async {
+    testWidgets('desktop-size layout: groups, test-all on top', (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -612,11 +616,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('My Server'), findsOneWidget);
       expect(find.textContaining('example.com:443'), findsOneWidget);
-      // Mode switch works at desktop size.
-      await tester.tap(find.text('Mozilla'));
-      await tester.pumpAndSettle();
-      expect(store.mode, EngineMode.mozilla);
+      expect(find.text('Mozilla'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('subscription volume and expiry card is readable', (
+      tester,
+    ) async {
+      final store = XrayProfileStore(
+        fetcher: (_) async => (
+          body: trojan,
+          headers: const {
+            'subscription-userinfo':
+                'upload=1073741824; download=1073741824; '
+                'total=32212254720; expire=1893456000',
+          },
+        ),
+      );
+      await store.addSubscription('My Sub', 'https://example.com/s');
+      await pumpProfiles(tester, store);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('remaining'), findsOneWidget);
+      expect(find.textContaining('2.0 GB'), findsOneWidget);
+      expect(find.textContaining('30.0 GB'), findsOneWidget);
+      expect(find.textContaining('days left'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    });
+  });
+
+  group('advanced DNS (v1.29.0)', () {
+    test('hosts parse and refuse bad lines', () {
+      expect(parseDnsHosts('a.example = 1.2.3.4\n\nb.example=::1'), {
+        'a.example': '1.2.3.4',
+        'b.example': '::1',
+      });
+      expect(parseDnsHosts('a.example = not-an-ip'), isNull);
+      expect(parseDnsHosts('no equals'), isNull);
+      expect(parseDnsHosts(''), <String, String>{});
+    });
+
+    test('engine options carry advanced DNS', () {
+      final store = XrayProfileStore()
+        ..setDirectDns('9.9.9.9')
+        ..setBootstrapDns('8.8.8.8')
+        ..setDnsHosts({'a.example': '1.2.3.4'})
+        ..setDnsQueryStrategy('UseIPv4')
+        ..setDnsParallel(true)
+        ..setDnsServeStale(true);
+      final o = store.engineOptions;
+      expect(o['direct_dns'], '9.9.9.9');
+      expect(o['bootstrap_dns'], '8.8.8.8');
+      expect(o['dns_hosts'], {'a.example': '1.2.3.4'});
+      expect(o['dns_query_strategy'], 'UseIPv4');
+      expect(o['dns_parallel'], isTrue);
+      expect(o['dns_serve_stale'], isTrue);
     });
   });
 

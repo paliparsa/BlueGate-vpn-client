@@ -238,3 +238,46 @@ func TestBuildConfigDNSAndSniffingOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildConfigAdvancedDNS(t *testing.T) {
+	p := mustParse(t, "vless://"+testUUID+"@a.example.com:443#A")
+	cfg := buildMap(t, p, ConfigOptions{
+		DNSServers:       []string{"https://dns.example/dns-query"},
+		DNSDirect:        "9.9.9.9",
+		DNSBootstrap:     "8.8.8.8",
+		DNSHosts:         map[string]string{"a.example": "1.2.3.4"},
+		DNSQueryStrategy: "UseIPv4",
+		DNSParallel:      true,
+		DNSServeStale:    true,
+		Routing:          RoutingBypassCNIR,
+	})
+	dns := cfg["dns"].(map[string]any)
+	servers := dns["servers"].([]any)
+	if len(servers) != 3 {
+		t.Fatalf("servers = %v", servers)
+	}
+	direct := servers[1].(map[string]any)
+	if direct["address"] != "9.9.9.9" || direct["skipFallback"] != true {
+		t.Fatalf("direct = %v", direct)
+	}
+	boot := servers[2].(map[string]any)
+	domains := boot["domains"].([]any)
+	if boot["address"] != "8.8.8.8" || domains[0] != "full:dns.example" {
+		t.Fatalf("bootstrap = %v", boot)
+	}
+	if dns["hosts"].(map[string]any)["a.example"] != "1.2.3.4" ||
+		dns["queryStrategy"] != "UseIPv4" ||
+		dns["enableParallelQuery"] != true || dns["serveStale"] != true {
+		t.Fatalf("dns = %v", dns)
+	}
+	if _, err := BuildConfig(p, ConfigOptions{
+		DNSHosts: map[string]string{"a.example": "nope"},
+	}); err == nil {
+		t.Fatal("bad hosts accepted")
+	}
+	if _, err := BuildConfig(p, ConfigOptions{
+		DNSQueryStrategy: "UseEverything",
+	}); err == nil {
+		t.Fatal("bad strategy accepted")
+	}
+}
