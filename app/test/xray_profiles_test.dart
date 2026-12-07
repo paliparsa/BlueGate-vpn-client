@@ -169,6 +169,8 @@ void main() {
         null,
       ),
     );
+    await tester.tap(find.byTooltip('Add profile'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import from clipboard'));
     await tester.pumpAndSettle();
     expect(find.text('SS One'), findsOneWidget);
@@ -533,7 +535,9 @@ void main() {
       await tester.tap(find.text('Mozilla'));
       await tester.pumpAndSettle();
       expect(store.mode, EngineMode.mozilla);
-      await tester.tap(find.text('BlueGate').first);
+      // 'BlueGate' is both the tab and the engine switch; the switch
+      // is the last one.
+      await tester.tap(find.text('BlueGate').last);
       await tester.pumpAndSettle();
       expect(store.mode, EngineMode.xray);
     });
@@ -554,7 +558,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // Test-all sits in the top action row, above the groups.
-      final testAllY = tester.getTopLeft(find.text('Test all')).dy;
+      final testAllY = tester.getTopLeft(find.byTooltip('Test all')).dy;
       final groupY = tester.getTopLeft(find.text('My Sub')).dy;
       expect(testAllY, lessThan(groupY));
       // Collapsed manual group expands on desktop too.
@@ -574,7 +578,7 @@ void main() {
       final store = XrayProfileStore()..addLinks(vless);
       await pumpProfiles(tester, store);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();

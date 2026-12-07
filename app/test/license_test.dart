@@ -8,6 +8,7 @@ import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
+import 'package:bluegate_vpn/ui/profile_components.dart';
 import 'package:bluegate_vpn/ui/profiles_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -347,7 +348,7 @@ void main() {
     expect(find.textContaining('ex***om:443'), findsOneWidget);
     expect(find.textContaining('example.com'), findsNothing);
     expect(find.text('Mine'), findsNothing);
-    expect(find.byType(PopupMenuButton<void>), findsNothing);
+    expect(find.byType(BgProfileMenu), findsNothing);
     expect(find.text('Copy link'), findsNothing);
 
     // My profiles tab: the manual group starts collapsed (the
@@ -361,7 +362,7 @@ void main() {
     expect(find.text('Mine'), findsOneWidget);
     expect(find.textContaining('mine.example.com:443'), findsOneWidget);
     expect(find.text('License One'), findsNothing);
-    expect(find.byType(PopupMenuButton<void>), findsOneWidget);
+    expect(find.byType(BgProfileMenu), findsOneWidget);
   });
 
   group('trial funnel storefront', () {
@@ -473,7 +474,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Buy subscription'), findsOneWidget);
-      expect(find.byType(PopupMenuButton<void>), findsNothing);
+      expect(find.byType(BgProfileMenu), findsNothing);
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);
