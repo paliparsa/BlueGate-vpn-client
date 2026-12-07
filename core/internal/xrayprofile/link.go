@@ -58,7 +58,13 @@ func (p *Profile) query() url.Values {
 	set("host", p.Host)
 	set("path", p.Path)
 	set("serviceName", p.ServiceName)
+	set("authority", p.Authority)
 	set("mode", p.Mode)
+	set("xhttpMode", p.XhttpMode)
+	set("extra", p.XhttpExtra)
+	set("xdriveService", p.XdriveService)
+	set("xdriveSecrets", p.XdriveSecrets)
+	set("xdriveExtra", p.XdriveExtra)
 	set("flow", p.Flow)
 	if p.Protocol == ProtocolVLESS && p.Encryption != "" && p.Encryption != "none" {
 		q.Set("encryption", p.Encryption)
@@ -74,21 +80,32 @@ func (p *Profile) query() url.Values {
 	set("pbk", p.PublicKey)
 	set("sid", p.ShortID)
 	set("spx", p.SpiderX)
+	set("pqv", p.Mldsa65Verify)
 	if p.HeaderType != "" && p.HeaderType != "none" {
 		q.Set("headerType", p.HeaderType)
 	}
 	set("seed", p.Seed)
+	if p.KcpMtu > 0 {
+		q.Set("mtu", strconv.Itoa(p.KcpMtu))
+	}
+	if p.KcpTti > 0 {
+		q.Set("tti", strconv.Itoa(p.KcpTti))
+	}
 	set("cipherSuites", p.CipherSuites)
 	if p.AllowInsecure {
 		q.Set("allowInsecure", "1")
 	}
 	set("plugin", p.Plugin)
 	set("ech", p.EchConfigList)
+	set("echOutbound", p.EchOutbound)
 	set("dialMode", p.DialMode)
 	if p.TCPUserTimeout > 0 {
 		q.Set("tcpUserTimeout", strconv.Itoa(p.TCPUserTimeout))
 	}
-	set("targetStrategy", p.TargetStrategy)
+	// AsIs is the default targetStrategy; PattNG stores it as none.
+	if !strings.EqualFold(p.TargetStrategy, "AsIs") {
+		set("targetStrategy", p.TargetStrategy)
+	}
 	set("browserDialer", p.BrowserDialer)
 	set("finalMask", p.FinalMask)
 	set("curvePreferences", p.CurvePreferences)
@@ -133,11 +150,29 @@ func (p *Profile) vmessLink() (string, error) {
 		"type":                 p.HeaderType,
 		"host":                 p.Host,
 		"path":                 p.Path,
+		"serviceName":          p.ServiceName,
+		"authority":            p.Authority,
+		"mode":                 p.Mode,
+		"xhttpMode":            p.XhttpMode,
+		"seed":                 p.Seed,
+		"kcpMtu":               p.KcpMtu,
+		"kcpTti":               p.KcpTti,
+		"xhttpExtra":           p.XhttpExtra,
+		"xdriveService":        p.XdriveService,
+		"xdriveSecrets":        p.XdriveSecrets,
+		"xdriveExtra":          p.XdriveExtra,
 		"tls":                  tls,
 		"sni":                  p.SNI,
 		"alpn":                 strings.Join(p.ALPN, ","),
 		"fp":                   p.Fingerprint,
 		"ech":                  p.EchConfigList,
+		"cipherSuites":         p.CipherSuites,
+		"allowInsecure":        p.AllowInsecure,
+		"echOutbound":          p.EchOutbound,
+		"pbk":                  p.PublicKey,
+		"sid":                  p.ShortID,
+		"spx":                  p.SpiderX,
+		"pqv":                  p.Mldsa65Verify,
 		"dialMode":             p.DialMode,
 		"tcpUserTimeout":       p.TCPUserTimeout,
 		"targetStrategy":       p.TargetStrategy,

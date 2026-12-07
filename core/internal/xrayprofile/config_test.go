@@ -116,10 +116,10 @@ func TestBuildConfigTransports(t *testing.T) {
 			want: map[string]any{"path": "/xh", "mode": "stream-one"},
 		},
 		{
-			name: "kcp seed",
-			link: "vless://" + testUUID + "@a.example.com:443?type=kcp&seed=myseed&headerType=srtp#A",
+			name: "kcp mtu tti",
+			link: "vless://" + testUUID + "@a.example.com:443?type=kcp&seed=myseed&headerType=srtp&mtu=1400&tti=40#A",
 			key:  "kcpSettings",
-			want: map[string]any{"seed": "myseed"},
+			want: map[string]any{"mtu": float64(1400), "tti": float64(40)},
 		},
 	}
 	for _, tc := range tests {

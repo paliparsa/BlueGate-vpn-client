@@ -55,7 +55,7 @@ func TestParseLink(t *testing.T) {
 			name: "vless xhttp unknown param preserved",
 			link: "vless://" + testUUID + "@x.example.com:443?type=xhttp&security=tls&mode=stream-one&path=%2Fxh&custom=keepme#xh",
 			check: func(t *testing.T, p *Profile) {
-				if p.Transport != "xhttp" || p.Mode != "stream-one" || p.Extra["custom"] != "keepme" {
+				if p.Transport != "xhttp" || p.XhttpMode != "stream-one" || p.Extra["custom"] != "keepme" {
 					t.Fatalf("unexpected profile: %+v", p)
 				}
 			},

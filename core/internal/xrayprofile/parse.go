@@ -97,6 +97,12 @@ func splitHostPort(hostport string) (string, int, error) {
 // applyQuery maps share-link query parameters onto the profile. Unknown
 // parameters are preserved in Extra.
 func applyQuery(p *Profile, q url.Values) {
+	// Transport first: a bare mode= belongs to gRPC or XHTTP by it.
+	for key, vals := range q {
+		if strings.EqualFold(key, "type") && len(vals) > 0 {
+			p.Transport = normalizeTransport(vals[0])
+		}
+	}
 	for key, vals := range q {
 		if len(vals) == 0 {
 			continue
@@ -104,7 +110,8 @@ func applyQuery(p *Profile, q url.Values) {
 		v := vals[0]
 		switch strings.ToLower(key) {
 		case "type":
-			p.Transport = normalizeTransport(v)
+			// Handled above.
+			_ = v
 		case "security":
 			p.Security = Security(strings.ToLower(v))
 		case "sni", "peer":
@@ -115,8 +122,27 @@ func applyQuery(p *Profile, q url.Values) {
 			p.Path = v
 		case "servicename":
 			p.ServiceName = v
+		case "authority":
+			p.Authority = v
 		case "mode":
+			_, hasXhttpMode := q["xhttpMode"]
+			if p.Transport == "xhttp" && !hasXhttpMode {
+				p.XhttpMode = v
+			} else {
+				p.Mode = v
+			}
+		case "grpcmode":
 			p.Mode = v
+		case "xhttpmode":
+			p.XhttpMode = v
+		case "extra", "xhttpextra":
+			p.XhttpExtra = v
+		case "xdriveservice":
+			p.XdriveService = v
+		case "xdrivesecrets":
+			p.XdriveSecrets = v
+		case "xdriveextra":
+			p.XdriveExtra = v
 		case "flow":
 			p.Flow = v
 		case "encryption":
@@ -135,8 +161,14 @@ func applyQuery(p *Profile, q url.Values) {
 			p.ShortID = v
 		case "spx", "spiderx":
 			p.SpiderX = v
+		case "pqv", "mldsa65verify":
+			p.Mldsa65Verify = v
 		case "headertype":
 			p.HeaderType = v
+		case "mtu", "kcpmtu":
+			p.KcpMtu, _ = strconv.Atoi(v)
+		case "tti", "kcptti":
+			p.KcpTti, _ = strconv.Atoi(v)
 		case "seed", "key":
 			// mKCP seed travels as seed= (v2rayNG) or key= (some panels).
 			if p.Seed == "" {
@@ -152,6 +184,8 @@ func applyQuery(p *Profile, q url.Values) {
 			p.Plugin = v
 		case "ech", "echconfiglist":
 			p.EchConfigList = v
+		case "echoutbound":
+			p.EchOutbound = v
 		case "dialmode", "dm":
 			p.DialMode = v
 		case "tcpusertimeout", "tut":
@@ -166,7 +200,7 @@ func applyQuery(p *Profile, q url.Values) {
 			p.CurvePreferences = v
 		case "sessionresumption", "enablesessionresumption", "esr":
 			p.SessionResumption = truthy(v)
-		case "verifypeercertbyname", "vpcbn":
+		case "verifypeercertbyname", "vpcbn", "vcn":
 			p.VerifyPeerCertByName = v
 		case "pinnedca256", "pinnedpeercertificatechainsha256", "pcs":
 			p.PinnedCA256 = v
@@ -188,13 +222,15 @@ func normalizeTransport(v string) string {
 	case "grpc", "gun":
 		return "grpc"
 	case "h2", "http":
-		return "http"
+		return "h2"
 	case "httpupgrade":
 		return "httpupgrade"
 	case "xhttp", "splithttp":
 		return "xhttp"
 	case "kcp", "mkcp":
 		return "kcp"
+	case "xdrive":
+		return "xdrive"
 	case "quic":
 		return "quic"
 	default:
@@ -253,11 +289,29 @@ type vmessJSON struct {
 	Type string `json:"type"`
 	Host string `json:"host"`
 	Path string `json:"path"`
+	SN   string `json:"serviceName"`
+	Auth string `json:"authority"`
+	Mode string `json:"mode"`
+	XM   string `json:"xhttpMode"`
+	Seed string `json:"seed"`
+	MTU  any    `json:"kcpMtu"`
+	TTI  any    `json:"kcpTti"`
+	XE   string `json:"xhttpExtra"`
+	XDS  string `json:"xdriveService"`
+	XDSe string `json:"xdriveSecrets"`
+	XDE  string `json:"xdriveExtra"`
 	TLS  string `json:"tls"`
 	SNI  string `json:"sni"`
 	ALPN string `json:"alpn"`
 	FP   string `json:"fp"`
 	ECH  string `json:"ech"`
+	CS   string `json:"cipherSuites"`
+	AI   any    `json:"allowInsecure"`
+	EO   string `json:"echOutbound"`
+	PBK  string `json:"pbk"`
+	SID  string `json:"sid"`
+	SPX  string `json:"spx"`
+	PQV  string `json:"pqv"`
 	DM   string `json:"dialMode"`
 	TUT  any    `json:"tcpUserTimeout"`
 	TS   string `json:"targetStrategy"`
@@ -302,6 +356,21 @@ func parseVMess(raw string) (*Profile, error) {
 		HeaderType:           v.Type,
 		Host:                 v.Host,
 		Path:                 v.Path,
+		ServiceName:          v.SN,
+		Authority:            v.Auth,
+		Mode:                 v.Mode,
+		XhttpMode:            v.XM,
+		Seed:                 v.Seed,
+		XhttpExtra:           v.XE,
+		XdriveService:        v.XDS,
+		XdriveSecrets:        v.XDSe,
+		XdriveExtra:          v.XDE,
+		CipherSuites:         v.CS,
+		EchOutbound:          v.EO,
+		PublicKey:            v.PBK,
+		ShortID:              v.SID,
+		SpiderX:              v.SPX,
+		Mldsa65Verify:        v.PQV,
 		SNI:                  v.SNI,
 		Fingerprint:          v.FP,
 		EchConfigList:        v.ECH,
@@ -314,6 +383,13 @@ func parseVMess(raw string) (*Profile, error) {
 		PinnedCA256:          v.PCS,
 	}
 	p.TCPUserTimeout, _ = anyInt(v.TUT)
+	p.KcpMtu, _ = anyInt(v.MTU)
+	p.KcpTti, _ = anyInt(v.TTI)
+	if b, ok := v.AI.(bool); ok {
+		p.AllowInsecure = b
+	} else if str, ok := v.AI.(string); ok {
+		p.AllowInsecure = truthy(str)
+	}
 	if b, ok := v.ESR.(bool); ok {
 		p.SessionResumption = b
 	} else if str, ok := v.ESR.(string); ok {
@@ -334,8 +410,15 @@ func parseVMess(raw string) (*Profile, error) {
 		p.Security = SecurityNone
 	}
 	if p.Transport == "grpc" && p.ServiceName == "" {
-		// vmess JSON carries the gRPC service name in path.
+		// Classic vmess JSON carries the gRPC service name in path
+		// and the authority in host.
 		p.ServiceName = p.Path
+		if p.Authority == "" {
+			p.Authority = p.Host
+		}
+	}
+	if p.Transport == "xhttp" && p.XhttpMode == "" {
+		p.XhttpMode = p.Mode
 	}
 	return p, nil
 }

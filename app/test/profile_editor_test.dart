@@ -186,7 +186,7 @@ void main() {
       expect(defaultProfileFields('custom').customJson, contains('vless'));
     });
 
-    test('only transport/security fields are written', () {
+    test('hidden transport/security fields are preserved', () {
       final f = ProfileFields(
         protocol: 'vless',
         name: 'A',
@@ -194,25 +194,35 @@ void main() {
         credential: '11111111-2222-3333-4444-555555555555',
         transport: 'tcp',
         host: 'h.example.com',
-        path: '/should-not-appear',
-        serviceName: 'nope',
-        seed: 'nope',
+        path: '/kept',
+        serviceName: 'svc',
+        authority: 'auth.example.com',
+        seed: 'seed1',
+        kcpMtu: 1400,
+        kcpTti: 40,
         security: 'reality',
         publicKey: 'PUB',
+        mldsa65Verify: 'PQV',
         alpn: 'h2',
         cipherSuites: 'TLS_AES_128_GCM_SHA256',
         ech: 'ECH',
+        echOutbound: '{"tag":"ech-out","protocol":"freedom"}',
+        tcpUserTimeout: 7000,
       );
-      final link = buildProfileLink(f);
-      expect(link, isNot(contains('should-not-appear')));
-      expect(link, isNot(contains('serviceName')));
-      expect(link, isNot(contains('seed=')));
-      expect(link, isNot(contains('alpn')));
-      expect(link, isNot(contains('cipherSuites')));
-      expect(link, contains('pbk=PUB'));
-      final again = parseProfileFields(link);
+      final again = parseProfileFields(buildProfileLink(f));
       expect(again.host, 'h.example.com');
-      expect(again.alpn, isEmpty);
+      expect(again.path, '/kept');
+      expect(again.serviceName, 'svc');
+      expect(again.authority, 'auth.example.com');
+      expect(again.seed, 'seed1');
+      expect(again.kcpMtu, 1400);
+      expect(again.kcpTti, 40);
+      expect(again.alpn, 'h2');
+      expect(again.cipherSuites, 'TLS_AES_128_GCM_SHA256');
+      expect(again.ech, 'ECH');
+      expect(again.echOutbound, contains('ech-out'));
+      expect(again.mldsa65Verify, 'PQV');
+      expect(again.tcpUserTimeout, 7000);
     });
 
     testWidgets('full-screen PattNG layout, labels, order, save', (
@@ -262,9 +272,10 @@ void main() {
       for (final label in ['port', 'id', 'encryption', 'flow', 'Network']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      // tcp: head type and http host shown, path hidden.
+      // tcp: head type, http host, and path shown.
       expect(find.text('head type'), findsOneWidget);
       expect(find.text('http host'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'path'), findsOneWidget);
       expect(find.text('ws path'), findsNothing);
       // Defaults: port 443, targetStrategy shows AsIs.
       expect(
@@ -398,15 +409,33 @@ void main() {
           host: 'h.example.com',
           path: '/p',
           serviceName: 'svc',
-          mode: transport == 'grpc' ? 'multi' : 'stream-up',
+          mode: 'multi',
+          xhttpMode: 'stream-up',
+          authority: 'auth.example.com',
+          kcpMtu: 1400,
+          kcpTti: 40,
+          xhttpExtra: '{"xmux":{"maxConcurrency":4}}',
+          xdriveService: 's3',
+          xdriveSecrets: 'ak,sk',
+          xdriveExtra: '{"s3":{"bucket":"b"}}',
           headerType: 'http',
           seed: 'seed1',
         );
         final again = parseProfileFields(buildProfileLink(f));
         expect(again.transport, transport, reason: transport);
-        if (transport == 'grpc') expect(again.serviceName, 'svc');
-        if (transport == 'kcp') expect(again.seed, 'seed1');
-        if (transport == 'ws') expect(again.path, '/p');
+        expect(again.host, 'h.example.com', reason: transport);
+        expect(again.path, '/p', reason: transport);
+        expect(again.serviceName, 'svc', reason: transport);
+        expect(again.authority, 'auth.example.com', reason: transport);
+        expect(again.mode, 'multi', reason: transport);
+        expect(again.xhttpMode, 'stream-up', reason: transport);
+        expect(again.seed, 'seed1', reason: transport);
+        expect(again.kcpMtu, 1400, reason: transport);
+        expect(again.kcpTti, 40, reason: transport);
+        expect(again.xhttpExtra, contains('xmux'), reason: transport);
+        expect(again.xdriveService, 's3', reason: transport);
+        expect(again.xdriveSecrets, 'ak,sk', reason: transport);
+        expect(again.xdriveExtra, contains('bucket'), reason: transport);
       }
       final vmess = parseProfileFields(
         buildProfileLink(
@@ -425,6 +454,206 @@ void main() {
       expect(vmess.dialMode, 'oob.0');
       expect(vmess.targetStrategy, 'UseIP');
       expect(vmess.sessionResumption, isTrue);
+    });
+  });
+
+  group('package 2 transport/security parity', () {
+    test('exact option lists', () {
+      expect(editorTransports, [
+        'tcp',
+        'kcp',
+        'ws',
+        'httpupgrade',
+        'xhttp',
+        'h2',
+        'grpc',
+        'xdrive',
+      ]);
+      expect(editorFlows, ['', 'xtls-rprx-vision', 'xtls-rprx-vision-udp443']);
+      expect(editorVmessMethods, [
+        '',
+        'chacha20-poly1305',
+        'aes-128-gcm',
+        'auto',
+        'none',
+        'zero',
+      ]);
+      expect(editorSsMethods, [
+        '',
+        'aes-256-gcm',
+        'aes-128-gcm',
+        'chacha20-poly1305',
+        'chacha20-ietf-poly1305',
+        'xchacha20-poly1305',
+        'xchacha20-ietf-poly1305',
+        'none',
+        'plain',
+        '2022-blake3-aes-128-gcm',
+        '2022-blake3-aes-256-gcm',
+        '2022-blake3-chacha20-poly1305',
+      ]);
+      expect(editorTargetStrategies, [
+        'AsIs',
+        'UseIP',
+        'UseIPv4',
+        'UseIPv6',
+        'UseIPv4v6',
+        'UseIPv6v4',
+        'ForceIP',
+        'ForceIPv4',
+        'ForceIPv6',
+        'ForceIPv4v6',
+        'ForceIPv6v4',
+      ]);
+      expect(editorKcpHeaderTypes, contains('dns'));
+      expect(editorFinalMaskPresets, hasLength(4));
+      expect(editorCipherSuitesPresets, hasLength(2));
+      expect(editorDialModePresets.single.value, 'oob.0');
+    });
+
+    test('preset matching', () {
+      expect(
+        editorPresetName('', editorFinalMaskPresets, EditorPresetMatch.json),
+        'default',
+      );
+      // JSON semantics: spacing and key order do not matter.
+      expect(
+        editorPresetName(
+          '{"tcp":[{"settings":{"delayMs":30,"maxBytes":16384,'
+          '"times":100},"type":"merge"}]}',
+          editorFinalMaskPresets,
+          EditorPresetMatch.json,
+        ),
+        'merge',
+      );
+      expect(
+        editorPresetName(
+          '{"tcp":[]}',
+          editorFinalMaskPresets,
+          EditorPresetMatch.json,
+        ),
+        isNull,
+      );
+      final cipher = editorCipherSuitesPresets.first.value;
+      expect(
+        editorPresetName(
+          cipher.replaceAll(':', ' : '),
+          editorCipherSuitesPresets,
+          EditorPresetMatch.names,
+        ),
+        'semi-python-cipherSuites',
+      );
+      expect(
+        editorPresetName(
+          'oob.0',
+          editorDialModePresets,
+          EditorPresetMatch.exact,
+        ),
+        'oob',
+      );
+      expect(
+        editorPresetName(
+          'oob.1',
+          editorDialModePresets,
+          EditorPresetMatch.exact,
+        ),
+        isNull,
+      );
+    });
+
+    test('tcpUserTimeout only where TCP', () {
+      ProfileFields f(
+        String protocol,
+        String transport, {
+        String security = '',
+        String alpn = '',
+      }) => ProfileFields(
+        protocol: protocol,
+        transport: transport,
+        security: security,
+        alpn: alpn,
+      );
+      expect(tcpUserTimeoutApplies(f('socks', 'tcp')), isTrue);
+      expect(tcpUserTimeoutApplies(f('http', 'tcp')), isTrue);
+      expect(tcpUserTimeoutApplies(f('vless', 'kcp')), isFalse);
+      expect(tcpUserTimeoutApplies(f('ss', 'kcp')), isFalse);
+      expect(
+        tcpUserTimeoutApplies(f('vless', 'xhttp', security: 'tls', alpn: 'h3')),
+        isFalse,
+      );
+      expect(
+        tcpUserTimeoutApplies(
+          f('vless', 'xdrive', security: 'tls', alpn: 'h3'),
+        ),
+        isFalse,
+      );
+      expect(
+        tcpUserTimeoutApplies(
+          f('vless', 'xhttp', security: 'tls', alpn: 'h3,h2'),
+        ),
+        isTrue,
+      );
+      expect(tcpUserTimeoutApplies(f('vless', 'xhttp')), isTrue);
+      expect(tcpUserTimeoutApplies(f('custom', 'tcp')), isFalse);
+    });
+
+    test('ss stream/security, alterId and plugin preserved', () {
+      final ss = parseProfileFields(
+        buildProfileLink(
+          ProfileFields(
+            protocol: 'ss',
+            name: 'SS',
+            address: 'ss.example.com',
+            credential: 'secret',
+            method: 'plain',
+            plugin: 'obfs-local;obfs=http',
+            transport: 'xdrive',
+            path: 'folder',
+            xdriveService: 'local',
+            security: 'tls',
+            sni: 'ss.example.com',
+          ),
+        ),
+      );
+      expect(ss.transport, 'xdrive');
+      expect(ss.path, 'folder');
+      expect(ss.xdriveService, 'local');
+      expect(ss.security, 'tls');
+      expect(ss.plugin, 'obfs-local;obfs=http');
+
+      final vmess = parseProfileFields(
+        buildProfileLink(
+          ProfileFields(
+            protocol: 'vmess',
+            name: 'VM',
+            address: 'a.example.com',
+            credential: '11111111-2222-3333-4444-555555555555',
+            alterId: 64,
+            transport: 'h2',
+            host: 'h.example.com',
+            path: '/h2',
+          ),
+        ),
+      );
+      expect(vmess.alterId, 64);
+      expect(vmess.transport, 'h2');
+      // Legacy http transport links read as h2.
+      final legacy = parseProfileFields(
+        'vless://11111111-2222-3333-4444-555555555555@a.example.com:443'
+        '?type=http&host=h.example.com&path=%2Fh2#A',
+      );
+      expect(legacy.transport, 'h2');
+    });
+
+    test('sha256 test vectors', () {
+      expect(
+        sha256Hex(''.codeUnits),
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      );
+      expect(
+        sha256Hex('abc'.codeUnits),
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
     });
   });
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 /// Editable fields of one personal (hand-added) profile, mirroring
 /// the field set desktop/mobile Xray clients expose per protocol.
@@ -24,9 +25,17 @@ class ProfileFields {
     this.host = '',
     this.path = '',
     this.serviceName = '',
+    this.authority = '',
     this.mode = '',
+    this.xhttpMode = '',
     this.headerType = '',
     this.seed = '',
+    this.kcpMtu = 0,
+    this.kcpTti = 0,
+    this.xhttpExtra = '',
+    this.xdriveService = '',
+    this.xdriveSecrets = '',
+    this.xdriveExtra = '',
     this.security = '',
     this.sni = '',
     this.alpn = '',
@@ -37,6 +46,8 @@ class ProfileFields {
     this.shortId = '',
     this.spiderX = '',
     this.ech = '',
+    this.echOutbound = '',
+    this.mldsa65Verify = '',
     this.plugin = '',
     this.customJson = '',
     this.dialMode = '',
@@ -71,9 +82,20 @@ class ProfileFields {
   String host;
   String path;
   String serviceName;
+  String authority;
+
+  /// gRPC mode; [xhttpMode] is kept separately, as in PattNG, so
+  /// switching transports does not lose either value.
   String mode;
+  String xhttpMode;
   String headerType;
   String seed;
+  int kcpMtu;
+  int kcpTti;
+  String xhttpExtra;
+  String xdriveService;
+  String xdriveSecrets;
+  String xdriveExtra;
 
   /// Empty, tls, or reality.
   String security;
@@ -86,6 +108,8 @@ class ProfileFields {
   String shortId;
   String spiderX;
   String ech;
+  String echOutbound;
+  String mldsa65Verify;
   String plugin;
   String dialMode;
   int tcpUserTimeout;
@@ -122,7 +146,32 @@ const editorKcpHeaderTypes = [
   'wechat-video',
   'dtls',
   'wireguard',
+  'dns',
 ];
+const editorFlows = ['', 'xtls-rprx-vision', 'xtls-rprx-vision-udp443'];
+const editorVmessMethods = [
+  '',
+  'chacha20-poly1305',
+  'aes-128-gcm',
+  'auto',
+  'none',
+  'zero',
+];
+const editorSsMethods = [
+  '',
+  'aes-256-gcm',
+  'aes-128-gcm',
+  'chacha20-poly1305',
+  'chacha20-ietf-poly1305',
+  'xchacha20-poly1305',
+  'xchacha20-ietf-poly1305',
+  'none',
+  'plain',
+  '2022-blake3-aes-128-gcm',
+  '2022-blake3-aes-256-gcm',
+  '2022-blake3-chacha20-poly1305',
+];
+const editorXdriveServices = ['google-drive', 's3', 'template', 'local'];
 const editorGrpcModes = ['gun', 'multi'];
 const editorXhttpModes = ['auto', 'packet-up', 'stream-up', 'stream-one'];
 const editorFingerprints = [
@@ -141,14 +190,171 @@ const editorFingerprints = [
   'unsafe',
 ];
 const editorTargetStrategies = [
-  '',
   'AsIs',
   'UseIP',
   'UseIPv4',
   'UseIPv6',
   'UseIPv4v6',
   'UseIPv6v4',
+  'ForceIP',
+  'ForceIPv4',
+  'ForceIPv6',
+  'ForceIPv4v6',
+  'ForceIPv6v4',
 ];
+
+/// One ready-made value a preset field offers by name.
+class EditorPreset {
+  const EditorPreset(this.name, this.value);
+  final String name;
+  final String value;
+}
+
+const editorFinalMaskPresets = [
+  EditorPreset(
+    'tlshello-0-len (0-104-1-0-0-114-1-1-11)',
+    '{\n'
+        '  "tcp": [\n'
+        '    {"type": "fragment", "settings": {"packets": "tlshello", "lengths": ["0", "104", "1"], "delays": ["0"], "maxSplit": "0"}},\n'
+        '    {"type": "fragment", "settings": {"packets": "1-1", "lengths": ["114", "1"], "delays": ["1"], "maxSplit": "11"}}\n'
+        '  ]\n'
+        '}',
+  ),
+  EditorPreset(
+    'tlshello (6-98-1-0-0-114-1-1-11)',
+    '{\n'
+        '  "tcp": [\n'
+        '    {"type": "fragment", "settings": {"packets": "tlshello", "lengths": ["6", "98", "1"], "delays": ["0"], "maxSplit": "0"}},\n'
+        '    {"type": "fragment", "settings": {"packets": "1-1", "lengths": ["114", "1"], "delays": ["1"], "maxSplit": "11"}}\n'
+        '  ]\n'
+        '}',
+  ),
+  EditorPreset(
+    'udp-noise (rnd-24-1200-1230)',
+    '{\n'
+        '  "udp": [\n'
+        '    {\n'
+        '      "type": "noise",\n'
+        '      "settings": {\n'
+        '        "reset": "28",\n'
+        '        "noise": [\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"},\n'
+        '          {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}, {"rand": "1200-1230", "delay": "10"}\n'
+        '        ]\n'
+        '      }\n'
+        '    }\n'
+        '  ]\n'
+        '}',
+  ),
+  EditorPreset(
+    'merge',
+    '{\n'
+        '  "tcp": [\n'
+        '    {"type": "merge", "settings": {"times": 100, "delayMs": 30, "maxBytes": 16384}}\n'
+        '  ]\n'
+        '}',
+  ),
+];
+const editorCipherSuitesPresets = [
+  EditorPreset(
+    'semi-python-cipherSuites',
+    'TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA:TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA:TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256:TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256',
+  ),
+  EditorPreset(
+    'real-firefox-cipherSuites',
+    'TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA:TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA:TLS_RSA_WITH_AES_128_GCM_SHA256:TLS_RSA_WITH_AES_256_GCM_SHA384:TLS_RSA_WITH_AES_128_CBC_SHA:TLS_RSA_WITH_AES_256_CBC_SHA',
+  ),
+];
+const editorDialModePresets = [EditorPreset('oob', 'oob.0')];
+
+/// How a preset field recognizes the value it already holds.
+enum EditorPresetMatch { json, names, exact }
+
+/// The preset [value] holds, or null for a value of the user's own.
+/// A blank value holds the default pick, reported as 'default'.
+String? editorPresetName(
+  String value,
+  List<EditorPreset> presets,
+  EditorPresetMatch match,
+) {
+  if (value.trim().isEmpty) return 'default';
+  for (final preset in presets) {
+    final held = switch (match) {
+      EditorPresetMatch.exact => value == preset.value,
+      EditorPresetMatch.names => _sameNames(
+        value.split(':'),
+        preset.value.split(':'),
+      ),
+      EditorPresetMatch.json => _sameJson(value, preset.value),
+    };
+    if (held) return preset.name;
+  }
+  return null;
+}
+
+bool _sameNames(List<String> a, List<String> b) {
+  final left = [for (final v in a) v.trim()];
+  final right = [for (final v in b) v.trim()];
+  if (left.length != right.length) return false;
+  for (var i = 0; i < left.length; i++) {
+    if (left[i] != right[i]) return false;
+  }
+  return true;
+}
+
+bool _sameJson(String a, String b) {
+  try {
+    return _deepEquals(jsonDecode(a), jsonDecode(b));
+  } on FormatException {
+    return false;
+  }
+}
+
+bool _deepEquals(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_deepEquals(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+/// Whether tcpUserTimeout counts for [f]: only where the outbound
+/// connects over TCP (PattNG's rule). SOCKS/HTTP always; the stream
+/// protocols unless mKCP, or XHTTP/xdrive with TLS and ALPN h3
+/// alone, which dials QUIC. A hidden value is kept, unused.
+bool tcpUserTimeoutApplies(ProfileFields f) => switch (f.protocol) {
+  'socks' || 'http' => true,
+  'vmess' || 'vless' || 'ss' || 'trojan' => switch (f.transport) {
+    'kcp' => false,
+    'xhttp' || 'xdrive' =>
+      !(f.security == 'tls' &&
+          f.alpn
+                  .split(',')
+                  .map((v) => v.trim())
+                  .where((v) => v.isNotEmpty)
+                  .toList()
+                  .join(',') ==
+              'h3'),
+    _ => true,
+  },
+  _ => false,
+};
 const editorBrowserDialers = ['', 'Disable', 'OkHttp', 'WebView'];
 const editorCurvePreferences = [
   '',
@@ -183,13 +389,13 @@ ProfileFields defaultProfileFields(String protocol) => ProfileFields(
 
 const editorTransports = [
   'tcp',
+  'kcp',
   'ws',
-  'grpc',
   'httpupgrade',
   'xhttp',
-  'kcp',
-  'http',
-  'quic',
+  'h2',
+  'grpc',
+  'xdrive',
 ];
 
 /// Reads [link] into editable fields. Throws [FormatException].
@@ -211,7 +417,7 @@ String _normalizeTransport(String v) => switch (v.toLowerCase().trim()) {
   '' || 'tcp' || 'raw' => 'tcp',
   'websocket' => 'ws',
   'gun' => 'grpc',
-  'h2' => 'http',
+  'http' => 'h2',
   'splithttp' => 'xhttp',
   'mkcp' => 'kcp',
   final other => other,
@@ -258,11 +464,17 @@ ProfileFields _parseUrl(String raw, String scheme) {
 }
 
 void _applyQuery(ProfileFields f, Map<String, String> q) {
+  // Transport first: a bare mode= belongs to gRPC or XHTTP by it.
+  for (final e in q.entries) {
+    if (e.key.toLowerCase() == 'type') {
+      f.transport = _normalizeTransport(e.value);
+    }
+  }
   for (final e in q.entries) {
     final v = e.value;
     switch (e.key.toLowerCase()) {
       case 'type':
-        f.transport = _normalizeTransport(v);
+        break;
       case 'security':
         final sec = v.toLowerCase();
         f.security = sec == 'none' ? '' : sec;
@@ -274,8 +486,27 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         f.path = v;
       case 'servicename':
         f.serviceName = v;
+      case 'authority':
+        f.authority = v;
       case 'mode':
+        if (f.transport == 'xhttp' &&
+            !q.keys.any((k) => k.toLowerCase() == 'xhttpmode')) {
+          f.xhttpMode = v;
+        } else {
+          f.mode = v;
+        }
+      case 'grpcmode':
         f.mode = v;
+      case 'xhttpmode':
+        f.xhttpMode = v;
+      case 'extra' || 'xhttpextra':
+        f.xhttpExtra = v;
+      case 'xdriveservice':
+        f.xdriveService = v;
+      case 'xdrivesecrets':
+        f.xdriveSecrets = v;
+      case 'xdriveextra':
+        f.xdriveExtra = v;
       case 'flow':
         f.flow = v;
       case 'encryption':
@@ -290,16 +521,27 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         f.shortId = v;
       case 'spx' || 'spiderx':
         f.spiderX = v;
+      case 'pqv' || 'mldsa65verify':
+        f.mldsa65Verify = v;
       case 'headertype':
         f.headerType = v;
-      case 'seed' || 'key':
+      case 'seed':
+        f.seed = v;
+      case 'key':
+        // Older panels carry the mKCP seed as key=.
         if (f.seed.isEmpty) f.seed = v;
+      case 'mtu' || 'kcpmtu':
+        f.kcpMtu = int.tryParse(v) ?? 0;
+      case 'tti' || 'kcptti':
+        f.kcpTti = int.tryParse(v) ?? 0;
       case 'ciphersuites' || 'cipher-suites' || 'cs':
         f.cipherSuites = v;
       case 'allowinsecure' || 'insecure':
         f.allowInsecure = _truthy(v);
       case 'ech' || 'echconfiglist':
         f.ech = v;
+      case 'echoutbound':
+        f.echOutbound = v;
       case 'plugin':
         f.plugin = v;
       case 'dialmode' || 'dm':
@@ -316,7 +558,7 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         f.curvePreferences = v;
       case 'sessionresumption' || 'enablesessionresumption' || 'esr':
         f.sessionResumption = _truthy(v);
-      case 'verifypeercertbyname' || 'vpcbn':
+      case 'verifypeercertbyname' || 'vcn' || 'vpcbn':
         f.verifyPeerCertByName = v;
       case 'pinnedca256' || 'pinnedpeercertificatechainsha256' || 'pcs':
         f.pinnedCA256 = v;
@@ -374,10 +616,28 @@ ProfileFields _parseVmess(String raw) {
     headerType: s('type'),
     host: s('host'),
     path: s('path'),
+    serviceName: s('serviceName'),
+    authority: s('authority'),
+    mode: s('mode'),
+    xhttpMode: s('xhttpMode'),
+    seed: s('seed'),
+    kcpMtu: int.tryParse(s('kcpMtu')) ?? 0,
+    kcpTti: int.tryParse(s('kcpTti')) ?? 0,
+    xhttpExtra: s('xhttpExtra'),
+    xdriveService: s('xdriveService'),
+    xdriveSecrets: s('xdriveSecrets'),
+    xdriveExtra: s('xdriveExtra'),
     sni: s('sni'),
     alpn: s('alpn'),
     fingerprint: s('fp'),
     ech: s('ech'),
+    cipherSuites: s('cipherSuites'),
+    allowInsecure: _truthy(s('allowInsecure')),
+    echOutbound: s('echOutbound'),
+    publicKey: s('pbk'),
+    shortId: s('sid'),
+    spiderX: s('spx'),
+    mldsa65Verify: s('pqv'),
     dialMode: s('dialMode'),
     tcpUserTimeout: int.tryParse(s('tcpUserTimeout')) ?? 0,
     targetStrategy: s('targetStrategy'),
@@ -394,7 +654,15 @@ ProfileFields _parseVmess(String raw) {
     'reality' => 'reality',
     _ => '',
   };
-  if (f.transport == 'grpc') f.serviceName = f.path;
+  if (f.transport == 'grpc' && f.serviceName.isEmpty) {
+    // Classic VMess JSON carries the gRPC service name in path and
+    // the authority in host.
+    f.serviceName = f.path;
+    if (f.authority.isEmpty) f.authority = f.host;
+  }
+  if (f.transport == 'xhttp' && f.xhttpMode.isEmpty) {
+    f.xhttpMode = f.mode;
+  }
   const known = {
     'v',
     'ps',
@@ -407,11 +675,29 @@ ProfileFields _parseVmess(String raw) {
     'type',
     'host',
     'path',
+    'serviceName',
+    'authority',
+    'mode',
+    'xhttpMode',
+    'seed',
+    'kcpMtu',
+    'kcpTti',
+    'xhttpExtra',
+    'xdriveService',
+    'xdriveSecrets',
+    'xdriveExtra',
     'tls',
     'sni',
     'alpn',
     'fp',
     'ech',
+    'cipherSuites',
+    'allowInsecure',
+    'echOutbound',
+    'pbk',
+    'sid',
+    'spx',
+    'pqv',
     'dialMode',
     'tcpUserTimeout',
     'targetStrategy',
@@ -610,54 +896,53 @@ Map<String, String> _query(ProfileFields f) {
     if (v.trim().isNotEmpty) q[k] = v.trim();
   }
 
-  // Only the fields the chosen transport/security actually use are
-  // written, matching the editor's conditional fields; unknown
-  // parameters in [ProfileFields.extra] are still preserved.
+  // Every field the profile holds is written, shown or hidden by
+  // the chosen transport/security, so an edit never drops a value
+  // PattNG keeps (host/path/authority, seed/MTU/TTI, the other
+  // mode, TLS and REALITY fields, tcpUserTimeout where it does not
+  // count). Unknown parameters in [ProfileFields.extra] are kept.
   final t = f.transport;
   if (t != 'tcp') q['type'] = t;
-  if (t == 'tcp' || t == 'kcp') {
-    if (f.headerType.trim() != 'none') set('headerType', f.headerType);
-  }
-  if (t == 'grpc' || t == 'xhttp') set('mode', f.mode);
-  if (t != 'kcp') set('host', f.host);
-  if (t == 'ws' || t == 'httpupgrade' || t == 'xhttp' || t == 'http') {
-    set('path', f.path);
-  }
-  if (t == 'grpc') set('serviceName', f.serviceName);
-  if (t == 'kcp') set('seed', f.seed);
+  set('headerType', f.headerType == 'none' ? '' : f.headerType);
+  set('host', f.host);
+  set('path', f.path);
+  set('serviceName', f.serviceName);
+  set('authority', f.authority);
+  set('mode', f.mode);
+  set('xhttpMode', f.xhttpMode);
+  set('extra', f.xhttpExtra);
+  set('xdriveService', f.xdriveService);
+  set('xdriveSecrets', f.xdriveSecrets);
+  set('xdriveExtra', f.xdriveExtra);
+  set('seed', f.seed);
+  if (f.kcpMtu > 0) q['mtu'] = '${f.kcpMtu}';
+  if (f.kcpTti > 0) q['tti'] = '${f.kcpTti}';
   set('flow', f.flow);
-  if (f.protocol == 'vless' &&
-      f.encryption.trim().isNotEmpty &&
-      f.encryption.trim() != 'none') {
-    set('encryption', f.encryption);
-  }
-  if (f.security.trim().isNotEmpty) {
-    q['security'] = f.security.trim();
-    set('sni', f.sni);
-    set('fp', f.fingerprint);
-  }
-  if (f.security == 'tls') {
-    set('alpn', f.alpn);
-    set('cipherSuites', f.cipherSuites);
-    set('ech', f.ech);
-    if (f.allowInsecure) q['allowInsecure'] = '1';
-  }
-  if (f.security == 'reality') {
-    set('pbk', f.publicKey);
-    set('sid', f.shortId);
-    set('spx', f.spiderX);
-  }
+  if (f.encryption.trim() != 'none') set('encryption', f.encryption);
+  if (f.security.trim().isNotEmpty) q['security'] = f.security.trim();
+  set('sni', f.sni);
+  set('fp', f.fingerprint);
+  set('alpn', f.alpn);
+  set('cipherSuites', f.cipherSuites);
+  set('ech', f.ech);
+  set('echOutbound', f.echOutbound);
+  if (f.allowInsecure) q['allowInsecure'] = '1';
+  set('curvePreferences', f.curvePreferences);
+  if (f.sessionResumption) q['sessionResumption'] = '1';
+  set('verifyPeerCertByName', f.verifyPeerCertByName);
+  set('pinnedCA256', f.pinnedCA256);
+  set('pbk', f.publicKey);
+  set('sid', f.shortId);
+  set('spx', f.spiderX);
+  set('pqv', f.mldsa65Verify);
   set('dialMode', f.dialMode);
   if (f.tcpUserTimeout > 0) q['tcpUserTimeout'] = '${f.tcpUserTimeout}';
-  set('targetStrategy', f.targetStrategy);
-  if (t == 'ws' || t == 'xhttp') set('browserDialer', f.browserDialer);
-  set('finalMask', f.finalMask);
-  if (f.security == 'tls') {
-    set('curvePreferences', f.curvePreferences);
-    if (f.sessionResumption) q['sessionResumption'] = '1';
-    set('verifyPeerCertByName', f.verifyPeerCertByName);
-    set('pinnedCA256', f.pinnedCA256);
+  // AsIs is the default targetStrategy; PattNG stores it as none.
+  if (f.targetStrategy.trim() != 'AsIs') {
+    set('targetStrategy', f.targetStrategy);
   }
+  set('browserDialer', f.browserDialer);
+  set('finalMask', f.finalMask);
   for (final e in f.extra.entries) {
     q.putIfAbsent(e.key, () => e.value);
   }
@@ -700,24 +985,42 @@ String _buildVmess(ProfileFields f) {
     'add': f.address.trim(),
     'port': '${f.port}',
     'id': f.credential.trim(),
+    // alterId has no editor field in PattNG; the prior value is
+    // carried through untouched.
     'aid': '${f.alterId}',
     'scy': f.securityCipher.trim(),
     'net': f.transport,
-    'type': (f.transport == 'tcp' || f.transport == 'kcp')
-        ? f.headerType.trim()
-        : '',
-    'host': f.transport == 'kcp' ? '' : f.host.trim(),
-    'path': f.transport == 'grpc' && f.serviceName.trim().isNotEmpty
-        ? f.serviceName.trim()
-        : f.path.trim(),
+    'type': f.headerType.trim(),
+    'host': f.host.trim(),
+    'path': f.path.trim(),
+    'serviceName': f.serviceName.trim(),
+    'authority': f.authority.trim(),
+    'mode': f.mode.trim(),
+    'xhttpMode': f.xhttpMode.trim(),
+    'seed': f.seed.trim(),
+    'kcpMtu': f.kcpMtu,
+    'kcpTti': f.kcpTti,
+    'xhttpExtra': f.xhttpExtra.trim(),
+    'xdriveService': f.xdriveService.trim(),
+    'xdriveSecrets': f.xdriveSecrets.trim(),
+    'xdriveExtra': f.xdriveExtra.trim(),
     'tls': f.security.trim(),
-    'sni': f.security.trim().isEmpty ? '' : f.sni.trim(),
-    'alpn': f.security == 'tls' ? f.alpn.trim() : '',
-    'fp': f.security.trim().isEmpty ? '' : f.fingerprint.trim(),
-    if (f.security == 'tls' && f.ech.trim().isNotEmpty) 'ech': f.ech.trim(),
+    'sni': f.sni.trim(),
+    'alpn': f.alpn.trim(),
+    'fp': f.fingerprint.trim(),
+    'ech': f.ech.trim(),
+    'cipherSuites': f.cipherSuites.trim(),
+    'allowInsecure': f.allowInsecure ? '1' : '',
+    'echOutbound': f.echOutbound.trim(),
+    'pbk': f.publicKey.trim(),
+    'sid': f.shortId.trim(),
+    'spx': f.spiderX.trim(),
+    'pqv': f.mldsa65Verify.trim(),
     'dialMode': f.dialMode.trim(),
     'tcpUserTimeout': f.tcpUserTimeout,
-    'targetStrategy': f.targetStrategy.trim(),
+    'targetStrategy': f.targetStrategy.trim() == 'AsIs'
+        ? ''
+        : f.targetStrategy.trim(),
     'browserDialer': f.browserDialer.trim(),
     'finalMask': f.finalMask.trim(),
     'curvePreferences': f.curvePreferences.trim(),
@@ -744,4 +1047,168 @@ String _buildSs(ProfileFields f) {
     link += '#${Uri.encodeComponent(f.name.trim())}';
   }
   return link;
+}
+
+/// SHA-256 of [bytes] as lowercase hex. Implemented here because
+/// the app carries no crypto dependency; covered by the standard
+/// test vectors in the editor tests.
+String sha256Hex(List<int> bytes) {
+  const k = [
+    0x428a2f98,
+    0x71374491,
+    0xb5c0fbcf,
+    0xe9b5dba5,
+    0x3956c25b,
+    0x59f111f1,
+    0x923f82a4,
+    0xab1c5ed5,
+    0xd807aa98,
+    0x12835b01,
+    0x243185be,
+    0x550c7dc3,
+    0x72be5d74,
+    0x80deb1fe,
+    0x9bdc06a7,
+    0xc19bf174,
+    0xe49b69c1,
+    0xefbe4786,
+    0x0fc19dc6,
+    0x240ca1cc,
+    0x2de92c6f,
+    0x4a7484aa,
+    0x5cb0a9dc,
+    0x76f988da,
+    0x983e5152,
+    0xa831c66d,
+    0xb00327c8,
+    0xbf597fc7,
+    0xc6e00bf3,
+    0xd5a79147,
+    0x06ca6351,
+    0x14292967,
+    0x27b70a85,
+    0x2e1b2138,
+    0x4d2c6dfc,
+    0x53380d13,
+    0x650a7354,
+    0x766a0abb,
+    0x81c2c92e,
+    0x92722c85,
+    0xa2bfe8a1,
+    0xa81a664b,
+    0xc24b8b70,
+    0xc76c51a3,
+    0xd192e819,
+    0xd6990624,
+    0xf40e3585,
+    0x106aa070,
+    0x19a4c116,
+    0x1e376c08,
+    0x2748774c,
+    0x34b0bcb5,
+    0x391c0cb3,
+    0x4ed8aa4a,
+    0x5b9cca4f,
+    0x682e6ff3,
+    0x748f82ee,
+    0x78a5636f,
+    0x84c87814,
+    0x8cc70208,
+    0x90befffa,
+    0xa4506ceb,
+    0xbef9a3f7,
+    0xc67178f2,
+  ];
+  var h = [
+    0x6a09e667,
+    0xbb67ae85,
+    0x3c6ef372,
+    0xa54ff53a,
+    0x510e527f,
+    0x9b05688c,
+    0x1f83d9ab,
+    0x5be0cd19,
+  ];
+  int rotr(int x, int n) => ((x >> n) | (x << (32 - n))) & 0xffffffff;
+  final data = [...bytes, 0x80];
+  while (data.length % 64 != 56) {
+    data.add(0);
+  }
+  final bitLength = bytes.length * 8;
+  for (var i = 7; i >= 0; i--) {
+    data.add((bitLength >> (8 * i)) & 0xff);
+  }
+  final w = List<int>.filled(64, 0);
+  for (var chunk = 0; chunk < data.length; chunk += 64) {
+    for (var i = 0; i < 16; i++) {
+      final j = chunk + i * 4;
+      w[i] =
+          (data[j] << 24) |
+          (data[j + 1] << 16) |
+          (data[j + 2] << 8) |
+          data[j + 3];
+    }
+    for (var i = 16; i < 64; i++) {
+      final s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+      final s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xffffffff;
+    }
+    var [a, b, c, d, e, f, g, hh] = h;
+    for (var i = 0; i < 64; i++) {
+      final s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      final ch = (e & f) ^ (~e & g);
+      final t1 = (hh + s1 + ch + k[i] + w[i]) & 0xffffffff;
+      final s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      final maj = (a & b) ^ (a & c) ^ (b & c);
+      final t2 = (s0 + maj) & 0xffffffff;
+      hh = g;
+      g = f;
+      f = e;
+      e = (d + t1) & 0xffffffff;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) & 0xffffffff;
+    }
+    h = [
+      (h[0] + a) & 0xffffffff,
+      (h[1] + b) & 0xffffffff,
+      (h[2] + c) & 0xffffffff,
+      (h[3] + d) & 0xffffffff,
+      (h[4] + e) & 0xffffffff,
+      (h[5] + f) & 0xffffffff,
+      (h[6] + g) & 0xffffffff,
+      (h[7] + hh) & 0xffffffff,
+    ];
+  }
+  return h.map((v) => v.toRadixString(16).padLeft(8, '0')).join();
+}
+
+/// Connects to [address]:[port] over TLS (accepting any
+/// certificate, as PattNG's fetch does) and returns the peer
+/// certificate's SHA-256 fingerprint as lowercase hex, ready for
+/// the pinnedCA256 field. [serverName] is sent as SNI when given.
+Future<String> fetchCertificateFingerprint({
+  required String address,
+  required int port,
+  String serverName = '',
+}) async {
+  const timeout = Duration(seconds: 5);
+  final raw = await Socket.connect(address, port, timeout: timeout);
+  try {
+    final secure = await SecureSocket.secure(
+      raw,
+      host: serverName.isNotEmpty ? serverName : address,
+      onBadCertificate: (_) => true,
+    ).timeout(timeout);
+    final cert = secure.peerCertificate;
+    secure.destroy();
+    if (cert == null) {
+      throw const SocketException('no peer certificate');
+    }
+    return sha256Hex(cert.der);
+  } catch (_) {
+    raw.destroy();
+    rethrow;
+  }
 }

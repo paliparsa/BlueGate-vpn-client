@@ -33,7 +33,7 @@ func TestAdvancedFieldsRoundTripAndConfig(t *testing.T) {
 		`"tcpUserTimeout": 5000`, `"browserDialer": "OkHttp"`,
 		`"finalmask"`, `"curvePreferences"`, `"enableSessionResumption": true`,
 		`"verifyPeerCertByName": "a.example.com"`,
-		`"pinnedPeerCertificateChainSha256": "abc123"`,
+		`"pinnedPeerCertSha256": "abc123"`,
 	} {
 		if !strings.Contains(string(cfg), want) {
 			t.Errorf("config missing %s", want)

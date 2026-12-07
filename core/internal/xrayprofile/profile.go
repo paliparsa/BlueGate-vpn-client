@@ -63,20 +63,33 @@ type Profile struct {
 	Encryption string `json:"encryption,omitempty"`
 	Flow       string `json:"flow,omitempty"`
 
-	// Transport is the stream transport: tcp, ws, grpc, httpupgrade,
-	// xhttp, kcp, http, quic.
+	// Transport is the stream transport: tcp, kcp, ws, httpupgrade,
+	// xhttp, h2, grpc, xdrive (legacy http/quic links still parse).
 	Transport string `json:"transport,omitempty"`
-	// Host is the transport host header / authority, Path the ws/xhttp/
-	// httpupgrade path, ServiceName the gRPC service name.
+	// Host is the transport host, Path the transport path (the
+	// xdrive remote folder), ServiceName the gRPC service name and
+	// Authority the gRPC authority, kept apart as in PattNG.
 	Host        string `json:"host,omitempty"`
 	Path        string `json:"path,omitempty"`
 	ServiceName string `json:"serviceName,omitempty"`
-	// Mode is the xhttp mode (auto, packet-up, stream-up, stream-one).
-	Mode string `json:"mode,omitempty"`
+	Authority   string `json:"authority,omitempty"`
+	// Mode is the gRPC mode; XhttpMode the XHTTP mode. Kept apart
+	// so switching transports loses neither.
+	Mode      string `json:"mode,omitempty"`
+	XhttpMode string `json:"xhttpMode,omitempty"`
 	// HeaderType is the tcp/kcp header camouflage type (none, http, ...).
 	HeaderType string `json:"headerType,omitempty"`
-	// Seed is the mKCP seed.
-	Seed string `json:"seed,omitempty"`
+	// Seed, KcpMtu and KcpTti are the mKCP fields.
+	Seed   string `json:"seed,omitempty"`
+	KcpMtu int    `json:"kcpMtu,omitempty"`
+	KcpTti int    `json:"kcpTti,omitempty"`
+	// XhttpExtra is the raw XHTTP Extra JSON object.
+	XhttpExtra string `json:"xhttpExtra,omitempty"`
+	// XdriveService, XdriveSecrets (comma separated) and
+	// XdriveExtra (raw JSON object) are the xdrive fields.
+	XdriveService string `json:"xdriveService,omitempty"`
+	XdriveSecrets string `json:"xdriveSecrets,omitempty"`
+	XdriveExtra   string `json:"xdriveExtra,omitempty"`
 
 	Security Security `json:"security,omitempty"`
 	SNI      string   `json:"sni,omitempty"`
@@ -84,9 +97,10 @@ type Profile struct {
 	// Fingerprint is the uTLS fingerprint (chrome, firefox, ...).
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// REALITY fields.
-	PublicKey string `json:"publicKey,omitempty"`
-	ShortID   string `json:"shortId,omitempty"`
-	SpiderX   string `json:"spiderX,omitempty"`
+	PublicKey     string `json:"publicKey,omitempty"`
+	ShortID       string `json:"shortId,omitempty"`
+	SpiderX       string `json:"spiderX,omitempty"`
+	Mldsa65Verify string `json:"mldsa65Verify,omitempty"`
 
 	// CipherSuites is passed through to tlsSettings/realitySettings
 	// (patterniha/Patt extra).
@@ -105,6 +119,9 @@ type Profile struct {
 	Username string `json:"username,omitempty"`
 	// EchConfigList is the TLS ECH config list (ech= in links).
 	EchConfigList string `json:"echConfigList,omitempty"`
+	// EchOutbound is the raw Xray outbound JSON object dialed for
+	// the ECH config query (tlsSettings.echSockopt.dialerProxy).
+	EchOutbound string `json:"echOutbound,omitempty"`
 	// CustomJSON is the raw outbound JSON for ProtocolCustom.
 	CustomJSON string `json:"customJson,omitempty"`
 

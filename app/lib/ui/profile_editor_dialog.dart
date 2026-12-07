@@ -51,6 +51,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
   final Map<String, TextEditingController> _c = {};
   String? _errorKey;
   String? _errorText;
+  bool _fetchingCert = false;
 
   TextEditingController _controller(String key, String value) =>
       _c.putIfAbsent(key, () => TextEditingController(text: value));
@@ -72,37 +73,56 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
 
   void _collect() {
     final f = _f;
-    f.name = _text('name');
-    f.address = _text('address');
-    f.port = int.tryParse(_text('port')) ?? 0;
-    f.credential = _c['credential']?.text ?? '';
-    f.username = _text('username');
-    f.encryption = _text('encryption');
+    // A field the current transport/security does not show has no
+    // controller; its stored value is kept, as PattNG keeps it.
+    // alterId and plugin have no editor field at all and are
+    // carried through untouched.
+    f.name = _collected('name', f.name);
+    f.address = _collected('address', f.address);
+    if (_c.containsKey('port')) {
+      f.port = int.tryParse(_text('port')) ?? 0;
+    }
+    f.credential = _c['credential']?.text ?? f.credential;
+    f.username = _collected('username', f.username);
+    f.encryption = _collected('encryption', f.encryption);
     f.flow = _collected('flow', f.flow);
     f.method = _collected('method', f.method);
-    f.alterId = int.tryParse(_text('alterId')) ?? 0;
     f.securityCipher = _collected('securityCipher', f.securityCipher);
-    f.host = _text('host');
-    f.path = _text('path');
-    f.serviceName = _text('serviceName');
-    f.mode = _collected('mode', f.mode);
-    f.headerType = _collected('headerType', f.headerType);
-    f.seed = _text('seed');
-    f.sni = _text('sni');
+    f.host = _collected('host', f.host);
+    f.path = _collected('path', f.path);
+    f.serviceName = _collected('serviceName', f.serviceName);
+    f.authority = _collected('authority', f.authority);
+    f.seed = _collected('seed', f.seed);
+    if (_c.containsKey('kcpMtu')) {
+      f.kcpMtu = int.tryParse(_text('kcpMtu')) ?? 0;
+    }
+    if (_c.containsKey('kcpTti')) {
+      f.kcpTti = int.tryParse(_text('kcpTti')) ?? 0;
+    }
+    f.xhttpExtra = _collected('xhttpExtra', f.xhttpExtra);
+    f.xdriveSecrets = _collected('xdriveSecrets', f.xdriveSecrets);
+    f.xdriveExtra = _collected('xdriveExtra', f.xdriveExtra);
+    f.sni = _collected('sni', f.sni);
     f.alpn = _collected('alpn', f.alpn);
     f.fingerprint = _collected('fingerprint', f.fingerprint);
-    f.cipherSuites = _text('cipherSuites');
-    f.publicKey = _text('publicKey');
-    f.shortId = _text('shortId');
-    f.spiderX = _text('spiderX');
-    f.ech = _text('ech');
-    f.plugin = _text('plugin');
-    f.dialMode = _text('dialMode');
-    f.tcpUserTimeout = int.tryParse(_text('tcpUserTimeout')) ?? 0;
-    f.finalMask = _text('finalMask');
-    f.verifyPeerCertByName = _text('verifyPeerCertByName');
-    f.pinnedCA256 = _text('pinnedCA256');
-    f.customJson = _c['customJson']?.text ?? '';
+    f.cipherSuites = _collected('cipherSuites', f.cipherSuites);
+    f.publicKey = _collected('publicKey', f.publicKey);
+    f.shortId = _collected('shortId', f.shortId);
+    f.spiderX = _collected('spiderX', f.spiderX);
+    f.mldsa65Verify = _collected('mldsa65Verify', f.mldsa65Verify);
+    f.ech = _collected('ech', f.ech);
+    f.echOutbound = _collected('echOutbound', f.echOutbound);
+    f.dialMode = _collected('dialMode', f.dialMode);
+    if (_c.containsKey('tcpUserTimeout')) {
+      f.tcpUserTimeout = int.tryParse(_text('tcpUserTimeout')) ?? 0;
+    }
+    f.finalMask = _collected('finalMask', f.finalMask);
+    f.verifyPeerCertByName = _collected(
+      'verifyPeerCertByName',
+      f.verifyPeerCertByName,
+    );
+    f.pinnedCA256 = _collected('pinnedCA256', f.pinnedCA256);
+    f.customJson = _c['customJson']?.text ?? f.customJson;
   }
 
   void _save() {
@@ -222,6 +242,121 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
     );
   }
 
+  /// A free-text field with PattNG's preset menu: default (clears
+  /// the field) and the named presets. The held preset's name
+  /// shows under the field; replacing a value of the user's own
+  /// asks first.
+  Widget _presetField(
+    String key,
+    String label,
+    String confirmLabel,
+    String value,
+    List<EditorPreset> presets,
+    EditorPresetMatch match,
+  ) {
+    final controller = _controller(key, value);
+    return TextField(
+      controller: controller,
+      autocorrect: false,
+      enableSuggestions: false,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        helperText: editorPresetName(controller.text, presets, match),
+        errorText: _errorKey == key ? _errorText : null,
+        suffixIcon: PopupMenuButton<String>(
+          icon: const Icon(Icons.arrow_drop_down_rounded),
+          onSelected: (name) async {
+            if (name.isEmpty) {
+              setState(() => controller.text = '');
+              return;
+            }
+            final preset = presets.firstWhere((p) => p.name == name);
+            if (editorPresetName(controller.text, presets, match) == null) {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('Replace the $confirmLabel?'),
+                  content: Text(
+                    'The current $confirmLabel is not on the list and '
+                    'will be lost. Replace it with ${preset.name}?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(AppLocalizations.of(context).cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Replace'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true || !mounted) return;
+            }
+            setState(() => controller.text = preset.value);
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(value: '', child: Text('default')),
+            const PopupMenuDivider(),
+            for (final preset in presets)
+              PopupMenuItem(value: preset.name, child: Text(preset.name)),
+          ],
+        ),
+      ),
+      onChanged: (_) => setState(() {
+        if (_errorKey == key) _errorKey = null;
+      }),
+    );
+  }
+
+  Future<void> _fetchCert() async {
+    _collect();
+    final f = _f;
+    bool isIp(String v) => RegExp(r'^[0-9.]+$').hasMatch(v) || v.contains(':');
+    final sni = f.sni.isNotEmpty
+        ? f.sni
+        : (f.host.isNotEmpty && !isIp(f.host)
+              ? f.host
+              : (f.authority.isNotEmpty && !isIp(f.authority)
+                    ? f.authority
+                    : (isIp(f.address) ? '' : f.address)));
+    if (f.address.trim().isEmpty || f.port <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to fetch certificate fingerprint'),
+        ),
+      );
+      return;
+    }
+    setState(() => _fetchingCert = true);
+    try {
+      final fingerprint = await fetchCertificateFingerprint(
+        address: f.address.trim(),
+        port: f.port,
+        serverName: sni,
+      );
+      if (!mounted) return;
+      setState(() {
+        _controller('pinnedCA256', f.pinnedCA256).text = fingerprint;
+        f.pinnedCA256 = fingerprint;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Certificate fingerprint fetched')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to fetch certificate fingerprint'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _fetchingCert = false);
+    }
+  }
+
   String get _title => switch (_f.protocol) {
     'ss' => 'SHADOWSOCKS',
     final p => p.toUpperCase(),
@@ -229,16 +364,16 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
 
   String get _hostLabel => switch (_f.transport) {
     'ws' => 'ws host',
-    'grpc' => 'gRPC Authority',
-    'tcp' || 'httpupgrade' || 'xhttp' || 'http' => 'http host',
-    _ => 'Host (SNI) (optional)',
+    'kcp' => 'Host (SNI) (optional)',
+    _ => 'http host',
   };
 
   String get _pathLabel => switch (_f.transport) {
     'ws' => 'ws path',
     'httpupgrade' => 'httpupgrade path',
     'xhttp' => 'xhttp path',
-    'http' => 'h2 path',
+    'h2' => 'h2 path',
+    'xdrive' => 'xdrive remote folder',
     _ => 'path',
   };
 
@@ -248,7 +383,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
     final f = _f;
     final isProxy = f.protocol == 'socks' || f.protocol == 'http';
     final isCustom = f.protocol == 'custom';
-    final hasStream = !isProxy && !isCustom && f.protocol != 'ss';
+    final hasStream = !isProxy && !isCustom;
 
     final fields = <Widget>[
       _field('name', 'remarks', f.name),
@@ -260,21 +395,18 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
       if (f.protocol == 'vless') ...[
         _field('credential', 'id', f.credential),
         _field('encryption', 'encryption', f.encryption),
-        _dropdown('flow', f.flow, const ['', 'xtls-rprx-vision'], (v) {
+        _dropdown('flow', f.flow, editorFlows, (v) {
           f.flow = v;
         }),
       ],
       if (f.protocol == 'vmess') ...[
         _field('credential', 'id', f.credential),
-        _field('alterId', 'alterId', '${f.alterId}', number: true),
-        _dropdown('security', f.securityCipher, const [
-          '',
-          'auto',
-          'aes-128-gcm',
-          'chacha20-poly1305',
-          'none',
-          'zero',
-        ], (v) => f.securityCipher = v),
+        _dropdown(
+          'security',
+          f.securityCipher,
+          editorVmessMethods,
+          (v) => f.securityCipher = v,
+        ),
       ],
       if (f.protocol == 'trojan')
         _field('credential', 'password', f.credential),
@@ -283,21 +415,10 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
         _dropdown(
           'security',
           f.method,
-          const [
-            '',
-            'aes-256-gcm',
-            'aes-128-gcm',
-            'chacha20-poly1305',
-            'xchacha20-poly1305',
-            '2022-blake3-aes-256-gcm',
-            '2022-blake3-aes-128-gcm',
-            '2022-blake3-chacha20-poly1305',
-            'none',
-          ],
+          editorSsMethods,
           (v) => f.method = v,
           errorKey: 'method',
         ),
-        _field('plugin', 'plugin', f.plugin),
       ],
       if (isProxy) ...[
         _field('username', 'User (optional)', f.username),
@@ -323,39 +444,91 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
             f.transport == 'tcp' ? editorTcpHeaderTypes : editorKcpHeaderTypes,
             (v) => f.headerType = v,
           ),
-        if (f.transport == 'grpc' || f.transport == 'xhttp')
+        if (f.transport == 'grpc')
+          _dropdown('gRPC mode', f.mode, const ['', ...editorGrpcModes], (v) {
+            f.mode = v;
+          }),
+        if (f.transport == 'xhttp')
+          _dropdown('XHTTP Mode', f.xhttpMode, const [
+            '',
+            ...editorXhttpModes,
+          ], (v) => f.xhttpMode = v),
+        if (f.transport == 'xdrive')
           _dropdown(
-            f.transport == 'grpc' ? 'gRPC mode' : 'XHTTP Mode',
-            f.mode,
-            [
-              '',
-              ...(f.transport == 'grpc' ? editorGrpcModes : editorXhttpModes),
-            ],
-            (v) => f.mode = v,
+            'xdrive service',
+            f.xdriveService.isEmpty ? 'google-drive' : f.xdriveService,
+            editorXdriveServices,
+            (v) => f.xdriveService = v,
           ),
-        if (f.transport != 'kcp') _field('host', _hostLabel, f.host),
+        if (f.transport == 'grpc')
+          _field('authority', 'gRPC Authority', f.authority)
+        else if (f.transport != 'xdrive')
+          _field('host', _hostLabel, f.host),
         if (f.transport == 'grpc')
           _field('serviceName', 'gRPC serviceName', f.serviceName)
-        else if (f.transport == 'ws' ||
-            f.transport == 'httpupgrade' ||
-            f.transport == 'xhttp' ||
-            f.transport == 'http')
+        else if (f.transport != 'kcp')
           _field('path', _pathLabel, f.path),
-        if (f.transport == 'kcp') _field('seed', 'kcp seed', f.seed),
+        if (f.transport == 'xhttp')
+          _field(
+            'xhttpExtra',
+            'XHTTP Extra raw JSON, format: { XHTTPObject}',
+            f.xhttpExtra,
+          ),
+        if (f.transport == 'xdrive') ...[
+          _field(
+            'xdriveSecrets',
+            'xdrive secrets, comma separated (Google Drive: '
+                'ClientID,ClientSecret,RefreshToken; S3: '
+                'AccessKey,SecretKey[,SessionToken])',
+            f.xdriveSecrets,
+          ),
+          _field(
+            'xdriveExtra',
+            'xdrive Extra raw JSON, format: { XDriveObject} '
+                '(s3, template, xmux…)',
+            f.xdriveExtra,
+          ),
+        ],
+        if (f.transport == 'kcp') ...[
+          _field('seed', 'kcp seed', f.seed),
+          _field(
+            'kcpMtu',
+            'mKCP MTU (optional, default 1350)',
+            f.kcpMtu == 0 ? '' : '${f.kcpMtu}',
+            number: true,
+          ),
+          _field(
+            'kcpTti',
+            'mKCP TTI (optional, default 50 ms)',
+            f.kcpTti == 0 ? '' : '${f.kcpTti}',
+            number: true,
+          ),
+        ],
       ],
       if (!isCustom) ...[
-        _field(
+        _presetField(
           'finalMask',
-          'finalMask raw JSON, format: { FinalMaskObject }',
+          'finalMask raw JSON, format: { FinalMaskObject}',
+          'finalMask',
           f.finalMask,
+          editorFinalMaskPresets,
+          EditorPresetMatch.json,
         ),
-        _field('dialMode', 'dialMode', f.dialMode),
-        _field(
-          'tcpUserTimeout',
-          'tcpUserTimeout',
-          f.tcpUserTimeout == 0 ? '' : '${f.tcpUserTimeout}',
-          number: true,
+        _presetField(
+          'dialMode',
+          'dialMode',
+          'dialMode',
+          f.dialMode,
+          editorDialModePresets,
+          EditorPresetMatch.exact,
         ),
+        if (tcpUserTimeoutApplies(f))
+          _field(
+            'tcpUserTimeout',
+            'tcpUserTimeout',
+            f.tcpUserTimeout == 0 ? '' : '${f.tcpUserTimeout}',
+            number: true,
+          ),
         if (hasStream && (f.transport == 'ws' || f.transport == 'xhttp'))
           _dropdown(
             'Enable Browser Dialer',
@@ -368,7 +541,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           // PattNG shows the AsIs default while none is chosen; the
           // stored value stays empty until the user picks one.
           f.targetStrategy.isEmpty ? 'AsIs' : f.targetStrategy,
-          editorTargetStrategies.where((o) => o.isNotEmpty).toList(),
+          editorTargetStrategies,
           (v) => f.targetStrategy = v,
         ),
       ],
@@ -401,7 +574,14 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           _dropdown('ALPN', f.alpn, editorAlpnOptions, (v) {
             f.alpn = v;
           }),
-          _field('cipherSuites', 'Cipher Suites', f.cipherSuites),
+          _presetField(
+            'cipherSuites',
+            'Cipher Suites',
+            'Cipher Suites',
+            f.cipherSuites,
+            editorCipherSuitesPresets,
+            EditorPresetMatch.names,
+          ),
           _dropdown(
             'Curve Preferences',
             f.curvePreferences,
@@ -416,6 +596,11 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
           ),
           _field('ech', 'echConfigList', f.ech),
           _field(
+            'echOutbound',
+            'echOutbound raw JSON, format: { OutboundObject}',
+            f.echOutbound,
+          ),
+          _field(
             'verifyPeerCertByName',
             'Verify peer certificate by name',
             f.verifyPeerCertByName,
@@ -425,11 +610,16 @@ class _ProfileEditorPageState extends State<_ProfileEditorPage> {
             'Certificate fingerprint (SHA-256)',
             f.pinnedCA256,
           ),
+          OutlinedButton(
+            onPressed: _fetchingCert ? null : _fetchCert,
+            child: const Text('Fetch certificate fingerprint'),
+          ),
         ],
         if (f.security == 'reality') ...[
           _field('publicKey', 'PublicKey', f.publicKey),
           _field('shortId', 'ShortId', f.shortId),
           _field('spiderX', 'SpiderX', f.spiderX),
+          _field('mldsa65Verify', 'mldsa65Verify', f.mldsa65Verify),
         ],
       ],
       if (_errorKey == null && _errorText != null)

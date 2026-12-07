@@ -164,7 +164,10 @@ func (o outbound) MarshalJSON() ([]byte, error) {
 }
 
 type muxConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled         bool   `json:"enabled"`
+	Concurrency     int    `json:"concurrency,omitempty"`
+	XudpConcurrency int    `json:"xudpConcurrency,omitempty"`
+	XudpProxyUDP443 string `json:"xudpProxyUDP443,omitempty"`
 }
 
 func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
@@ -198,11 +201,41 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 	if opts.Mux {
 		proxy.Mux = &muxConfig{Enabled: true}
 	}
-	return []outbound{
+	if p.Transport == "xdrive" {
+		// xdrive requires Mux.Cool (PattNG behaviour).
+		proxy.Mux = &muxConfig{
+			Enabled:         true,
+			Concurrency:     8,
+			XudpConcurrency: 16,
+			XudpProxyUDP443: "reject",
+		}
+	}
+	outbounds := []outbound{
 		proxy,
 		{Tag: "direct", Protocol: "freedom"},
 		{Tag: "block", Protocol: "blackhole"},
 	}
+	// The ECH outbound is appended after the others and dialed
+	// through tlsSettings.echSockopt.dialerProxy. An invalid
+	// object or a tag colliding with proxy/direct/block is
+	// dropped rather than breaking the whole config.
+	if p.Security == SecurityTLS && strings.TrimSpace(p.EchOutbound) != "" &&
+		proxy.StreamSettings != nil && proxy.StreamSettings.TLSSettings != nil {
+		var raw map[string]any
+		if json.Unmarshal([]byte(p.EchOutbound), &raw) == nil {
+			tag, _ := raw["tag"].(string)
+			proto, _ := raw["protocol"].(string)
+			if tag != "" && proto != "" && tag != "direct" && tag != "block" &&
+				!strings.HasPrefix(tag, "proxy") {
+				proxy.StreamSettings.TLSSettings.EchSockopt =
+					&sockoptSettings{DialerProxy: tag}
+				outbounds = append(outbounds, outbound{
+					Tag: tag, Protocol: proto, Settings: raw["settings"], raw: raw,
+				})
+			}
+		}
+	}
+	return outbounds
 }
 
 func outboundProtocol(proto Protocol) string {
@@ -219,13 +252,19 @@ func outboundSettings(p *Profile) any {
 		if encryption == "" {
 			encryption = "none"
 		}
+		flow := p.Flow
+		if p.Transport == "xdrive" {
+			// Xray rejects a VLESS flow on xdrive; the stored
+			// value is kept in the link, unused here.
+			flow = ""
+		}
 		return map[string]any{"vnext": []any{map[string]any{
 			"address": p.Address,
 			"port":    p.Port,
 			"users": []any{map[string]any{
 				"id":         p.UUID,
 				"encryption": encryption,
-				"flow":       p.Flow,
+				"flow":       flow,
 			}},
 		}}}
 	case ProtocolVMess:
@@ -280,6 +319,7 @@ type streamSettings struct {
 	XHTTPSettings       any              `json:"xhttpSettings,omitempty"`
 	KCPSettings         any              `json:"kcpSettings,omitempty"`
 	HTTPSettings        any              `json:"httpSettings,omitempty"`
+	XdriveSettings      any              `json:"xdriveSettings,omitempty"`
 	Sockopt             *sockoptSettings `json:"sockopt,omitempty"`
 	Finalmask           json.RawMessage  `json:"finalmask,omitempty"`
 }
@@ -287,11 +327,38 @@ type streamSettings struct {
 type sockoptSettings struct {
 	DialMode       string `json:"dialMode,omitempty"`
 	TCPUserTimeout int    `json:"tcpUserTimeout,omitempty"`
+	DialerProxy    string `json:"dialerProxy,omitempty"`
+}
+
+// tcpUserTimeoutApplies reports whether tcpUserTimeout counts for
+// the profile: only where the outbound connects over TCP (PattNG's
+// rule). SOCKS/HTTP always; the stream protocols unless mKCP, or
+// XHTTP/xdrive with TLS and ALPN h3 alone, which dials QUIC. A
+// value that does not count is kept in the link, unused here.
+func tcpUserTimeoutApplies(p *Profile) bool {
+	switch p.Protocol {
+	case ProtocolSocks, ProtocolHTTP:
+		return true
+	case ProtocolVMess, ProtocolVLESS, ProtocolShadowsocks, ProtocolTrojan:
+		switch p.Transport {
+		case "kcp":
+			return false
+		case "xhttp", "xdrive":
+			return !(p.Security == SecurityTLS &&
+				len(p.ALPN) == 1 && strings.EqualFold(p.ALPN[0], "h3"))
+		}
+		return true
+	}
+	return false
 }
 
 func applySockoptFinalMask(ss *streamSettings, p *Profile) {
-	if p.DialMode != "" || p.TCPUserTimeout > 0 {
-		ss.Sockopt = &sockoptSettings{DialMode: p.DialMode, TCPUserTimeout: p.TCPUserTimeout}
+	timeout := 0
+	if tcpUserTimeoutApplies(p) {
+		timeout = p.TCPUserTimeout
+	}
+	if p.DialMode != "" || timeout > 0 {
+		ss.Sockopt = &sockoptSettings{DialMode: p.DialMode, TCPUserTimeout: timeout}
 	}
 	if strings.TrimSpace(p.FinalMask) != "" && json.Valid([]byte(p.FinalMask)) {
 		ss.Finalmask = json.RawMessage(p.FinalMask)
@@ -299,31 +366,36 @@ func applySockoptFinalMask(ss *streamSettings, p *Profile) {
 }
 
 type tlsSettings struct {
-	ServerName                string   `json:"serverName,omitempty"`
-	ALPN                      []string `json:"alpn,omitempty"`
-	Fingerprint               string   `json:"fingerprint,omitempty"`
-	AllowInsecure             bool     `json:"allowInsecure,omitempty"`
-	CipherSuites              string   `json:"cipherSuites,omitempty"`
-	EchConfigList             string   `json:"echConfigList,omitempty"`
-	CurvePreferences          []string `json:"curvePreferences,omitempty"`
-	EnableSessionResumption   bool     `json:"enableSessionResumption,omitempty"`
-	VerifyPeerCertByName      string   `json:"verifyPeerCertByName,omitempty"`
-	PinnedPeerCertChainSHA256 string   `json:"pinnedPeerCertificateChainSha256,omitempty"`
+	ServerName              string           `json:"serverName,omitempty"`
+	ALPN                    []string         `json:"alpn,omitempty"`
+	Fingerprint             string           `json:"fingerprint,omitempty"`
+	AllowInsecure           bool             `json:"allowInsecure,omitempty"`
+	CipherSuites            string           `json:"cipherSuites,omitempty"`
+	EchConfigList           string           `json:"echConfigList,omitempty"`
+	EchSockopt              *sockoptSettings `json:"echSockopt,omitempty"`
+	CurvePreferences        []string         `json:"curvePreferences,omitempty"`
+	EnableSessionResumption bool             `json:"enableSessionResumption,omitempty"`
+	VerifyPeerCertByName    string           `json:"verifyPeerCertByName,omitempty"`
+	PinnedPeerCertSha256    string           `json:"pinnedPeerCertSha256,omitempty"`
 }
 
 type realitySettings struct {
-	ServerName   string `json:"serverName,omitempty"`
-	Fingerprint  string `json:"fingerprint,omitempty"`
-	PublicKey    string `json:"publicKey"`
-	ShortID      string `json:"shortId,omitempty"`
-	SpiderX      string `json:"spiderX,omitempty"`
-	CipherSuites string `json:"cipherSuites,omitempty"`
+	ServerName    string `json:"serverName,omitempty"`
+	Fingerprint   string `json:"fingerprint,omitempty"`
+	PublicKey     string `json:"publicKey"`
+	ShortID       string `json:"shortId,omitempty"`
+	SpiderX       string `json:"spiderX,omitempty"`
+	Mldsa65Verify string `json:"mldsa65Verify,omitempty"`
+	CipherSuites  string `json:"cipherSuites,omitempty"`
 }
 
 func buildStreamSettings(p *Profile) *streamSettings {
 	network := p.Transport
 	if network == "" {
 		network = "tcp"
+	}
+	if network == "http" {
+		network = "h2"
 	}
 	ss := &streamSettings{Network: network}
 
@@ -342,44 +414,45 @@ func buildStreamSettings(p *Profile) *streamSettings {
 	switch security {
 	case SecurityTLS:
 		ss.TLSSettings = &tlsSettings{
-			ServerName:                p.SNI,
-			ALPN:                      p.ALPN,
-			Fingerprint:               fingerprint,
-			AllowInsecure:             p.AllowInsecure,
-			CipherSuites:              p.CipherSuites,
-			EchConfigList:             p.EchConfigList,
-			CurvePreferences:          splitList(p.CurvePreferences),
-			EnableSessionResumption:   p.SessionResumption,
-			VerifyPeerCertByName:      p.VerifyPeerCertByName,
-			PinnedPeerCertChainSHA256: p.PinnedCA256,
+			ServerName:              p.SNI,
+			ALPN:                    p.ALPN,
+			Fingerprint:             fingerprint,
+			AllowInsecure:           p.AllowInsecure && p.PinnedCA256 == "",
+			CipherSuites:            p.CipherSuites,
+			EchConfigList:           p.EchConfigList,
+			CurvePreferences:        splitList(p.CurvePreferences),
+			EnableSessionResumption: p.SessionResumption,
+			VerifyPeerCertByName:    p.VerifyPeerCertByName,
+			PinnedPeerCertSha256:    p.PinnedCA256,
 		}
 	case SecurityReality:
 		ss.RealitySettings = &realitySettings{
-			ServerName:   p.SNI,
-			Fingerprint:  fingerprint,
-			PublicKey:    p.PublicKey,
-			ShortID:      p.ShortID,
-			SpiderX:      p.SpiderX,
-			CipherSuites: p.CipherSuites,
+			ServerName:    p.SNI,
+			Fingerprint:   fingerprint,
+			PublicKey:     p.PublicKey,
+			ShortID:       p.ShortID,
+			SpiderX:       p.SpiderX,
+			Mldsa65Verify: p.Mldsa65Verify,
+			CipherSuites:  p.CipherSuites,
 		}
 	}
 
 	switch network {
 	case "tcp":
 		if p.HeaderType == "http" {
-			host := p.Host
-			if host == "" {
-				host = p.Address
+			hosts := splitList(p.Host)
+			if len(hosts) == 0 {
+				hosts = []string{p.Address}
 			}
-			path := p.Path
-			if path == "" {
-				path = "/"
+			paths := splitList(p.Path)
+			if len(paths) == 0 {
+				paths = []string{"/"}
 			}
 			ss.TCPSettings = map[string]any{"header": map[string]any{
 				"type": "http",
 				"request": map[string]any{
-					"path":    []string{path},
-					"headers": map[string]any{"Host": []string{host}},
+					"path":    paths,
+					"headers": map[string]any{"Host": hosts},
 				},
 			}}
 		}
@@ -393,10 +466,16 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		}
 		ss.WSSettings = ws
 	case "grpc":
-		ss.GRPCSettings = map[string]any{
-			"serviceName": firstNonEmpty(p.ServiceName, p.Path),
-			"authority":   p.Host,
+		grpc := map[string]any{
+			"serviceName":          firstNonEmpty(p.ServiceName, p.Path),
+			"authority":            firstNonEmpty(p.Authority, p.Host),
+			"idle_timeout":         60,
+			"health_check_timeout": 20,
 		}
+		if p.Mode == "multi" {
+			grpc["multiMode"] = true
+		}
+		ss.GRPCSettings = grpc
 	case "httpupgrade":
 		hu := map[string]any{"path": pathOrRoot(p.Path)}
 		if p.Host != "" {
@@ -408,8 +487,14 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		if p.Host != "" {
 			xh["host"] = p.Host
 		}
-		if p.Mode != "" {
-			xh["mode"] = p.Mode
+		if mode := firstNonEmpty(p.XhttpMode, p.Mode); mode != "" {
+			xh["mode"] = mode
+		}
+		if strings.TrimSpace(p.XhttpExtra) != "" {
+			var extra map[string]any
+			if json.Unmarshal([]byte(p.XhttpExtra), &extra) == nil {
+				xh["extra"] = extra
+			}
 		}
 		if p.BrowserDialer != "" {
 			xh["browserDialer"] = p.BrowserDialer
@@ -417,19 +502,66 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		ss.XHTTPSettings = xh
 	case "kcp":
 		kcp := map[string]any{}
-		if p.Seed != "" {
-			kcp["seed"] = p.Seed
+		if p.KcpMtu > 0 {
+			kcp["mtu"] = p.KcpMtu
 		}
-		if p.HeaderType != "" && p.HeaderType != "none" {
-			kcp["header"] = map[string]any{"type": p.HeaderType}
+		if p.KcpTti > 0 {
+			kcp["tti"] = p.KcpTti
 		}
 		ss.KCPSettings = kcp
-	case "http":
+		// Seed and header travel as finalmask mkcp-legacy masks;
+		// a valid user finalMask replaces them below.
+		masks := []any{}
+		if p.Seed == "" {
+			masks = append(masks, map[string]any{"type": "mkcp-legacy"})
+		} else {
+			masks = append(masks, map[string]any{
+				"type":     "mkcp-legacy",
+				"settings": map[string]any{"value": p.Seed},
+			})
+		}
+		if p.HeaderType != "" && p.HeaderType != "none" {
+			header := p.HeaderType
+			if header == "wechat-video" {
+				header = "wechat"
+			}
+			settings := map[string]any{"header": header}
+			if header == "dns" && p.Host != "" {
+				settings["value"] = p.Host
+			}
+			masks = append(masks, map[string]any{
+				"type": "mkcp-legacy", "settings": settings,
+			})
+		}
+		if raw, err := json.Marshal(map[string]any{"udp": masks}); err == nil {
+			ss.Finalmask = raw
+		}
+	case "h2":
 		h := map[string]any{"path": pathOrRoot(p.Path)}
-		if p.Host != "" {
-			h["host"] = []string{p.Host}
+		if hosts := splitList(p.Host); len(hosts) > 0 {
+			h["host"] = hosts
 		}
 		ss.HTTPSettings = h
+	case "xdrive":
+		settings := map[string]any{}
+		if strings.TrimSpace(p.XdriveExtra) != "" {
+			var extra map[string]any
+			if json.Unmarshal([]byte(p.XdriveExtra), &extra) == nil {
+				settings = extra
+			}
+		}
+		service := strings.TrimSpace(p.XdriveService)
+		if service == "" || strings.EqualFold(service, "Google Drive") {
+			service = "google-drive"
+		}
+		settings["service"] = service
+		if p.Path != "" {
+			settings["remoteFolder"] = p.Path
+		}
+		if secrets := splitList(p.XdriveSecrets); len(secrets) > 0 {
+			settings["secrets"] = secrets
+		}
+		ss.XdriveSettings = settings
 	}
 	applySockoptFinalMask(ss, p)
 	return ss
