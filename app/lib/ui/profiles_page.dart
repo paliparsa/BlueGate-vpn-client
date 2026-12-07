@@ -19,6 +19,7 @@ import 'format.dart';
 import 'profile_components.dart';
 import 'profile_editor_dialog.dart';
 import 'core_settings_page.dart';
+import 'profile_backup.dart';
 import 'routing_rules_page.dart';
 import 'widgets.dart';
 
@@ -860,6 +861,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     ),
                   ),
                 ),
+                ProfileBackupTile(store: _store, onChanged: _applySettings),
                 const SizedBox(height: BgSpacing.md),
                 label(l.profilesSort),
                 chips<ProfileSort>(

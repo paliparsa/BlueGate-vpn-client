@@ -106,10 +106,23 @@ class AndroidCore {
   /// A Quick Settings long-press returns the existing UI to Home.
   static final homeRequests = ValueNotifier<int>(0);
 
+  /// An app-shortcut tap: 'connect', 'disconnect', or 'test'.
+  static final shortcutActions = ValueNotifier<String?>(null);
+
   static void listenForHomeRequests() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'openHome') homeRequests.value++;
+      if (call.method == 'shortcutAction') {
+        shortcutActions.value = call.arguments as String?;
+      }
     });
+    // A shortcut that cold-started the app waits on the native side.
+    _channel
+        .invokeMethod<String>('pendingShortcut')
+        .then((action) {
+          if (action != null) shortcutActions.value = action;
+        })
+        .catchError((_) => null);
   }
 
   /// The core's data folder inside the app's private storage.

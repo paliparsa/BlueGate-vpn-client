@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcuts (package 9): long-press the launcher icon to
+     connect, disconnect, or test every profile. The action rides
+     in an extra MainActivity forwards to the UI. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="connect"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_logo"
+        android:shortcutShortLabel="@string/shortcut_connect"
+        android:shortcutLongLabel="@string/shortcut_connect">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.bluegate.firefoxvpn"
+            android:targetClass="com.bluegate.firefoxvpn.MainActivity">
+            <extra android:name="shortcut" android:value="connect" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="disconnect"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_logo"
+        android:shortcutShortLabel="@string/shortcut_disconnect"
+        android:shortcutLongLabel="@string/shortcut_disconnect">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.bluegate.firefoxvpn"
+            android:targetClass="com.bluegate.firefoxvpn.MainActivity">
+            <extra android:name="shortcut" android:value="disconnect" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="test"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_logo"
+        android:shortcutShortLabel="@string/shortcut_test"
+        android:shortcutLongLabel="@string/shortcut_test">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.bluegate.firefoxvpn"
+            android:targetClass="com.bluegate.firefoxvpn.MainActivity">
+            <extra android:name="shortcut" android:value="test" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

@@ -1161,6 +1161,97 @@ Map<String, String>? parseDnsHosts(String text) {
 /// The profiles, subscriptions, selection, and engine mode, kept in
 /// `xray-profiles.json` in the data folder beside the core's files
 /// (owner-only where the platform has file modes: links are secrets).
+
+/// A profile backup (package 9): the user's own profiles,
+/// subscriptions, groups, chains and settings as one JSON document
+/// they can keep or move to another device. The BlueGate license
+/// (code, token, configs) is never part of it: export filters it
+/// out and import refuses it, so a backup file can never carry or
+/// restore someone else's license. The links inside are still
+/// secrets, like the saved profiles file itself.
+class ProfileBackup {
+  const ProfileBackup({
+    required this.profiles,
+    required this.subscriptions,
+    required this.settings,
+    required this.invalid,
+  });
+
+  final List<XrayProfile> profiles;
+  final List<XraySubscription> subscriptions;
+
+  /// Routing/DNS/core settings plus policy groups and proxy chains
+  /// (their member ids refer to [profiles] by the backup's ids).
+  final Map<String, Object?> settings;
+
+  /// Entries dropped while parsing (broken links, license entries,
+  /// non-http subscription URLs).
+  final int invalid;
+
+  int get groupCount => (settings['policy_groups'] as List? ?? const []).length;
+  int get chainCount => (settings['proxy_chains'] as List? ?? const []).length;
+
+  static const kind = 'bluegate-profile-backup';
+  static const maxBytes = 10 * 1024 * 1024;
+
+  /// Parses and validates a backup document. Throws
+  /// [FormatException] when it is not one at all; broken entries
+  /// inside are dropped and counted in [invalid].
+  static ProfileBackup parse(String text) {
+    if (text.length > maxBytes) {
+      throw const FormatException('backup too large');
+    }
+    final j = jsonDecode(text);
+    if (j is! Map<String, Object?> || j['kind'] != kind) {
+      throw const FormatException('not a BlueGate profile backup');
+    }
+    final version = j['version'];
+    if (version is! int || version < 1 || version > 1) {
+      throw const FormatException('unsupported backup version');
+    }
+    var invalid = 0;
+    final rawProfiles = j['profiles'];
+    final rawSubs = j['subscriptions'];
+    if (rawProfiles is! List || rawSubs is! List) {
+      throw const FormatException('backup is missing its lists');
+    }
+    if (rawProfiles.length > 5000 || rawSubs.length > 500) {
+      throw const FormatException('backup has too many entries');
+    }
+    final profiles = <XrayProfile>[];
+    for (final e in rawProfiles) {
+      final profile = XrayProfile.fromJson(e);
+      if (profile == null ||
+          profile.subscriptionId == XrayProfileStore.licenseSubscriptionId) {
+        invalid++;
+      } else {
+        profiles.add(profile);
+      }
+    }
+    final subscriptions = <XraySubscription>[];
+    for (final e in rawSubs) {
+      final sub = XraySubscription.fromJson(e);
+      final uri = sub == null ? null : Uri.tryParse(sub.url);
+      if (sub == null ||
+          sub.id == XrayProfileStore.licenseSubscriptionId ||
+          uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty) {
+        invalid++;
+      } else {
+        subscriptions.add(sub);
+      }
+    }
+    final settings = j['settings'];
+    return ProfileBackup(
+      profiles: profiles,
+      subscriptions: subscriptions,
+      settings: settings is Map<String, Object?> ? settings : const {},
+      invalid: invalid,
+    );
+  }
+}
+
 class XrayProfileStore extends ChangeNotifier {
   XrayProfileStore({
     this.file,
@@ -1457,6 +1548,44 @@ class XrayProfileStore extends ChangeNotifier {
   };
 
   String get engineOptionsJson => jsonEncode(engineOptions);
+
+  /// Every persisted setting as one map: the saved file and a
+  /// profile backup share this shape.
+  Map<String, Object?> get settingsJson => {
+    'routing': routing.wire,
+    'routing_rules': [for (final r in routingRules) r.toJson()],
+    'remote_dns': remoteDns,
+    'direct_dns': directDns,
+    'bootstrap_dns': bootstrapDns,
+    'dns_hosts': dnsHosts,
+    'dns_query_strategy': dnsQueryStrategy,
+    'dns_parallel': dnsParallel,
+    'dns_serve_stale': dnsServeStale,
+    'sniffing': sniffing,
+    'mux': mux,
+    'fragment': fragment,
+    'fragment_packets': fragmentPackets,
+    'fragment_length': fragmentLength,
+    'fragment_interval': fragmentInterval,
+    'fragment_max_split': fragmentMaxSplit,
+    'mux_concurrency': muxConcurrency,
+    'mux_xudp_concurrency': muxXudpConcurrency,
+    'mux_xudp_proxy_udp443': muxXudpProxyUdp443,
+    'sniff_dest_override': sniffDestOverride,
+    'sniff_route_only': sniffRouteOnly,
+    'log_level': coreLogLevel,
+    'domain_strategy': domainStrategy,
+    'sort': sort.name,
+    'sub_auto_update_hours': subAutoUpdateHours,
+    'license_auto_refresh_hours': licenseAutoRefreshHours,
+    'license_auto_test': licenseAutoTest,
+    'policy_groups': [for (final g in policyGroups) g.toJson()],
+    'selected_group_id': selectedGroupId,
+    'proxy_chains': [for (final c in proxyChains) c.toJson()],
+    'selected_chain_id': selectedChainId,
+    'license_policy_enabled': licensePolicyEnabled,
+    'license_policy_strategy': licensePolicyStrategy.wire,
+  };
 
   void setRouting(XrayRouting value) {
     if (routing == value) return;
@@ -1802,6 +1931,110 @@ class XrayProfileStore extends ChangeNotifier {
   int countOf(String subscriptionId) =>
       profiles.where((p) => p.subscriptionId == subscriptionId).length;
 
+  /// Applies a settings map (the saved file's, or a backup's) with
+  /// the same sanitising either way: unknown or out-of-range values
+  /// fall back to the defaults instead of breaking the engine.
+  void _applySettings(Map<String, Object?> settings) {
+    routing = XrayRouting.fromWire(settings['routing']);
+    routingRules = [
+      for (final r in (settings['routing_rules'] as List? ?? const []))
+        ?XrayRoutingRule.fromJson(r),
+    ];
+    remoteDns = settings['remote_dns'] as String? ?? '';
+    directDns = settings['direct_dns'] as String? ?? '';
+    bootstrapDns = settings['bootstrap_dns'] as String? ?? '';
+    final hosts = settings['dns_hosts'];
+    dnsHosts = hosts is Map
+        ? {
+            for (final e in hosts.entries)
+              if (e.key is String && e.value is String)
+                e.key as String: e.value as String,
+          }
+        : {};
+    final strategy = settings['dns_query_strategy'];
+    dnsQueryStrategy = const {'UseIP', 'UseIPv4', 'UseIPv6'}.contains(strategy)
+        ? strategy as String
+        : '';
+    dnsParallel = settings['dns_parallel'] == true;
+    dnsServeStale = settings['dns_serve_stale'] == true;
+    sniffing = settings['sniffing'] != false;
+    mux = settings['mux'] == true;
+    fragment = settings['fragment'] == true;
+    final packets = settings['fragment_packets'];
+    if (packets is String && isValidFragmentPackets(packets)) {
+      fragmentPackets = packets;
+    }
+    final fragLength = settings['fragment_length'];
+    if (fragLength is String &&
+        isValidFragmentRange(fragLength, min: 1, max: 10000)) {
+      fragmentLength = fragLength;
+    }
+    final fragInterval = settings['fragment_interval'];
+    if (fragInterval is String &&
+        isValidFragmentRange(fragInterval, min: 0, max: 1000)) {
+      fragmentInterval = fragInterval;
+    }
+    final maxSplit = settings['fragment_max_split'];
+    fragmentMaxSplit = maxSplit is int && maxSplit >= 0 && maxSplit <= 1000
+        ? maxSplit
+        : 0;
+    final muxConc = settings['mux_concurrency'];
+    muxConcurrency = muxConc is int && muxConc >= 0 && muxConc <= 1024
+        ? muxConc
+        : 0;
+    final muxXudp = settings['mux_xudp_concurrency'];
+    muxXudpConcurrency = muxXudp is int && muxXudp >= 0 && muxXudp <= 1024
+        ? muxXudp
+        : 0;
+    final udp443 = settings['mux_xudp_proxy_udp443'];
+    muxXudpProxyUdp443 = const {'reject', 'allow', 'skip'}.contains(udp443)
+        ? udp443 as String
+        : '';
+    final dest = settings['sniff_dest_override'];
+    if (dest is List) {
+      final clean = [
+        for (final d in dest)
+          if (d is String &&
+              const {'http', 'tls', 'quic', 'fakedns'}.contains(d))
+            d,
+      ];
+      if (clean.isNotEmpty) sniffDestOverride = clean;
+    }
+    sniffRouteOnly = settings['sniff_route_only'] == true;
+    final logLevel = settings['log_level'];
+    coreLogLevel =
+        const {'debug', 'info', 'warning', 'error', 'none'}.contains(logLevel)
+        ? logLevel as String
+        : '';
+    final domStrategy = settings['domain_strategy'];
+    domainStrategy =
+        const {'AsIs', 'IPIfNonMatch', 'IPOnDemand'}.contains(domStrategy)
+        ? domStrategy as String
+        : '';
+    sort = ProfileSort.values.asNameMap()[settings['sort']] ?? ProfileSort.none;
+    final hours = settings['sub_auto_update_hours'];
+    subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
+    final licenseHours = settings['license_auto_refresh_hours'];
+    licenseAutoRefreshHours = licenseHours is int && licenseHours > 0
+        ? licenseHours
+        : 0;
+    licenseAutoTest = settings['license_auto_test'] == true;
+    policyGroups = [
+      for (final g in (settings['policy_groups'] as List? ?? const []))
+        ?PolicyGroup.fromJson(g),
+    ];
+    selectedGroupId = settings['selected_group_id'] as String?;
+    proxyChains = [
+      for (final c in (settings['proxy_chains'] as List? ?? const []))
+        ?ProxyChain.fromJson(c),
+    ];
+    selectedChainId = settings['selected_chain_id'] as String?;
+    licensePolicyEnabled = settings['license_policy_enabled'] == true;
+    licensePolicyStrategy = PolicyStrategy.fromWire(
+      settings['license_policy_strategy'],
+    );
+  }
+
   static Future<XrayProfileStore> load(
     String dataDir, {
     SubscriptionFetcher? fetcher,
@@ -1827,113 +2060,7 @@ class XrayProfileStore extends ChangeNotifier {
         store.selectedId = j['selected_id'] as String?;
         final settings = j['settings'];
         if (settings is Map<String, Object?>) {
-          store.routing = XrayRouting.fromWire(settings['routing']);
-          store.routingRules = [
-            for (final r in (settings['routing_rules'] as List? ?? const []))
-              ?XrayRoutingRule.fromJson(r),
-          ];
-          store.remoteDns = settings['remote_dns'] as String? ?? '';
-          store.directDns = settings['direct_dns'] as String? ?? '';
-          store.bootstrapDns = settings['bootstrap_dns'] as String? ?? '';
-          final hosts = settings['dns_hosts'];
-          store.dnsHosts = hosts is Map
-              ? {
-                  for (final e in hosts.entries)
-                    if (e.key is String && e.value is String)
-                      e.key as String: e.value as String,
-                }
-              : {};
-          final strategy = settings['dns_query_strategy'];
-          store.dnsQueryStrategy =
-              const {'UseIP', 'UseIPv4', 'UseIPv6'}.contains(strategy)
-              ? strategy as String
-              : '';
-          store.dnsParallel = settings['dns_parallel'] == true;
-          store.dnsServeStale = settings['dns_serve_stale'] == true;
-          store.sniffing = settings['sniffing'] != false;
-          store.mux = settings['mux'] == true;
-          store.fragment = settings['fragment'] == true;
-          final packets = settings['fragment_packets'];
-          if (packets is String && isValidFragmentPackets(packets)) {
-            store.fragmentPackets = packets;
-          }
-          final fragLength = settings['fragment_length'];
-          if (fragLength is String &&
-              isValidFragmentRange(fragLength, min: 1, max: 10000)) {
-            store.fragmentLength = fragLength;
-          }
-          final fragInterval = settings['fragment_interval'];
-          if (fragInterval is String &&
-              isValidFragmentRange(fragInterval, min: 0, max: 1000)) {
-            store.fragmentInterval = fragInterval;
-          }
-          final maxSplit = settings['fragment_max_split'];
-          store.fragmentMaxSplit =
-              maxSplit is int && maxSplit >= 0 && maxSplit <= 1000
-              ? maxSplit
-              : 0;
-          final muxConc = settings['mux_concurrency'];
-          store.muxConcurrency =
-              muxConc is int && muxConc >= 0 && muxConc <= 1024 ? muxConc : 0;
-          final muxXudp = settings['mux_xudp_concurrency'];
-          store.muxXudpConcurrency =
-              muxXudp is int && muxXudp >= 0 && muxXudp <= 1024 ? muxXudp : 0;
-          final udp443 = settings['mux_xudp_proxy_udp443'];
-          store.muxXudpProxyUdp443 =
-              const {'reject', 'allow', 'skip'}.contains(udp443)
-              ? udp443 as String
-              : '';
-          final dest = settings['sniff_dest_override'];
-          if (dest is List) {
-            final clean = [
-              for (final d in dest)
-                if (d is String &&
-                    const {'http', 'tls', 'quic', 'fakedns'}.contains(d))
-                  d,
-            ];
-            if (clean.isNotEmpty) store.sniffDestOverride = clean;
-          }
-          store.sniffRouteOnly = settings['sniff_route_only'] == true;
-          final logLevel = settings['log_level'];
-          store.coreLogLevel =
-              const {
-                'debug',
-                'info',
-                'warning',
-                'error',
-                'none',
-              }.contains(logLevel)
-              ? logLevel as String
-              : '';
-          final domStrategy = settings['domain_strategy'];
-          store.domainStrategy =
-              const {'AsIs', 'IPIfNonMatch', 'IPOnDemand'}.contains(domStrategy)
-              ? domStrategy as String
-              : '';
-          store.sort =
-              ProfileSort.values.asNameMap()[settings['sort']] ??
-              ProfileSort.none;
-          final hours = settings['sub_auto_update_hours'];
-          store.subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
-          final licenseHours = settings['license_auto_refresh_hours'];
-          store.licenseAutoRefreshHours =
-              licenseHours is int && licenseHours > 0 ? licenseHours : 0;
-          store.licenseAutoTest = settings['license_auto_test'] == true;
-          store.policyGroups = [
-            for (final g in (settings['policy_groups'] as List? ?? const []))
-              ?PolicyGroup.fromJson(g),
-          ];
-          store.selectedGroupId = settings['selected_group_id'] as String?;
-          store.proxyChains = [
-            for (final c in (settings['proxy_chains'] as List? ?? const []))
-              ?ProxyChain.fromJson(c),
-          ];
-          store.selectedChainId = settings['selected_chain_id'] as String?;
-          store.licensePolicyEnabled =
-              settings['license_policy_enabled'] == true;
-          store.licensePolicyStrategy = PolicyStrategy.fromWire(
-            settings['license_policy_strategy'],
-          );
+          store._applySettings(settings);
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
         final sealed = SealedLicense.fromJson(j['license_encrypted']);
@@ -2526,41 +2653,7 @@ class XrayProfileStore extends ChangeNotifier {
         const JsonEncoder.withIndent('  ').convert({
           'version': 2,
           'mode': mode.name,
-          'settings': {
-            'routing': routing.wire,
-            'routing_rules': [for (final r in routingRules) r.toJson()],
-            'remote_dns': remoteDns,
-            'direct_dns': directDns,
-            'bootstrap_dns': bootstrapDns,
-            'dns_hosts': dnsHosts,
-            'dns_query_strategy': dnsQueryStrategy,
-            'dns_parallel': dnsParallel,
-            'dns_serve_stale': dnsServeStale,
-            'sniffing': sniffing,
-            'mux': mux,
-            'fragment': fragment,
-            'fragment_packets': fragmentPackets,
-            'fragment_length': fragmentLength,
-            'fragment_interval': fragmentInterval,
-            'fragment_max_split': fragmentMaxSplit,
-            'mux_concurrency': muxConcurrency,
-            'mux_xudp_concurrency': muxXudpConcurrency,
-            'mux_xudp_proxy_udp443': muxXudpProxyUdp443,
-            'sniff_dest_override': sniffDestOverride,
-            'sniff_route_only': sniffRouteOnly,
-            'log_level': coreLogLevel,
-            'domain_strategy': domainStrategy,
-            'sort': sort.name,
-            'sub_auto_update_hours': subAutoUpdateHours,
-            'license_auto_refresh_hours': licenseAutoRefreshHours,
-            'license_auto_test': licenseAutoTest,
-            'policy_groups': [for (final g in policyGroups) g.toJson()],
-            'selected_group_id': selectedGroupId,
-            'proxy_chains': [for (final c in proxyChains) c.toJson()],
-            'selected_chain_id': selectedChainId,
-            'license_policy_enabled': licensePolicyEnabled,
-            'license_policy_strategy': licensePolicyStrategy.wire,
-          },
+          'settings': settingsJson,
           'selected_id': selectedId,
           'profiles': [
             for (final p in profiles)
@@ -2584,6 +2677,162 @@ class XrayProfileStore extends ChangeNotifier {
     } on FileSystemException {
       // Not fatal: the choice holds until the app quits.
     }
+  }
+
+  /// The backup document for everything personal: profiles,
+  /// subscriptions, groups, chains and settings. License state and
+  /// license-only settings are stripped, never exported.
+  String exportBackupJson() {
+    final settings = Map<String, Object?>.of(settingsJson)
+      ..remove('license_auto_refresh_hours')
+      ..remove('license_auto_test')
+      ..remove('license_policy_enabled')
+      ..remove('license_policy_strategy')
+      ..remove('selected_group_id')
+      ..remove('selected_chain_id');
+    return const JsonEncoder.withIndent('  ').convert({
+      'kind': ProfileBackup.kind,
+      'version': 1,
+      'exported_at': DateTime.now().toUtc().toIso8601String(),
+      'profiles': [
+        for (final p in profiles)
+          if (p.subscriptionId != licenseSubscriptionId) p.toJson(),
+      ],
+      'subscriptions': [
+        for (final s in subscriptions)
+          if (s.id != licenseSubscriptionId) s.toJson(),
+      ],
+      'settings': settings,
+    });
+  }
+
+  /// Merges a backup in: profiles dedupe by link, subscriptions by
+  /// URL, groups/chains by name and members, so importing twice or
+  /// over existing data never duplicates or overwrites. Ids are
+  /// remapped to fresh ones. Settings replace the current ones
+  /// only when [applySettings] (the preview dialog's explicit
+  /// choice); license settings and the current selection always
+  /// stay. Returns what was added and what was already here.
+  ({int profiles, int subscriptions, int groups, int chains, int skipped})
+  importBackup(ProfileBackup backup, {bool applySettings = false}) {
+    var skipped = backup.invalid;
+    final subIds = <String, String>{};
+    var addedSubs = 0;
+    for (final sub in backup.subscriptions) {
+      final existing = subscriptions.where((s) => s.url == sub.url).firstOrNull;
+      if (existing != null) {
+        subIds[sub.id] = existing.id;
+        skipped++;
+      } else {
+        final id = _newId();
+        subIds[sub.id] = id;
+        subscriptions.add(
+          XraySubscription.fromJson({...sub.toJson(), 'id': id})!,
+        );
+        addedSubs++;
+      }
+    }
+    final profileIds = <String, String>{};
+    var addedProfiles = 0;
+    for (final profile in backup.profiles) {
+      final existing = profiles
+          .where((p) => p.link == profile.link)
+          .firstOrNull;
+      if (existing != null) {
+        profileIds[profile.id] = existing.id;
+        skipped++;
+        continue;
+      }
+      final id = _newId();
+      profileIds[profile.id] = id;
+      profiles.add(
+        XrayProfile(
+          id: id,
+          name: profile.name,
+          link: profile.link,
+          protocol: profile.protocol,
+          server: profile.server,
+          subscriptionId: profile.subscriptionId == null
+              ? null
+              : subIds[profile.subscriptionId],
+        ),
+      );
+      addedProfiles++;
+    }
+    List<String> remap(List<String> ids) => [
+      for (final id in ids)
+        if (profileIds[id] != null) profileIds[id]!,
+    ];
+    var addedGroups = 0, addedChains = 0;
+    for (final e in (backup.settings['policy_groups'] as List? ?? const [])) {
+      final group = PolicyGroup.fromJson(e);
+      if (group == null) continue;
+      final members = remap(group.profileIds).toSet().toList();
+      final dupe = policyGroups.any(
+        (g) =>
+            g.name == group.name &&
+            g.profileIds.toSet().containsAll(members) &&
+            members.toSet().containsAll(g.profileIds),
+      );
+      if (members.length < 2 || dupe) {
+        skipped++;
+        continue;
+      }
+      policyGroups.add(
+        PolicyGroup(
+          id: _newId(),
+          name: group.name,
+          strategy: group.strategy,
+          profileIds: members,
+        ),
+      );
+      addedGroups++;
+    }
+    for (final e in (backup.settings['proxy_chains'] as List? ?? const [])) {
+      final chain = ProxyChain.fromJson(e);
+      if (chain == null) continue;
+      final members = remap(chain.profileIds);
+      final dupe = proxyChains.any(
+        (c) => c.name == chain.name && c.profileIds.join() == members.join(),
+      );
+      if (members.length < 2 || dupe) {
+        skipped++;
+        continue;
+      }
+      proxyChains.add(
+        ProxyChain(id: _newId(), name: chain.name, profileIds: members),
+      );
+      addedChains++;
+    }
+    if (applySettings) {
+      // Groups/chains/selection/license settings are this device's:
+      // keep them, take only routing/DNS/core/sort from the backup.
+      final keepGroups = policyGroups;
+      final keepChains = proxyChains;
+      final keepGroupId = selectedGroupId;
+      final keepChainId = selectedChainId;
+      final keepLicenseHours = licenseAutoRefreshHours;
+      final keepLicenseTest = licenseAutoTest;
+      final keepLicensePolicy = licensePolicyEnabled;
+      final keepLicenseStrategy = licensePolicyStrategy;
+      _applySettings({...settingsJson, ...backup.settings});
+      policyGroups = keepGroups;
+      proxyChains = keepChains;
+      selectedGroupId = keepGroupId;
+      selectedChainId = keepChainId;
+      licenseAutoRefreshHours = keepLicenseHours;
+      licenseAutoTest = keepLicenseTest;
+      licensePolicyEnabled = keepLicensePolicy;
+      licensePolicyStrategy = keepLicenseStrategy;
+    }
+    _changed();
+    return (
+      profiles: addedProfiles,
+      subscriptions: addedSubs,
+      groups: addedGroups,
+      chains: addedChains,
+      skipped: skipped,
+    );
   }
 
   /// Waits for queued saves (tests, shutdown paths).

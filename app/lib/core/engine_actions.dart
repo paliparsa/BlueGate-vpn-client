@@ -149,6 +149,17 @@ Future<void> applyXraySettings(
   await setEngineOn(core, store, true);
 }
 
+/// Tests every profile's delay (the Test all shortcut): results
+/// land on the cards through the store, like the profiles page.
+Future<void> testAllProfiles(CoreController core, XrayProfileStore store) {
+  return pingProfilesBatch(
+    store.profiles,
+    (profile) => profileDelay(core, profile),
+    onStart: (profile) => store.noteTesting(profile.id),
+    onResult: (profile, ms) => store.noteDelay(profile.id, ms),
+  );
+}
+
 /// A profile's real delay in milliseconds; -1 when it cannot connect.
 Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   if (Platform.isAndroid) return XrayAndroid.delay(profile.link);

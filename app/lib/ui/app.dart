@@ -404,6 +404,37 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     AndroidCore.homeRequests.addListener(_openHome);
+    AndroidCore.shortcutActions.addListener(_shortcutAction);
+  }
+
+  /// An Android app-shortcut tap (connect/disconnect/test), run
+  /// through the same engine paths as the power button.
+  void _shortcutAction() {
+    final action = AndroidCore.shortcutActions.value;
+    if (action == null) return;
+    AndroidCore.shortcutActions.value = null;
+    switch (action) {
+      case 'connect':
+        _runShortcut(() => setEngineOn(widget.core, _profiles, true));
+      case 'disconnect':
+        _runShortcut(() => setEngineOn(widget.core, _profiles, false));
+      case 'test':
+        _runShortcut(() => testAllProfiles(widget.core, _profiles));
+    }
+  }
+
+  void _runShortcut(Future<void> Function() action) {
+    runShowingErrors(context, action);
+  }
+
+  void _toggleConnection() {
+    _runShortcut(
+      () => setEngineOn(
+        widget.core,
+        _profiles,
+        !engineOn(widget.core, _profiles),
+      ),
+    );
   }
 
   void _openHome() {
@@ -417,211 +448,234 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     AndroidCore.homeRequests.removeListener(_openHome);
+    AndroidCore.shortcutActions.removeListener(_shortcutAction);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.core,
-    builder: (context, _) {
-      final l = AppLocalizations.of(context);
-      final core = widget.core;
-      final status = core.status;
-      final needsAttention = (core.accounts?.accounts ?? const [])
-          .where((a) => a.enabled && a.needsSignIn)
-          .length;
-      if (widget.settings.firstRun && status != null) {
-        return WelcomePage(core: core, settings: widget.settings);
-      }
-      final pages = [
-        _Page.overview,
-        _Page.servers,
-        _Page.profiles,
-        _Page.accounts,
-        _Page.settings,
-        _Page.logs,
-        _Page.about,
-      ];
-      final page = pages.contains(_page) ? _page : _Page.overview;
-      Widget accountsIcon(IconData icon) => Badge(
-        isLabelVisible: needsAttention > 0,
-        label: Text('$needsAttention'),
-        child: Icon(icon),
-      );
-      // Each page's icons and name, for the side menu and the bottom bar.
-      final items = [
-        for (final page in pages)
-          switch (page) {
-            _Page.overview => (
-              const Icon(Icons.dashboard_outlined),
-              const Icon(Icons.dashboard_rounded),
-              l.navOverview,
-            ),
-            _Page.servers => (
-              const Icon(Icons.public_outlined),
-              const Icon(Icons.public_rounded),
-              l.navServers,
-            ),
-            _Page.profiles => (
-              const Icon(Icons.list_alt_outlined),
-              const Icon(Icons.list_alt_rounded),
-              l.navProfiles,
-            ),
-            _Page.accounts => (
-              accountsIcon(Icons.people_outline_rounded),
-              accountsIcon(Icons.people_rounded),
-              l.navAccounts,
-            ),
-            _Page.settings => (
-              const Icon(Icons.settings_outlined),
-              const Icon(Icons.settings_rounded),
-              l.navSettings,
-            ),
-            _Page.logs => (
-              const Icon(Icons.receipt_long_outlined),
-              const Icon(Icons.receipt_long_rounded),
-              l.navLogs,
-            ),
-            _Page.about => (
-              const Icon(Icons.info_outline_rounded),
-              const Icon(Icons.info_rounded),
-              l.navAbout,
-            ),
-          },
-      ];
-      final content = Column(
-        children: [
-          if (core.unavailable != null && status != null) const _LostBanner(),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: BgMotion.of(context, BgMotion.page),
-              transitionBuilder: BgMotion.fadeRise,
-              child: KeyedSubtree(
-                key: ValueKey(status == null ? 'no-core' : page),
-                child: status == null
-                    ? _NoCore(core: core)
-                    : switch (page) {
-                        // Its cards open the pages beside it.
-                        _Page.overview => OverviewPage(
-                          core: core,
-                          settings: widget.settings,
-                          profiles: _profiles,
-                          onOpenServers: () =>
-                              setState(() => _page = _Page.servers),
-                          onOpenProfiles: () =>
-                              setState(() => _page = _Page.profiles),
-                          onOpenAccounts: () =>
-                              setState(() => _page = _Page.accounts),
-                          onOpenConnection: () => setState(() {
-                            _page = _Page.settings;
-                            _settingsOpening = SettingsSection.connection;
-                          }),
-                          onOpenUpstreamProxy: () => setState(() {
-                            _page = _Page.settings;
-                            _settingsOpening = SettingsSection.upstreamProxy;
-                          }),
-                        ),
-                        _Page.servers => ServersPage(
-                          core: core,
-                          settings: widget.settings,
-                        ),
-                        _Page.profiles => ProfilesPage(
-                          core: core,
-                          store: _profiles,
-                        ),
-                        _Page.accounts => AccountsPage(
-                          core: core,
-                          settings: widget.settings,
-                          store: _profiles,
-                          onOpenProfiles: () =>
-                              setState(() => _page = _Page.profiles),
-                        ),
-                        _Page.settings => SettingsPage(
-                          key: ValueKey(_settingsOpening),
-                          core: core,
-                          settings: widget.settings,
-                          opening: _settingsOpening,
-                          onOpenLogs: () => setState(() => _page = _Page.logs),
-                        ),
-                        _Page.logs => LogsPage(
-                          core: core,
-                          settings: widget.settings,
-                        ),
-                        _Page.about => AboutPage(core: core),
-                      },
-              ),
-            ),
-          ),
-        ],
-      );
-      void select(int i) => setState(() {
-        _page = pages[i];
-        _settingsOpening = null;
-      });
-      // Android (a phone, or a tablet in either orientation) and a narrow
-      // window: the phone layout, Home and Settings. The computer layout
-      // offers computer-only choices, such as Windows' system proxy.
-      final phoneLayout =
-          Platform.isAndroid || MediaQuery.sizeOf(context).width < 640;
-      // The sidebar's status capsule, worded as the home page's headline
-      // (Connecting until a test confirms); disconnected and error read
-      // red, busy and unknown gray.
-      final xrayState = xrayEngineState(core, _profiles);
-      final capsule = statusCapsuleOf(
-        l,
-        status,
-        core.lastTest,
-        phoneLayout: phoneLayout,
-        xrayMode: _profiles.mode == EngineMode.xray,
-        xrayOn: xrayState.on,
-        xrayConnecting: xrayState.connecting,
-      );
-      final statusLabel = capsule.label;
-      final statusKind = capsule.kind;
-      if (phoneLayout) {
-        return MobileShell(
-          core: core,
-          settings: widget.settings,
-          profiles: _profiles,
-          banner: core.unavailable != null && status != null
-              ? const _LostBanner()
-              : null,
-          noCore: status == null ? _NoCore(core: core) : null,
-        );
-      }
-      return Scaffold(
-        body: AnnouncementOverlay(
-          settings: widget.settings,
-          onOpenUpdates: () => setState(() => _page = _Page.about),
-          child: Row(
+  Widget build(BuildContext context) => CallbackShortcuts(
+    // Desktop shortcuts (package 9): toggle the connection, test all.
+    bindings: {
+      const SingleActivator(
+        LogicalKeyboardKey.keyO,
+        control: true,
+        shift: true,
+      ): _toggleConnection,
+      const SingleActivator(
+        LogicalKeyboardKey.keyT,
+        control: true,
+        shift: true,
+      ): () =>
+          _runShortcut(() => testAllProfiles(widget.core, _profiles)),
+    },
+    child: Focus(
+      autofocus: true,
+      child: ListenableBuilder(
+        listenable: widget.core,
+        builder: (context, _) {
+          final l = AppLocalizations.of(context);
+          final core = widget.core;
+          final status = core.status;
+          final needsAttention = (core.accounts?.accounts ?? const [])
+              .where((a) => a.enabled && a.needsSignIn)
+              .length;
+          if (widget.settings.firstRun && status != null) {
+            return WelcomePage(core: core, settings: widget.settings);
+          }
+          final pages = [
+            _Page.overview,
+            _Page.servers,
+            _Page.profiles,
+            _Page.accounts,
+            _Page.settings,
+            _Page.logs,
+            _Page.about,
+          ];
+          final page = pages.contains(_page) ? _page : _Page.overview;
+          Widget accountsIcon(IconData icon) => Badge(
+            isLabelVisible: needsAttention > 0,
+            label: Text('$needsAttention'),
+            child: Icon(icon),
+          );
+          // Each page's icons and name, for the side menu and the bottom bar.
+          final items = [
+            for (final page in pages)
+              switch (page) {
+                _Page.overview => (
+                  const Icon(Icons.dashboard_outlined),
+                  const Icon(Icons.dashboard_rounded),
+                  l.navOverview,
+                ),
+                _Page.servers => (
+                  const Icon(Icons.public_outlined),
+                  const Icon(Icons.public_rounded),
+                  l.navServers,
+                ),
+                _Page.profiles => (
+                  const Icon(Icons.list_alt_outlined),
+                  const Icon(Icons.list_alt_rounded),
+                  l.navProfiles,
+                ),
+                _Page.accounts => (
+                  accountsIcon(Icons.people_outline_rounded),
+                  accountsIcon(Icons.people_rounded),
+                  l.navAccounts,
+                ),
+                _Page.settings => (
+                  const Icon(Icons.settings_outlined),
+                  const Icon(Icons.settings_rounded),
+                  l.navSettings,
+                ),
+                _Page.logs => (
+                  const Icon(Icons.receipt_long_outlined),
+                  const Icon(Icons.receipt_long_rounded),
+                  l.navLogs,
+                ),
+                _Page.about => (
+                  const Icon(Icons.info_outline_rounded),
+                  const Icon(Icons.info_rounded),
+                  l.navAbout,
+                ),
+              },
+          ];
+          final content = Column(
             children: [
-              _DesktopSidebar(
-                title: l.appTitle,
-                statusLabel: statusLabel,
-                statusKind: statusKind,
-                items: items,
-                selectedIndex: pages.indexOf(page),
-                onDestinationSelected: select,
-                traffic: status?.traffic,
-              ),
-              // A maximized window: the pages stay as wide as reads well; the
-              // home page, centered by itself, keeps its colors to the edges.
+              if (core.unavailable != null && status != null)
+                const _LostBanner(),
               Expanded(
-                child: page == _Page.overview || status == null
-                    ? content
-                    : Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1000),
-                          child: content,
-                        ),
-                      ),
+                child: AnimatedSwitcher(
+                  duration: BgMotion.of(context, BgMotion.page),
+                  transitionBuilder: BgMotion.fadeRise,
+                  child: KeyedSubtree(
+                    key: ValueKey(status == null ? 'no-core' : page),
+                    child: status == null
+                        ? _NoCore(core: core)
+                        : switch (page) {
+                            // Its cards open the pages beside it.
+                            _Page.overview => OverviewPage(
+                              core: core,
+                              settings: widget.settings,
+                              profiles: _profiles,
+                              onOpenServers: () =>
+                                  setState(() => _page = _Page.servers),
+                              onOpenProfiles: () =>
+                                  setState(() => _page = _Page.profiles),
+                              onOpenAccounts: () =>
+                                  setState(() => _page = _Page.accounts),
+                              onOpenConnection: () => setState(() {
+                                _page = _Page.settings;
+                                _settingsOpening = SettingsSection.connection;
+                              }),
+                              onOpenUpstreamProxy: () => setState(() {
+                                _page = _Page.settings;
+                                _settingsOpening =
+                                    SettingsSection.upstreamProxy;
+                              }),
+                            ),
+                            _Page.servers => ServersPage(
+                              core: core,
+                              settings: widget.settings,
+                            ),
+                            _Page.profiles => ProfilesPage(
+                              core: core,
+                              store: _profiles,
+                            ),
+                            _Page.accounts => AccountsPage(
+                              core: core,
+                              settings: widget.settings,
+                              store: _profiles,
+                              onOpenProfiles: () =>
+                                  setState(() => _page = _Page.profiles),
+                            ),
+                            _Page.settings => SettingsPage(
+                              key: ValueKey(_settingsOpening),
+                              core: core,
+                              settings: widget.settings,
+                              opening: _settingsOpening,
+                              onOpenLogs: () =>
+                                  setState(() => _page = _Page.logs),
+                            ),
+                            _Page.logs => LogsPage(
+                              core: core,
+                              settings: widget.settings,
+                            ),
+                            _Page.about => AboutPage(core: core),
+                          },
+                  ),
+                ),
               ),
             ],
-          ),
-        ),
-      );
-    },
+          );
+          void select(int i) => setState(() {
+            _page = pages[i];
+            _settingsOpening = null;
+          });
+          // Android (a phone, or a tablet in either orientation) and a narrow
+          // window: the phone layout, Home and Settings. The computer layout
+          // offers computer-only choices, such as Windows' system proxy.
+          final phoneLayout =
+              Platform.isAndroid || MediaQuery.sizeOf(context).width < 640;
+          // The sidebar's status capsule, worded as the home page's headline
+          // (Connecting until a test confirms); disconnected and error read
+          // red, busy and unknown gray.
+          final xrayState = xrayEngineState(core, _profiles);
+          final capsule = statusCapsuleOf(
+            l,
+            status,
+            core.lastTest,
+            phoneLayout: phoneLayout,
+            xrayMode: _profiles.mode == EngineMode.xray,
+            xrayOn: xrayState.on,
+            xrayConnecting: xrayState.connecting,
+          );
+          final statusLabel = capsule.label;
+          final statusKind = capsule.kind;
+          if (phoneLayout) {
+            return MobileShell(
+              core: core,
+              settings: widget.settings,
+              profiles: _profiles,
+              banner: core.unavailable != null && status != null
+                  ? const _LostBanner()
+                  : null,
+              noCore: status == null ? _NoCore(core: core) : null,
+            );
+          }
+          return Scaffold(
+            body: AnnouncementOverlay(
+              settings: widget.settings,
+              onOpenUpdates: () => setState(() => _page = _Page.about),
+              child: Row(
+                children: [
+                  _DesktopSidebar(
+                    title: l.appTitle,
+                    statusLabel: statusLabel,
+                    statusKind: statusKind,
+                    items: items,
+                    selectedIndex: pages.indexOf(page),
+                    onDestinationSelected: select,
+                    traffic: status?.traffic,
+                  ),
+                  // A maximized window: the pages stay as wide as reads well; the
+                  // home page, centered by itself, keeps its colors to the edges.
+                  Expanded(
+                    child: page == _Page.overview || status == null
+                        ? content
+                        : Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1000),
+                              child: content,
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ),
   );
 }
 

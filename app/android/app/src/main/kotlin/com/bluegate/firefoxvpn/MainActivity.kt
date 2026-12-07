@@ -58,11 +58,15 @@ class MainActivity : FlutterActivity() {
     private var pendingOpen: Result? = null
     // A QR scan waiting for the camera permission, then the scanner.
     private var pendingQr: Result? = null
+    // An app-shortcut action from the cold-start intent, until the
+    // UI asks for it (package 9).
+    private var pendingShortcut: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         holdPhoneUpright(resources.configuration)
         super.onCreate(savedInstanceState)
         removeOtherCards()
+        pendingShortcut = intent?.getStringExtra("shortcut")
     }
 
     /** A tile long-press returns an already open UI to its home page. */
@@ -71,6 +75,14 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         if (intent.action == TileService.ACTION_QS_TILE_PREFERENCES) {
             androidChannel?.invokeMethod("openHome", null)
+        }
+        intent.getStringExtra("shortcut")?.let { action ->
+            val channel = androidChannel
+            if (channel != null) {
+                channel.invokeMethod("shortcutAction", action)
+            } else {
+                pendingShortcut = action
+            }
         }
     }
 
@@ -122,6 +134,10 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "dataDir" -> result.success(CoreService.dataDir(this).absolutePath)
+                "pendingShortcut" -> {
+                    result.success(pendingShortcut)
+                    pendingShortcut = null
+                }
                 "startCore" -> result.success(CoreService.startCore(this, on = false))
                 "dashboardAddress" -> result.success(mobile.Mobile.dashboardAddress())
                 "setOn" -> {

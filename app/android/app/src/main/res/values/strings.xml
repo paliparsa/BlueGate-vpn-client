@@ -14,4 +14,8 @@
     <string name="widget_description">Connect or disconnect with one tap</string>
     <string name="widget_connect">Tap to connect</string>
     <string name="widget_disconnect">Tap to disconnect</string>
+    <!-- App shortcuts on a long-press of the launcher icon. -->
+    <string name="shortcut_connect">Connect</string>
+    <string name="shortcut_disconnect">Disconnect</string>
+    <string name="shortcut_test">Test all profiles</string>
 </resources>

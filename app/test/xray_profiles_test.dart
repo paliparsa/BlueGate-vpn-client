@@ -1122,4 +1122,106 @@ void main() {
       expect(decoded.bad, 0);
     });
   });
+
+  group('profile backup', () {
+    Future<XrayProfileStore> seeded() async {
+      final store = XrayProfileStore(
+        fetcher: (request) async =>
+            (body: ss, headers: const <String, String>{}),
+      );
+      store.addLinks('$vless\n$trojan');
+      await store.addSubscription('Sub', 'https://example.com/sub');
+      final ids = [for (final p in store.profiles.take(2)) p.id];
+      store.addPolicyGroup('Group', PolicyStrategy.leastPing, ids);
+      store.addProxyChain('Chain', ids);
+      store.setRouting(XrayRouting.bypassLan);
+      store.setRemoteDns('https://dns.example/dns-query');
+      // License state that must never leave the device.
+      store.profiles.add(
+        const XrayProfile(
+          id: 'lic1',
+          name: 'License',
+          link: 'vless://99999999-8888-7777-6666-555555555555@lic.example:443#Lic',
+          protocol: 'vless',
+          server: 'lic.example:443',
+          subscriptionId: XrayProfileStore.licenseSubscriptionId,
+        ),
+      );
+      store.licenseAutoRefreshHours = 12;
+      return store;
+    }
+
+    test('export excludes license, import merges and dedupes', () async {
+      final source = await seeded();
+      final text = source.exportBackupJson();
+      expect(text, isNot(contains('lic.example')));
+      expect(text, isNot(contains('license_auto_refresh_hours')));
+      final backup = ProfileBackup.parse(text);
+      expect(backup.profiles, hasLength(3));
+      expect(backup.subscriptions, hasLength(1));
+      expect(backup.groupCount, 1);
+      expect(backup.chainCount, 1);
+      expect(backup.invalid, 0);
+
+      final target = XrayProfileStore();
+      final done = target.importBackup(backup, applySettings: true);
+      expect(done.profiles, 3);
+      expect(done.subscriptions, 1);
+      expect(done.groups, 1);
+      expect(done.chains, 1);
+      expect(target.routing, XrayRouting.bypassLan);
+      expect(target.remoteDns, 'https://dns.example/dns-query');
+      expect(target.licenseAutoRefreshHours, 0);
+      // Group/chain members point at the imported profiles.
+      expect(target.policyGroups.single.profileIds, hasLength(2));
+      expect(
+        target.profiles.map((p) => p.id),
+        containsAll(target.proxyChains.single.profileIds),
+      );
+      // Importing again adds nothing.
+      final again = target.importBackup(ProfileBackup.parse(text));
+      expect(again.profiles, 0);
+      expect(again.subscriptions, 0);
+      expect(again.groups, 0);
+      expect(again.chains, 0);
+      expect(target.profiles, hasLength(3));
+    });
+
+    test('settings stay unless explicitly applied', () async {
+      final backup = ProfileBackup.parse((await seeded()).exportBackupJson());
+      final target = XrayProfileStore();
+      target.importBackup(backup);
+      expect(target.routing, XrayRouting.global);
+      expect(target.remoteDns, '');
+    });
+
+    test('parse rejects non-backups and license entries', () {
+      expect(
+        () => ProfileBackup.parse('{"kind":"other"}'),
+        throwsFormatException,
+      );
+      expect(() => ProfileBackup.parse('not json'), throwsFormatException);
+      final crafted = jsonEncode({
+        'kind': ProfileBackup.kind,
+        'version': 1,
+        'profiles': [
+          {
+            'id': 'x',
+            'name': 'Lic',
+            'link': vless,
+            'subscription_id': XrayProfileStore.licenseSubscriptionId,
+          },
+          {'id': 'y', 'name': 'Bad', 'link': 'nonsense://'},
+        ],
+        'subscriptions': [
+          {'id': 's', 'name': 'Ftp', 'url': 'ftp://example.com/sub'},
+        ],
+        'settings': <String, Object?>{},
+      });
+      final backup = ProfileBackup.parse(crafted);
+      expect(backup.profiles, isEmpty);
+      expect(backup.subscriptions, isEmpty);
+      expect(backup.invalid, 3);
+    });
+  });
 }
