@@ -4341,6 +4341,18 @@ abstract class AppLocalizations {
   /// **'Enter the server address.'**
   String get editorErrorAddress;
 
+  /// No description provided for @editorErrorRemarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the profile name.'**
+  String get editorErrorRemarks;
+
+  /// No description provided for @editorErrorSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the stream security.'**
+  String get editorErrorSecurity;
+
   /// No description provided for @editorErrorPort.
   ///
   /// In en, this message translates to:

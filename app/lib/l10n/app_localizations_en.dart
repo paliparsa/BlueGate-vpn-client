@@ -2441,6 +2441,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorErrorAddress => 'Enter the server address.';
 
   @override
+  String get editorErrorRemarks => 'Enter the profile name.';
+
+  @override
+  String get editorErrorSecurity => 'Choose the stream security.';
+
+  @override
   String get editorErrorPort => 'Enter a port between 1 and 65535.';
 
   @override

@@ -145,12 +145,23 @@ class _ProfilesPageState extends State<ProfilesPage> {
       return;
     }
     if (fields.name.isEmpty) fields.name = profile.name;
-    final link = await showProfileEditor(
+    // PattNG hides the editor's delete action while the profile is
+    // the running one.
+    final running =
+        _store.mode == EngineMode.xray &&
+        engineOn(_core, _store) &&
+        _store.selected?.id == profile.id;
+    final result = await showProfileEditor(
       context,
       fields: fields,
-      title: l.editProfile,
+      canDelete: !running,
     );
-    if (link == null || !mounted) return;
+    if (result == null || !mounted) return;
+    if (result.deleted) {
+      _store.deleteProfile(profile.id);
+      return;
+    }
+    final link = result.link!;
     try {
       _store.editManualProfile(profile.id, link: link, name: fields.name);
     } on FormatException {
@@ -186,12 +197,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
         );
     if (protocol == null || !mounted) return;
     final fields = defaultProfileFields(protocol);
-    final link = await showProfileEditor(
-      context,
-      fields: fields,
-      title: l.newProfile,
-    );
-    if (link == null || !mounted) return;
+    final result = await showProfileEditor(context, fields: fields);
+    if (result?.link == null || !mounted) return;
+    final link = result!.link!;
     try {
       final created = _store.addManualProfile(link, name: fields.name);
       _store.select(created.id);

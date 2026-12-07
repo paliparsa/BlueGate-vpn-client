@@ -2423,6 +2423,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get editorErrorAddress => 'آدرس سرور را وارد کن.';
 
   @override
+  String get editorErrorRemarks => 'نام پروفایل را وارد کن.';
+
+  @override
+  String get editorErrorSecurity => 'امنیت اتصال را انتخاب کن.';
+
+  @override
   String get editorErrorPort => 'پورتی بین ۱ تا ۶۵۵۳۵ وارد کن.';
 
   @override

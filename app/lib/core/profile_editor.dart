@@ -15,11 +15,11 @@ class ProfileFields {
     this.port = 443,
     this.credential = '',
     this.username = '',
-    this.encryption = 'none',
+    this.encryption = '',
     this.flow = '',
-    this.method = 'aes-256-gcm',
+    this.method = '',
     this.alterId = 0,
-    this.securityCipher = 'auto',
+    this.securityCipher = '',
     this.transport = 'tcp',
     this.host = '',
     this.path = '',
@@ -27,7 +27,7 @@ class ProfileFields {
     this.mode = '',
     this.headerType = '',
     this.seed = '',
-    this.security = 'none',
+    this.security = '',
     this.sni = '',
     this.alpn = '',
     this.fingerprint = '',
@@ -75,7 +75,7 @@ class ProfileFields {
   String headerType;
   String seed;
 
-  /// none, tls, or reality.
+  /// Empty, tls, or reality.
   String security;
   String sni;
   String alpn;
@@ -166,17 +166,15 @@ const editorAlpnOptions = [
   'h2,http/1.1',
 ];
 
-/// New-profile defaults following PattNG/PattN: socks 1080, http
-/// 8080, everything else 443; trojan starts on TLS, the rest on
-/// no stream security; tcp transport, header/mode defaults set.
+/// New-profile defaults exactly as PattNG's manual-add screen:
+/// port 443 for every protocol (SOCKS and HTTP included), stream
+/// security empty for every protocol (Trojan included), method,
+/// encryption, and gRPC/XHTTP mode empty until the user chooses;
+/// tcp transport with head type none.
 ProfileFields defaultProfileFields(String protocol) => ProfileFields(
   protocol: protocol,
-  port: protocol == 'socks'
-      ? 1080
-      : protocol == 'http'
-      ? 8080
-      : 443,
-  security: protocol == 'trojan' ? 'tls' : 'none',
+  port: 443,
+  security: '',
   headerType: 'none',
   customJson: protocol == 'custom'
       ? '{\n  "protocol": "vless",\n  "settings": {\n    "vnext": [{\n      "address": "example.com",\n      "port": 443,\n      "users": [{"id": "", "encryption": "none"}]\n    }]\n  }\n}'
@@ -266,7 +264,8 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
       case 'type':
         f.transport = _normalizeTransport(v);
       case 'security':
-        f.security = v.toLowerCase();
+        final sec = v.toLowerCase();
+        f.security = sec == 'none' ? '' : sec;
       case 'sni' || 'peer':
         f.sni = v;
       case 'host':
@@ -370,7 +369,7 @@ ProfileFields _parseVmess(String raw) {
     port: int.tryParse(s('port')) ?? 0,
     credential: s('id'),
     alterId: int.tryParse(s('aid')) ?? 0,
-    securityCipher: s('scy').isEmpty ? 'auto' : s('scy'),
+    securityCipher: s('scy'),
     transport: _normalizeTransport(s('net')),
     headerType: s('type'),
     host: s('host'),
@@ -393,7 +392,7 @@ ProfileFields _parseVmess(String raw) {
   f.security = switch (s('tls').toLowerCase()) {
     'tls' => 'tls',
     'reality' => 'reality',
-    _ => 'none',
+    _ => '',
   };
   if (f.transport == 'grpc') f.serviceName = f.path;
   const known = {
@@ -547,9 +546,10 @@ String customServerLabel(String json) {
 }
 
 /// Rebuilds the share link from [f]. Throws [FormatException] whose
-/// message is a stable error code: address, port, credential,
-/// method, publicKey, or json.
+/// message is a stable error code: remarks, address, port,
+/// credential, method, security, publicKey, or json.
 String buildProfileLink(ProfileFields f) {
+  if (f.name.trim().isEmpty) throw const FormatException('remarks');
   if (f.protocol == 'custom') {
     final decoded = _checkCustomJson(f.customJson.trim());
     final encoded = base64Url
@@ -568,6 +568,9 @@ String buildProfileLink(ProfileFields f) {
     case 'ss':
       if (f.method.trim().isEmpty) throw const FormatException('method');
       if (f.credential.isEmpty) throw const FormatException('credential');
+  }
+  if (f.protocol == 'trojan' && f.security.trim().isEmpty) {
+    throw const FormatException('security');
   }
   if (f.tcpUserTimeout < 0) throw const FormatException('tcpUserTimeout');
   if (f.finalMask.trim().isNotEmpty) {
@@ -623,11 +626,13 @@ Map<String, String> _query(ProfileFields f) {
   if (t == 'grpc') set('serviceName', f.serviceName);
   if (t == 'kcp') set('seed', f.seed);
   set('flow', f.flow);
-  if (f.protocol == 'vless' && f.encryption.trim() != 'none') {
+  if (f.protocol == 'vless' &&
+      f.encryption.trim().isNotEmpty &&
+      f.encryption.trim() != 'none') {
     set('encryption', f.encryption);
   }
-  if (f.security != 'none') {
-    q['security'] = f.security;
+  if (f.security.trim().isNotEmpty) {
+    q['security'] = f.security.trim();
     set('sni', f.sni);
     set('fp', f.fingerprint);
   }
@@ -696,7 +701,7 @@ String _buildVmess(ProfileFields f) {
     'port': '${f.port}',
     'id': f.credential.trim(),
     'aid': '${f.alterId}',
-    'scy': f.securityCipher.trim().isEmpty ? 'auto' : f.securityCipher.trim(),
+    'scy': f.securityCipher.trim(),
     'net': f.transport,
     'type': (f.transport == 'tcp' || f.transport == 'kcp')
         ? f.headerType.trim()
@@ -705,10 +710,10 @@ String _buildVmess(ProfileFields f) {
     'path': f.transport == 'grpc' && f.serviceName.trim().isNotEmpty
         ? f.serviceName.trim()
         : f.path.trim(),
-    'tls': f.security == 'none' ? '' : f.security,
-    'sni': f.security == 'none' ? '' : f.sni.trim(),
+    'tls': f.security.trim(),
+    'sni': f.security.trim().isEmpty ? '' : f.sni.trim(),
     'alpn': f.security == 'tls' ? f.alpn.trim() : '',
-    'fp': f.security == 'none' ? '' : f.fingerprint.trim(),
+    'fp': f.security.trim().isEmpty ? '' : f.fingerprint.trim(),
     if (f.security == 'tls' && f.ech.trim().isNotEmpty) 'ech': f.ech.trim(),
     'dialMode': f.dialMode.trim(),
     'tcpUserTimeout': f.tcpUserTimeout,

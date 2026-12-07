@@ -125,13 +125,34 @@ void main() {
       expect(
         () => buildProfileLink(ProfileFields(protocol: 'vless')),
         throwsA(
+          isA<FormatException>().having((e) => e.message, 'm', 'remarks'),
+        ),
+      );
+      expect(
+        () => buildProfileLink(ProfileFields(protocol: 'vless', name: 'A')),
+        throwsA(
           isA<FormatException>().having((e) => e.message, 'm', 'address'),
+        ),
+      );
+      // Trojan needs a stream security selection, as in PattNG.
+      expect(
+        () => buildProfileLink(
+          ProfileFields(
+            protocol: 'trojan',
+            name: 'T',
+            address: 't.example.com',
+            credential: 'secret',
+          ),
+        ),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'm', 'security'),
         ),
       );
       expect(
         () => buildProfileLink(
           ProfileFields(
             protocol: 'vless',
+            name: 'A',
             address: 'a.example.com',
             port: 70000,
             credential: 'x',
@@ -141,7 +162,7 @@ void main() {
       );
       expect(
         () => buildProfileLink(
-          ProfileFields(protocol: 'custom', customJson: '{"x":1}'),
+          ProfileFields(protocol: 'custom', name: 'C', customJson: '{"x":1}'),
         ),
         throwsA(isA<FormatException>().having((e) => e.message, 'm', 'json')),
       );
@@ -150,18 +171,25 @@ void main() {
 
   group('patt defaults and conditional fields', () {
     test('new profile defaults per protocol', () {
-      expect(defaultProfileFields('socks').port, 1080);
-      expect(defaultProfileFields('http').port, 8080);
-      expect(defaultProfileFields('vless').port, 443);
-      expect(defaultProfileFields('trojan').security, 'tls');
-      expect(defaultProfileFields('vless').security, 'none');
-      expect(defaultProfileFields('ss').method, 'aes-256-gcm');
+      // PattNG manual-add defaults: port 443 and empty security,
+      // method, and encryption for every protocol.
+      for (final protocol in editorProtocols) {
+        final f = defaultProfileFields(protocol);
+        expect(f.port, 443, reason: protocol);
+        expect(f.security, isEmpty, reason: protocol);
+        expect(f.method, isEmpty, reason: protocol);
+        expect(f.securityCipher, isEmpty, reason: protocol);
+        expect(f.encryption, isEmpty, reason: protocol);
+        expect(f.mode, isEmpty, reason: protocol);
+        expect(f.targetStrategy, isEmpty, reason: protocol);
+      }
       expect(defaultProfileFields('custom').customJson, contains('vless'));
     });
 
     test('only transport/security fields are written', () {
       final f = ProfileFields(
         protocol: 'vless',
+        name: 'A',
         address: 'a.example.com',
         credential: '11111111-2222-3333-4444-555555555555',
         transport: 'tcp',
@@ -187,13 +215,93 @@ void main() {
       expect(again.alpn, isEmpty);
     });
 
-    testWidgets('editor sections, conditionals, per-field error', (
+    testWidgets('full-screen PattNG layout, labels, order, save', (
+      tester,
+    ) async {
+      // Wide like a desktop window: still one column.
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      ProfileEditorResult? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  result = await showProfileEditor(
+                    context,
+                    fields: defaultProfileFields('vless'),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // Protocol name in the top bar, save action, no delete on
+      // create, no section titles, no link preview.
+      expect(find.text('VLESS'), findsOneWidget);
+      expect(find.byTooltip('Save'), findsOneWidget);
+      expect(find.byTooltip('Delete profile'), findsNothing);
+      expect(find.text('Basic'), findsNothing);
+      expect(find.text('Link preview'), findsNothing);
+      // PattNG technical labels in order, single column.
+      final remarks = find.widgetWithText(TextField, 'remarks');
+      final address = find.widgetWithText(TextField, 'address');
+      expect(tester.getTopLeft(address).dx, tester.getTopLeft(remarks).dx);
+      expect(
+        tester.getTopLeft(address).dy,
+        greaterThan(tester.getTopLeft(remarks).dy),
+      );
+      for (final label in ['port', 'id', 'encryption', 'flow', 'Network']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      // tcp: head type and http host shown, path hidden.
+      expect(find.text('head type'), findsOneWidget);
+      expect(find.text('http host'), findsOneWidget);
+      expect(find.text('ws path'), findsNothing);
+      // Defaults: port 443, targetStrategy shows AsIs.
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'port'))
+            .controller!
+            .text,
+        '443',
+      );
+      expect(find.text('AsIs'), findsOneWidget);
+      // Save with empty remarks: error under the remarks field.
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter the profile name.'), findsOneWidget);
+      // Fill the required fields and save from the top bar.
+      await tester.enterText(remarks, 'Mine');
+      await tester.enterText(address, 'a.example.com');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'id'),
+        '11111111-2222-3333-4444-555555555555',
+      );
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+      expect(result?.link, contains('vless://'));
+      expect(result?.link, contains('a.example.com:443'));
+      expect(result?.deleted, isFalse);
+    });
+
+    testWidgets('edit mode delete action, hidden while running', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(420, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final fields = defaultProfileFields('vless');
+      ProfileEditorResult? result;
+      var canDelete = true;
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -201,11 +309,19 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showProfileEditor(
-                  context,
-                  fields: fields,
-                  title: 'New profile',
-                ),
+                onPressed: () async {
+                  result = await showProfileEditor(
+                    context,
+                    fields: ProfileFields(
+                      protocol: 'trojan',
+                      name: 'T',
+                      address: 't.example.com',
+                      credential: 'secret',
+                      security: 'tls',
+                    ),
+                    canDelete: canDelete,
+                  );
+                },
                 child: const Text('open'),
               ),
             ),
@@ -214,74 +330,20 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      // Order: Basic -> Protocol -> Network -> Security.
-      final basicY = tester.getTopLeft(find.text('Basic')).dy;
-      final protocolY = tester.getTopLeft(find.text('Protocol')).dy;
-      expect(protocolY, greaterThan(basicY));
-      // tcp: header type shown, path/service name hidden.
-      expect(find.text('Header type'), findsOneWidget);
-      expect(find.text('Path'), findsNothing);
-      expect(find.text('Service name'), findsNothing);
-      // Save with empty address: error under the address field.
-      await tester.tap(find.text('Save'));
+      expect(find.text('TROJAN'), findsOneWidget);
+      expect(find.byTooltip('Delete profile'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete profile'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter the server address.'), findsOneWidget);
-    });
-
-    testWidgets('link preview and unsaved-changes warning', (tester) async {
-      tester.view.physicalSize = const Size(420, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => showProfileEditor(
-                  context,
-                  fields: defaultProfileFields('vless'),
-                  title: 'New profile',
-                ),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete profile'));
+      await tester.pumpAndSettle();
+      expect(result?.deleted, isTrue);
+      // Running profile: no delete action.
+      canDelete = false;
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      // Preview waits for the required fields.
-      expect(find.text('Link preview'), findsOneWidget);
-      expect(
-        find.text('Complete the required fields to preview the link.'),
-        findsOneWidget,
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Address'),
-        'a.example.com',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'UUID'),
-        '11111111-2222-3333-4444-555555555555',
-      );
+      expect(find.byTooltip('Delete profile'), findsNothing);
+      await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
-      expect(find.textContaining('vless://'), findsOneWidget);
-      expect(find.textContaining('a.example.com:443'), findsOneWidget);
-      // Closing with changes asks first; keep editing stays.
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text('Unsaved changes'), findsOneWidget);
-      await tester.tap(find.text('Keep editing'));
-      await tester.pumpAndSettle();
-      expect(find.text('Link preview'), findsOneWidget);
-      // Discard really closes the editor.
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Discard'));
-      await tester.pumpAndSettle();
-      expect(find.text('Link preview'), findsNothing);
       expect(find.text('open'), findsOneWidget);
     });
   });
@@ -298,6 +360,7 @@ void main() {
               ? '11111111-2222-3333-4444-555555555555'
               : 'secret',
           username: 'user',
+          method: protocol == 'ss' ? 'aes-256-gcm' : '',
           transport: 'ws',
           path: '/ws',
           security: 'tls',
@@ -328,6 +391,7 @@ void main() {
       for (final transport in editorTransports) {
         final f = ProfileFields(
           protocol: 'vless',
+          name: 'A',
           address: 'a.example.com',
           credential: '11111111-2222-3333-4444-555555555555',
           transport: transport,
@@ -348,6 +412,7 @@ void main() {
         buildProfileLink(
           ProfileFields(
             protocol: 'vmess',
+            name: 'VM',
             address: 'a.example.com',
             credential: '11111111-2222-3333-4444-555555555555',
             security: 'tls',

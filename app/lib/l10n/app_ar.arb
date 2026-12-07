@@ -769,6 +769,8 @@
   "editorPlugin": "Plugin",
   "editorCustomJson": "Outbound JSON",
   "editorErrorAddress": "Enter the server address.",
+  "editorErrorRemarks": "Enter the profile name.",
+  "editorErrorSecurity": "Choose the stream security.",
   "editorErrorPort": "Enter a port between 1 and 65535.",
   "editorErrorCredential": "Enter the UUID or password.",
   "editorErrorMethod": "Enter the encryption method.",

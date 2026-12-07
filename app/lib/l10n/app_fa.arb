@@ -769,6 +769,8 @@
   "editorPlugin": "Plugin",
   "editorCustomJson": "JSON خروجی",
   "editorErrorAddress": "آدرس سرور را وارد کن.",
+  "editorErrorRemarks": "نام پروفایل را وارد کن.",
+  "editorErrorSecurity": "امنیت اتصال را انتخاب کن.",
   "editorErrorPort": "پورتی بین ۱ تا ۶۵۵۳۵ وارد کن.",
   "editorErrorCredential": "UUID یا پسورد را وارد کن.",
   "editorErrorMethod": "متد رمزنگاری را وارد کن.",
