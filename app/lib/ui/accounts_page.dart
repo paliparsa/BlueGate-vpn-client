@@ -5,6 +5,7 @@ import '../app_settings.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
 import '../core/models.dart';
+import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'backup.dart';
 import 'design.dart';
@@ -14,10 +15,21 @@ import 'signin_dialog.dart';
 import 'widgets.dart';
 
 class AccountsPage extends StatefulWidget {
-  const AccountsPage({super.key, required this.core, required this.settings});
+  const AccountsPage({
+    super.key,
+    required this.core,
+    required this.settings,
+    this.store,
+    this.onOpenProfiles,
+  });
 
   final CoreController core;
   final AppSettings settings;
+
+  /// The BlueGate profile store: in BlueGate mode the add button
+  /// adds a license (via the profiles page), not a Mozilla account.
+  final XrayProfileStore? store;
+  final VoidCallback? onOpenProfiles;
 
   @override
   State<AccountsPage> createState() => _AccountsPageState();
@@ -49,11 +61,21 @@ class _AccountsPageState extends State<AccountsPage> {
         Row(
           children: [
             Expanded(child: PageTitle(l.navAccounts)),
-            FilledButton.icon(
-              onPressed: () => startAddAccount(context, core, settings),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(l.addAccount),
-            ),
+            if (widget.store?.mode == EngineMode.xray)
+              FilledButton.icon(
+                onPressed: () {
+                  widget.store!.openBlueGateTabOnce = true;
+                  widget.onOpenProfiles?.call();
+                },
+                icon: const Icon(Icons.key_rounded),
+                label: Text(l.addBlueGateLicense),
+              )
+            else
+              FilledButton.icon(
+                onPressed: () => startAddAccount(context, core, settings),
+                icon: const Icon(Icons.add_rounded),
+                label: Text(l.addAccount),
+              ),
             const SizedBox(width: 4),
             BackupMenuButton(core: core),
           ],

@@ -25,6 +25,17 @@ func (p *Profile) Link() (string, error) {
 		return p.vmessLink()
 	case ProtocolShadowsocks:
 		return p.ssLink(), nil
+	case ProtocolSocks:
+		return p.proxyLink("socks"), nil
+	case ProtocolHTTP:
+		return p.proxyLink("http"), nil
+	case ProtocolCustom:
+		encoded := base64.RawURLEncoding.EncodeToString([]byte(p.CustomJSON))
+		link := "custom://" + encoded
+		if p.Name != "" {
+			link += "#" + url.PathEscape(p.Name)
+		}
+		return link, nil
 	default:
 		return "", fmt.Errorf("xrayprofile: unsupported protocol %q", p.Protocol)
 	}
@@ -72,6 +83,7 @@ func (p *Profile) query() url.Values {
 		q.Set("allowInsecure", "1")
 	}
 	set("plugin", p.Plugin)
+	set("ech", p.EchConfigList)
 	for k, v := range p.Extra {
 		if q.Get(k) == "" {
 			q.Set(k, v)
@@ -112,6 +124,7 @@ func (p *Profile) vmessLink() (string, error) {
 		"sni":  p.SNI,
 		"alpn": strings.Join(p.ALPN, ","),
 		"fp":   p.Fingerprint,
+		"ech":  p.EchConfigList,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -130,4 +143,16 @@ func (p *Profile) ssLink() string {
 		link += "#" + url.PathEscape(p.Name)
 	}
 	return link
+}
+
+func (p *Profile) proxyLink(scheme string) string {
+	u := &url.URL{
+		Scheme:   scheme,
+		Host:     net.JoinHostPort(p.Address, strconv.Itoa(p.Port)),
+		Fragment: p.Name,
+	}
+	if p.Username != "" {
+		u.User = url.UserPassword(p.Username, p.Password)
+	}
+	return u.String()
 }

@@ -106,10 +106,11 @@ APIs never return the link, and parse errors no longer quote it.
 Other hardening: automatic license refresh backs off (30s doubling
 to 30min) after transient failures, manual refresh always runs;
 Android sets FLAG_SECURE while the BlueGate license tab shows.
-Certificate pinning is deliberately **not** used: the shop base URL
-is still a workers.dev host that may move to a custom domain, and a
-stale pin would brick activation; TLS + the shop's own code/device
-checks carry it until the domain is final.
+Certificate pinning is deliberately **not** used: a stale pin would
+brick activation if the shop domain ever moves; TLS + the shop's own
+code/device checks carry it. The shop base URL is
+`https://bluegate.roshava.app` (one constant in
+`app/lib/core/license.dart`).
 
 ## Known limitations
 

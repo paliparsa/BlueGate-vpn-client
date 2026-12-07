@@ -9,11 +9,13 @@ import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
 import '../core/license.dart';
 import '../core/xray_android.dart';
+import '../core/profile_editor.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import '../platform.dart';
 import 'design.dart';
 import 'format.dart';
+import 'profile_editor_dialog.dart';
 import 'widgets.dart';
 
 /// The BlueGate (Xray) profiles: hand-added links and subscriptions,
@@ -40,15 +42,28 @@ class ProfilesPage extends StatefulWidget {
 class _ProfilesPageState extends State<ProfilesPage> {
   String _query = '';
   bool _testingAll = false;
+
+  /// Bumped to cancel a running test-all.
+  int _pingRun = 0;
   final Set<String> _updating = {};
   bool _licenseBusy = false;
 
   /// 0 = BlueGate (license) tab, 1 = my profiles/subscriptions.
   int _tab = 1;
 
+  /// Personal groups the user opened ('manual' or a subscription
+  /// id). Groups start collapsed; only the selected profile's group
+  /// starts open.
+  final Set<String> _expandedGroups = {};
+
   @override
   void initState() {
     super.initState();
+    final selected = _store.selected;
+    if (selected != null &&
+        selected.subscriptionId != XrayProfileStore.licenseSubscriptionId) {
+      _expandedGroups.add(selected.subscriptionId ?? 'manual');
+    }
     if (_store.hasLicense || _store.openBlueGateTabOnce) _tab = 0;
     _store.openBlueGateTabOnce = false;
     unawaited(XrayAndroid.setSecureScreen(_tab == 0));
@@ -81,17 +96,25 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   Future<void> _pingAll(List<XrayProfile> profiles) async {
     if (_testingAll) return;
+    final run = ++_pingRun;
     setState(() => _testingAll = true);
-    // A few at a time: each test opens its own engine instance.
-    final queue = [...profiles];
-    Future<void> worker() async {
-      while (queue.isNotEmpty && mounted) {
-        await _ping(queue.removeAt(0));
-      }
-    }
+    await pingProfilesBatch(
+      profiles,
+      (profile) => profileDelay(_core, profile),
+      cancelled: () => !mounted || run != _pingRun,
+      onStart: (profile) => _store.noteTesting(profile.id),
+      onResult: (profile, ms) => _store.noteDelay(profile.id, ms),
+    );
+    if (mounted && run == _pingRun) setState(() => _testingAll = false);
+  }
 
-    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
-    if (mounted) setState(() => _testingAll = false);
+  void _stopPingAll() {
+    _pingRun++;
+    // Profiles still marked testing never got a result.
+    for (final id in [..._store.testing]) {
+      _store.noteDelay(id, _store.delays[id] ?? -1);
+    }
+    setState(() => _testingAll = false);
   }
 
   Future<void> _choose(XrayProfile profile) async {
@@ -104,89 +127,114 @@ class _ProfilesPageState extends State<ProfilesPage> {
     }
   }
 
-  Future<void> _addProfile() async {
+  /// Edits a hand-added profile in the full field editor; the link
+  /// is rebuilt from the fields. A selected live profile re-applies.
+  Future<void> _editProfile(XrayProfile profile) async {
     final l = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.addProfile),
-        content: SizedBox(
-          width: 480,
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            minLines: 3,
-            maxLines: 8,
-            decoration: InputDecoration(hintText: l.profileLinksHint),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(l.addProfile),
-          ),
-        ],
-      ),
-    );
-    if (text == null || !mounted) return;
-    final result = _store.addLinks(text);
-    if (result.added == 0) {
+    final ProfileFields fields;
+    try {
+      fields = parseProfileFields(profile.link);
+    } on FormatException {
       showError(context, l.invalidProfileLink);
-    } else {
-      showError(context, l.profilesAdded(result.added));
+      return;
+    }
+    if (fields.name.isEmpty) fields.name = profile.name;
+    final link = await showProfileEditor(
+      context,
+      fields: fields,
+      title: l.editProfile,
+    );
+    if (link == null || !mounted) return;
+    try {
+      _store.editManualProfile(profile.id, link: link, name: fields.name);
+    } on FormatException {
+      showError(context, l.invalidProfileLink);
+      return;
+    }
+    if (_store.mode == EngineMode.xray && _store.selected?.id == profile.id) {
+      await runShowingErrors(
+        context,
+        () => applySelectedProfile(_core, _store),
+      );
     }
   }
 
-  Future<void> _addSubscription() async {
+  /// Creates a hand-added profile from scratch: pick a protocol,
+  /// then the same field editor.
+  Future<void> _createProfile() async {
     final l = AppLocalizations.of(context);
-    final name = TextEditingController();
-    final url = TextEditingController();
-    final ok = await showDialog<bool>(
+    final protocol = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.addSubscription),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: InputDecoration(labelText: l.subscriptionName),
-              ),
-              const SizedBox(height: BgSpacing.md),
-              TextField(
-                controller: url,
-                autofocus: true,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(labelText: l.subscriptionUrl),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.addSubscription),
-          ),
+      builder: (context) => SimpleDialog(
+        title: Text(l.editorProtocol),
+        children: [
+          for (final p in editorProtocols)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, p),
+              child: Text(p.toUpperCase()),
+            ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    if (protocol == null || !mounted) return;
+    final fields = ProfileFields(
+      protocol: protocol,
+      port: protocol == 'socks'
+          ? 1080
+          : protocol == 'http'
+          ? 8080
+          : 443,
+      customJson: protocol == 'custom'
+          ? '{\n  "protocol": "vless",\n  "settings": {\n    "vnext": [{\n      "address": "example.com",\n      "port": 443,\n      "users": [{"id": "", "encryption": "none"}]\n    }]\n  }\n}'
+          : '',
+    );
+    final link = await showProfileEditor(
+      context,
+      fields: fields,
+      title: l.newProfile,
+    );
+    if (link == null || !mounted) return;
     try {
-      final sub = await _store.addSubscription(name.text, url.text);
-      if (mounted) {
-        showError(context, l.profilesAdded(_store.countOf(sub.id)));
-      }
+      _store.addManualProfile(link, name: fields.name);
+    } on FormatException {
+      showError(context, l.invalidProfileLink);
+    }
+  }
+
+  /// The one import action: whatever the clipboard holds (a
+  /// subscription link, config links, a base64 blob) is sorted out
+  /// and imported; the report says what landed and what was skipped.
+  Future<void> _importFromClipboard() async {
+    final l = AppLocalizations.of(context);
+    final String? text;
+    try {
+      text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    } on Exception {
+      if (mounted) showError(context, l.appClipboardUnavailable);
+      return;
+    }
+    if (!mounted) return;
+    await _importText(text);
+  }
+
+  Future<void> _importText(String? text) async {
+    final l = AppLocalizations.of(context);
+    try {
+      final result = await _store.importText(text);
+      if (!mounted) return;
+      showError(
+        context,
+        result.skipped == 0
+            ? l.profilesAdded(result.added)
+            : l.importReport(result.added, result.skipped),
+      );
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      showError(context, switch (e.message) {
+        'empty' => l.clipboardEmpty,
+        'incompatible' => l.clipboardIncompatible,
+        _ => _readable(e),
+      });
     } on Exception catch (e) {
       if (mounted) showError(context, _readable(e));
     }
@@ -257,6 +305,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       LicenseErrorKind.busy => l.licenseErrBusy,
       LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
       LicenseErrorKind.network => l.licenseErrNetwork,
+      LicenseErrorKind.server => l.licenseErrServer,
       LicenseErrorKind.unknown => l.licenseErrUnknown,
     };
   }
@@ -388,14 +437,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Future<void> _scanQr() async {
-    final l = AppLocalizations.of(context);
     final text = await XrayAndroid.scanQr();
     if (text == null || !mounted) return;
-    final result = _store.addLinks(text);
-    showError(
-      context,
-      result.added == 0 ? l.qrScanFailed : l.profilesAdded(result.added),
-    );
+    await _importText(text);
   }
 
   /// A manual profile's link as a QR code. License configs never get
@@ -853,33 +897,38 @@ class _ProfilesPageState extends State<ProfilesPage> {
               _licenseCard(),
               if (licenseProfiles.isNotEmpty) ...[
                 BgSectionHeader(l.engineBlueGate),
-                _group(licenseProfiles),
-                const SizedBox(height: BgSpacing.md),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
                     onPressed: _testingAll
-                        ? null
+                        ? _stopPingAll
                         : () => _pingAll(licenseProfiles),
-                    icon: _testingAll
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.speed_rounded, size: 18),
-                    label: Text(l.testAllProfiles),
+                    icon: Icon(
+                      _testingAll ? Icons.stop_rounded : Icons.speed_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _testingAll ? l.stopDelayTest : l.testAllProfiles,
+                    ),
                   ),
                 ),
+                const SizedBox(height: BgSpacing.md),
+                _group(licenseProfiles),
               ],
             ] else ...[
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
                 children: [
-                  FilledButton.icon(
-                    onPressed: _addProfile,
+                  OutlinedButton.icon(
+                    onPressed: _createProfile,
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(l.addProfile),
+                    label: Text(l.newProfile),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _importFromClipboard,
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    label: Text(l.importFromClipboard),
                   ),
                   if (Platform.isAndroid)
                     OutlinedButton.icon(
@@ -888,21 +937,18 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       label: Text(l.scanQr),
                     ),
                   OutlinedButton.icon(
-                    onPressed: _addSubscription,
-                    icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                    label: Text(l.addSubscription),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: visible.isEmpty || _testingAll
+                    onPressed: visible.isEmpty && !_testingAll
                         ? null
+                        : _testingAll
+                        ? _stopPingAll
                         : () => _pingAll(visible),
-                    icon: _testingAll
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.speed_rounded, size: 18),
-                    label: Text(l.testAllProfiles),
+                    icon: Icon(
+                      _testingAll ? Icons.stop_rounded : Icons.speed_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _testingAll ? l.stopDelayTest : l.testAllProfiles,
+                    ),
                   ),
                 ],
               ),
@@ -924,24 +970,29 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     icon: Icons.list_alt_rounded,
                     title: l.profilesEmpty,
                     subtitle: l.profilesEmptyHint,
-                    actionLabel: l.addProfile,
-                    onAction: _addProfile,
+                    actionLabel: l.importFromClipboard,
+                    onAction: _importFromClipboard,
                   ),
                 ),
-              if (manual.isNotEmpty) ...[
-                BgSectionHeader(l.profilesManual),
-                _group(_store.sorted(manual)),
-              ],
-              for (final sub in _store.subscriptions.where(
-                (s) => !s.managed,
-              )) ...[
-                _subscriptionHeader(sub),
-                _group(
-                  _store.sorted(
+              if (manual.isNotEmpty)
+                _collapsibleGroup(
+                  key: 'manual',
+                  title: l.profilesManual,
+                  subtitle: l.subscriptionProfileCount(manual.length),
+                  profiles: _store.sorted(manual),
+                  forceExpanded: query.isNotEmpty,
+                ),
+              for (final sub in _store.subscriptions.where((s) => !s.managed))
+                _collapsibleGroup(
+                  key: sub.id,
+                  title: sub.name,
+                  subtitle: _subscriptionSubtitle(sub),
+                  profiles: _store.sorted(
                     visible.where((p) => p.subscriptionId == sub.id),
                   ),
+                  forceExpanded: query.isNotEmpty,
+                  trailing: _subscriptionActions(sub),
                 ),
-              ],
             ],
           ],
         );
@@ -992,11 +1043,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
-  Widget _subscriptionHeader(XraySubscription sub) {
+  String _subscriptionSubtitle(XraySubscription sub) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final updated = sub.updatedAt;
-    final subtitle = [
+    return [
       l.subscriptionProfileCount(_store.countOf(sub.id)),
       updated == null
           ? l.subscriptionNeverUpdated
@@ -1004,58 +1054,134 @@ class _ProfilesPageState extends State<ProfilesPage> {
               updated.toIso8601String().substring(0, 16).replaceAll('T', ' '),
             ),
     ].join(' · ');
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        BgSpacing.sm,
-        BgSpacing.xl,
-        BgSpacing.sm,
-        BgSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  sub.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+  }
+
+  Widget _subscriptionActions(XraySubscription sub) {
+    final l = AppLocalizations.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: l.updateSubscription,
+          onPressed: _updating.contains(sub.id) ? null : () => _update(sub),
+          icon: _updating.contains(sub.id)
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh_rounded),
+        ),
+        IconButton(
+          tooltip: l.deleteSubscription,
+          onPressed: () async {
+            if (await _confirm(l.deleteSubscription)) {
+              _store.deleteSubscription(sub.id);
+            }
+          },
+          icon: const Icon(Icons.delete_outline_rounded),
+        ),
+      ],
+    );
+  }
+
+  /// One personal group (hand-added profiles, or one subscription)
+  /// as its own collapsible section: collapsed until its header is
+  /// tapped, so a long list never opens every config at once.
+  /// Searching forces groups open so matches stay visible.
+  Widget _collapsibleGroup({
+    required String key,
+    required String title,
+    required String subtitle,
+    required List<XrayProfile> profiles,
+    bool forceExpanded = false,
+    Widget? trailing,
+  }) {
+    if (profiles.isEmpty && !forceExpanded) {
+      // Still show an empty subscription so it can be updated or
+      // deleted; a search with no match in it hides it instead.
+      if (trailing == null) return const SizedBox.shrink();
+    }
+    if (profiles.isEmpty && forceExpanded) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final expanded = forceExpanded || _expandedGroups.contains(key);
+    final hasSelected = profiles.any((p) => p.id == _store.selected?.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            BgSpacing.sm,
+            BgSpacing.xl,
+            BgSpacing.sm,
+            BgSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      if (!_expandedGroups.remove(key)) {
+                        _expandedGroups.add(key);
+                      }
+                    }),
+                    borderRadius: BorderRadius.circular(BgRadius.md),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: BgSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            expanded
+                                ? Icons.expand_more_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 22,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: BgSpacing.xs),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (hasSelected && !expanded)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: BgColors.statusGreen,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              ?trailing,
+            ],
           ),
-          IconButton(
-            tooltip: sub.managed ? l.licenseRefresh : l.updateSubscription,
-            onPressed: sub.managed
-                ? (_licenseBusy ? null : _refreshLicense)
-                : (_updating.contains(sub.id) ? null : () => _update(sub)),
-            icon: _updating.contains(sub.id) || (sub.managed && _licenseBusy)
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
-          ),
-          if (!sub.managed)
-            IconButton(
-              tooltip: l.deleteSubscription,
-              onPressed: () async {
-                if (await _confirm(l.deleteSubscription)) {
-                  _store.deleteSubscription(sub.id);
-                }
-              },
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-        ],
-      ),
+        ),
+        if (expanded) _group(profiles),
+      ],
     );
   }
 
@@ -1137,7 +1263,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ),
                     ),
                     Text(
-                      '${profile.protocol.toUpperCase()} · ${profile.server}',
+                      '${profile.protocol.toUpperCase()} · ${profile.displayServer}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1158,6 +1284,18 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 PopupMenuButton<void>(
                   tooltip: profile.name,
                   itemBuilder: (context) => [
+                    if (profile.subscriptionId == null)
+                      PopupMenuItem(
+                        onTap: () => _editProfile(profile),
+                        child: Text(l.editProfile),
+                      ),
+                    PopupMenuItem(
+                      onTap: () => _store.duplicateProfile(
+                        profile.id,
+                        l.profileCopyName(profile.name),
+                      ),
+                      child: Text(l.duplicateProfile),
+                    ),
                     PopupMenuItem(
                       onTap: () async {
                         await Clipboard.setData(
@@ -1239,68 +1377,95 @@ class _PingCapsule extends StatelessWidget {
 }
 
 /// The Mozilla/BlueGate choice, shared by the profiles page header.
-/// The home page carries its own, in the home palette.
-class _EngineSwitch extends StatelessWidget {
+/// The home page carries its own, in the home palette. It listens to
+/// the store itself and the mode flips before the connection moves,
+/// so a tap is never dead-looking.
+class _EngineSwitch extends StatefulWidget {
   const _EngineSwitch({required this.core, required this.store});
 
   final CoreController core;
   final XrayProfileStore store;
 
   @override
+  State<_EngineSwitch> createState() => _EngineSwitchState();
+}
+
+class _EngineSwitchState extends State<_EngineSwitch> {
+  bool _busy = false;
+
+  Future<void> _pick(EngineMode mode) async {
+    final l = AppLocalizations.of(context);
+    if (_busy || widget.store.mode == mode) return;
+    if (mode == EngineMode.xray && widget.store.selected == null) {
+      showError(context, l.noProfileSelected);
+      return;
+    }
+    setState(() => _busy = true);
+    await runShowingErrors(
+      context,
+      () => switchEngineMode(widget.core, widget.store, mode),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    Widget option(EngineMode mode, String label) {
-      final selected = store.mode == mode;
-      return Material(
-        color: selected ? scheme.primary : Colors.transparent,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: selected
-              ? null
-              : () async {
-                  if (mode == EngineMode.xray && store.selected == null) {
-                    showError(context, l.noProfileSelected);
-                    return;
-                  }
-                  await runShowingErrors(
-                    context,
-                    () => switchEngineMode(core, store, mode),
-                  );
-                },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: BgSpacing.lg,
-              vertical: BgSpacing.sm,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        Widget option(EngineMode mode, String label) {
+          final selected = widget.store.mode == mode;
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            child: Material(
+              color: selected ? scheme.primary : Colors.transparent,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _busy ? null : () => _pick(mode),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BgSpacing.lg,
+                    vertical: BgSpacing.sm,
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
-    }
+          );
+        }
 
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.surfaceContainerLow,
-        shape: StadiumBorder(side: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            option(EngineMode.mozilla, l.engineMozilla),
-            option(EngineMode.xray, l.engineBlueGate),
-          ],
-        ),
-      ),
+        return DecoratedBox(
+          decoration: ShapeDecoration(
+            color: scheme.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                option(EngineMode.mozilla, l.engineMozilla),
+                option(EngineMode.xray, l.engineBlueGate),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

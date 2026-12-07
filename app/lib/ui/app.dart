@@ -7,6 +7,7 @@ import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
 import '../core/models.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
@@ -531,6 +532,9 @@ class _ShellState extends State<Shell> {
                         _Page.accounts => AccountsPage(
                           core: core,
                           settings: widget.settings,
+                          store: _profiles,
+                          onOpenProfiles: () =>
+                              setState(() => _page = _Page.profiles),
                         ),
                         _Page.settings => SettingsPage(
                           key: ValueKey(_settingsOpening),
@@ -562,11 +566,15 @@ class _ShellState extends State<Shell> {
       // The sidebar's status capsule, worded as the home page's headline
       // (Connecting until a test confirms); disconnected and error read
       // red, busy and unknown gray.
+      final xrayState = xrayEngineState(core, _profiles);
       final capsule = statusCapsuleOf(
         l,
         status,
         core.lastTest,
         phoneLayout: phoneLayout,
+        xrayMode: _profiles.mode == EngineMode.xray,
+        xrayOn: xrayState.on,
+        xrayConnecting: xrayState.connecting,
       );
       final statusLabel = capsule.label;
       final statusKind = capsule.kind;

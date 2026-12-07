@@ -33,6 +33,12 @@ func ParseLink(link string) (*Profile, error) {
 		p, err = parseVMess(raw)
 	case "ss":
 		p, err = parseShadowsocks(raw)
+	case "socks":
+		p, err = parseProxyLink(raw, ProtocolSocks)
+	case "http":
+		p, err = parseProxyLink(raw, ProtocolHTTP)
+	case "custom":
+		p, err = parseCustomLink(raw)
 	default:
 		return nil, fmt.Errorf("xrayprofile: unsupported link scheme %q", scheme)
 	}
@@ -144,6 +150,8 @@ func applyQuery(p *Profile, q url.Values) {
 			p.UnsafeFingerprint = truthy(v)
 		case "plugin":
 			p.Plugin = v
+		case "ech", "echconfiglist":
+			p.EchConfigList = v
 		default:
 			if p.Extra == nil {
 				p.Extra = map[string]string{}
@@ -231,6 +239,7 @@ type vmessJSON struct {
 	SNI  string `json:"sni"`
 	ALPN string `json:"alpn"`
 	FP   string `json:"fp"`
+	ECH  string `json:"ech"`
 }
 
 func parseVMess(raw string) (*Profile, error) {
@@ -268,6 +277,7 @@ func parseVMess(raw string) (*Profile, error) {
 		Path:           v.Path,
 		SNI:            v.SNI,
 		Fingerprint:    v.FP,
+		EchConfigList:  v.ECH,
 	}
 	if remark != "" && p.Name == "" {
 		p.Name = remark
@@ -379,4 +389,94 @@ func decodeSSUserinfo(userinfo string) (string, string, error) {
 		return "", "", fmt.Errorf("xrayprofile: ss userinfo missing method:password")
 	}
 	return method, password, nil
+}
+
+// parseProxyLink handles socks:// and http:// proxy links with
+// optional user:password auth (plain or base64 userinfo).
+func parseProxyLink(raw string, proto Protocol) (*Profile, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("xrayprofile: parse %s link failed", proto)
+	}
+	p := &Profile{Protocol: proto, Name: u.Fragment, Transport: "tcp"}
+	host, portStr, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		// No port: the conventional default for the protocol.
+		host = u.Hostname()
+		portStr = "1080"
+		if proto == ProtocolHTTP {
+			portStr = "8080"
+		}
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || host == "" {
+		return nil, fmt.Errorf("xrayprofile: invalid host:port")
+	}
+	p.Address, p.Port = host, port
+	if u.User != nil {
+		p.Username = u.User.Username()
+		if pw, ok := u.User.Password(); ok {
+			p.Password = pw
+		} else if p.Username != "" {
+			// Base64 user:pass form some clients emit.
+			if decoded, err := decodeBase64Loose(p.Username); err == nil {
+				if user, pass, ok := strings.Cut(string(decoded), ":"); ok {
+					p.Username, p.Password = user, pass
+				}
+			}
+		}
+	}
+	return p, nil
+}
+
+// parseCustomLink handles custom://<base64url outbound JSON>#name.
+func parseCustomLink(raw string) (*Profile, error) {
+	rest := strings.TrimPrefix(raw, "custom://")
+	name := ""
+	if i := strings.Index(rest, "#"); i >= 0 {
+		name, _ = url.PathUnescape(rest[i+1:])
+		rest = rest[:i]
+	}
+	decoded, err := decodeBase64Loose(rest)
+	if err != nil {
+		return nil, fmt.Errorf("xrayprofile: custom payload: %w", err)
+	}
+	outbound, err := parseCustomOutbound(string(decoded))
+	if err != nil {
+		return nil, err
+	}
+	p := &Profile{Protocol: ProtocolCustom, Name: name, CustomJSON: string(decoded)}
+	p.Address, p.Port = customAddress(outbound)
+	return p, nil
+}
+
+// parseCustomOutbound validates raw outbound JSON: an object with a
+// non-empty protocol. The JSON is otherwise passed through verbatim.
+func parseCustomOutbound(raw string) (map[string]any, error) {
+	var outbound map[string]any
+	if err := json.Unmarshal([]byte(raw), &outbound); err != nil {
+		return nil, fmt.Errorf("xrayprofile: custom outbound is not JSON")
+	}
+	proto, _ := outbound["protocol"].(string)
+	if strings.TrimSpace(proto) == "" {
+		return nil, fmt.Errorf("xrayprofile: custom outbound missing protocol")
+	}
+	return outbound, nil
+}
+
+func customAddress(outbound map[string]any) (string, int) {
+	settings, _ := outbound["settings"].(map[string]any)
+	for _, key := range []string{"servers", "vnext"} {
+		list, _ := settings[key].([]any)
+		if len(list) == 0 {
+			continue
+		}
+		first, _ := list[0].(map[string]any)
+		address, _ := first["address"].(string)
+		port, _ := first["port"].(float64)
+		if address != "" {
+			return address, int(port)
+		}
+	}
+	return "", 0
 }

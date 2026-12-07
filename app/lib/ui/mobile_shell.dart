@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_settings.dart';
 import '../core/android_core.dart';
 import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'about_page.dart';
@@ -113,7 +114,12 @@ class _MobileShellState extends State<MobileShell> {
     );
     void openAccounts() => _push(
       l.navAccounts,
-      () => AccountsPage(core: core, settings: settings),
+      () => AccountsPage(
+        core: core,
+        settings: settings,
+        store: widget.profiles,
+        onOpenProfiles: openProfiles,
+      ),
     );
     void openConnection() => _push(
       l.sectionConnection,
@@ -153,6 +159,7 @@ class _MobileShellState extends State<MobileShell> {
                   push: _push,
                   core: core,
                   settings: settings,
+                  profiles: widget.profiles,
                 ),
               ));
     return PopScope(
@@ -223,8 +230,10 @@ class _SettingsList extends StatefulWidget {
     required this.push,
     required this.core,
     required this.settings,
+    required this.profiles,
   });
 
+  final XrayProfileStore profiles;
   final VoidCallback onOpenServers;
   final VoidCallback onOpenProfiles;
   final VoidCallback onOpenAccounts;
@@ -395,11 +404,15 @@ class _SettingsListState extends State<_SettingsList> {
             if (core.status case final status?)
               Builder(
                 builder: (context) {
+                  final xrayState = xrayEngineState(core, widget.profiles);
                   final capsule = statusCapsuleOf(
                     l,
                     status,
                     core.lastTest,
                     phoneLayout: true,
+                    xrayMode: widget.profiles.mode == EngineMode.xray,
+                    xrayOn: xrayState.on,
+                    xrayConnecting: xrayState.connecting,
                   );
                   return BgStatusCapsule(
                     label: capsule.label,

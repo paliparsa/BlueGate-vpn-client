@@ -91,7 +91,7 @@ func ValidateXrayConfig(configJSON string) error {
 // XrayDelay times an HTTP request through a throwaway instance for the
 // link (the profile ping test), in milliseconds.
 func XrayDelay(link string) (int64, error) {
-	return xrayengine.MeasureDelay(link, 10*time.Second)
+	return xrayengine.MeasureDelay(link, 5*time.Second)
 }
 
 // XrayTunConfig writes hev-socks5-tunnel's configuration pointing at the

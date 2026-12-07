@@ -168,7 +168,7 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 	if link == "" {
 		return -1, errors.New("no Xray profile link is stored")
 	}
-	return xrayengine.MeasureDelay(link, 15*time.Second)
+	return xrayengine.MeasureDelay(link, 5*time.Second)
 }
 
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {

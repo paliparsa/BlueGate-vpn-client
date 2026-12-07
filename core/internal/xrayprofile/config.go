@@ -149,6 +149,17 @@ type outbound struct {
 	Settings       any             `json:"settings,omitempty"`
 	StreamSettings *streamSettings `json:"streamSettings,omitempty"`
 	Mux            *muxConfig      `json:"mux,omitempty"`
+
+	// raw, when set, is marshaled verbatim (custom JSON profiles).
+	raw map[string]any
+}
+
+func (o outbound) MarshalJSON() ([]byte, error) {
+	if o.raw != nil {
+		return json.Marshal(o.raw)
+	}
+	type plain outbound
+	return json.Marshal(plain(o))
 }
 
 type muxConfig struct {
@@ -156,11 +167,24 @@ type muxConfig struct {
 }
 
 func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
+	if p.Protocol == ProtocolCustom {
+		// The user's raw outbound, verbatim except the tag routing
+		// and delay tests address it by.
+		raw, _ := parseCustomOutbound(p.CustomJSON)
+		raw["tag"] = "proxy"
+		return []outbound{
+			{Tag: "proxy", Protocol: raw["protocol"].(string), Settings: raw["settings"], raw: raw},
+			{Tag: "direct", Protocol: "freedom"},
+			{Tag: "block", Protocol: "blackhole"},
+		}
+	}
 	proxy := outbound{
-		Tag:            "proxy",
-		Protocol:       outboundProtocol(p.Protocol),
-		Settings:       outboundSettings(p),
-		StreamSettings: buildStreamSettings(p),
+		Tag:      "proxy",
+		Protocol: outboundProtocol(p.Protocol),
+		Settings: outboundSettings(p),
+	}
+	if p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP {
+		proxy.StreamSettings = buildStreamSettings(p)
 	}
 	if opts.Mux {
 		proxy.Mux = &muxConfig{Enabled: true}
@@ -222,6 +246,15 @@ func outboundSettings(p *Profile) any {
 			"method":   p.Method,
 			"password": p.Password,
 		}}}
+	case ProtocolSocks, ProtocolHTTP:
+		server := map[string]any{"address": p.Address, "port": p.Port}
+		if p.Username != "" {
+			server["users"] = []any{map[string]any{
+				"user": p.Username,
+				"pass": p.Password,
+			}}
+		}
+		return map[string]any{"servers": []any{server}}
 	}
 	return nil
 }
@@ -246,6 +279,7 @@ type tlsSettings struct {
 	Fingerprint   string   `json:"fingerprint,omitempty"`
 	AllowInsecure bool     `json:"allowInsecure,omitempty"`
 	CipherSuites  string   `json:"cipherSuites,omitempty"`
+	EchConfigList string   `json:"echConfigList,omitempty"`
 }
 
 type realitySettings struct {
@@ -284,6 +318,7 @@ func buildStreamSettings(p *Profile) *streamSettings {
 			Fingerprint:   fingerprint,
 			AllowInsecure: p.AllowInsecure,
 			CipherSuites:  p.CipherSuites,
+			EchConfigList: p.EchConfigList,
 		}
 	case SecurityReality:
 		ss.RealitySettings = &realitySettings{
