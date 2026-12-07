@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bluegate_vpn/app_settings.dart';
 import 'package:bluegate_vpn/core/core_api.dart';
 import 'package:bluegate_vpn/core/core_controller.dart';
+import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/models.dart';
 import 'package:bluegate_vpn/core/relay_test.dart';
 import 'package:bluegate_vpn/core/tun_service.dart';
@@ -23,9 +24,21 @@ import 'package:bluegate_vpn/ui/signin_dialog.dart';
 import 'package:bluegate_vpn/ui/widgets.dart';
 
 /// These tests exercise the Mozilla home; new installs default to
-/// BlueGate (v1.14.2), so the store says Mozilla explicitly.
-XrayProfileStore _mozillaStore() =>
-    XrayProfileStore()..mode = EngineMode.mozilla;
+/// BlueGate (v1.14.2), so the store says Mozilla explicitly. It
+/// also holds a license (v1.36.0): without one the shell shows the
+/// first-entry login gate instead of the pages under test, and its
+/// code field keeps pumpAndSettle from ever settling.
+XrayProfileStore _mozillaStore() => XrayProfileStore()
+  ..mode = EngineMode.mozilla
+  ..licenseToken = 'legacy'
+  ..entitlementState = EntitlementState(
+    kind: 'paid',
+    status: 'active',
+    open: {for (final e in Entitlement.values) e: true},
+    validUntil: DateTime.now()
+        .add(const Duration(days: 3))
+        .millisecondsSinceEpoch,
+  );
 
 Map<String, Object?> _account(
   String id,

@@ -2656,7 +2656,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get loginTelegram => 'ورود با تلگرام';
 
   @override
-  String get loginWaiting => 'منتظر تأیید در ربات…';
+  String get loginWaiting => 'منتظر تایید در ربات…';
 
   @override
   String get loginRejected => 'ورود در ربات رد شد.';
@@ -2666,11 +2666,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get loginTrialUsed =>
-      'لایسنس آزمایشی‌ات قبلاً استفاده شده؛ برای ادامه اشتراک بخر.';
+      'لایسنس آزمایشی‌ات قبلا استفاده شده؛ برای ادامه اشتراک بخر.';
 
   @override
   String get loginTrialDisabled =>
-      'لایسنس آزمایشی فعلاً خاموشه؛ اشتراک بخر یا کد وارد کن.';
+      'لایسنس آزمایشی فعلا خاموشه؛ اشتراک بخر یا کد وارد کن.';
 
   @override
   String get lockedTitle => 'قفل‌شده';

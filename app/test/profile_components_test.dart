@@ -1,5 +1,6 @@
 import 'package:bluegate_vpn/core/core_api.dart';
 import 'package:bluegate_vpn/core/core_controller.dart';
+import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
@@ -85,7 +86,16 @@ void main() {
   testWidgets('profiles page: tab switch and toolbar search filter', (
     tester,
   ) async {
-    final store = XrayProfileStore()..addLinks('$vless\n$trojan');
+    final store = XrayProfileStore()
+      ..addLinks('$vless\n$trojan')
+      ..entitlementState = EntitlementState(
+        kind: 'paid',
+        status: 'active',
+        open: {for (final e in Entitlement.values) e: true},
+        validUntil: DateTime.now()
+            .add(const Duration(days: 3))
+            .millisecondsSinceEpoch,
+      );
     final core = CoreController(
       () async => throw const CoreUnavailable(CoreProblem.starting),
     );
