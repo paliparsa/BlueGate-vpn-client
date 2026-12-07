@@ -40,7 +40,22 @@ bool engineOn(CoreController core, XrayProfileStore store) {
 /// Turns the current mode's engine on or off. Throws with a readable
 /// message when it cannot (no profile chosen, VPN not allowed, the
 /// core refused the link).
+Future<void> _engineQueue = Future.value();
+
+/// Serializes power/selection changes: a license refresh re-applying
+/// the old selection must never land after the user picked a new
+/// config and send the core back to the previous one.
 Future<void> setEngineOn(
+  CoreController core,
+  XrayProfileStore store,
+  bool on,
+) {
+  final run = _engineQueue.then((_) => _setEngineOnNow(core, store, on));
+  _engineQueue = run.catchError((_) {});
+  return run;
+}
+
+Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
   bool on,
@@ -82,6 +97,12 @@ Future<void> setEngineOn(
   }
   if (Platform.isAndroid) {
     if (on) {
+      // A running engine keeps its old config until fully stopped:
+      // stop first so the new selection is what actually connects.
+      if (store.xrayOn) {
+        await XrayAndroid.stop();
+        await store.settleAndroidState(false);
+      }
       final error = await XrayAndroid.start(
         profile!.link,
         options: store.engineOptionsJson,
@@ -100,6 +121,11 @@ Future<void> setEngineOn(
     return;
   }
   if (on) {
+    // Desktop: stop the running engine completely before handing
+    // the core the new selection. Merely storing the new link and
+    // turning an already-on proxy "on" again could leave the old
+    // config connected while the UI showed the new one.
+    if (engineOn(core, store)) await core.setOn(false);
     await core.call(
       (api) => api.setEngine(
         'xray',

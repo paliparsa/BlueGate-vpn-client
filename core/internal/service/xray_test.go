@@ -169,3 +169,32 @@ func TestSetEngineStoresXraySettings(t *testing.T) {
 		t.Fatal("xray engine not running with settings")
 	}
 }
+
+// Switching between two license configs while connected must stop the
+// old engine and run the newly selected profile, not the previous one.
+func TestSwitchingXrayProfileStopsOldEngine(t *testing.T) {
+	d, _ := runLazyDaemon(t)
+	const linkB = "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ@127.0.0.1:2#Second%20Profile"
+	if _, err := d.SetEngine(config.EngineXray, testXrayLink, EngineOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	var first *proxyEngine
+	waitForCondition(t, 5*time.Second, func() bool {
+		first = d.currentEngine()
+		return first != nil && first.xrayProfile != nil && first.xrayProfile.Name == "Test Profile"
+	})
+	if _, err := d.SetEngine(config.EngineXray, linkB, EngineOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitForCondition(t, 5*time.Second, func() bool {
+		e := d.currentEngine()
+		return e != nil && e != first && e.xrayProfile != nil &&
+			e.xrayProfile.Name == "Second Profile" && e.xray.Running()
+	})
+	if first.xray.Running() {
+		t.Fatal("previous profile engine still running after switch")
+	}
+	if d.config().Engine.XrayLink != linkB {
+		t.Fatal("core does not hold the newly selected link")
+	}
+}
