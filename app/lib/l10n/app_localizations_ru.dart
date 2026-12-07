@@ -2636,4 +2636,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get policyGroupNeedsTwo => 'Pick at least two profiles.';
+
+  @override
+  String get healthTest => 'Health test';
+
+  @override
+  String healthTestData(int count, int mb) {
+    return 'Tests exit IP, download/upload speed and UDP for $count configs. Uses up to about $mb MB of data in total.';
+  }
+
+  @override
+  String healthDeleteBroken(int count) {
+    return 'Delete $count broken configs?';
+  }
+
+  @override
+  String get profilesSortSpeed => 'Speed';
 }

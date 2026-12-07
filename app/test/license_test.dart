@@ -463,6 +463,8 @@ void main() {
       expect(find.text('Buy subscription'), findsOneWidget);
       expect(find.text('I have a code'), findsOneWidget);
       await tester.tap(find.text('Free trial'));
+      await tester.ensureVisible(find.text('Buy subscription'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateTrialUrl, blueGateBuyUrl]);
@@ -491,6 +493,8 @@ void main() {
       );
       expect(find.text('2 days left'), findsOneWidget);
       expect(find.text('1/3'), findsOneWidget);
+      await tester.ensureVisible(find.text('Renew'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Renew'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);
@@ -519,6 +523,8 @@ void main() {
       expect(find.text('Buy subscription'), findsOneWidget);
       expect(find.text('0 days left'), findsOneWidget);
       expect(find.byType(BgProfileMenu), findsNothing);
+      await tester.ensureVisible(find.text('Buy subscription'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);

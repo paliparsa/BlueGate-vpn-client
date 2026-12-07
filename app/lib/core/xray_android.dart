@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+
+import 'config_health.dart';
 
 /// The Android Xray engine's channel ends (MainActivity.kt, CoreService.kt;
 /// docs/xray-engine.md). The profiles UI (package 4) builds on this; nothing
@@ -79,5 +82,19 @@ class XrayAndroid {
   static Future<int> delay(String link) async {
     if (!supported) return -1;
     return await _channel.invokeMethod<int>('xrayDelay', {'link': link}) ?? -1;
+  }
+
+  /// Runs the config health test; broken when it cannot connect.
+  static Future<ConfigHealth> health(String link) async {
+    if (!supported) return const ConfigHealth(ok: false);
+    final raw = await _channel.invokeMethod<String>('xrayHealth', {
+      'link': link,
+    });
+    if (raw == null) return const ConfigHealth(ok: false);
+    try {
+      return ConfigHealth.fromJson(jsonDecode(raw));
+    } on FormatException {
+      return const ConfigHealth(ok: false);
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'config_health.dart';
 import 'models.dart';
 import 'relay_test.dart';
 
@@ -403,6 +404,15 @@ class CoreApi {
       final num ms => ms.toInt(),
       _ => throw const CoreApiException(500, 'delay without delay_ms'),
     };
+  }
+
+  /// Runs the config health test (exit IP/country, speed, UDP)
+  /// through a throwaway Xray instance.
+  Future<ConfigHealth> xrayHealth({String link = ''}) async {
+    final reply = await _json('POST', '/api/engine/health', {
+      'link': link,
+    }, _slowest);
+    return ConfigHealth.fromJson(reply);
   }
 
   /// Turns the proxy on or off; off closes its port and gives Windows its

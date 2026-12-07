@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'android_core.dart';
+import 'config_health.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
 import 'license.dart';
@@ -155,6 +156,19 @@ Future<int> profileDelay(CoreController core, XrayProfile profile) async {
     return await core.call((api) => api.xrayDelay(link: profile.link));
   } on Exception {
     return -1;
+  }
+}
+
+/// A profile's health test; broken when it cannot connect.
+Future<ConfigHealth> profileHealth(
+  CoreController core,
+  XrayProfile profile,
+) async {
+  if (Platform.isAndroid) return XrayAndroid.health(profile.link);
+  try {
+    return await core.call((api) => api.xrayHealth(link: profile.link));
+  } on Exception {
+    return const ConfigHealth(ok: false);
   }
 }
 

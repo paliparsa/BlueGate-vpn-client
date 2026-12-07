@@ -178,6 +178,16 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "xrayHealth" -> {
+                    val link = call.argument<String>("link") ?: ""
+                    inBackground(result) {
+                        try {
+                            mobile.Mobile.xrayHealth(link)
+                        } catch (e: Exception) {
+                            "{\"ok\":false}"
+                        }
+                    }
+                }
                 "scanQr" -> scanQr(result)
                 // License key wrapping (package 7): the data key is
                 // wrapped by an AES key that never leaves Android

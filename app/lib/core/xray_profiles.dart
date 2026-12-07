@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'config_health.dart';
 import 'license.dart';
 import 'profile_editor.dart';
 import 'secure_store.dart';
@@ -241,7 +242,7 @@ List<XrayRoutingRule>? importRoutingRules(String text) {
 }
 
 /// How profile lists are ordered.
-enum ProfileSort { none, name, delay }
+enum ProfileSort { none, name, delay, speed }
 
 /// How a policy group picks its member (Patt-feature package 4):
 /// Xray's balancer strategies, probed by its observatory so a dead
@@ -1412,6 +1413,18 @@ class XrayProfileStore extends ChangeNotifier {
           final d = rank(a).compareTo(rank(b));
           return d != 0 ? d : byName(a, b);
         });
+      case ProfileSort.speed:
+        // Fastest measured download first; untested and broken
+        // last, by name among themselves.
+        int rank(XrayProfile p) {
+          final h = health[p.id];
+          return h == null || !h.ok ? -1 : h.downloadBps;
+        }
+
+        list.sort((a, b) {
+          final d = rank(b).compareTo(rank(a));
+          return d != 0 ? d : byName(a, b);
+        });
     }
     return list;
   }
@@ -1552,6 +1565,10 @@ class XrayProfileStore extends ChangeNotifier {
   /// Measured delays by profile id, in milliseconds; -1 did not answer.
   final Map<String, int> delays = {};
   final Set<String> testing = {};
+
+  /// Health-test results by profile id (package 5); session-only,
+  /// like delays.
+  final Map<String, ConfigHealth> health = {};
 
   /// Android's engine state, polled while BlueGate mode is chosen (the
   /// core status there still speaks for Mozilla).
@@ -1976,6 +1993,7 @@ class XrayProfileStore extends ChangeNotifier {
     profiles.removeWhere((p) => p.subscriptionId == id);
     subscriptions.removeWhere((s) => s.id == id);
     delays.removeWhere((k, _) => gone.contains(k));
+    health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -1996,6 +2014,7 @@ class XrayProfileStore extends ChangeNotifier {
     profiles.removeWhere((p) => gone.contains(p.id));
     _prunePolicyGroups();
     delays.removeWhere((k, _) => gone.contains(k));
+    health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2029,6 +2048,7 @@ class XrayProfileStore extends ChangeNotifier {
     profiles.removeWhere((p) => p.id == id);
     _prunePolicyGroups();
     delays.remove(id);
+    health.remove(id);
     if (selectedId == id) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2054,6 +2074,7 @@ class XrayProfileStore extends ChangeNotifier {
       server: parsed.server,
     );
     delays.remove(id);
+    health.remove(id);
     _changed();
   }
 
@@ -2101,6 +2122,7 @@ class XrayProfileStore extends ChangeNotifier {
         .toSet();
     profiles.removeWhere((p) => p.subscriptionId == id);
     delays.removeWhere((k, _) => gone.contains(k));
+    health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2123,6 +2145,12 @@ class XrayProfileStore extends ChangeNotifier {
 
   void noteDelay(String id, int ms) {
     delays[id] = ms;
+    testing.remove(id);
+    notifyListeners();
+  }
+
+  void noteHealth(String id, ConfigHealth result) {
+    health[id] = result;
     testing.remove(id);
     notifyListeners();
   }

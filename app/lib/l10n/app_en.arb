@@ -1565,6 +1565,33 @@
   "policyAutoFailover": "Auto failover",
   "policyAutoFailoverHint": "All BlueGate configs run as one group; a dead config switches automatically.",
   "policyMembers": "{count} configs",
-  "@policyMembers": {"placeholders": {"count": {"type": "int"}}},
-  "policyGroupNeedsTwo": "Pick at least two profiles."
+  "@policyMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "policyGroupNeedsTwo": "Pick at least two profiles.",
+  "healthTest": "Health test",
+  "healthTestData": "Tests exit IP, download/upload speed and UDP for {count} configs. Uses up to about {mb} MB of data in total.",
+  "@healthTestData": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "healthDeleteBroken": "Delete {count} broken configs?",
+  "@healthDeleteBroken": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesSortSpeed": "Speed"
 }

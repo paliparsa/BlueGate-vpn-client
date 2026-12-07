@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
+import '../core/config_health.dart';
 import '../core/core_controller.dart';
 import '../core/engine_actions.dart';
 import '../core/license.dart';
@@ -49,6 +50,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   bool _selecting = false;
   final Set<String> _checked = {};
   bool _testingAll = false;
+  bool _healthTesting = false;
 
   /// Bumped to cancel a running test-all.
   int _pingRun = 0;
@@ -122,6 +124,62 @@ class _ProfilesPageState extends State<ProfilesPage> {
       _store.noteDelay(id, _store.delays[id] ?? -1);
     }
     setState(() => _testingAll = false);
+  }
+
+  /// Health-tests [targets] one by one (speed probes are heavy:
+  /// up to ~15 MB each, stated in the confirm dialog first).
+  /// Results land on the cards; broken personal configs can then
+  /// be deleted if the user confirms. License configs are never
+  /// deleted.
+  Future<void> _healthTestAll(List<XrayProfile> targets) async {
+    if (_healthTesting || targets.isEmpty) return;
+    final l = AppLocalizations.of(context);
+    final mb =
+        targets.length * (healthDownloadBytes + healthUploadBytes) ~/ 1000000;
+    if (!await _confirmBody(
+      l.healthTest,
+      l.healthTestData(targets.length, mb),
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _healthTesting = true);
+    final byLink = <String, List<XrayProfile>>{};
+    for (final profile in targets) {
+      byLink.putIfAbsent(profile.link, () => []).add(profile);
+    }
+    for (final group in byLink.values) {
+      if (!mounted) break;
+      for (final profile in group) {
+        _store.noteTesting(profile.id);
+      }
+      final result = await profileHealth(_core, group.first);
+      for (final profile in group) {
+        _store.noteHealth(profile.id, result);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _healthTesting = false);
+    final broken = targets
+        .where(
+          (p) =>
+              p.subscriptionId != XrayProfileStore.licenseSubscriptionId &&
+              _store.health[p.id]?.ok == false,
+        )
+        .toList();
+    if (broken.isNotEmpty &&
+        await _confirm(l.healthDeleteBroken(broken.length))) {
+      _store.deleteProfiles({for (final p in broken) p.id});
+    }
+  }
+
+  String? _healthLine(XrayProfile profile) {
+    final h = _store.health[profile.id];
+    if (h == null) return null;
+    if (!h.ok) return '✕';
+    final ip = h.country.isEmpty ? h.ip : '${h.ip} · ${h.country}';
+    return '↓ ${formatBps(h.downloadBps)}  ↑ ${formatBps(h.uploadBps)}'
+        '  ·  UDP ${h.udpOk ? '✓' : '✕'}  ·  $ip';
   }
 
   Future<void> _choose(XrayProfile profile) async {
@@ -348,6 +406,28 @@ class _ProfilesPageState extends State<ProfilesPage> {
       _updating.remove(sub.id);
       if (mounted) setState(() {});
     }
+  }
+
+  Future<bool> _confirmBody(String title, String body) async {
+    final l = AppLocalizations.of(context);
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(title),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<bool> _confirm(String title) async {
@@ -1294,6 +1374,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       l.profilesSortNone,
                       l.profilesSortName,
                       l.profilesSortDelay,
+                      l.profilesSortSpeed,
                     ],
                     sortSelected: _store.sort.index,
                     onSort: (i) => _store.setSort(ProfileSort.values[i]),
@@ -1301,6 +1382,25 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     addActions: const [],
                     onAdd: _tab == 0 ? null : _showAddSheet,
                   ),
+                  if (testTargets.isNotEmpty) ...[
+                    const SizedBox(height: BgSpacing.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        onPressed: _healthTesting
+                            ? null
+                            : () => _healthTestAll(testTargets),
+                        icon: const Icon(
+                          Icons.monitor_heart_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _healthTesting ? '…' : l.healthTest,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (_tab == 1 && mineCount > 0) ...[
                     const SizedBox(height: BgSpacing.sm),
                     Row(
@@ -2135,6 +2235,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
           _choose(profile);
         }
       },
+      healthLine: _healthLine(profile),
       ping: BgPingCapsule(
         delay: _store.delays[profile.id],
         testing: _store.testing.contains(profile.id),
@@ -2156,6 +2257,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     icon: Icons.edit_outlined,
                     onTap: () => _editProfile(profile),
                   ),
+                BgMenuAction(
+                  label: l.healthTest,
+                  icon: Icons.monitor_heart_outlined,
+                  onTap: () => _healthTestAll([profile]),
+                ),
                 BgMenuAction(
                   label: l.duplicateProfile,
                   icon: Icons.copy_rounded,
