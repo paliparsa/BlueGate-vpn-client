@@ -2033,6 +2033,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get profilePing => 'پینگ';
 
   @override
+  String get editProfile => 'ویرایش پروفایل';
+
+  @override
+  String get profileName => 'نام';
+
+  @override
+  String get profileLink => 'لینک پروفایل';
+
+  @override
   String get profilesManual => 'پروفایل‌های من';
 
   @override
@@ -2259,4 +2268,152 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get telegramChannel => 'کانال تلگرام';
+
+  @override
+  String get importFromClipboard => 'ایمپورت از کلیپ‌بورد';
+
+  @override
+  String get clipboardEmpty =>
+      'کلیپ‌بورد خالیه؛ اول لینک سابسکریپشن یا کانفیگ رو کپی کن.';
+
+  @override
+  String get clipboardIncompatible =>
+      'توی کلیپ‌بورد چیزی برای ایمپورت نیست؛ لینک سابسکریپشن یا کانفیگ رو کپی کن.';
+
+  @override
+  String importReport(int added, int skipped) {
+    return '$added تا اضافه شد، $skipped تا رد شد';
+  }
+
+  @override
+  String get licenseErrServer =>
+      'سرور فروشگاه جواب درستی نداد؛ یه کم بعد دوباره امتحان کن یا با پشتیبانی در تماس باش.';
+
+  @override
+  String get addBlueGateLicense => 'افزودن لایسنس بلوگیت';
+
+  @override
+  String get newProfile => 'کانفیگ جدید';
+
+  @override
+  String get duplicateProfile => 'دوبل کردن';
+
+  @override
+  String profileCopyName(String name) {
+    return '$name کپی';
+  }
+
+  @override
+  String get editorProtocol => 'پروتکل';
+
+  @override
+  String get editorSectionBasic => 'پایه';
+
+  @override
+  String get editorSectionNetwork => 'شبکه';
+
+  @override
+  String get editorSectionSecurity => 'امنیت';
+
+  @override
+  String get editorAddress => 'آدرس';
+
+  @override
+  String get editorPort => 'پورت';
+
+  @override
+  String get editorUuid => 'UUID';
+
+  @override
+  String get editorUsername => 'نام کاربری';
+
+  @override
+  String get editorEncryption => 'Encryption';
+
+  @override
+  String get editorFlow => 'Flow';
+
+  @override
+  String get editorMethod => 'متد';
+
+  @override
+  String get editorAlterId => 'Alter ID';
+
+  @override
+  String get editorVmessSecurity => 'سایفر امنیت';
+
+  @override
+  String get editorTransport => 'ترنسپورت';
+
+  @override
+  String get editorHost => 'هاست';
+
+  @override
+  String get editorPath => 'Path';
+
+  @override
+  String get editorServiceName => 'نام سرویس';
+
+  @override
+  String get editorMode => 'Mode';
+
+  @override
+  String get editorHeaderType => 'نوع هدر';
+
+  @override
+  String get editorSeed => 'Seed';
+
+  @override
+  String get editorSecurity => 'امنیت';
+
+  @override
+  String get editorSni => 'SNI';
+
+  @override
+  String get editorAlpn => 'ALPN';
+
+  @override
+  String get editorFingerprint => 'Fingerprint';
+
+  @override
+  String get editorAllowInsecure => 'Allow insecure';
+
+  @override
+  String get editorCipherSuites => 'Cipher suites';
+
+  @override
+  String get editorPublicKey => 'کلید عمومی';
+
+  @override
+  String get editorShortId => 'Short ID';
+
+  @override
+  String get editorSpiderX => 'Spider X';
+
+  @override
+  String get editorEch => 'ECH config list';
+
+  @override
+  String get editorPlugin => 'Plugin';
+
+  @override
+  String get editorCustomJson => 'JSON خروجی';
+
+  @override
+  String get editorErrorAddress => 'آدرس سرور را وارد کن.';
+
+  @override
+  String get editorErrorPort => 'پورتی بین ۱ تا ۶۵۵۳۵ وارد کن.';
+
+  @override
+  String get editorErrorCredential => 'UUID یا پسورد را وارد کن.';
+
+  @override
+  String get editorErrorMethod => 'متد رمزنگاری را وارد کن.';
+
+  @override
+  String get editorErrorPublicKey => 'ریالیتی به کلید عمومی نیاز دارد.';
+
+  @override
+  String get editorErrorJson => 'JSON خروجی معتبر با protocol وارد کن.';
 }
