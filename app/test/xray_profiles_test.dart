@@ -97,6 +97,10 @@ void main() {
 
       again.deleteProfile(again.selected!.id);
       expect(again.selected?.name, 'Trojan One');
+      // deleteProfile queues an async save; flush it so teardown does
+      // not delete the temp dir while that write is still landing
+      // (Directory not empty on slow CI runners).
+      await again.flushSaves();
     });
 
     test('subscription update replaces profiles, keeps selection', () async {
@@ -244,14 +248,13 @@ void main() {
         'policy_links': <String>[],
         'policy_strategy': '',
       });
-      for (var i = 0; i < 50; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        final f = File('${dir.path}/xray-profiles.json');
-        if (await f.exists() &&
-            (await f.readAsString()).contains('bypass-cn-ir')) {
-          break;
-        }
-      }
+      // Flush every queued save instead of polling for the first file
+      // landing: later saves could still be writing at teardown.
+      await store.flushSaves();
+      expect(
+        await File('${dir.path}/xray-profiles.json').readAsString(),
+        contains('bypass-cn-ir'),
+      );
       final again = await XrayProfileStore.load(dir.path);
       expect(again.routing, XrayRouting.bypassCnIr);
       expect(again.remoteDns, '9.9.9.9');
