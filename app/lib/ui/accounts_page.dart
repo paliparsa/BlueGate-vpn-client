@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import '../app_settings.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
+import '../core/license.dart';
 import '../core/models.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'backup.dart';
 import 'design.dart';
+import 'entitlement_gate.dart';
 import 'browser_signin.dart';
 import 'format.dart';
 import 'signin_dialog.dart';
@@ -72,8 +74,17 @@ class _AccountsPageState extends State<AccountsPage> {
               )
             else
               FilledButton.icon(
-                onPressed: () => startAddAccount(context, core, settings),
-                icon: const Icon(Icons.add_rounded),
+                onPressed:
+                    widget.store == null ||
+                        widget.store!.can(Entitlement.addAccount)
+                    ? () => startAddAccount(context, core, settings)
+                    : null,
+                icon: Icon(
+                  widget.store != null &&
+                          !widget.store!.can(Entitlement.addAccount)
+                      ? Icons.lock_rounded
+                      : Icons.add_rounded,
+                ),
                 label: Text(l.addAccount),
               ),
             const SizedBox(width: 4),
@@ -81,6 +92,11 @@ class _AccountsPageState extends State<AccountsPage> {
           ],
         ),
         const SizedBox(height: 20),
+        if (widget.store != null &&
+            !widget.store!.can(Entitlement.addAccount)) ...[
+          LockedCard(core: core, store: widget.store!),
+          const SizedBox(height: 12),
+        ],
         if (core.accounts == null)
           const Center(child: CircularProgressIndicator())
         else ...[

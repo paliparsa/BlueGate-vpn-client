@@ -2644,4 +2644,47 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get profilesSortSpeed => 'سرعت';
+
+  @override
+  String get loginTitle => 'ورود به بلوگیت';
+
+  @override
+  String get loginHint =>
+      'با تلگرام وارد شو تا لایسنس آزمایشی رایگان فعال بشه، یا کد لایسنس رو وارد کن.';
+
+  @override
+  String get loginTelegram => 'ورود با تلگرام';
+
+  @override
+  String get loginWaiting => 'منتظر تأیید در ربات…';
+
+  @override
+  String get loginRejected => 'ورود در ربات رد شد.';
+
+  @override
+  String get loginExpired => 'درخواست ورود منقضی شد؛ دوباره امتحان کن.';
+
+  @override
+  String get loginTrialUsed =>
+      'لایسنس آزمایشی‌ات قبلاً استفاده شده؛ برای ادامه اشتراک بخر.';
+
+  @override
+  String get loginTrialDisabled =>
+      'لایسنس آزمایشی فعلاً خاموشه؛ اشتراک بخر یا کد وارد کن.';
+
+  @override
+  String get lockedTitle => 'قفل‌شده';
+
+  @override
+  String get lockedHint =>
+      'این بخش به لایسنس فعال با دسترسی نیاز داره. داده‌هات حفظ می‌شن.';
+
+  @override
+  String get licenseTrial => 'لایسنس آزمایشی';
+
+  @override
+  String get licenseSwitch => 'تعویض لایسنس';
+
+  @override
+  String get licenseCurrent => 'فعلی';
 }

@@ -1865,7 +1865,27 @@ class XrayProfileStore extends ChangeNotifier {
   bool licenseActive = false;
   LicenseErrorKind? licenseError;
 
+  /// Resolved app access from the shop (package 2). Null with a
+  /// token means a pre-entitlement install: areas stay open until
+  /// the first refresh brings the real state, so existing code
+  /// users are never locked out by the upgrade itself.
+  EntitlementState? entitlementState;
+
+  /// Every active license on the account, for switching.
+  List<LicenseSummary> licenses = const [];
+
   bool get hasLicense => licenseToken != null;
+
+  /// Whether [e] is open right now. No license at all locks every
+  /// gated area; a signed state locks past its offline window
+  /// until refreshed. Data is never deleted by a lock.
+  bool can(Entitlement e, [DateTime? now]) {
+    final state = entitlementState;
+    if (state != null) return state.allows(e, now);
+    return hasLicense;
+  }
+
+  bool get isTrial => entitlementState?.isTrial ?? false;
 
   /// Set by the home page when it sends the user to the BlueGate
   /// storefront/license tab; consumed by the profiles page on open.
@@ -1883,6 +1903,8 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = LicenseInfo.fromJson(license['info']);
     licenseActive = license['active'] == true;
     licenseError = LicenseErrorKind.values.asNameMap()[license['error']];
+    entitlementState = EntitlementState.fromJson(license['entitlements']);
+    licenses = LicenseSummary.listFrom(license['licenses']);
     final sealedProfiles = license['profiles'];
     if (sealedProfiles is List<Object?>) {
       profiles.addAll([
@@ -2315,6 +2337,10 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = result.info;
     licenseActive = true;
     licenseError = null;
+    if (result.entitlements != null) {
+      entitlementState = result.entitlements;
+    }
+    if (result.licenses.isNotEmpty) licenses = result.licenses;
     const id = licenseSubscriptionId;
     final keptIds = {
       for (final p in profiles)
@@ -2368,11 +2394,33 @@ class XrayProfileStore extends ChangeNotifier {
     return selected?.link != beforeLink;
   }
 
+  /// Entitlements-only refresh (admin changes, license list):
+  /// access state and info move, configs stay untouched.
+  void applyEntitlements(LicenseResult result) {
+    if (result.entitlements != null) {
+      entitlementState = result.entitlements;
+      licenseActive = result.entitlements!.isActive;
+      if (licenseActive) licenseError = null;
+    }
+    if (result.licenses.isNotEmpty) licenses = result.licenses;
+    licenseInfo = result.info;
+    _changed();
+  }
+
   /// The entitlement is gone (expired, revoked, ...): the last
   /// configs stay, marked inactive, until the user sorts it out.
+  /// Every gated area closes; personal data is preserved.
   void markLicenseInactive(LicenseErrorKind kind) {
     licenseActive = false;
     licenseError = kind;
+    entitlementState =
+        entitlementState?.closed(kind.name) ??
+        EntitlementState(
+          kind: 'paid',
+          status: kind.name,
+          open: {for (final e in Entitlement.values) e: false},
+          validUntil: 0,
+        );
     _changed();
   }
 
@@ -2383,6 +2431,8 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = null;
     licenseActive = false;
     licenseError = null;
+    entitlementState = null;
+    licenses = const [];
     const id = licenseSubscriptionId;
     final gone = profiles
         .where((p) => p.subscriptionId == id)
@@ -2634,6 +2684,8 @@ class XrayProfileStore extends ChangeNotifier {
             'info': licenseInfo?.toJson(),
             'active': licenseActive,
             'error': licenseError?.name,
+            'entitlements': entitlementState?.toJson(),
+            'licenses': [for (final s in licenses) s.toJson()],
             'profiles': [
               for (final p in profiles)
                 if (p.subscriptionId == licenseSubscriptionId) p.toJson(),

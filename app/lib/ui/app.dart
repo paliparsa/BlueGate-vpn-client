@@ -15,6 +15,7 @@ import 'about_page.dart';
 import 'accounts_page.dart';
 import 'announcement_panel.dart';
 import 'design.dart';
+import 'entitlement_gate.dart';
 import 'focus_ring.dart';
 import 'format.dart';
 import 'logs_page.dart';
@@ -471,7 +472,7 @@ class _ShellState extends State<Shell> {
     child: Focus(
       autofocus: true,
       child: ListenableBuilder(
-        listenable: widget.core,
+        listenable: Listenable.merge([widget.core, _profiles]),
         builder: (context, _) {
           final l = AppLocalizations.of(context);
           final core = widget.core;
@@ -481,6 +482,12 @@ class _ShellState extends State<Shell> {
               .length;
           if (widget.settings.firstRun && status != null) {
             return WelcomePage(core: core, settings: widget.settings);
+          }
+          // First entry (package 2): no license on this device yet
+          // means Telegram sign-in or a code first. Existing code
+          // users hold a token and pass straight through.
+          if (status != null && !_profiles.hasLicense) {
+            return LoginGatePage(core: core, store: _profiles);
           }
           final pages = [
             _Page.overview,

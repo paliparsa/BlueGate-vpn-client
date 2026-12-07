@@ -65,6 +65,14 @@ enum LicenseErrorKind {
   unauthorized,
   network,
 
+  /// App-login outcomes: the one automatic trial is already used,
+  /// trials are switched off, the account is blocked, or the user
+  /// rejected the login in the bot.
+  trialUsed,
+  trialDisabled,
+  blocked,
+  rejected,
+
   /// The shop answered, but not as the license API: a 404 or 5xx, a
   /// non-JSON body (a landing page, a proxy error), or an answer
   /// missing what activation needs. Distinct from a bad code and
@@ -89,6 +97,10 @@ enum LicenseErrorKind {
     'upstream_unavailable' => upstream,
     'busy' => busy,
     'unauthorized' => unauthorized,
+    'trial_used' => trialUsed,
+    'trial_disabled' => trialDisabled,
+    'blocked' => blocked,
+    'rejected' => rejected,
     _ => unknown,
   };
 }
@@ -195,12 +207,248 @@ class LicenseInfo {
 
 /// A successful activate/configs answer.
 class LicenseResult {
-  const LicenseResult({this.token, required this.info, required this.configs});
+  const LicenseResult({
+    this.token,
+    required this.info,
+    required this.configs,
+    this.entitlements,
+    this.licenses = const [],
+  });
 
   /// Only on activate; re-activation rotates it.
   final String? token;
   final LicenseInfo info;
   final List<String> configs;
+
+  /// Resolved app access from the shop (v1.63+); null from an older
+  /// shop answer, which the store treats as legacy-open until the
+  /// next refresh brings the real state.
+  final EntitlementState? entitlements;
+
+  /// Every active license on the account, for switching.
+  final List<LicenseSummary> licenses;
+}
+
+/// One app area the shop admin can open or close per license kind.
+/// Wire names match the shop's ENTITLEMENT_KEYS exactly.
+enum Entitlement {
+  personalProfiles,
+  addAccount,
+  connectBlueGate,
+  connectPersonal,
+  personalSubscriptions,
+  wireGuard,
+  groupsChains,
+  routingDnsCore,
+  backup;
+
+  static Entitlement? fromWire(String wire) => values.asNameMap()[wire];
+}
+
+/// Thrown when a locked area is used anyway (connect shortcuts and
+/// other paths that bypass the locked card).
+class EntitlementLockedException implements Exception {
+  const EntitlementLockedException(this.entitlement);
+
+  final Entitlement entitlement;
+
+  @override
+  String toString() => 'EntitlementLockedException(${entitlement.name})';
+}
+
+/// The shop's resolved access for the current license: which areas
+/// are open, the signed token binding them, and how long the answer
+/// may be trusted offline. The signature key stays on the shop, so
+/// the app stores the token and honors [validUntil]; past it, areas
+/// lock until the next successful refresh.
+class EntitlementState {
+  const EntitlementState({
+    required this.kind,
+    required this.status,
+    required this.open,
+    required this.validUntil,
+    this.token,
+  });
+
+  /// 'trial' or 'paid'.
+  final String kind;
+
+  /// 'active', or why not: expired, depleted, revoked, disabled.
+  final String status;
+  final Map<Entitlement, bool> open;
+
+  /// Milliseconds since epoch; the signed offline window's end.
+  final int validUntil;
+  final String? token;
+
+  bool get isTrial => kind == 'trial';
+  bool get isActive => status == 'active';
+
+  bool allows(Entitlement e, [DateTime? now]) =>
+      isActive &&
+      (open[e] ?? false) &&
+      validUntil > (now ?? DateTime.now()).millisecondsSinceEpoch;
+
+  /// Every gate closed, for an entitlement error learned locally.
+  EntitlementState closed(String status) => EntitlementState(
+    kind: kind,
+    status: status,
+    open: {for (final e in Entitlement.values) e: false},
+    validUntil: 0,
+  );
+
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'status': status,
+    'open': {for (final e in Entitlement.values) e.name: open[e] ?? false},
+    'valid_until': validUntil,
+    'token': token,
+  };
+
+  static EntitlementState? fromJson(Object? j) {
+    if (j is! Map<String, Object?>) return null;
+    final open = j['open'];
+    return EntitlementState(
+      kind: '${j['kind'] ?? 'paid'}',
+      status: '${j['status'] ?? ''}',
+      open: {
+        for (final e in Entitlement.values)
+          e: open is Map && open[e.name] == true,
+      },
+      validUntil: j['valid_until'] is num
+          ? (j['valid_until'] as num).toInt()
+          : 0,
+      token: j['token'] as String?,
+    );
+  }
+
+  /// Parses the entitlement fields riding on activate/configs/
+  /// app-login/entitlements answers. Null when the shop sent none.
+  static EntitlementState? fromResponse(Map<String, Object?> j) {
+    final raw = j['entitlements'];
+    if (raw is! Map) return null;
+    return EntitlementState(
+      kind: '${j['kind'] ?? 'paid'}',
+      status: '${j['licenseStatus'] ?? ''}',
+      open: {for (final e in Entitlement.values) e: raw[e.name] == true},
+      validUntil: j['entitlementValidUntil'] is num
+          ? (j['entitlementValidUntil'] as num).toInt()
+          : 0,
+      token: j['entitlementToken'] as String?,
+    );
+  }
+}
+
+/// One active license on the account, as listed for switching.
+class LicenseSummary {
+  const LicenseSummary({
+    required this.id,
+    required this.kind,
+    required this.planName,
+    required this.expiryTime,
+    required this.usedBytes,
+    required this.totalBytes,
+    required this.deviceCount,
+    required this.deviceCap,
+    required this.current,
+  });
+
+  final String id;
+  final String kind;
+  final String planName;
+  final int expiryTime;
+  final int usedBytes;
+  final int totalBytes;
+  final int deviceCount;
+  final int deviceCap;
+  final bool current;
+
+  bool get isTrial => kind == 'trial';
+  int? get remainingBytes =>
+      totalBytes > 0 ? (totalBytes - usedBytes).clamp(0, totalBytes) : null;
+
+  int? daysLeft([DateTime? now]) {
+    if (expiryTime <= 0) return null;
+    final ms = expiryTime - (now ?? DateTime.now()).millisecondsSinceEpoch;
+    if (ms <= 0) return 0;
+    return (ms + Duration.millisecondsPerDay - 1) ~/
+        Duration.millisecondsPerDay;
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'kind': kind,
+    'plan_name': planName,
+    'expiry_time': expiryTime,
+    'used_bytes': usedBytes,
+    'total_bytes': totalBytes,
+    'device_count': deviceCount,
+    'device_cap': deviceCap,
+    'current': current,
+  };
+
+  static LicenseSummary? fromJson(Object? j) {
+    if (j is! Map) return null;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final id = '${j['id'] ?? ''}';
+    if (id.isEmpty) return null;
+    return LicenseSummary(
+      id: id,
+      kind: '${j['kind'] ?? 'paid'}',
+      planName: '${j['planName'] ?? j['plan_name'] ?? ''}',
+      expiryTime: num_(j['expiryTime'] ?? j['expiry_time']),
+      usedBytes: num_(j['usedBytes'] ?? j['used_bytes']),
+      totalBytes: num_(j['totalBytes'] ?? j['total_bytes']),
+      deviceCount: num_(j['deviceCount'] ?? j['device_count']),
+      deviceCap: num_(j['deviceCap'] ?? j['device_cap']),
+      current: j['current'] == true,
+    );
+  }
+
+  static List<LicenseSummary> listFrom(Object? j) => [
+    if (j is List)
+      for (final e in j) ?LicenseSummary.fromJson(e),
+  ];
+}
+
+/// A started Telegram app-login: open [deepLink] in the bot, then
+/// poll with [code] until approved, rejected, or expired.
+class AppLoginStart {
+  const AppLoginStart({
+    required this.code,
+    required this.deepLink,
+    required this.expiresAt,
+  });
+
+  final String code;
+  final String? deepLink;
+  final int expiresAt;
+}
+
+/// One poll of an app-login. Approved carries the device token and
+/// the resolved license; the configs come from the configs call.
+class AppLoginPoll {
+  const AppLoginPoll({
+    required this.status,
+    this.error,
+    this.token,
+    this.createdTrial = false,
+    this.info,
+    this.entitlements,
+    this.licenses = const [],
+  });
+
+  /// pending, approved, rejected, expired, failed, invalid_code.
+  final String status;
+  final LicenseErrorKind? error;
+  final String? token;
+  final bool createdTrial;
+  final LicenseInfo? info;
+  final EntitlementState? entitlements;
+  final List<LicenseSummary> licenses;
+
+  bool get isPending => status == 'pending';
+  bool get isApproved => status == 'approved' && token != null;
 }
 
 /// One HTTP round trip; injectable for tests.
@@ -279,6 +527,97 @@ class LicenseClient {
     return _result(j);
   }
 
+  /// Starts a Telegram app-login for this device.
+  Future<AppLoginStart> startAppLogin({required String deviceId}) async {
+    final j = await _call(
+      'POST',
+      '/api/license/app-login',
+      body: {
+        'deviceId': deviceId,
+        'deviceName': deviceName(),
+        'platform': Platform.operatingSystem,
+        'appVersion': appVersion,
+      },
+    );
+    final code = j['code'] as String?;
+    if (code == null || code.isEmpty) {
+      throw const LicenseException(LicenseErrorKind.server);
+    }
+    return AppLoginStart(
+      code: code,
+      deepLink: j['deepLink'] as String?,
+      expiresAt: j['expiresAt'] is num ? (j['expiresAt'] as num).toInt() : 0,
+    );
+  }
+
+  /// Polls an app-login. Rejected/expired/failed answers are normal
+  /// outcomes here, not exceptions; only transport/server problems
+  /// throw.
+  Future<AppLoginPoll> pollAppLogin(String code) async {
+    final j = (await _callRaw(
+      'POST',
+      '/api/license/app-login/status',
+      body: {'code': code},
+    )).body;
+    final status = '${j['status'] ?? ''}';
+    if (status.isEmpty) {
+      throw const LicenseException(LicenseErrorKind.server);
+    }
+    final sub = j['subscription'];
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    return AppLoginPoll(
+      status: status,
+      error: j['error'] is String
+          ? LicenseErrorKind.fromServer(j['error'] as String)
+          : null,
+      token: j['token'] as String?,
+      createdTrial: j['createdTrial'] == true,
+      info: sub is Map
+          ? LicenseInfo(
+              planName: '${sub['planName'] ?? ''}',
+              status: '${sub['status'] ?? ''}',
+              expiryTime: num_(sub['expiryTime']),
+              usedBytes: num_(sub['usedBytes']),
+              totalBytes: num_(sub['totalBytes']),
+              deviceCount: num_(j['deviceCount']),
+              deviceCap: num_(j['deviceCap']),
+              configsUpdatedAt: num_(j['configsUpdatedAt']),
+            )
+          : null,
+      entitlements: EntitlementState.fromResponse(j),
+      licenses: LicenseSummary.listFrom(j['licenses']),
+    );
+  }
+
+  /// Current entitlements + license list for a device token, without
+  /// fetching configs. Admin changes land here on refresh.
+  Future<LicenseResult> entitlements(String token) async {
+    final j = await _call('GET', '/api/license/entitlements', token: token);
+    return _result(j);
+  }
+
+  /// Moves this device to another active license on the same
+  /// account. Returns the new device token for that license.
+  Future<LicenseResult> switchLicense(
+    String token, {
+    required String licenseId,
+    required String deviceId,
+  }) async {
+    final j = await _call(
+      'POST',
+      '/api/license/switch',
+      token: token,
+      body: {
+        'licenseId': licenseId,
+        'deviceId': deviceId,
+        'deviceName': deviceName(),
+        'platform': Platform.operatingSystem,
+        'appVersion': appVersion,
+      },
+    );
+    return _result(j, needToken: true);
+  }
+
   Future<({int deviceCount, int deviceCap})> deactivate(String token) async {
     final j = await _call('POST', '/api/license/deactivate', token: token);
     int num_(Object? v) => v is num ? v.toInt() : 0;
@@ -288,7 +627,10 @@ class LicenseClient {
     );
   }
 
-  Future<Map<String, Object?>> _call(
+  /// One call returning the decoded body even when ok is false (the
+  /// app-login poll's rejected/expired answers). Transport and
+  /// non-JSON answers still throw.
+  Future<({int status, Map<String, Object?> body})> _callRaw(
     String method,
     String path, {
     String? token,
@@ -307,10 +649,22 @@ class LicenseClient {
       // page, a proxy error page): never blame the code for it.
       throw LicenseException(LicenseErrorKind.server, answer.status);
     }
-    if (decoded is! Map<String, Object?> || decoded['ok'] != true) {
-      final error = decoded is Map<String, Object?>
-          ? decoded['error'] as String?
-          : null;
+    if (decoded is! Map<String, Object?>) {
+      throw LicenseException(LicenseErrorKind.server, answer.status);
+    }
+    return (status: answer.status, body: decoded);
+  }
+
+  Future<Map<String, Object?>> _call(
+    String method,
+    String path, {
+    String? token,
+    Map<String, Object?>? body,
+  }) async {
+    final answer = await _callRaw(method, path, token: token, body: body);
+    final decoded = answer.body;
+    if (decoded['ok'] != true) {
+      final error = decoded['error'] as String?;
       var kind = LicenseErrorKind.fromServer(error);
       if (kind == LicenseErrorKind.unknown) {
         // No reason given: the status still tells the story.
@@ -348,6 +702,8 @@ class LicenseClient {
         for (final c in (j['configs'] as List<Object?>? ?? const []))
           if (c is String && c.trim().isNotEmpty) c.trim(),
       ],
+      entitlements: EntitlementState.fromResponse(j),
+      licenses: LicenseSummary.listFrom(j['licenses']),
     );
   }
 

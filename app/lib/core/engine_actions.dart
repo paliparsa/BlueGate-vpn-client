@@ -45,6 +45,33 @@ Future<void> setEngineOn(
   XrayProfileStore store,
   bool on,
 ) async {
+  if (on) {
+    // Entitlement gates (package 2): connecting needs the matching
+    // access. Turning off is always allowed.
+    if (store.mode == EngineMode.mozilla) {
+      if (!store.can(Entitlement.addAccount)) {
+        throw const EntitlementLockedException(Entitlement.addAccount);
+      }
+    } else {
+      final selected = store.selected;
+      final gate =
+          selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId
+          ? Entitlement.connectBlueGate
+          : Entitlement.connectPersonal;
+      if (!store.can(gate)) throw EntitlementLockedException(gate);
+      if (selected?.protocol == 'wireguard' &&
+          !store.can(Entitlement.wireGuard)) {
+        throw const EntitlementLockedException(Entitlement.wireGuard);
+      }
+      final grouped =
+          store.selectedChainId != null ||
+          (store.selectedGroupId != null &&
+              store.selectedGroupId != XrayProfileStore.licensePolicyGroupId);
+      if (grouped && !store.can(Entitlement.groupsChains)) {
+        throw const EntitlementLockedException(Entitlement.groupsChains);
+      }
+    }
+  }
   if (store.mode == EngineMode.mozilla) {
     await core.setOn(on);
     return;
@@ -252,6 +279,72 @@ Future<void> activateLicense(
     // choice itself still holds for the next connect.
     store.setMode(EngineMode.xray);
   }
+}
+
+/// Completes an approved Telegram app-login: the poll's token
+/// fetches the configs, the license lands like a code activation,
+/// and the mode switches to BlueGate.
+Future<void> completeTelegramLogin(
+  CoreController core,
+  XrayProfileStore store,
+  AppLoginPoll poll, {
+  LicenseClient? client,
+}) async {
+  final token = poll.token;
+  if (token == null) {
+    throw const LicenseException(LicenseErrorKind.server);
+  }
+  final result = await (client ?? LicenseClient()).configs(token);
+  store.applyLicense(
+    LicenseResult(
+      token: token,
+      info: result.info,
+      configs: result.configs,
+      entitlements: result.entitlements ?? poll.entitlements,
+      licenses: result.licenses.isNotEmpty ? result.licenses : poll.licenses,
+    ),
+    selectFirst: true,
+  );
+  try {
+    await switchEngineMode(core, store, EngineMode.xray);
+  } on Exception {
+    store.setMode(EngineMode.xray);
+  }
+}
+
+/// Switches this device to another active license on the account:
+/// new token, its configs, its entitlements.
+Future<void> switchLicenseTo(
+  CoreController core,
+  XrayProfileStore store,
+  String licenseId, {
+  LicenseClient? client,
+}) async {
+  final token = store.licenseToken;
+  if (token == null) {
+    throw const LicenseException(LicenseErrorKind.unauthorized);
+  }
+  final c = client ?? LicenseClient();
+  final switched = await c.switchLicense(
+    token,
+    licenseId: licenseId,
+    deviceId: store.ensureDeviceId(),
+  );
+  final result = await c.configs(switched.token!);
+  final wasOn = engineOn(core, store);
+  store.applyLicense(
+    LicenseResult(
+      token: switched.token,
+      info: result.info,
+      configs: result.configs,
+      entitlements: result.entitlements ?? switched.entitlements,
+      licenses: result.licenses.isNotEmpty
+          ? result.licenses
+          : switched.licenses,
+    ),
+    selectFirst: true,
+  );
+  if (wasOn) await applySelectedProfile(core, store);
 }
 
 /// Refreshes the license configs from the shop (app start, manual

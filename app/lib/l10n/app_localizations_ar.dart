@@ -2663,4 +2663,47 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profilesSortSpeed => 'Speed';
+
+  @override
+  String get loginTitle => 'Sign in to BlueGate';
+
+  @override
+  String get loginHint =>
+      'Sign in with Telegram to activate your free trial, or enter a license code.';
+
+  @override
+  String get loginTelegram => 'Sign in with Telegram';
+
+  @override
+  String get loginWaiting => 'Waiting for approval in the bot…';
+
+  @override
+  String get loginRejected => 'Sign-in was rejected in the bot.';
+
+  @override
+  String get loginExpired => 'The sign-in request expired. Try again.';
+
+  @override
+  String get loginTrialUsed =>
+      'Your free trial was already used. Buy a subscription to continue.';
+
+  @override
+  String get loginTrialDisabled =>
+      'Free trials are off right now. Buy a subscription or enter a code.';
+
+  @override
+  String get lockedTitle => 'Locked';
+
+  @override
+  String get lockedHint =>
+      'This area needs an active license with access. Your data is kept.';
+
+  @override
+  String get licenseTrial => 'Free trial';
+
+  @override
+  String get licenseSwitch => 'Switch license';
+
+  @override
+  String get licenseCurrent => 'Current';
 }

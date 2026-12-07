@@ -4742,6 +4742,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speed'**
   String get profilesSortSpeed;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to BlueGate'**
+  String get loginTitle;
+
+  /// No description provided for @loginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Telegram to activate your free trial, or enter a license code.'**
+  String get loginHint;
+
+  /// No description provided for @loginTelegram.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Telegram'**
+  String get loginTelegram;
+
+  /// No description provided for @loginWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval in the bot…'**
+  String get loginWaiting;
+
+  /// No description provided for @loginRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in was rejected in the bot.'**
+  String get loginRejected;
+
+  /// No description provided for @loginExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in request expired. Try again.'**
+  String get loginExpired;
+
+  /// No description provided for @loginTrialUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your free trial was already used. Buy a subscription to continue.'**
+  String get loginTrialUsed;
+
+  /// No description provided for @loginTrialDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trials are off right now. Buy a subscription or enter a code.'**
+  String get loginTrialDisabled;
+
+  /// No description provided for @lockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get lockedTitle;
+
+  /// No description provided for @lockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This area needs an active license with access. Your data is kept.'**
+  String get lockedHint;
+
+  /// No description provided for @licenseTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trial'**
+  String get licenseTrial;
+
+  /// No description provided for @licenseSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch license'**
+  String get licenseSwitch;
+
+  /// No description provided for @licenseCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get licenseCurrent;
 }
 
 class _AppLocalizationsDelegate

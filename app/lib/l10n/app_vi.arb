@@ -872,5 +872,18 @@
       }
     }
   },
-  "profilesSortSpeed": "Speed"
+  "profilesSortSpeed": "Speed",
+  "loginTitle": "Sign in to BlueGate",
+  "loginHint": "Sign in with Telegram to activate your free trial, or enter a license code.",
+  "loginTelegram": "Sign in with Telegram",
+  "loginWaiting": "Waiting for approval in the bot…",
+  "loginRejected": "Sign-in was rejected in the bot.",
+  "loginExpired": "The sign-in request expired. Try again.",
+  "loginTrialUsed": "Your free trial was already used. Buy a subscription to continue.",
+  "loginTrialDisabled": "Free trials are off right now. Buy a subscription or enter a code.",
+  "lockedTitle": "Locked",
+  "lockedHint": "This area needs an active license with access. Your data is kept.",
+  "licenseTrial": "Free trial",
+  "licenseSwitch": "Switch license",
+  "licenseCurrent": "Current"
 }

@@ -406,6 +406,113 @@ void main() {
     });
   });
 
+  group('app login and entitlements (v1.36.0)', () {
+    Map<String, Object?> entitlementBody({bool backup = true}) => {
+      'kind': 'trial',
+      'licenseStatus': 'active',
+      'entitlements': {
+        for (final e in Entitlement.values)
+          e.name: e.name != 'backup' || backup,
+      },
+      'entitlementToken': 'signed-token',
+      'entitlementValidUntil': DateTime.now()
+          .add(const Duration(days: 3))
+          .millisecondsSinceEpoch,
+      'licenses': [
+        {
+          'id': 'aaa',
+          'kind': 'trial',
+          'planName': 'Trial',
+          'expiryTime': 1893456000000,
+          'usedBytes': 10,
+          'totalBytes': 100,
+          'deviceCount': 1,
+          'deviceCap': 3,
+          'current': true,
+        },
+        {
+          'id': 'bbb',
+          'kind': 'paid',
+          'planName': 'Pro',
+          'expiryTime': 1893456000000,
+          'usedBytes': 0,
+          'totalBytes': 0,
+          'deviceCount': 2,
+          'deviceCap': 3,
+          'current': false,
+        },
+      ],
+    };
+
+    test('poll approved carries token, entitlements, licenses', () async {
+      final client = LicenseClient(
+        transport: (m, u, h, body) async => (
+          status: 200,
+          body: jsonEncode({
+            'ok': true,
+            'status': 'approved',
+            'token': 'tok-9',
+            'createdTrial': true,
+            'subscription': {
+              'planName': 'Trial',
+              'status': 'active',
+              'expiryTime': 1893456000000,
+              'usedBytes': 10,
+              'totalBytes': 100,
+            },
+            'deviceCount': 1,
+            'deviceCap': 3,
+            ...entitlementBody(backup: false),
+          }),
+        ),
+      );
+      final poll = await client.pollAppLogin('code-1');
+      expect(poll.isApproved, isTrue);
+      expect(poll.createdTrial, isTrue);
+      expect(poll.entitlements!.isTrial, isTrue);
+      expect(poll.entitlements!.allows(Entitlement.personalProfiles), isTrue);
+      expect(poll.entitlements!.allows(Entitlement.backup), isFalse);
+      expect(poll.licenses, hasLength(2));
+      expect(poll.licenses.last.current, isFalse);
+    });
+
+    test('poll rejected and trial-used are outcomes, not throws', () async {
+      for (final (status, error) in [
+        ('rejected', 'rejected'),
+        ('failed', 'trial_used'),
+        ('expired', 'expired'),
+      ]) {
+        final client = LicenseClient(
+          transport: (m, u, h, body) async => (
+            status: 200,
+            body: jsonEncode({'ok': false, 'status': status, 'error': error}),
+          ),
+        );
+        final poll = await client.pollAppLogin('code-1');
+        expect(poll.status, status);
+        expect(poll.error, isNotNull);
+      }
+    });
+
+    test('store gates: none locked, legacy open, offline expiry locks', () {
+      final store = XrayProfileStore();
+      expect(store.can(Entitlement.personalProfiles), isFalse);
+      store.licenseToken = 'legacy';
+      expect(store.can(Entitlement.personalProfiles), isTrue);
+      store.entitlementState = EntitlementState(
+        kind: 'paid',
+        status: 'active',
+        open: {for (final e in Entitlement.values) e: true},
+        validUntil: DateTime.now()
+            .subtract(const Duration(minutes: 1))
+            .millisecondsSinceEpoch,
+      );
+      expect(store.can(Entitlement.personalProfiles), isFalse);
+      store.markLicenseInactive(LicenseErrorKind.revoked);
+      expect(store.can(Entitlement.connectBlueGate), isFalse);
+    });
+  });
+
   group('trial funnel storefront', () {
     Future<List<String>> pumpProfiles(
       WidgetTester tester,
@@ -452,22 +559,21 @@ void main() {
           configs: const [vless],
         );
 
-    testWidgets('no license: benefits, trial, buy, and code entry', (
+    testWidgets('no license: benefits, telegram sign-in, buy, code', (
       tester,
     ) async {
       final store = XrayProfileStore()..openBlueGateTabOnce = true;
       final opened = await pumpProfiles(tester, store);
       expect(find.text('Configs update automatically'), findsOneWidget);
       expect(find.text('Works on up to 3 devices'), findsOneWidget);
-      expect(find.text('Free trial'), findsOneWidget);
+      expect(find.text('Sign in with Telegram'), findsOneWidget);
       expect(find.text('Buy subscription'), findsOneWidget);
       expect(find.text('I have a code'), findsOneWidget);
-      await tester.tap(find.text('Free trial'));
       await tester.ensureVisible(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
-      expect(opened, [blueGateTrialUrl, blueGateBuyUrl]);
+      expect(opened, [blueGateBuyUrl]);
       expect(blueGateTrialUrl, '$kBlueGateBotUrl?start=trial');
       expect(blueGateBuyUrl, '$kBlueGateBotUrl?start=buy');
     });
@@ -514,12 +620,7 @@ void main() {
       );
       store.markLicenseInactive(LicenseErrorKind.expired);
       final opened = await pumpProfiles(tester, store);
-      expect(
-        find.text(
-          'Subscription expired',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Subscription expired'), findsOneWidget);
       expect(find.text('Buy subscription'), findsOneWidget);
       expect(find.text('0 days left'), findsOneWidget);
       expect(find.byType(BgProfileMenu), findsNothing);

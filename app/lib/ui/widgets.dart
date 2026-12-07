@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/android_core.dart';
 import '../core/core_api.dart';
+import '../core/license.dart';
 import '../core/models.dart';
 import '../core/ports.dart';
 import '../core/remote_flags.dart';
@@ -875,6 +876,10 @@ Future<bool> runShowingErrors(
   } on CoreUnavailable catch (e) {
     if (context.mounted) {
       showError(context, describeProblem(AppLocalizations.of(context), e));
+    }
+  } on EntitlementLockedException {
+    if (context.mounted) {
+      showError(context, AppLocalizations.of(context).lockedHint);
     }
   } on VpnNotAllowed {
     if (context.mounted) {

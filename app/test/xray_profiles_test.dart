@@ -26,6 +26,19 @@ final ss =
 final ssLegacy =
     'ss://${base64.encode(utf8.encode('aes-128-gcm:pw@legacy.example.com:1080'))}#Legacy';
 
+/// Package 2: personal areas are entitlement-gated; page tests run
+/// with every gate open, like an active paid license.
+void openAllEntitlements(XrayProfileStore store) {
+  store.entitlementState = EntitlementState(
+    kind: 'paid',
+    status: 'active',
+    open: {for (final e in Entitlement.values) e: true},
+    validUntil: DateTime.now()
+        .add(const Duration(days: 3))
+        .millisecondsSinceEpoch,
+  );
+}
+
 void main() {
   group('parseProfileLink', () {
     test('reads name, protocol, and server of every scheme', () {
@@ -143,6 +156,7 @@ void main() {
     tester,
   ) async {
     final store = XrayProfileStore()..addLinks('$vless\n$trojan');
+    openAllEntitlements(store);
     final core = CoreController(
       () async => throw const CoreUnavailable(CoreProblem.starting),
     );
@@ -632,6 +646,7 @@ void main() {
     });
 
     Future<void> pumpProfiles(WidgetTester tester, XrayProfileStore store) {
+      openAllEntitlements(store);
       final core = CoreController(
         () async => throw const CoreUnavailable(CoreProblem.starting),
       );

@@ -19,6 +19,7 @@ import 'format.dart';
 import 'profile_components.dart';
 import 'profile_editor_dialog.dart';
 import 'core_settings_page.dart';
+import 'entitlement_gate.dart';
 import 'profile_backup.dart';
 import 'routing_rules_page.dart';
 import 'widgets.dart';
@@ -249,10 +250,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
             title: Text(l.editorProtocol),
             children: [
               for (final p in editorProtocols)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(context, p),
-                  child: Text(p.toUpperCase()),
-                ),
+                if (p != 'wireguard' || _store.can(Entitlement.wireGuard))
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, p),
+                    child: Text(p.toUpperCase()),
+                  ),
             ],
           ),
         );
@@ -352,6 +354,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   Future<void> _importText(String? text) async {
     final l = AppLocalizations.of(context);
+    final trimmed = text?.trim() ?? '';
+    if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) &&
+        !_store.can(Entitlement.personalSubscriptions)) {
+      showError(context, l.lockedHint);
+      return;
+    }
+    if (trimmed.contains('wireguard://') &&
+        !_store.can(Entitlement.wireGuard)) {
+      showError(context, l.lockedHint);
+      return;
+    }
     try {
       final result = await _store.importText(text);
       if (!mounted) return;
@@ -468,6 +481,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
       LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
       LicenseErrorKind.network => l.licenseErrNetwork,
       LicenseErrorKind.server => l.licenseErrServer,
+      LicenseErrorKind.trialUsed => l.loginTrialUsed,
+      LicenseErrorKind.trialDisabled => l.loginTrialDisabled,
+      LicenseErrorKind.blocked => l.licenseErrUnknown,
+      LicenseErrorKind.rejected => l.loginRejected,
       LicenseErrorKind.unknown => l.licenseErrUnknown,
     };
   }
@@ -735,133 +752,148 @@ class _ProfilesPageState extends State<ProfilesPage> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                label(l.xrayRouting),
-                chips<XrayRouting>(
-                  [
-                    (XrayRouting.global, l.xrayRoutingGlobal),
-                    (XrayRouting.bypassLan, l.xrayRoutingBypassLan),
-                    (XrayRouting.bypassCnIr, l.xrayRoutingBypassCnIr),
-                  ],
-                  _store.routing,
-                  (v) {
-                    _store.setRouting(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.sm),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.alt_route_rounded),
-                  title: const Text('Custom routing rules'),
-                  subtitle: Text(
-                    _store.routingRules.isEmpty
-                        ? 'Domain, IP, port, protocol and process rules'
-                        : '${_store.routingRules.length} rules',
+                if (!_store.can(Entitlement.routingDnsCore))
+                  LockedCard(
+                    core: _core,
+                    store: _store,
+                    openExternal: widget.openExternal,
+                  )
+                else ...[
+                  label(l.xrayRouting),
+                  chips<XrayRouting>(
+                    [
+                      (XrayRouting.global, l.xrayRoutingGlobal),
+                      (XrayRouting.bypassLan, l.xrayRoutingBypassLan),
+                      (XrayRouting.bypassCnIr, l.xrayRoutingBypassCnIr),
+                    ],
+                    _store.routing,
+                    (v) {
+                      _store.setRouting(v);
+                      unawaited(_applySettings());
+                    },
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RoutingRulesPage(
-                        store: _store,
-                        onChanged: _applySettings,
+                  const SizedBox(height: BgSpacing.sm),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.alt_route_rounded),
+                    title: const Text('Custom routing rules'),
+                    subtitle: Text(
+                      _store.routingRules.isEmpty
+                          ? 'Domain, IP, port, protocol and process rules'
+                          : '${_store.routingRules.length} rules',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => RoutingRulesPage(
+                          store: _store,
+                          onChanged: _applySettings,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: BgSpacing.lg),
-                _RemoteDnsField(
-                  initial: _store.remoteDns,
-                  onApply: (v) {
-                    _store.setRemoteDns(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.sm),
-                _RemoteDnsField(
-                  label: 'Direct DNS',
-                  hint: 'For direct-routed domains. Empty = off',
-                  initial: _store.directDns,
-                  onApply: (v) {
-                    _store.setDirectDns(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.sm),
-                _RemoteDnsField(
-                  label: 'Bootstrap DNS',
-                  hint: 'Resolves the remote DoH host. Empty = off',
-                  initial: _store.bootstrapDns,
-                  onApply: (v) {
-                    _store.setBootstrapDns(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.sm),
-                _DnsHostsField(
-                  initial: _store.dnsHosts,
-                  onApply: (v) {
-                    _store.setDnsHosts(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.md),
-                label('DNS query strategy'),
-                chips<String>(
-                  [
-                    ('', 'Default'),
-                    ('UseIP', 'UseIP'),
-                    ('UseIPv4', 'UseIPv4'),
-                    ('UseIPv6', 'UseIPv6'),
-                  ],
-                  _store.dnsQueryStrategy,
-                  (v) {
-                    _store.setDnsQueryStrategy(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Parallel DNS query'),
-                  subtitle: const Text('Query all DNS servers at once'),
-                  value: _store.dnsParallel,
-                  onChanged: (v) {
-                    _store.setDnsParallel(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Serve stale DNS'),
-                  subtitle: const Text(
-                    'Answer from expired cache while refreshing',
+                  const SizedBox(height: BgSpacing.lg),
+                  _RemoteDnsField(
+                    initial: _store.remoteDns,
+                    onApply: (v) {
+                      _store.setRemoteDns(v);
+                      unawaited(_applySettings());
+                    },
                   ),
-                  value: _store.dnsServeStale,
-                  onChanged: (v) {
-                    _store.setDnsServeStale(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                const SizedBox(height: BgSpacing.sm),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.memory_rounded),
-                  title: const Text('Core settings'),
-                  subtitle: Text(
-                    _store.fragment
-                        ? 'Fragment on · mux ${_store.mux ? 'on' : 'off'} · sniffing ${_store.sniffing ? 'on' : 'off'}'
-                        : 'Fragment, mux, sniffing, log level',
+                  const SizedBox(height: BgSpacing.sm),
+                  _RemoteDnsField(
+                    label: 'Direct DNS',
+                    hint: 'For direct-routed domains. Empty = off',
+                    initial: _store.directDns,
+                    onApply: (v) {
+                      _store.setDirectDns(v);
+                      unawaited(_applySettings());
+                    },
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => CoreSettingsPage(
-                        store: _store,
-                        onChanged: _applySettings,
+                  const SizedBox(height: BgSpacing.sm),
+                  _RemoteDnsField(
+                    label: 'Bootstrap DNS',
+                    hint: 'Resolves the remote DoH host. Empty = off',
+                    initial: _store.bootstrapDns,
+                    onApply: (v) {
+                      _store.setBootstrapDns(v);
+                      unawaited(_applySettings());
+                    },
+                  ),
+                  const SizedBox(height: BgSpacing.sm),
+                  _DnsHostsField(
+                    initial: _store.dnsHosts,
+                    onApply: (v) {
+                      _store.setDnsHosts(v);
+                      unawaited(_applySettings());
+                    },
+                  ),
+                  const SizedBox(height: BgSpacing.md),
+                  label('DNS query strategy'),
+                  chips<String>(
+                    [
+                      ('', 'Default'),
+                      ('UseIP', 'UseIP'),
+                      ('UseIPv4', 'UseIPv4'),
+                      ('UseIPv6', 'UseIPv6'),
+                    ],
+                    _store.dnsQueryStrategy,
+                    (v) {
+                      _store.setDnsQueryStrategy(v);
+                      unawaited(_applySettings());
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Parallel DNS query'),
+                    subtitle: const Text('Query all DNS servers at once'),
+                    value: _store.dnsParallel,
+                    onChanged: (v) {
+                      _store.setDnsParallel(v);
+                      unawaited(_applySettings());
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Serve stale DNS'),
+                    subtitle: const Text(
+                      'Answer from expired cache while refreshing',
+                    ),
+                    value: _store.dnsServeStale,
+                    onChanged: (v) {
+                      _store.setDnsServeStale(v);
+                      unawaited(_applySettings());
+                    },
+                  ),
+                  const SizedBox(height: BgSpacing.sm),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.memory_rounded),
+                    title: const Text('Core settings'),
+                    subtitle: Text(
+                      _store.fragment
+                          ? 'Fragment on · mux ${_store.mux ? 'on' : 'off'} · sniffing ${_store.sniffing ? 'on' : 'off'}'
+                          : 'Fragment, mux, sniffing, log level',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CoreSettingsPage(
+                          store: _store,
+                          onChanged: _applySettings,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                ProfileBackupTile(store: _store, onChanged: _applySettings),
+                ],
+                if (_store.can(Entitlement.backup))
+                  ProfileBackupTile(store: _store, onChanged: _applySettings)
+                else
+                  LockedCard(
+                    core: _core,
+                    store: _store,
+                    openExternal: widget.openExternal,
+                  ),
                 const SizedBox(height: BgSpacing.md),
                 label(l.profilesSort),
                 chips<ProfileSort>(
@@ -1061,9 +1093,14 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   FilledButton.icon(
-                    onPressed: () => _openBot(blueGateTrialUrl),
-                    icon: const Icon(Icons.bolt_rounded, size: 18),
-                    label: Text(l.licenseFreeTrial),
+                    onPressed: () => showTelegramLogin(
+                      context,
+                      _core,
+                      _store,
+                      openExternal: widget.openExternal,
+                    ),
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: Text(l.loginTelegram),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _openBot(blueGateBuyUrl),
@@ -1078,6 +1115,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ],
               ),
             ] else if (info != null) ...[
+              if (_store.isTrial) ...[
+                BgStatusCapsule(label: l.licenseTrial, kind: BgStatusKind.busy),
+                const SizedBox(height: BgSpacing.sm),
+              ],
               if (info.planName.isNotEmpty)
                 Text(
                   info.planName,
@@ -1195,6 +1236,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
               ],
               const SizedBox(height: BgSpacing.md),
+              LicenseSwitcher(core: _core, store: _store),
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
@@ -1578,6 +1620,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
                           title: l.profilesSearchHint,
                         ),
                       ),
+                  ] else if (!_store.can(Entitlement.personalProfiles)) ...[
+                    LockedCard(
+                      core: _core,
+                      store: _store,
+                      openExternal: widget.openExternal,
+                    ),
                   ] else ...[
                     if (mineCount == 0)
                       Padding(
@@ -1590,7 +1638,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
                           onAction: _showAddSheet,
                         ),
                       ),
-                    if (mineCount >= 2) _policyGroupsSection(),
+                    if (!_store.can(Entitlement.groupsChains))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: BgSpacing.md),
+                        child: LockedCard(
+                          core: _core,
+                          store: _store,
+                          openExternal: widget.openExternal,
+                        ),
+                      )
+                    else if (mineCount >= 2)
+                      _policyGroupsSection(),
                     if (manual.isNotEmpty)
                       _collapsibleGroup(
                         key: 'manual',
@@ -1599,20 +1657,30 @@ class _ProfilesPageState extends State<ProfilesPage> {
                         profiles: _store.sorted(manual),
                         forceExpanded: query.isNotEmpty,
                       ),
-                    for (final sub in _store.subscriptions.where(
-                      (s) => !s.managed,
-                    ))
-                      _collapsibleGroup(
-                        key: sub.id,
-                        title: sub.name,
-                        subtitle: _subscriptionSubtitle(sub),
-                        profiles: _store.sorted(
-                          visible.where((p) => p.subscriptionId == sub.id),
+                    if (!_store.can(Entitlement.personalSubscriptions))
+                      Padding(
+                        padding: const EdgeInsets.only(top: BgSpacing.md),
+                        child: LockedCard(
+                          core: _core,
+                          store: _store,
+                          openExternal: widget.openExternal,
                         ),
-                        forceExpanded: query.isNotEmpty,
-                        trailing: _subscriptionActions(sub),
-                        footer: _subscriptionUsageCard(sub),
-                      ),
+                      )
+                    else
+                      for (final sub in _store.subscriptions.where(
+                        (s) => !s.managed,
+                      ))
+                        _collapsibleGroup(
+                          key: sub.id,
+                          title: sub.name,
+                          subtitle: _subscriptionSubtitle(sub),
+                          profiles: _store.sorted(
+                            visible.where((p) => p.subscriptionId == sub.id),
+                          ),
+                          forceExpanded: query.isNotEmpty,
+                          trailing: _subscriptionActions(sub),
+                          footer: _subscriptionUsageCard(sub),
+                        ),
                   ],
                   const SizedBox(height: BgSpacing.lg),
                   _settingsCard(),
