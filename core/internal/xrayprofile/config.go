@@ -26,21 +26,35 @@ const (
 // socks 10808, no http inbound, listen 127.0.0.1, DNS 1.1.1.1+8.8.8.8,
 // global routing, warning log level, mux off, sniffing on, stats on.
 type ConfigOptions struct {
-	ListenAddress    string
-	SocksPort        int
-	HTTPPort         int // 0 disables the http inbound
-	DNSServers       []string
-	DNSDirect        string
-	DNSBootstrap     string
-	DNSHosts         map[string]string
-	DNSQueryStrategy string
-	DNSParallel      bool
-	DNSServeStale    bool
-	Routing          RoutingMode
-	Rules            []RoutingRule
-	LogLevel         string
-	Mux              bool
-	NoSniffing       bool
+	ListenAddress      string
+	SocksPort          int
+	HTTPPort           int // 0 disables the http inbound
+	DNSServers         []string
+	DNSDirect          string
+	DNSBootstrap       string
+	DNSHosts           map[string]string
+	DNSQueryStrategy   string
+	DNSParallel        bool
+	DNSServeStale      bool
+	Routing            RoutingMode
+	Rules              []RoutingRule
+	LogLevel           string
+	DomainStrategy     string
+	Mux                bool
+	MuxConcurrency     int
+	MuxXudpConcurrency int
+	MuxXudpProxyUDP443 string
+	NoSniffing         bool
+	SniffDestOverride  []string
+	SniffRouteOnly     bool
+	// Global fragment (package 8): a finalmask tcp fragment on
+	// every proxy outbound that dials directly. A profile's own
+	// finalMask wins; WireGuard/custom/kcp/xdrive are skipped.
+	Fragment         bool
+	FragmentPackets  string
+	FragmentLength   string
+	FragmentInterval string
+	FragmentMaxSplit int
 	NoStats          bool
 	// Policy group (package 4): when PolicyProfiles holds 2+ profiles
 	// they become balancer outbounds (proxy-0, proxy-1, ...) picked by
@@ -111,6 +125,9 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 			return nil, err
 		}
 	}
+	if err := validateCoreSettings(opts); err != nil {
+		return nil, err
+	}
 	if opts.LogLevel == "" {
 		opts.LogLevel = "warning"
 	}
@@ -121,7 +138,7 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 		DNS:       buildDNS(opts),
 		Inbounds:  buildInbounds(opts),
 		Outbounds: buildOutbounds(p, opts),
-		Routing:   buildRouting(opts.Routing, opts.Rules, group, opts.PolicyStrategy),
+		Routing:   buildRouting(opts.Routing, opts.Rules, group, opts.PolicyStrategy, opts.DomainStrategy),
 	}
 	if group {
 		strategy := opts.PolicyStrategy
@@ -204,6 +221,88 @@ type dnsConfig struct {
 	EnableParallelQuery bool              `json:"enableParallelQuery,omitempty"`
 }
 
+// validateCoreSettings checks the package-8 core settings the way
+// the app validates them, so a bad value fails the build instead
+// of the core rejecting the whole config at start.
+func validateCoreSettings(opts ConfigOptions) error {
+	switch opts.LogLevel {
+	case "", "debug", "info", "warning", "error", "none":
+	default:
+		return fmt.Errorf("log level %q is not usable", opts.LogLevel)
+	}
+	switch opts.DomainStrategy {
+	case "", "AsIs", "IPIfNonMatch", "IPOnDemand":
+	default:
+		return fmt.Errorf("domain strategy %q is not usable", opts.DomainStrategy)
+	}
+	if opts.MuxConcurrency < 0 || opts.MuxConcurrency > 1024 ||
+		opts.MuxXudpConcurrency < 0 || opts.MuxXudpConcurrency > 1024 {
+		return fmt.Errorf("mux concurrency is out of range")
+	}
+	switch opts.MuxXudpProxyUDP443 {
+	case "", "reject", "allow", "skip":
+	default:
+		return fmt.Errorf("mux xudpProxyUDP443 %q is not usable", opts.MuxXudpProxyUDP443)
+	}
+	for _, dest := range opts.SniffDestOverride {
+		switch dest {
+		case "http", "tls", "quic", "fakedns":
+		default:
+			return fmt.Errorf("sniffing destOverride %q is not usable", dest)
+		}
+	}
+	if opts.Fragment {
+		if err := validateFragmentPackets(opts.FragmentPackets); err != nil {
+			return err
+		}
+		if err := validateFragmentRange("length", opts.FragmentLength, 1, 10000); err != nil {
+			return err
+		}
+		if err := validateFragmentRange("interval", opts.FragmentInterval, 0, 1000); err != nil {
+			return err
+		}
+		if opts.FragmentMaxSplit < 0 || opts.FragmentMaxSplit > 1000 {
+			return fmt.Errorf("fragment maxSplit is out of range")
+		}
+	}
+	return nil
+}
+
+func validateFragmentPackets(packets string) error {
+	if packets == "tlshello" {
+		return nil
+	}
+	parts := strings.Split(packets, "-")
+	if len(parts) != 2 {
+		return fmt.Errorf("fragment packets %q is not usable", packets)
+	}
+	lo, errLo := strconv.Atoi(parts[0])
+	hi, errHi := strconv.Atoi(parts[1])
+	if errLo != nil || errHi != nil || lo < 1 || hi < lo || hi > 100 {
+		return fmt.Errorf("fragment packets %q is not usable", packets)
+	}
+	return nil
+}
+
+// validateFragmentRange accepts "n" or "lo-hi" within [min, max].
+func validateFragmentRange(name, value string, min, max int) error {
+	parts := strings.Split(strings.TrimSpace(value), "-")
+	if len(parts) > 2 {
+		return fmt.Errorf("fragment %s %q is not usable", name, value)
+	}
+	lo, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	if err != nil || lo < min || lo > max {
+		return fmt.Errorf("fragment %s %q is not usable", name, value)
+	}
+	if len(parts) == 2 {
+		hi, err := strconv.Atoi(strings.TrimSpace(parts[1]))
+		if err != nil || hi < lo || hi > max {
+			return fmt.Errorf("fragment %s %q is not usable", name, value)
+		}
+	}
+	return nil
+}
+
 // buildDNS renders remote (proxy) DNS first, then the direct DNS
 // scoped to direct-routed domains when rules name any, then the
 // bootstrap DNS scoped to resolving the remote DoH hostname (or as
@@ -280,12 +379,17 @@ type inbound struct {
 type sniffingConfig struct {
 	Enabled      bool     `json:"enabled"`
 	DestOverride []string `json:"destOverride"`
+	RouteOnly    bool     `json:"routeOnly,omitempty"`
 }
 
 func buildInbounds(opts ConfigOptions) []inbound {
 	var sniff *sniffingConfig
 	if !opts.NoSniffing {
-		sniff = &sniffingConfig{Enabled: true, DestOverride: []string{"http", "tls", "quic"}}
+		dest := opts.SniffDestOverride
+		if len(dest) == 0 {
+			dest = []string{"http", "tls", "quic"}
+		}
+		sniff = &sniffingConfig{Enabled: true, DestOverride: dest, RouteOnly: opts.SniffRouteOnly}
 	}
 	inbounds := []inbound{{
 		Tag:      "socks-in",
@@ -348,7 +452,13 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 		// back to the first, which dials directly.
 		var outbounds []outbound
 		for i := len(chain) - 1; i >= 0; i-- {
-			built := buildProxyOutbound(chain[i], opts, tag(i))
+			memberOpts := opts
+			if i > 0 {
+				// Only the first hop dials directly; fragmenting
+				// inner hops would just chop tunnelled bytes.
+				memberOpts.Fragment = false
+			}
+			built := buildProxyOutbound(chain[i], memberOpts, tag(i))
 			if i > 0 {
 				setDialerProxy(&built[0], tag(i-1))
 			}
@@ -405,8 +515,14 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 		applySockoptFinalMask(proxy.StreamSettings, p)
 	}
 	if opts.Mux && p.Protocol != ProtocolWireGuard {
-		proxy.Mux = &muxConfig{Enabled: true}
+		proxy.Mux = &muxConfig{
+			Enabled:         true,
+			Concurrency:     opts.MuxConcurrency,
+			XudpConcurrency: opts.MuxXudpConcurrency,
+			XudpProxyUDP443: opts.MuxXudpProxyUDP443,
+		}
 	}
+	applyGlobalFragment(&proxy, p, opts)
 	if p.Transport == "xdrive" {
 		// xdrive requires Mux.Cool (PattNG behaviour).
 		proxy.Mux = &muxConfig{
@@ -443,6 +559,44 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 		}
 	}
 	return outbounds
+}
+
+// applyGlobalFragment adds the global finalmask tcp fragment to a
+// proxy outbound. The profile's own finalMask wins, and protocols
+// without a TCP dial (WireGuard, mKCP, xdrive) are skipped.
+func applyGlobalFragment(proxy *outbound, p *Profile, opts ConfigOptions) {
+	if !opts.Fragment || p.Protocol == ProtocolWireGuard ||
+		p.Transport == "kcp" || p.Transport == "xdrive" {
+		return
+	}
+	if strings.TrimSpace(p.FinalMask) != "" && json.Valid([]byte(p.FinalMask)) {
+		return
+	}
+	if proxy.StreamSettings == nil {
+		proxy.StreamSettings = &streamSettings{Network: "tcp"}
+	}
+	mask := map[string]any{}
+	if len(proxy.StreamSettings.Finalmask) > 0 {
+		if json.Unmarshal(proxy.StreamSettings.Finalmask, &mask) != nil {
+			return
+		}
+		if _, exists := mask["tcp"]; exists {
+			return
+		}
+	}
+	mask["tcp"] = []any{map[string]any{
+		"type": "fragment",
+		"settings": map[string]any{
+			"packets":  opts.FragmentPackets,
+			"lengths":  []string{opts.FragmentLength},
+			"delays":   []string{opts.FragmentInterval},
+			"maxSplit": strconv.Itoa(opts.FragmentMaxSplit),
+		},
+	}}
+	raw, err := json.Marshal(mask)
+	if err == nil {
+		proxy.StreamSettings.Finalmask = raw
+	}
 }
 
 // setDialerProxy makes an outbound connect through another
@@ -946,8 +1100,11 @@ var bypassCNIRDomains = []string{
 	"domain:youku.com", "domain:mi.com", "domain:huawei.com",
 }
 
-func buildRouting(mode RoutingMode, rules []RoutingRule, group bool, strategy string) *routingConfig {
-	r := &routingConfig{DomainStrategy: "AsIs", Rules: []routingRule{}}
+func buildRouting(mode RoutingMode, rules []RoutingRule, group bool, strategy, domainStrategy string) *routingConfig {
+	if domainStrategy == "" {
+		domainStrategy = "AsIs"
+	}
+	r := &routingConfig{DomainStrategy: domainStrategy, Rules: []routingRule{}}
 	// User rules first, in order; the preset mode's rules follow.
 	for _, rule := range rules {
 		if !rule.IsEnabled() {
@@ -955,7 +1112,9 @@ func buildRouting(mode RoutingMode, rules []RoutingRule, group bool, strategy st
 		}
 		if len(rule.IP) > 0 {
 			// Resolve names so IP rules can match them too.
-			r.DomainStrategy = "IPIfNonMatch"
+			if r.DomainStrategy == "AsIs" {
+				r.DomainStrategy = "IPIfNonMatch"
+			}
 		}
 		built := rule.toConfigRule()
 		if group && built.OutboundTag == "proxy" {

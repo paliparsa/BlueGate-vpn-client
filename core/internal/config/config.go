@@ -108,6 +108,19 @@ type Engine struct {
 	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
 	NoSniffing       bool                      `json:"no_sniffing,omitempty"`
 	Mux              bool                      `json:"mux,omitempty"`
+	// Core settings (package 8); zero values keep prior behaviour.
+	Fragment           bool     `json:"fragment,omitempty"`
+	FragmentPackets    string   `json:"fragment_packets,omitempty"`
+	FragmentLength     string   `json:"fragment_length,omitempty"`
+	FragmentInterval   string   `json:"fragment_interval,omitempty"`
+	FragmentMaxSplit   int      `json:"fragment_max_split,omitempty"`
+	MuxConcurrency     int      `json:"mux_concurrency,omitempty"`
+	MuxXudpConcurrency int      `json:"mux_xudp_concurrency,omitempty"`
+	MuxXudpProxyUDP443 string   `json:"mux_xudp_proxy_udp443,omitempty"`
+	SniffDestOverride  []string `json:"sniff_dest_override,omitempty"`
+	SniffRouteOnly     bool     `json:"sniff_route_only,omitempty"`
+	LogLevel           string   `json:"log_level,omitempty"`
+	DomainStrategy     string   `json:"domain_strategy,omitempty"`
 	// Policy group members (package 4): share links, sealed at rest
 	// like XrayLink; only PolicyLinksEncrypted appears on disk.
 	PolicyLinks          []string `json:"policy_links,omitempty"`

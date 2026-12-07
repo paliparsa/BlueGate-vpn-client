@@ -52,17 +52,29 @@ type XrayView struct {
 	Up       int64  `json:"up_bytes"`
 	Down     int64  `json:"down_bytes"`
 	// The Xray settings in force (package 6).
-	Routing          string                    `json:"routing"`
-	Rules            []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
-	RemoteDNS        string                    `json:"remote_dns,omitempty"`
-	DirectDNS        string                    `json:"direct_dns,omitempty"`
-	BootstrapDNS     string                    `json:"bootstrap_dns,omitempty"`
-	DNSHosts         map[string]string         `json:"dns_hosts,omitempty"`
-	DNSQueryStrategy string                    `json:"dns_query_strategy,omitempty"`
-	DNSParallel      bool                      `json:"dns_parallel,omitempty"`
-	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
-	Sniffing         bool                      `json:"sniffing"`
-	Mux              bool                      `json:"mux"`
+	Routing            string                    `json:"routing"`
+	Rules              []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
+	RemoteDNS          string                    `json:"remote_dns,omitempty"`
+	DirectDNS          string                    `json:"direct_dns,omitempty"`
+	BootstrapDNS       string                    `json:"bootstrap_dns,omitempty"`
+	DNSHosts           map[string]string         `json:"dns_hosts,omitempty"`
+	DNSQueryStrategy   string                    `json:"dns_query_strategy,omitempty"`
+	DNSParallel        bool                      `json:"dns_parallel,omitempty"`
+	DNSServeStale      bool                      `json:"dns_serve_stale,omitempty"`
+	Sniffing           bool                      `json:"sniffing"`
+	Mux                bool                      `json:"mux"`
+	Fragment           bool                      `json:"fragment,omitempty"`
+	FragmentPackets    string                    `json:"fragment_packets,omitempty"`
+	FragmentLength     string                    `json:"fragment_length,omitempty"`
+	FragmentInterval   string                    `json:"fragment_interval,omitempty"`
+	FragmentMaxSplit   int                       `json:"fragment_max_split,omitempty"`
+	MuxConcurrency     int                       `json:"mux_concurrency,omitempty"`
+	MuxXudpConcurrency int                       `json:"mux_xudp_concurrency,omitempty"`
+	MuxXudpProxyUDP443 string                    `json:"mux_xudp_proxy_udp443,omitempty"`
+	SniffDestOverride  []string                  `json:"sniff_dest_override,omitempty"`
+	SniffRouteOnly     bool                      `json:"sniff_route_only,omitempty"`
+	LogLevel           string                    `json:"log_level,omitempty"`
+	DomainStrategy     string                    `json:"domain_strategy,omitempty"`
 	// Policy group in force; member links never leave the core.
 	PolicyStrategy string `json:"policy_strategy,omitempty"`
 	PolicyCount    int    `json:"policy_count,omitempty"`
@@ -73,41 +85,65 @@ type XrayView struct {
 // EngineOptions are the Xray settings a POST /api/engine may carry;
 // nil fields keep the stored values.
 type EngineOptions struct {
-	Routing          *string
-	Rules            *[]xrayprofile.RoutingRule
-	RemoteDNS        *string
-	DirectDNS        *string
-	BootstrapDNS     *string
-	DNSHosts         *map[string]string
-	DNSQueryStrategy *string
-	DNSParallel      *bool
-	DNSServeStale    *bool
-	Sniffing         *bool
-	Mux              *bool
-	PolicyLinks      *[]string
-	PolicyStrategy   *string
-	ChainLinks       *[]string
+	Routing            *string
+	Rules              *[]xrayprofile.RoutingRule
+	RemoteDNS          *string
+	DirectDNS          *string
+	BootstrapDNS       *string
+	DNSHosts           *map[string]string
+	DNSQueryStrategy   *string
+	DNSParallel        *bool
+	DNSServeStale      *bool
+	Sniffing           *bool
+	Mux                *bool
+	Fragment           *bool
+	FragmentPackets    *string
+	FragmentLength     *string
+	FragmentInterval   *string
+	FragmentMaxSplit   *int
+	MuxConcurrency     *int
+	MuxXudpConcurrency *int
+	MuxXudpProxyUDP443 *string
+	SniffDestOverride  *[]string
+	SniffRouteOnly     *bool
+	LogLevel           *string
+	DomainStrategy     *string
+	PolicyLinks        *[]string
+	PolicyStrategy     *string
+	ChainLinks         *[]string
 }
 
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
 // is d.engine.
 func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 	view := XrayView{
-		Mode:             d.cfg.Engine.Mode,
-		Routing:          d.cfg.Engine.Routing,
-		Rules:            d.cfg.Engine.Rules,
-		RemoteDNS:        d.cfg.Engine.RemoteDNS,
-		DirectDNS:        d.cfg.Engine.DirectDNS,
-		BootstrapDNS:     d.cfg.Engine.BootstrapDNS,
-		DNSHosts:         d.cfg.Engine.DNSHosts,
-		DNSQueryStrategy: d.cfg.Engine.DNSQueryStrategy,
-		DNSParallel:      d.cfg.Engine.DNSParallel,
-		DNSServeStale:    d.cfg.Engine.DNSServeStale,
-		Sniffing:         !d.cfg.Engine.NoSniffing,
-		Mux:              d.cfg.Engine.Mux,
-		PolicyStrategy:   d.cfg.Engine.PolicyStrategy,
-		PolicyCount:      len(d.cfg.Engine.PolicyLinks),
-		ChainCount:       len(d.cfg.Engine.ChainLinks),
+		Mode:               d.cfg.Engine.Mode,
+		Routing:            d.cfg.Engine.Routing,
+		Rules:              d.cfg.Engine.Rules,
+		RemoteDNS:          d.cfg.Engine.RemoteDNS,
+		DirectDNS:          d.cfg.Engine.DirectDNS,
+		BootstrapDNS:       d.cfg.Engine.BootstrapDNS,
+		DNSHosts:           d.cfg.Engine.DNSHosts,
+		DNSQueryStrategy:   d.cfg.Engine.DNSQueryStrategy,
+		DNSParallel:        d.cfg.Engine.DNSParallel,
+		DNSServeStale:      d.cfg.Engine.DNSServeStale,
+		Sniffing:           !d.cfg.Engine.NoSniffing,
+		Mux:                d.cfg.Engine.Mux,
+		Fragment:           d.cfg.Engine.Fragment,
+		FragmentPackets:    d.cfg.Engine.FragmentPackets,
+		FragmentLength:     d.cfg.Engine.FragmentLength,
+		FragmentInterval:   d.cfg.Engine.FragmentInterval,
+		FragmentMaxSplit:   d.cfg.Engine.FragmentMaxSplit,
+		MuxConcurrency:     d.cfg.Engine.MuxConcurrency,
+		MuxXudpConcurrency: d.cfg.Engine.MuxXudpConcurrency,
+		MuxXudpProxyUDP443: d.cfg.Engine.MuxXudpProxyUDP443,
+		SniffDestOverride:  d.cfg.Engine.SniffDestOverride,
+		SniffRouteOnly:     d.cfg.Engine.SniffRouteOnly,
+		LogLevel:           d.cfg.Engine.LogLevel,
+		DomainStrategy:     d.cfg.Engine.DomainStrategy,
+		PolicyStrategy:     d.cfg.Engine.PolicyStrategy,
+		PolicyCount:        len(d.cfg.Engine.PolicyLinks),
+		ChainCount:         len(d.cfg.Engine.ChainLinks),
 	}
 	if view.Routing == "" {
 		view.Routing = config.RoutingGlobal
@@ -193,6 +229,42 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if options.Mux != nil {
 		next.Engine.Mux = *options.Mux
 	}
+	if options.Fragment != nil {
+		next.Engine.Fragment = *options.Fragment
+	}
+	if options.FragmentPackets != nil {
+		next.Engine.FragmentPackets = strings.TrimSpace(*options.FragmentPackets)
+	}
+	if options.FragmentLength != nil {
+		next.Engine.FragmentLength = strings.TrimSpace(*options.FragmentLength)
+	}
+	if options.FragmentInterval != nil {
+		next.Engine.FragmentInterval = strings.TrimSpace(*options.FragmentInterval)
+	}
+	if options.FragmentMaxSplit != nil {
+		next.Engine.FragmentMaxSplit = *options.FragmentMaxSplit
+	}
+	if options.MuxConcurrency != nil {
+		next.Engine.MuxConcurrency = *options.MuxConcurrency
+	}
+	if options.MuxXudpConcurrency != nil {
+		next.Engine.MuxXudpConcurrency = *options.MuxXudpConcurrency
+	}
+	if options.MuxXudpProxyUDP443 != nil {
+		next.Engine.MuxXudpProxyUDP443 = strings.TrimSpace(*options.MuxXudpProxyUDP443)
+	}
+	if options.SniffDestOverride != nil {
+		next.Engine.SniffDestOverride = *options.SniffDestOverride
+	}
+	if options.SniffRouteOnly != nil {
+		next.Engine.SniffRouteOnly = *options.SniffRouteOnly
+	}
+	if options.LogLevel != nil {
+		next.Engine.LogLevel = strings.TrimSpace(*options.LogLevel)
+	}
+	if options.DomainStrategy != nil {
+		next.Engine.DomainStrategy = strings.TrimSpace(*options.DomainStrategy)
+	}
 	if options.PolicyLinks != nil {
 		next.Engine.PolicyLinks = *options.PolicyLinks
 		for _, link := range next.Engine.PolicyLinks {
@@ -259,22 +331,34 @@ func (d *Daemon) XrayHealth(link string) (xrayengine.Health, error) {
 
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Mode             string                     `json:"mode"`
-		Link             string                     `json:"link"`
-		Routing          *string                    `json:"routing"`
-		Rules            *[]xrayprofile.RoutingRule `json:"routing_rules"`
-		RemoteDNS        *string                    `json:"remote_dns"`
-		DirectDNS        *string                    `json:"direct_dns"`
-		BootstrapDNS     *string                    `json:"bootstrap_dns"`
-		DNSHosts         *map[string]string         `json:"dns_hosts"`
-		DNSQueryStrategy *string                    `json:"dns_query_strategy"`
-		DNSParallel      *bool                      `json:"dns_parallel"`
-		DNSServeStale    *bool                      `json:"dns_serve_stale"`
-		Sniffing         *bool                      `json:"sniffing"`
-		Mux              *bool                      `json:"mux"`
-		PolicyLinks      *[]string                  `json:"policy_links"`
-		PolicyStrategy   *string                    `json:"policy_strategy"`
-		ChainLinks       *[]string                  `json:"chain_links"`
+		Mode               string                     `json:"mode"`
+		Link               string                     `json:"link"`
+		Routing            *string                    `json:"routing"`
+		Rules              *[]xrayprofile.RoutingRule `json:"routing_rules"`
+		RemoteDNS          *string                    `json:"remote_dns"`
+		DirectDNS          *string                    `json:"direct_dns"`
+		BootstrapDNS       *string                    `json:"bootstrap_dns"`
+		DNSHosts           *map[string]string         `json:"dns_hosts"`
+		DNSQueryStrategy   *string                    `json:"dns_query_strategy"`
+		DNSParallel        *bool                      `json:"dns_parallel"`
+		DNSServeStale      *bool                      `json:"dns_serve_stale"`
+		Sniffing           *bool                      `json:"sniffing"`
+		Mux                *bool                      `json:"mux"`
+		Fragment           *bool                      `json:"fragment"`
+		FragmentPackets    *string                    `json:"fragment_packets"`
+		FragmentLength     *string                    `json:"fragment_length"`
+		FragmentInterval   *string                    `json:"fragment_interval"`
+		FragmentMaxSplit   *int                       `json:"fragment_max_split"`
+		MuxConcurrency     *int                       `json:"mux_concurrency"`
+		MuxXudpConcurrency *int                       `json:"mux_xudp_concurrency"`
+		MuxXudpProxyUDP443 *string                    `json:"mux_xudp_proxy_udp443"`
+		SniffDestOverride  *[]string                  `json:"sniff_dest_override"`
+		SniffRouteOnly     *bool                      `json:"sniff_route_only"`
+		LogLevel           *string                    `json:"log_level"`
+		DomainStrategy     *string                    `json:"domain_strategy"`
+		PolicyLinks        *[]string                  `json:"policy_links"`
+		PolicyStrategy     *string                    `json:"policy_strategy"`
+		ChainLinks         *[]string                  `json:"chain_links"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -282,6 +366,9 @@ func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	view, err := s.d.SetEngine(in.Mode, in.Link, EngineOptions{
 		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS, DirectDNS: in.DirectDNS, BootstrapDNS: in.BootstrapDNS, DNSHosts: in.DNSHosts, DNSQueryStrategy: in.DNSQueryStrategy, DNSParallel: in.DNSParallel, DNSServeStale: in.DNSServeStale,
 		Sniffing: in.Sniffing, Mux: in.Mux,
+		Fragment: in.Fragment, FragmentPackets: in.FragmentPackets, FragmentLength: in.FragmentLength, FragmentInterval: in.FragmentInterval, FragmentMaxSplit: in.FragmentMaxSplit,
+		MuxConcurrency: in.MuxConcurrency, MuxXudpConcurrency: in.MuxXudpConcurrency, MuxXudpProxyUDP443: in.MuxXudpProxyUDP443,
+		SniffDestOverride: in.SniffDestOverride, SniffRouteOnly: in.SniffRouteOnly, LogLevel: in.LogLevel, DomainStrategy: in.DomainStrategy,
 		PolicyLinks: in.PolicyLinks, PolicyStrategy: in.PolicyStrategy,
 		ChainLinks: in.ChainLinks,
 	})
@@ -338,20 +425,32 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 	}
 	sniffing := !cfg.Engine.NoSniffing
 	xcfg, err := xrayprofile.BuildConfig(profile, xrayengine.Options{
-		Routing:          cfg.Engine.Routing,
-		Rules:            cfg.Engine.Rules,
-		RemoteDNS:        cfg.Engine.RemoteDNS,
-		DirectDNS:        cfg.Engine.DirectDNS,
-		BootstrapDNS:     cfg.Engine.BootstrapDNS,
-		DNSHosts:         cfg.Engine.DNSHosts,
-		DNSQueryStrategy: cfg.Engine.DNSQueryStrategy,
-		DNSParallel:      cfg.Engine.DNSParallel,
-		DNSServeStale:    cfg.Engine.DNSServeStale,
-		Sniffing:         &sniffing,
-		Mux:              cfg.Engine.Mux,
-		PolicyLinks:      cfg.Engine.PolicyLinks,
-		PolicyStrategy:   cfg.Engine.PolicyStrategy,
-		ChainLinks:       cfg.Engine.ChainLinks,
+		Routing:            cfg.Engine.Routing,
+		Rules:              cfg.Engine.Rules,
+		RemoteDNS:          cfg.Engine.RemoteDNS,
+		DirectDNS:          cfg.Engine.DirectDNS,
+		BootstrapDNS:       cfg.Engine.BootstrapDNS,
+		DNSHosts:           cfg.Engine.DNSHosts,
+		DNSQueryStrategy:   cfg.Engine.DNSQueryStrategy,
+		DNSParallel:        cfg.Engine.DNSParallel,
+		DNSServeStale:      cfg.Engine.DNSServeStale,
+		Sniffing:           &sniffing,
+		Mux:                cfg.Engine.Mux,
+		Fragment:           cfg.Engine.Fragment,
+		FragmentPackets:    cfg.Engine.FragmentPackets,
+		FragmentLength:     cfg.Engine.FragmentLength,
+		FragmentInterval:   cfg.Engine.FragmentInterval,
+		FragmentMaxSplit:   cfg.Engine.FragmentMaxSplit,
+		MuxConcurrency:     cfg.Engine.MuxConcurrency,
+		MuxXudpConcurrency: cfg.Engine.MuxXudpConcurrency,
+		MuxXudpProxyUDP443: cfg.Engine.MuxXudpProxyUDP443,
+		SniffDestOverride:  cfg.Engine.SniffDestOverride,
+		SniffRouteOnly:     cfg.Engine.SniffRouteOnly,
+		LogLevel:           cfg.Engine.LogLevel,
+		DomainStrategy:     cfg.Engine.DomainStrategy,
+		PolicyLinks:        cfg.Engine.PolicyLinks,
+		PolicyStrategy:     cfg.Engine.PolicyStrategy,
+		ChainLinks:         cfg.Engine.ChainLinks,
 	}.ConfigOptions(port))
 	if err != nil {
 		_ = ln.Close()

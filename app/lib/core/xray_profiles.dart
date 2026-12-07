@@ -335,6 +335,31 @@ class ProxyChain {
 /// Whether [value] is a usable remote DNS entry: empty (the
 /// defaults), an IP, a hostname, or an https:// DoH URL. Mirrors
 /// xrayprofile.ValidateDNSServer in the Go core.
+
+/// Fragment packets: `tlshello` or a packet range like `1-3`.
+bool isValidFragmentPackets(String value) {
+  final v = value.trim();
+  if (v == 'tlshello') return true;
+  final parts = v.split('-');
+  if (parts.length != 2) return false;
+  final lo = int.tryParse(parts[0].trim());
+  final hi = int.tryParse(parts[1].trim());
+  return lo != null && hi != null && lo >= 1 && hi >= lo && hi <= 100;
+}
+
+/// Fragment length/interval: `n` or `lo-hi` within [min]..[max].
+bool isValidFragmentRange(String value, {required int min, required int max}) {
+  final parts = value.trim().split('-');
+  if (parts.length > 2) return false;
+  final lo = int.tryParse(parts[0].trim());
+  if (lo == null || lo < min || lo > max) return false;
+  if (parts.length == 2) {
+    final hi = int.tryParse(parts[1].trim());
+    if (hi == null || hi < lo || hi > max) return false;
+  }
+  return true;
+}
+
 bool isValidRemoteDns(String value) {
   final v = value.trim();
   if (v.isEmpty) return true;
@@ -1361,6 +1386,22 @@ class XrayProfileStore extends ChangeNotifier {
   bool dnsServeStale = false;
   bool sniffing = true;
   bool mux = false;
+
+  /// Core settings (package 8). Defaults keep the previous
+  /// behaviour: fragment off, mux core defaults, sniffing
+  /// http/tls/quic, warning log, AsIs domain strategy.
+  bool fragment = false;
+  String fragmentPackets = 'tlshello';
+  String fragmentLength = '100-200';
+  String fragmentInterval = '10-20';
+  int fragmentMaxSplit = 0;
+  int muxConcurrency = 0;
+  int muxXudpConcurrency = 0;
+  String muxXudpProxyUdp443 = '';
+  List<String> sniffDestOverride = ['http', 'tls', 'quic'];
+  bool sniffRouteOnly = false;
+  String coreLogLevel = '';
+  String domainStrategy = '';
   ProfileSort sort = ProfileSort.none;
 
   /// Subscription auto-update interval in hours; 0 is off. A
@@ -1388,6 +1429,18 @@ class XrayProfileStore extends ChangeNotifier {
     'dns_serve_stale': dnsServeStale,
     'sniffing': sniffing,
     'mux': mux,
+    'fragment': fragment,
+    'fragment_packets': fragmentPackets,
+    'fragment_length': fragmentLength,
+    'fragment_interval': fragmentInterval,
+    'fragment_max_split': fragmentMaxSplit,
+    'mux_concurrency': muxConcurrency,
+    'mux_xudp_concurrency': muxXudpConcurrency,
+    'mux_xudp_proxy_udp443': muxXudpProxyUdp443,
+    'sniff_dest_override': sniffDestOverride,
+    'sniff_route_only': sniffRouteOnly,
+    'log_level': coreLogLevel,
+    'domain_strategy': domainStrategy,
     // Policy group members travel as links; the engines run them
     // as a balancer. Empty list clears a stored group on desktop.
     'policy_links': [
@@ -1469,6 +1522,41 @@ class XrayProfileStore extends ChangeNotifier {
   void setMux(bool value) {
     if (mux == value) return;
     mux = value;
+    _changed();
+  }
+
+  /// Applies the whole core-settings page at once (validated by
+  /// the page), so a live connection restarts only once.
+  void applyCoreSettings({
+    required bool fragment,
+    required String fragmentPackets,
+    required String fragmentLength,
+    required String fragmentInterval,
+    required int fragmentMaxSplit,
+    required bool mux,
+    required int muxConcurrency,
+    required int muxXudpConcurrency,
+    required String muxXudpProxyUdp443,
+    required bool sniffing,
+    required List<String> sniffDestOverride,
+    required bool sniffRouteOnly,
+    required String coreLogLevel,
+    required String domainStrategy,
+  }) {
+    this.fragment = fragment;
+    this.fragmentPackets = fragmentPackets;
+    this.fragmentLength = fragmentLength;
+    this.fragmentInterval = fragmentInterval;
+    this.fragmentMaxSplit = fragmentMaxSplit;
+    this.mux = mux;
+    this.muxConcurrency = muxConcurrency;
+    this.muxXudpConcurrency = muxXudpConcurrency;
+    this.muxXudpProxyUdp443 = muxXudpProxyUdp443;
+    this.sniffing = sniffing;
+    this.sniffDestOverride = sniffDestOverride;
+    this.sniffRouteOnly = sniffRouteOnly;
+    this.coreLogLevel = coreLogLevel;
+    this.domainStrategy = domainStrategy;
     _changed();
   }
 
@@ -1764,6 +1852,64 @@ class XrayProfileStore extends ChangeNotifier {
           store.dnsServeStale = settings['dns_serve_stale'] == true;
           store.sniffing = settings['sniffing'] != false;
           store.mux = settings['mux'] == true;
+          store.fragment = settings['fragment'] == true;
+          final packets = settings['fragment_packets'];
+          if (packets is String && isValidFragmentPackets(packets)) {
+            store.fragmentPackets = packets;
+          }
+          final fragLength = settings['fragment_length'];
+          if (fragLength is String &&
+              isValidFragmentRange(fragLength, min: 1, max: 10000)) {
+            store.fragmentLength = fragLength;
+          }
+          final fragInterval = settings['fragment_interval'];
+          if (fragInterval is String &&
+              isValidFragmentRange(fragInterval, min: 0, max: 1000)) {
+            store.fragmentInterval = fragInterval;
+          }
+          final maxSplit = settings['fragment_max_split'];
+          store.fragmentMaxSplit =
+              maxSplit is int && maxSplit >= 0 && maxSplit <= 1000
+              ? maxSplit
+              : 0;
+          final muxConc = settings['mux_concurrency'];
+          store.muxConcurrency =
+              muxConc is int && muxConc >= 0 && muxConc <= 1024 ? muxConc : 0;
+          final muxXudp = settings['mux_xudp_concurrency'];
+          store.muxXudpConcurrency =
+              muxXudp is int && muxXudp >= 0 && muxXudp <= 1024 ? muxXudp : 0;
+          final udp443 = settings['mux_xudp_proxy_udp443'];
+          store.muxXudpProxyUdp443 =
+              const {'reject', 'allow', 'skip'}.contains(udp443)
+              ? udp443 as String
+              : '';
+          final dest = settings['sniff_dest_override'];
+          if (dest is List) {
+            final clean = [
+              for (final d in dest)
+                if (d is String &&
+                    const {'http', 'tls', 'quic', 'fakedns'}.contains(d))
+                  d,
+            ];
+            if (clean.isNotEmpty) store.sniffDestOverride = clean;
+          }
+          store.sniffRouteOnly = settings['sniff_route_only'] == true;
+          final logLevel = settings['log_level'];
+          store.coreLogLevel =
+              const {
+                'debug',
+                'info',
+                'warning',
+                'error',
+                'none',
+              }.contains(logLevel)
+              ? logLevel as String
+              : '';
+          final domStrategy = settings['domain_strategy'];
+          store.domainStrategy =
+              const {'AsIs', 'IPIfNonMatch', 'IPOnDemand'}.contains(domStrategy)
+              ? domStrategy as String
+              : '';
           store.sort =
               ProfileSort.values.asNameMap()[settings['sort']] ??
               ProfileSort.none;
@@ -2392,6 +2538,18 @@ class XrayProfileStore extends ChangeNotifier {
             'dns_serve_stale': dnsServeStale,
             'sniffing': sniffing,
             'mux': mux,
+            'fragment': fragment,
+            'fragment_packets': fragmentPackets,
+            'fragment_length': fragmentLength,
+            'fragment_interval': fragmentInterval,
+            'fragment_max_split': fragmentMaxSplit,
+            'mux_concurrency': muxConcurrency,
+            'mux_xudp_concurrency': muxXudpConcurrency,
+            'mux_xudp_proxy_udp443': muxXudpProxyUdp443,
+            'sniff_dest_override': sniffDestOverride,
+            'sniff_route_only': sniffRouteOnly,
+            'log_level': coreLogLevel,
+            'domain_strategy': domainStrategy,
             'sort': sort.name,
             'sub_auto_update_hours': subAutoUpdateHours,
             'license_auto_refresh_hours': licenseAutoRefreshHours,

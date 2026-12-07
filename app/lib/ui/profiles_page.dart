@@ -18,6 +18,7 @@ import 'design.dart';
 import 'format.dart';
 import 'profile_components.dart';
 import 'profile_editor_dialog.dart';
+import 'core_settings_page.dart';
 import 'routing_rules_page.dart';
 import 'widgets.dart';
 
@@ -840,25 +841,24 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   },
                 ),
                 const SizedBox(height: BgSpacing.sm),
-                SwitchListTile(
+                ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(l.xraySniffing),
-                  subtitle: Text(l.xraySniffingHint),
-                  value: _store.sniffing,
-                  onChanged: (v) {
-                    _store.setSniffing(v);
-                    unawaited(_applySettings());
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.xrayMux),
-                  subtitle: Text(l.xrayMuxHint),
-                  value: _store.mux,
-                  onChanged: (v) {
-                    _store.setMux(v);
-                    unawaited(_applySettings());
-                  },
+                  leading: const Icon(Icons.memory_rounded),
+                  title: const Text('Core settings'),
+                  subtitle: Text(
+                    _store.fragment
+                        ? 'Fragment on · mux ${_store.mux ? 'on' : 'off'} · sniffing ${_store.sniffing ? 'on' : 'off'}'
+                        : 'Fragment, mux, sniffing, log level',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoreSettingsPage(
+                        store: _store,
+                        onChanged: _applySettings,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: BgSpacing.md),
                 label(l.profilesSort),

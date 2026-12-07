@@ -160,3 +160,35 @@ func TestProxyChainConfigLoads(t *testing.T) {
 		t.Fatalf("core rejected chain config: %v", err)
 	}
 }
+
+// Package 8: a config with global fragment, finer mux/sniffing,
+// log level and domain strategy must load in the real core,
+// including a SOCKS profile (no transport of its own).
+func TestCoreSettingsConfigLoads(t *testing.T) {
+	opts := Options{
+		Fragment: true, FragmentPackets: "tlshello",
+		FragmentLength: "100-200", FragmentInterval: "10-20",
+		Mux: true, MuxConcurrency: 8, MuxXudpConcurrency: 16,
+		MuxXudpProxyUDP443: "reject",
+		SniffDestOverride:  []string{"tls", "fakedns"},
+		SniffRouteOnly:     true,
+		LogLevel:           "error",
+		DomainStrategy:     "IPOnDemand",
+	}
+	for _, link := range []string{
+		"vless://11111111-2222-3333-4444-555555555555@a.example.com:443?security=tls&type=tcp#A",
+		"socks://user:pass@b.example.com:1080#B",
+	} {
+		p, err := xrayprofile.ParseLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := xrayprofile.BuildConfig(p, opts.ConfigOptions(10808))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ValidateConfig(cfg); err != nil {
+			t.Fatalf("core rejected core-settings config for %s: %v", link, err)
+		}
+	}
+}

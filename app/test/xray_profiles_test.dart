@@ -218,6 +218,22 @@ void main() {
       store.setRemoteDns('9.9.9.9');
       store.setSniffing(false);
       store.setMux(true);
+      store.applyCoreSettings(
+        fragment: true,
+        fragmentPackets: '1-3',
+        fragmentLength: '50-100',
+        fragmentInterval: '5-10',
+        fragmentMaxSplit: 3,
+        mux: true,
+        muxConcurrency: 8,
+        muxXudpConcurrency: 16,
+        muxXudpProxyUdp443: 'reject',
+        sniffing: false,
+        sniffDestOverride: ['tls', 'fakedns'],
+        sniffRouteOnly: true,
+        coreLogLevel: 'error',
+        domainStrategy: 'IPOnDemand',
+      );
       store.setSort(ProfileSort.delay);
       store.setSubAutoUpdateHours(12);
       store.setRoutingRules([
@@ -245,6 +261,18 @@ void main() {
         'dns_serve_stale': false,
         'sniffing': false,
         'mux': true,
+        'fragment': true,
+        'fragment_packets': '1-3',
+        'fragment_length': '50-100',
+        'fragment_interval': '5-10',
+        'fragment_max_split': 3,
+        'mux_concurrency': 8,
+        'mux_xudp_concurrency': 16,
+        'mux_xudp_proxy_udp443': 'reject',
+        'sniff_dest_override': ['tls', 'fakedns'],
+        'sniff_route_only': true,
+        'log_level': 'error',
+        'domain_strategy': 'IPOnDemand',
         'policy_links': <String>[],
         'policy_strategy': '',
         'chain_links': <String>[],
@@ -261,6 +289,19 @@ void main() {
       expect(again.remoteDns, '9.9.9.9');
       expect(again.sniffing, isFalse);
       expect(again.mux, isTrue);
+      expect(again.fragment, isTrue);
+      expect(again.fragmentPackets, '1-3');
+      expect(again.fragmentLength, '50-100');
+      expect(again.muxConcurrency, 8);
+      expect(again.sniffDestOverride, ['tls', 'fakedns']);
+      expect(again.sniffRouteOnly, isTrue);
+      expect(again.coreLogLevel, 'error');
+      expect(again.domainStrategy, 'IPOnDemand');
+      expect(isValidFragmentPackets('tlshello'), isTrue);
+      expect(isValidFragmentPackets('1-3'), isTrue);
+      expect(isValidFragmentPackets('bogus'), isFalse);
+      expect(isValidFragmentRange('100-200', min: 1, max: 10000), isTrue);
+      expect(isValidFragmentRange('200-100', min: 1, max: 10000), isFalse);
       expect(again.sort, ProfileSort.delay);
       expect(again.subAutoUpdateHours, 12);
       expect(again.routingRules.single.name, 'Ads');

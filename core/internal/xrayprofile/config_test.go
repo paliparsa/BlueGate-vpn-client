@@ -281,3 +281,77 @@ func TestBuildConfigAdvancedDNS(t *testing.T) {
 		t.Fatal("bad strategy accepted")
 	}
 }
+
+func TestBuildConfigCoreSettings(t *testing.T) {
+	p := mustParse(t, "vless://"+testUUID+"@a.example.com:443?security=tls&sni=a.example.com#A")
+	cfg := buildMap(t, p, ConfigOptions{
+		Fragment: true, FragmentPackets: "tlshello",
+		FragmentLength: "100-200", FragmentInterval: "10-20",
+		Mux: true, MuxConcurrency: 8, MuxXudpConcurrency: 16,
+		MuxXudpProxyUDP443: "reject",
+		SniffDestOverride:  []string{"tls", "fakedns"},
+		SniffRouteOnly:     true,
+		LogLevel:           "error",
+		DomainStrategy:     "IPOnDemand",
+	})
+	proxy := proxyOutbound(t, cfg)
+	mask := proxy["streamSettings"].(map[string]any)["finalmask"].(map[string]any)
+	frag := mask["tcp"].([]any)[0].(map[string]any)
+	if frag["type"] != "fragment" {
+		t.Fatalf("finalmask = %v", mask)
+	}
+	settings := frag["settings"].(map[string]any)
+	if settings["packets"] != "tlshello" ||
+		settings["lengths"].([]any)[0] != "100-200" ||
+		settings["delays"].([]any)[0] != "10-20" {
+		t.Fatalf("fragment settings = %v", settings)
+	}
+	mux := proxy["mux"].(map[string]any)
+	if mux["concurrency"] != float64(8) || mux["xudpConcurrency"] != float64(16) ||
+		mux["xudpProxyUDP443"] != "reject" {
+		t.Fatalf("mux = %v", mux)
+	}
+	sniff := cfg["inbounds"].([]any)[0].(map[string]any)["sniffing"].(map[string]any)
+	if sniff["routeOnly"] != true || len(sniff["destOverride"].([]any)) != 2 {
+		t.Fatalf("sniffing = %v", sniff)
+	}
+	if cfg["log"].(map[string]any)["loglevel"] != "error" ||
+		cfg["routing"].(map[string]any)["domainStrategy"] != "IPOnDemand" {
+		t.Fatalf("log/routing = %v / %v", cfg["log"], cfg["routing"])
+	}
+
+	// A profile's own finalMask wins over the global fragment.
+	own := mustParse(t, "vless://"+testUUID+"@a.example.com:443?security=tls&finalMask=%7B%22udp%22%3A%5B%7B%22type%22%3A%22noise%22%7D%5D%7D#A")
+	cfg = buildMap(t, own, ConfigOptions{
+		Fragment: true, FragmentPackets: "tlshello",
+		FragmentLength: "100-200", FragmentInterval: "10-20",
+	})
+	mask = proxyOutbound(t, cfg)["streamSettings"].(map[string]any)["finalmask"].(map[string]any)
+	if _, ok := mask["tcp"]; ok {
+		t.Fatalf("own finalMask must win: %v", mask)
+	}
+
+	// Defaults preserve the old config: no fragment, warning log.
+	cfg = buildMap(t, p, ConfigOptions{})
+	if _, ok := proxyOutbound(t, cfg)["streamSettings"].(map[string]any)["finalmask"]; ok {
+		t.Fatal("fragment must be off by default")
+	}
+	if cfg["log"].(map[string]any)["loglevel"] != "warning" {
+		t.Fatalf("log = %v", cfg["log"])
+	}
+
+	for _, bad := range []ConfigOptions{
+		{Fragment: true, FragmentPackets: "bogus", FragmentLength: "100-200", FragmentInterval: "10-20"},
+		{Fragment: true, FragmentPackets: "tlshello", FragmentLength: "200-100", FragmentInterval: "10-20"},
+		{Fragment: true, FragmentPackets: "tlshello", FragmentLength: "100-200", FragmentInterval: "x"},
+		{MuxConcurrency: 5000},
+		{MuxXudpProxyUDP443: "bogus"},
+		{SniffDestOverride: []string{"bogus"}},
+		{LogLevel: "bogus"},
+		{DomainStrategy: "bogus"},
+	} {
+		if _, err := BuildConfig(p, bad); err == nil {
+			t.Errorf("bad core settings accepted: %+v", bad)
+		}
+	}
+}

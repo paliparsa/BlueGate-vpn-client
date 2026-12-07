@@ -117,6 +117,21 @@ type Options struct {
 	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
 	Sniffing         *bool                     `json:"sniffing,omitempty"`
 	Mux              bool                      `json:"mux,omitempty"`
+	// Core settings (package 8): global fragment, finer mux and
+	// sniffing, log level, routing domain strategy. Zero values
+	// keep the previous behaviour.
+	Fragment           bool     `json:"fragment,omitempty"`
+	FragmentPackets    string   `json:"fragment_packets,omitempty"`
+	FragmentLength     string   `json:"fragment_length,omitempty"`
+	FragmentInterval   string   `json:"fragment_interval,omitempty"`
+	FragmentMaxSplit   int      `json:"fragment_max_split,omitempty"`
+	MuxConcurrency     int      `json:"mux_concurrency,omitempty"`
+	MuxXudpConcurrency int      `json:"mux_xudp_concurrency,omitempty"`
+	MuxXudpProxyUDP443 string   `json:"mux_xudp_proxy_udp443,omitempty"`
+	SniffDestOverride  []string `json:"sniff_dest_override,omitempty"`
+	SniffRouteOnly     bool     `json:"sniff_route_only,omitempty"`
+	LogLevel           string   `json:"log_level,omitempty"`
+	DomainStrategy     string   `json:"domain_strategy,omitempty"`
 	// Policy group (package 4): member share links + strategy
 	// (leastPing/leastLoad/random). 2+ links run as a balancer.
 	PolicyLinks    []string `json:"policy_links,omitempty"`
@@ -155,11 +170,23 @@ func (o Options) ChainProfiles() ([]*xrayprofile.Profile, error) {
 // ConfigOptions renders the settings into builder options on socksPort.
 func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	opts := xrayprofile.ConfigOptions{
-		SocksPort:  socksPort,
-		Routing:    xrayprofile.RoutingMode(o.Routing),
-		Rules:      o.Rules,
-		Mux:        o.Mux,
-		NoSniffing: o.Sniffing != nil && !*o.Sniffing,
+		SocksPort:          socksPort,
+		Routing:            xrayprofile.RoutingMode(o.Routing),
+		Rules:              o.Rules,
+		Mux:                o.Mux,
+		MuxConcurrency:     o.MuxConcurrency,
+		MuxXudpConcurrency: o.MuxXudpConcurrency,
+		MuxXudpProxyUDP443: o.MuxXudpProxyUDP443,
+		NoSniffing:         o.Sniffing != nil && !*o.Sniffing,
+		SniffDestOverride:  o.SniffDestOverride,
+		SniffRouteOnly:     o.SniffRouteOnly,
+		Fragment:           o.Fragment,
+		FragmentPackets:    o.FragmentPackets,
+		FragmentLength:     o.FragmentLength,
+		FragmentInterval:   o.FragmentInterval,
+		FragmentMaxSplit:   o.FragmentMaxSplit,
+		LogLevel:           o.LogLevel,
+		DomainStrategy:     o.DomainStrategy,
 	}
 	if o.RemoteDNS != "" {
 		opts.DNSServers = []string{o.RemoteDNS}
