@@ -97,8 +97,10 @@ class _MobileShellState extends State<MobileShell> {
     final l = AppLocalizations.of(context);
     final core = widget.core;
     final settings = widget.settings;
-    void openServers() =>
-        _push(l.navServers, () => ServersPage(core: core, settings: settings));
+    void openServers() => _push(
+      l.navServers,
+      () => ServersPage(core: core, settings: settings, store: widget.profiles),
+    );
     void openProfiles() => _push(
       l.navProfiles,
       () => ProfilesPage(core: core, store: widget.profiles),

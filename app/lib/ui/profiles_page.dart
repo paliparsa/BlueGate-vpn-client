@@ -242,6 +242,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// then the same field editor.
   Future<void> _createProfile([String? chosen]) async {
     final l = AppLocalizations.of(context);
+    if (!_store.can(Entitlement.personalProfiles)) {
+      showError(context, l.lockedHint);
+      return;
+    }
     final protocol =
         chosen ??
         await showDialog<String>(
@@ -276,6 +280,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// profiles only; the license tab never shows it.
   Future<void> _showAddSheet() async {
     final l = AppLocalizations.of(context);
+    if (!_store.can(Entitlement.personalProfiles)) {
+      showError(context, l.lockedHint);
+      return;
+    }
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -355,6 +363,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Future<void> _importText(String? text) async {
     final l = AppLocalizations.of(context);
     final trimmed = text?.trim() ?? '';
+    if (!_store.can(Entitlement.personalProfiles)) {
+      showError(context, l.lockedHint);
+      return;
+    }
     if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) &&
         !_store.can(Entitlement.personalSubscriptions)) {
       showError(context, l.lockedHint);
@@ -1376,7 +1388,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
           xrayOn: _store.xrayOn,
           xrayConnecting: _store.xrayConnecting,
         );
-        final testTargets = _tab == 0 ? licenseProfiles : visible;
+        final personalOpen = _store.can(Entitlement.personalProfiles);
+        final testTargets = _tab == 0
+            ? licenseProfiles
+            : (personalOpen ? visible : const <XrayProfile>[]);
         final padding = pagePadding(context);
         return Column(
           children: [
@@ -1424,7 +1439,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     onSort: (i) => _store.setSort(ProfileSort.values[i]),
                     addLabel: l.addProfile,
                     addActions: const [],
-                    onAdd: _tab == 0 ? null : _showAddSheet,
+                    onAdd: _tab == 0 || !personalOpen ? null : _showAddSheet,
                   ),
                   if (testTargets.isNotEmpty) ...[
                     const SizedBox(height: BgSpacing.sm),
@@ -1445,7 +1460,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ),
                     ),
                   ],
-                  if (_tab == 1 && mineCount > 0) ...[
+                  if (_tab == 1 && personalOpen && mineCount > 0) ...[
                     const SizedBox(height: BgSpacing.sm),
                     Row(
                       children: [
@@ -1486,7 +1501,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ],
                     ),
                   ],
-                  if (_tab == 1 && _selecting) ...[
+                  if (_tab == 1 && personalOpen && _selecting) ...[
                     const SizedBox(height: BgSpacing.sm),
                     Row(
                       children: [

@@ -204,6 +204,40 @@ void main() {
     expect(store.profiles.length, 3);
   });
 
+  testWidgets('locked personal profiles hide add and test actions', (
+    tester,
+  ) async {
+    final store = XrayProfileStore()..addLinks(vless);
+    store.licenseToken = 'token';
+    store.entitlementState = EntitlementState(
+      kind: 'trial',
+      status: 'active',
+      open: {for (final e in Entitlement.values) e: false},
+      validUntil: DateTime.now()
+          .add(const Duration(days: 1))
+          .millisecondsSinceEpoch,
+    );
+    final core = CoreController(
+      () async => throw const CoreUnavailable(CoreProblem.starting),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: VpnApp.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ProfilesPage(core: core, store: store),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My profiles'));
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsWidgets);
+    expect(find.bySemanticsLabel('Add profile'), findsNothing);
+    expect(find.text('My Server'), findsNothing);
+  });
+
   group('xray settings (package 6)', () {
     test('remote DNS validation mirrors the core', () {
       for (final good in [

@@ -262,11 +262,12 @@ void _openAccounts(
   BuildContext context,
   CoreController core,
   AppSettings settings,
-  VoidCallback? onOpenAccounts,
-) {
+  VoidCallback? onOpenAccounts, [
+  XrayProfileStore? profiles,
+]) {
   if (onOpenAccounts != null) {
     onOpenAccounts();
-  } else {
+  } else if (profiles == null || profiles.can(Entitlement.addAccount)) {
     startAddAccount(context, core, settings);
   }
 }
@@ -590,7 +591,13 @@ class _DesktopHome extends StatelessWidget {
                     onOpenProfiles: onOpenProfiles,
                   )
                 : status.totalAccounts == 0
-                ? _openAccounts(context, core, settings, onOpenAccounts)
+                ? _openAccounts(
+                    context,
+                    core,
+                    settings,
+                    onOpenAccounts,
+                    profiles,
+                  )
                 : runShowingErrors(context, () => _power(!on)),
           ),
         ),
@@ -817,6 +824,7 @@ class _DesktopHome extends StatelessWidget {
             core: core,
             status: status,
             settings: settings,
+            profiles: profiles,
             connected: connected,
             palette: p,
           ),
@@ -1484,7 +1492,13 @@ class _PhoneHome extends StatelessWidget {
                       onOpenProfiles: onOpenProfiles,
                     )
                   : status.totalAccounts == 0
-                  ? _openAccounts(context, core, settings, onOpenAccounts)
+                  ? _openAccounts(
+                      context,
+                      core,
+                      settings,
+                      onOpenAccounts,
+                      profiles,
+                    )
                   : runShowingErrors(context, () => _toggle(on)),
             ),
           ),
@@ -1934,6 +1948,7 @@ class _PhoneHome extends StatelessWidget {
               core: core,
               status: status,
               settings: settings,
+              profiles: profiles,
               connected: connected,
               palette: p,
             ),
@@ -2851,6 +2866,7 @@ class _LowQuotaNotice extends StatefulWidget {
     required this.core,
     required this.status,
     required this.settings,
+    required this.profiles,
     required this.connected,
     required this.palette,
   });
@@ -2858,6 +2874,7 @@ class _LowQuotaNotice extends StatefulWidget {
   final CoreController core;
   final CoreStatus status;
   final AppSettings settings;
+  final XrayProfileStore profiles;
   final bool connected;
   final _HomePalette palette;
 
@@ -2991,8 +3008,13 @@ class _LowQuotaNoticeState extends State<_LowQuotaNotice> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton.icon(
-                  onPressed: () =>
-                      startAddAccount(context, widget.core, widget.settings),
+                  onPressed: widget.profiles.can(Entitlement.addAccount)
+                      ? () => startAddAccount(
+                          context,
+                          widget.core,
+                          widget.settings,
+                        )
+                      : null,
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                   label: Text(l.addAccount),
                 ),

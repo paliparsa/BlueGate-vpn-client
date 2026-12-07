@@ -582,6 +582,7 @@ class _ShellState extends State<Shell> {
                             _Page.servers => ServersPage(
                               core: core,
                               settings: widget.settings,
+                              store: _profiles,
                             ),
                             _Page.profiles => ProfilesPage(
                               core: core,

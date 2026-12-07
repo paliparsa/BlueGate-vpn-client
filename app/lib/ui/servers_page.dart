@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app_settings.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
+import '../core/license.dart';
 import '../core/models.dart';
+import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'design.dart';
 import 'format.dart';
@@ -21,10 +23,16 @@ import 'widgets.dart';
 /// chooses it (`proxy.country`: empty for Mozilla's recommended location,
 /// `fastest` for the lowest real delay, otherwise a country).
 class ServersPage extends StatefulWidget {
-  const ServersPage({super.key, required this.core, required this.settings});
+  const ServersPage({
+    super.key,
+    required this.core,
+    required this.settings,
+    required this.store,
+  });
 
   final CoreController core;
   final AppSettings settings;
+  final XrayProfileStore store;
 
   @override
   State<ServersPage> createState() => _ServersPageState();
@@ -271,7 +279,9 @@ class _ServersPageState extends State<ServersPage> {
         PageTitle(l.navServers),
         if (noAccounts) ...[
           NoAccountsPanel(
-            onAdd: () => startAddAccount(context, _core, widget.settings),
+            onAdd: widget.store.can(Entitlement.addAccount)
+                ? () => startAddAccount(context, _core, widget.settings)
+                : null,
           ),
           const SizedBox(height: 12),
         ],
