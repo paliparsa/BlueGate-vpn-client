@@ -250,6 +250,20 @@ void main() {
       ]);
     });
 
+    test('manual drag order and bulk delete', () {
+      final store = XrayProfileStore();
+      store.addLinks('$vless\n$trojan\n$ss');
+      final ids = [for (final p in store.profiles) p.id];
+      store.reorderGroup([ids[2], ids[0], ids[1]]);
+      expect(store.profiles.map((p) => p.name), [
+        'SS One',
+        'My Server',
+        'Trojan One',
+      ]);
+      store.deleteProfiles({ids[2], ids[0]});
+      expect(store.profiles.map((p) => p.name), ['Trojan One']);
+    });
+
     test('subscription auto-update only when due', () async {
       var fetches = 0;
       final store = XrayProfileStore(
@@ -559,9 +573,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // Test-all sits in the top toolbar, above the groups. The
       // toolbar icon button carries a semantics label, not a Tooltip.
-      final testAllY = tester
-          .getTopLeft(find.bySemanticsLabel('Test all'))
-          .dy;
+      final testAllY = tester.getTopLeft(find.bySemanticsLabel('Test all')).dy;
       final groupY = tester.getTopLeft(find.text('My Sub')).dy;
       expect(testAllY, lessThan(groupY));
       // Collapsed manual group expands on desktop too.
@@ -576,6 +588,5 @@ void main() {
       expect(store.mode, EngineMode.mozilla);
       expect(tester.takeException(), isNull);
     });
-
   });
 }

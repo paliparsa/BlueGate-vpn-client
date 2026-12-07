@@ -2199,6 +2199,23 @@ class AppLocalizationsFa extends AppLocalizations {
   String get profilesSortDelay => 'پینگ';
 
   @override
+  String get profilesFilterAll => 'همه';
+
+  @override
+  String get profilesSelect => 'انتخاب';
+
+  @override
+  String profilesSelectedCount(int count) {
+    return '$count انتخاب شده';
+  }
+
+  @override
+  String get profilesTestSelected => 'تست انتخاب‌شده‌ها';
+
+  @override
+  String get profilesDeleteSelected => 'حذف انتخاب‌شده‌ها';
+
+  @override
   String get subscriptionAutoUpdate => 'به‌روزرسانی خودکار اشتراک';
 
   @override

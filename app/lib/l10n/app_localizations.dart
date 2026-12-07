@@ -3921,6 +3921,36 @@ abstract class AppLocalizations {
   /// **'Delay'**
   String get profilesSortDelay;
 
+  /// No description provided for @profilesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get profilesFilterAll;
+
+  /// No description provided for @profilesSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get profilesSelect;
+
+  /// No description provided for @profilesSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String profilesSelectedCount(int count);
+
+  /// No description provided for @profilesTestSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Test selected'**
+  String get profilesTestSelected;
+
+  /// No description provided for @profilesDeleteSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get profilesDeleteSelected;
+
   /// No description provided for @subscriptionAutoUpdate.
   ///
   /// In en, this message translates to:

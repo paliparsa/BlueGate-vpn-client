@@ -2221,6 +2221,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profilesSortDelay => 'Delay';
 
   @override
+  String get profilesFilterAll => 'All';
+
+  @override
+  String get profilesSelect => 'Select';
+
+  @override
+  String profilesSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get profilesTestSelected => 'Test selected';
+
+  @override
+  String get profilesDeleteSelected => 'Delete selected';
+
+  @override
   String get subscriptionAutoUpdate => 'Subscription auto-update';
 
   @override

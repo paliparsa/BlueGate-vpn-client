@@ -1054,6 +1054,41 @@ class XrayProfileStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Bulk delete for multi-select. License profiles are skipped.
+  void deleteProfiles(Set<String> ids) {
+    final gone = profiles
+        .where(
+          (p) =>
+              ids.contains(p.id) && p.subscriptionId != licenseSubscriptionId,
+        )
+        .map((p) => p.id)
+        .toSet();
+    if (gone.isEmpty) return;
+    profiles.removeWhere((p) => gone.contains(p.id));
+    delays.removeWhere((k, _) => gone.contains(k));
+    if (gone.contains(selectedId)) {
+      selectedId = profiles.isEmpty ? null : profiles.first.id;
+    }
+    _changed();
+  }
+
+  /// Manual (drag) order: [orderedIds] is one group's profiles in
+  /// their new order; other groups keep their slots untouched.
+  void reorderGroup(List<String> orderedIds) {
+    final byId = {for (final p in profiles) p.id: p};
+    final queue = [
+      for (final id in orderedIds)
+        if (byId[id] != null) byId[id]!,
+    ];
+    if (queue.length < 2) return;
+    final ids = orderedIds.toSet();
+    var next = 0;
+    profiles = [
+      for (final p in profiles) ids.contains(p.id) ? queue[next++] : p,
+    ];
+    _changed();
+  }
+
   void deleteProfile(String id) {
     // License profiles are managed by the shop, not by hand.
     if (profiles.any(

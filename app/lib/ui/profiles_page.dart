@@ -42,6 +42,11 @@ class ProfilesPage extends StatefulWidget {
 
 class _ProfilesPageState extends State<ProfilesPage> {
   String _query = '';
+
+  /// Protocol filter for personal profiles; null shows all.
+  String? _protocol;
+  bool _selecting = false;
+  final Set<String> _checked = {};
   bool _testingAll = false;
 
   /// Bumped to cancel a running test-all.
@@ -749,12 +754,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: scheme.surfaceContainerLow,
-                              border: Border.all(
-                                color: scheme.outlineVariant,
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                BgRadius.md,
-                              ),
+                              border: Border.all(color: scheme.outlineVariant),
+                              borderRadius: BorderRadius.circular(BgRadius.md),
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(BgSpacing.md),
@@ -837,9 +838,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     Icons.data_usage_rounded,
                     info.remainingBytes == null
                         ? l.licenseUnlimited
-                        : l.licenseRemaining(
-                            formatBytes(info.remainingBytes!),
-                          ),
+                        : l.licenseRemaining(formatBytes(info.remainingBytes!)),
                     info.totalBytes > 0
                         ? l.licenseQuota(
                             formatBytes(info.usedBytes),
@@ -898,10 +897,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   if (!_store.licenseActive || info.needsRenewal())
                     FilledButton.icon(
                       onPressed: () => _openBot(blueGateBuyUrl),
-                      icon: const Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 18,
-                      ),
+                      icon: const Icon(Icons.shopping_bag_outlined, size: 18),
                       label: Text(
                         _store.licenseActive ? l.licenseRenew : l.licenseBuy,
                       ),
@@ -952,9 +948,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
             .where(
               (p) =>
                   p.subscriptionId != XrayProfileStore.licenseSubscriptionId &&
+                  (_protocol == null || p.protocol == _protocol) &&
                   matches(p),
             )
             .toList();
+        final protocols =
+            _store.profiles
+                .where(
+                  (p) =>
+                      p.subscriptionId !=
+                      XrayProfileStore.licenseSubscriptionId,
+                )
+                .map((p) => p.protocol)
+                .toSet()
+                .toList()
+              ..sort();
         final manual = visible.where((p) => p.subscriptionId == null);
         final mineCount = _store.profiles
             .where(
@@ -1062,6 +1070,99 @@ class _ProfilesPageState extends State<ProfilesPage> {
                               ),
                           ],
                   ),
+                  if (_tab == 1 && mineCount > 0) ...[
+                    const SizedBox(height: BgSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                ChoiceChip(
+                                  label: Text(l.profilesFilterAll),
+                                  selected: _protocol == null,
+                                  onSelected: (_) =>
+                                      setState(() => _protocol = null),
+                                ),
+                                for (final protocol in protocols) ...[
+                                  const SizedBox(width: BgSpacing.sm),
+                                  ChoiceChip(
+                                    label: Text(protocol.toUpperCase()),
+                                    selected: _protocol == protocol,
+                                    onSelected: (_) =>
+                                        setState(() => _protocol = protocol),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: BgSpacing.sm),
+                        BgProfileIconButton(
+                          icon: Icons.checklist_rounded,
+                          tooltip: l.profilesSelect,
+                          filled: _selecting,
+                          onPressed: () => setState(() {
+                            _selecting = !_selecting;
+                            if (!_selecting) _checked.clear();
+                          }),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (_tab == 1 && _selecting) ...[
+                    const SizedBox(height: BgSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l.profilesSelectedCount(_checked.length),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l.profilesTestSelected,
+                          onPressed: _checked.isEmpty || _testingAll
+                              ? null
+                              : () => _pingAll(
+                                  visible
+                                      .where((p) => _checked.contains(p.id))
+                                      .toList(),
+                                ),
+                          icon: const Icon(Icons.speed_rounded),
+                        ),
+                        IconButton(
+                          tooltip: l.profilesDeleteSelected,
+                          onPressed: _checked.isEmpty
+                              ? null
+                              : () async {
+                                  if (await _confirm(
+                                    l.profilesDeleteSelected,
+                                  )) {
+                                    _store.deleteProfiles({..._checked});
+                                    setState(() {
+                                      _checked.clear();
+                                      _selecting = false;
+                                    });
+                                  }
+                                },
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: BgColors.statusRed,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l.profilesSelect,
+                          onPressed: () => setState(() {
+                            _selecting = false;
+                            _checked.clear();
+                          }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1275,12 +1376,50 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Widget _group(List<XrayProfile> profiles) {
+    final draggable =
+        _tab == 1 &&
+        !_selecting &&
+        _query.isEmpty &&
+        _protocol == null &&
+        _store.sort == ProfileSort.none &&
+        profiles.length > 1 &&
+        profiles.every(
+          (p) => p.subscriptionId != XrayProfileStore.licenseSubscriptionId,
+        );
+    if (!draggable) {
+      return BgConfigGroup(
+        children: [for (final profile in profiles) _row(profile)],
+      );
+    }
     return BgConfigGroup(
-      children: [for (final profile in profiles) _row(profile)],
+      children: [
+        for (final profile in profiles)
+          DragTarget<XrayProfile>(
+            onAcceptWithDetails: (details) {
+              final ids = [for (final p in profiles) p.id];
+              ids.remove(details.data.id);
+              ids.insert(ids.indexOf(profile.id), details.data.id);
+              _store.reorderGroup(ids);
+            },
+            builder: (context, candidate, _) => LongPressDraggable<XrayProfile>(
+              data: profile,
+              feedback: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(BgRadius.lg),
+                child: SizedBox(
+                  width: 320,
+                  child: _row(profile, dragging: true),
+                ),
+              ),
+              childWhenDragging: Opacity(opacity: 0.35, child: _row(profile)),
+              child: _row(profile),
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _row(XrayProfile profile) {
+  Widget _row(XrayProfile profile, {bool dragging = false}) {
     final l = AppLocalizations.of(context);
     final isLicense =
         profile.subscriptionId == XrayProfileStore.licenseSubscriptionId;
@@ -1289,7 +1428,22 @@ class _ProfilesPageState extends State<ProfilesPage> {
       server: profile.displayServer,
       protocol: profile.protocol,
       selected: _store.selected?.id == profile.id,
-      onTap: () => _choose(profile),
+      checked: _selecting && !isLicense ? _checked.contains(profile.id) : null,
+      onLongPress: isLicense || dragging
+          ? null
+          : () => setState(() {
+              _selecting = true;
+              _checked.add(profile.id);
+            }),
+      onTap: () {
+        if (_selecting && !isLicense) {
+          setState(() {
+            if (!_checked.remove(profile.id)) _checked.add(profile.id);
+          });
+        } else {
+          _choose(profile);
+        }
+      },
       ping: BgPingCapsule(
         delay: _store.delays[profile.id],
         testing: _store.testing.contains(profile.id),

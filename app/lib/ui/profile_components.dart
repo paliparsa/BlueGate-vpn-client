@@ -324,6 +324,8 @@ class BgConfigCard extends StatelessWidget {
     required this.ping,
     required this.onTap,
     this.menu,
+    this.checked,
+    this.onLongPress,
   });
 
   final String name;
@@ -334,6 +336,10 @@ class BgConfigCard extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? menu;
 
+  /// Non-null in multi-select mode: shows a checkbox disc.
+  final bool? checked;
+  final VoidCallback? onLongPress;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -342,6 +348,7 @@ class BgConfigCard extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(BgRadius.lg),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -354,16 +361,26 @@ class BgConfigCard extends StatelessWidget {
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: selected ? scheme.primary : scheme.surfaceContainerLow,
+                  color: (checked ?? selected)
+                      ? scheme.primary
+                      : scheme.surfaceContainerLow,
                   shape: BoxShape.circle,
                   border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: SizedBox.square(
                   dimension: 36,
                   child: Icon(
-                    selected ? Icons.check_rounded : Icons.vpn_lock_outlined,
+                    checked != null
+                        ? (checked!
+                              ? Icons.check_rounded
+                              : Icons.circle_outlined)
+                        : selected
+                        ? Icons.check_rounded
+                        : Icons.vpn_lock_outlined,
                     size: 18,
-                    color: selected ? scheme.onPrimary : scheme.onSurface,
+                    color: (checked ?? selected)
+                        ? scheme.onPrimary
+                        : scheme.onSurface,
                   ),
                 ),
               ),
