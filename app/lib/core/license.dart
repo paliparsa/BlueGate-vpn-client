@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../app_info.dart';
+import 'profile_editor.dart' show sha256Hex;
 
 /// BlueGate license activation against the BlueGateShop API. The shop
 /// validates the code, caps devices, and returns the customer's
@@ -258,9 +259,12 @@ class EntitlementLockedException implements Exception {
 
 /// The shop's resolved access for the current license: which areas
 /// are open, the signed token binding them, and how long the answer
-/// may be trusted offline. The signature key stays on the shop, so
-/// the app stores the token and honors [validUntil]; past it, areas
-/// lock until the next successful refresh.
+/// may be trusted offline. v1.38.2 (audit finding 5): the token is
+/// HMAC-signed with a key derived from this device's token hash, so
+/// the app verifies it offline; a tampered stored state locks every
+/// gate (data preserved) until a refresh. Offline expiry uses the
+/// server-issued times plus a persisted high-water mark, so rolling
+/// the device clock back cannot extend the window.
 class EntitlementState {
   const EntitlementState({
     required this.kind,
@@ -268,6 +272,10 @@ class EntitlementState {
     required this.open,
     required this.validUntil,
     this.token,
+    this.issuedAt = 0,
+    this.receivedAt = 0,
+    this.lastSeenAt = 0,
+    this.signatureValid = true,
   });
 
   /// 'trial' or 'paid'.
@@ -281,13 +289,38 @@ class EntitlementState {
   final int validUntil;
   final String? token;
 
+  /// Server issue time from the signed payload (ms since epoch).
+  final int issuedAt;
+
+  /// Local wall time when this state arrived (refresh scheduling).
+  final int receivedAt;
+
+  /// Highest wall time ever observed with this state (persisted).
+  final int lastSeenAt;
+
+  /// False when the stored/response token failed verification.
+  final bool signatureValid;
+
   bool get isTrial => kind == 'trial';
   bool get isActive => status == 'active';
 
-  bool allows(Entitlement e, [DateTime? now]) =>
-      isActive &&
-      (open[e] ?? false) &&
-      validUntil > (now ?? DateTime.now()).millisecondsSinceEpoch;
+  bool allows(Entitlement e, [DateTime? now]) {
+    if (!signatureValid || !isActive || !(open[e] ?? false)) return false;
+    final wall = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final effective = [wall, lastSeenAt, issuedAt].reduce(max);
+    return validUntil > effective;
+  }
+
+  /// Copy with the high-water mark advanced to [now] if later.
+  EntitlementState observedAt(DateTime now) {
+    final ms = now.millisecondsSinceEpoch;
+    if (ms <= lastSeenAt) return this;
+    return EntitlementState(
+      kind: kind, status: status, open: open, validUntil: validUntil,
+      token: token, issuedAt: issuedAt, receivedAt: receivedAt,
+      lastSeenAt: ms, signatureValid: signatureValid,
+    );
+  }
 
   /// Every gate closed, for an entitlement error learned locally.
   EntitlementState closed(String status) => EntitlementState(
@@ -295,6 +328,9 @@ class EntitlementState {
     status: status,
     open: {for (final e in Entitlement.values) e: false},
     validUntil: 0,
+    issuedAt: issuedAt,
+    receivedAt: receivedAt,
+    lastSeenAt: lastSeenAt,
   );
 
   Map<String, Object?> toJson() => {
@@ -303,31 +339,41 @@ class EntitlementState {
     'open': {for (final e in Entitlement.values) e.name: open[e] ?? false},
     'valid_until': validUntil,
     'token': token,
+    'issued_at': issuedAt,
+    'received_at': receivedAt,
+    'last_seen_at': lastSeenAt,
   };
 
-  static EntitlementState? fromJson(Object? j) {
+  static EntitlementState? fromJson(Object? j, {String? deviceToken}) {
     if (j is! Map<String, Object?>) return null;
     final open = j['open'];
-    return EntitlementState(
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final state = EntitlementState(
       kind: '${j['kind'] ?? 'paid'}',
       status: '${j['status'] ?? ''}',
       open: {
         for (final e in Entitlement.values)
           e: open is Map && open[e.name] == true,
       },
-      validUntil: j['valid_until'] is num
-          ? (j['valid_until'] as num).toInt()
-          : 0,
+      validUntil: num_(j['valid_until']),
       token: j['token'] as String?,
+      issuedAt: num_(j['issued_at']),
+      receivedAt: num_(j['received_at']),
+      lastSeenAt: num_(j['last_seen_at']),
     );
+    return state._verified(deviceToken);
   }
 
   /// Parses the entitlement fields riding on activate/configs/
   /// app-login/entitlements answers. Null when the shop sent none.
-  static EntitlementState? fromResponse(Map<String, Object?> j) {
+  static EntitlementState? fromResponse(
+    Map<String, Object?> j, {
+    String? deviceToken,
+  }) {
     final raw = j['entitlements'];
     if (raw is! Map) return null;
-    return EntitlementState(
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final state = EntitlementState(
       kind: '${j['kind'] ?? 'paid'}',
       status: '${j['licenseStatus'] ?? ''}',
       open: {for (final e in Entitlement.values) e: raw[e.name] == true},
@@ -335,7 +381,102 @@ class EntitlementState {
           ? (j['entitlementValidUntil'] as num).toInt()
           : 0,
       token: j['entitlementToken'] as String?,
+      receivedAt: nowMs,
+      lastSeenAt: nowMs,
     );
+    return state._verified(deviceToken ?? (j['token'] as String?));
+  }
+
+  /// This state with [signatureValid] set from verifying [token]
+  /// against [deviceToken] and matching the payload to the fields.
+  /// A state with no token (locally closed) needs no signature.
+  EntitlementState _verified(String? deviceToken) {
+    if (token == null || token!.isEmpty) {
+      // An open state without a signed token is not trusted.
+      final anyOpen = open.values.any((v) => v);
+      return _withValid(!anyOpen && validUntil <= 0);
+    }
+    final payload = verifyEntitlementToken(token!, deviceToken);
+    if (payload == null) return _withValid(false);
+    final ents = payload['entitlements'];
+    final matches =
+        payload['v'] == 2 &&
+        payload['kind'] == kind &&
+        payload['status'] == status &&
+        payload['exp'] == validUntil &&
+        ents is Map &&
+        Entitlement.values.every((e) => (ents[e.name] == true) == (open[e] ?? false));
+    if (!matches) return _withValid(false);
+    final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
+    return EntitlementState(
+      kind: kind, status: status, open: open, validUntil: validUntil,
+      token: token, issuedAt: iat,
+      receivedAt: receivedAt == 0 ? iat : receivedAt,
+      lastSeenAt: max(lastSeenAt, iat),
+      signatureValid: true,
+    );
+  }
+
+  EntitlementState _withValid(bool valid) => EntitlementState(
+    kind: kind, status: status, open: open, validUntil: validUntil,
+    token: token, issuedAt: issuedAt, receivedAt: receivedAt,
+    lastSeenAt: lastSeenAt, signatureValid: valid,
+  );
+}
+
+List<int> _hexBytes(String hex) => [
+  for (var i = 0; i + 1 < hex.length; i += 2)
+    int.parse(hex.substring(i, i + 2), radix: 16),
+];
+
+List<int> _sha256(List<int> bytes) => _hexBytes(sha256Hex(bytes));
+
+List<int> _hmacSha256(List<int> key, List<int> message) {
+  final k = key.length > 64 ? _sha256(key) : key;
+  final padded = [...k, ...List.filled(64 - k.length, 0)];
+  final inner = _sha256([
+    for (final b in padded) b ^ 0x36,
+    ...message,
+  ]);
+  return _sha256([
+    for (final b in padded) b ^ 0x5c,
+    ...inner,
+  ]);
+}
+
+/// Verifies a shop entitlement token (v2) for [deviceToken]:
+/// HMAC-SHA256 under HKDF-SHA256(tokenHash), mirroring the shop.
+/// Returns the payload, or null on any mismatch.
+Map<String, Object?>? verifyEntitlementToken(
+  String token,
+  String? deviceToken,
+) {
+  try {
+    if (deviceToken == null || deviceToken.isEmpty) return null;
+    final parts = token.split('.');
+    if (parts.length != 2) return null;
+    List<int> b64url(String s) =>
+        base64Url.decode(s.padRight((s.length + 3) ~/ 4 * 4, '='));
+    final tokenHash = _hexBytes(
+      sha256Hex(utf8.encode('bluegate-license-token:v1:$deviceToken')),
+    );
+    final prk = _hmacSha256(utf8.encode('bluegate-license'), tokenHash);
+    final key = _hmacSha256(prk, [
+      ...utf8.encode('entitlement-signing:v2'),
+      1,
+    ]);
+    final expected = _hmacSha256(key, utf8.encode(parts[0]));
+    final given = b64url(parts[1]);
+    if (given.length != expected.length) return null;
+    var diff = 0;
+    for (var i = 0; i < given.length; i++) {
+      diff |= given[i] ^ expected[i];
+    }
+    if (diff != 0) return null;
+    final payload = jsonDecode(utf8.decode(b64url(parts[0])));
+    return payload is Map<String, Object?> ? payload : null;
+  } on Exception {
+    return null;
   }
 }
 
@@ -351,6 +492,8 @@ class LicenseSummary {
     required this.deviceCount,
     required this.deviceCap,
     required this.current,
+    this.usageComplete = true,
+    this.usageUncertain = false,
   });
 
   final String id;
@@ -362,6 +505,11 @@ class LicenseSummary {
   final int deviceCount;
   final int deviceCap;
   final bool current;
+
+  /// Combined Sanaei + Blue Worker usage completeness (v1.38.2):
+  /// false/uncertain when the worker could not be read.
+  final bool usageComplete;
+  final bool usageUncertain;
 
   bool get isTrial => kind == 'trial';
   int? get remainingBytes =>
@@ -385,6 +533,8 @@ class LicenseSummary {
     'device_count': deviceCount,
     'device_cap': deviceCap,
     'current': current,
+    'usage_complete': usageComplete,
+    'usage_uncertain': usageUncertain,
   };
 
   static LicenseSummary? fromJson(Object? j) {
@@ -402,6 +552,8 @@ class LicenseSummary {
       deviceCount: num_(j['deviceCount'] ?? j['device_count']),
       deviceCap: num_(j['deviceCap'] ?? j['device_cap']),
       current: j['current'] == true,
+      usageComplete: (j['usageComplete'] ?? j['usage_complete']) == true,
+      usageUncertain: (j['usageUncertain'] ?? j['usage_uncertain']) == true,
     );
   }
 
@@ -524,7 +676,7 @@ class LicenseClient {
 
   Future<LicenseResult> configs(String token) async {
     final j = await _call('GET', '/api/license/configs', token: token);
-    return _result(j);
+    return _result(j, deviceToken: token);
   }
 
   /// Starts a Telegram app-login for this device.
@@ -593,7 +745,7 @@ class LicenseClient {
   /// fetching configs. Admin changes land here on refresh.
   Future<LicenseResult> entitlements(String token) async {
     final j = await _call('GET', '/api/license/entitlements', token: token);
-    return _result(j);
+    return _result(j, deviceToken: token);
   }
 
   /// Moves this device to another active license on the same
@@ -679,7 +831,11 @@ class LicenseClient {
     return decoded;
   }
 
-  LicenseResult _result(Map<String, Object?> j, {bool needToken = false}) {
+  LicenseResult _result(
+    Map<String, Object?> j, {
+    bool needToken = false,
+    String? deviceToken,
+  }) {
     int num_(Object? v) => v is num ? v.toInt() : 0;
     final sub = j['subscription'];
     final token = j['token'] as String?;
@@ -702,7 +858,10 @@ class LicenseClient {
         for (final c in (j['configs'] as List<Object?>? ?? const []))
           if (c is String && c.trim().isNotEmpty) c.trim(),
       ],
-      entitlements: EntitlementState.fromResponse(j),
+      entitlements: EntitlementState.fromResponse(
+        j,
+        deviceToken: deviceToken ?? token,
+      ),
       licenses: LicenseSummary.listFrom(j['licenses']),
     );
   }

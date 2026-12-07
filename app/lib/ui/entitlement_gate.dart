@@ -353,7 +353,9 @@ class LicenseSwitcher extends StatelessWidget {
                     if (s.isTrial) l.licenseTrial,
                     if (s.daysLeft() != null) l.licenseDaysLeft(s.daysLeft()!),
                     if (s.remainingBytes != null)
-                      l.licenseRemaining(formatBytes(s.remainingBytes!))
+                      l.licenseRemaining(
+                        '${s.usageUncertain ? '≈' : ''}${formatBytes(s.remainingBytes!)}',
+                      )
                     else
                       l.licenseUnlimited,
                     '${s.deviceCount}/${s.deviceCap}',

@@ -434,10 +434,10 @@ void main() {
         for (final e in Entitlement.values)
           e.name: e.name != 'backup' || backup,
       },
-      'entitlementToken': 'signed-token',
-      'entitlementValidUntil': DateTime.now()
-          .add(const Duration(days: 3))
-          .millisecondsSinceEpoch,
+      // Real v2 signature for device token 'tok-9' (backup closed).
+      'entitlementToken':
+          'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.agexVtrplwlQ2tS_KY-G35rat6xR1ADPRRQebGpPaTA',
+      'entitlementValidUntil': 1893456000000,
       'licenses': [
         {
           'id': 'aaa',
@@ -799,6 +799,68 @@ void main() {
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);
+    });
+  });
+  group('entitlement signature + clock (audit findings 5, 8)', () {
+    const deviceToken = 'bgt_test-device-token';
+    const signedToken =
+        'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZX0sInVzYWdlQ29tcGxldGUiOnRydWUsInVzYWdlVW5jZXJ0YWluIjpmYWxzZSwiZGV2aWNlSWQiOiJkZXYxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.fLmCxgf6zVZc4ANMDW4Eh7EfV1BlDgmCwCM6_tcurqg';
+    Map<String, Object?> stored() => {
+      'kind': 'paid',
+      'status': 'active',
+      'open': {for (final e in Entitlement.values) e.name: true},
+      'valid_until': 1893456000000,
+      'token': signedToken,
+      'issued_at': 1700000000000,
+      'received_at': 1700000000000,
+      'last_seen_at': 1700000000000,
+    };
+
+    test('valid signature opens, tampered fields lock', () {
+      final ok = EntitlementState.fromJson(stored(), deviceToken: deviceToken)!;
+      expect(ok.signatureValid, isTrue);
+      expect(ok.allows(Entitlement.personalProfiles, DateTime(2025)), isTrue);
+      final tampered = stored()..['valid_until'] = 1993456000000;
+      final bad = EntitlementState.fromJson(tampered, deviceToken: deviceToken)!;
+      expect(bad.signatureValid, isFalse);
+      expect(bad.allows(Entitlement.personalProfiles, DateTime(2025)), isFalse);
+      final wrongKey = EntitlementState.fromJson(stored(), deviceToken: 'other')!;
+      expect(wrongKey.signatureValid, isFalse);
+    });
+
+    test('rolled-back clock cannot extend past high-water mark', () {
+      final state = EntitlementState.fromJson(stored(), deviceToken: deviceToken)!
+          .observedAt(DateTime.fromMillisecondsSinceEpoch(1893456000001));
+      // Wall clock rolled back years: still locked by lastSeenAt.
+      expect(state.allows(Entitlement.personalProfiles, DateTime(2024)), isFalse);
+    });
+
+    test('entitlement refresh due after 15 minutes regardless of config interval', () {
+      final store = XrayProfileStore()
+        ..licenseToken = deviceToken
+        ..licenseAutoRefreshHours = 24
+        ..entitlementState = EntitlementState.fromJson(
+          stored(),
+          deviceToken: deviceToken,
+        );
+      final received = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+      expect(store.entitlementRefreshDue(received.add(const Duration(minutes: 14))), isFalse);
+      expect(store.entitlementRefreshDue(received.add(const Duration(minutes: 16))), isTrue);
+      // Config refresh still waits for its own interval once a
+      // config refresh timestamp exists.
+      store.subscriptions.add(XraySubscription(id: XrayProfileStore.licenseSubscriptionId, name: 'BlueGate', url: '', updatedAt: received, managed: true));
+      expect(store.licenseRefreshDue(received.add(const Duration(minutes: 16))), isFalse);
+    });
+
+    test('license summary keeps usage completeness', () {
+      final s = LicenseSummary.fromJson({
+        'id': 'x', 'kind': 'paid', 'planName': 'P', 'expiryTime': 1,
+        'usedBytes': 5, 'totalBytes': 10, 'deviceCount': 1, 'deviceCap': 3,
+        'current': true, 'usageComplete': false, 'usageUncertain': true,
+      })!;
+      expect(s.usageComplete, isFalse);
+      expect(s.usageUncertain, isTrue);
+      expect(LicenseSummary.fromJson(s.toJson())!.usageUncertain, isTrue);
     });
   });
 }

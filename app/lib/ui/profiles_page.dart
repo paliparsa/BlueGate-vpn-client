@@ -83,6 +83,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     // Fresh configs and entitlement state when the page opens.
     if (_store.hasLicense) {
       unawaited(refreshLicense(_core, _store));
+      unawaited(refreshEntitlements(_store));
     }
     unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
   }

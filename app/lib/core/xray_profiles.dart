@@ -1734,6 +1734,22 @@ class XrayProfileStore extends ChangeNotifier {
         now.difference(last) >= Duration(hours: licenseAutoRefreshHours);
   }
 
+  /// Entitlement-only refresh cadence (audit finding 8): admin
+  /// changes land within this window regardless of the user's
+  /// config auto-refresh interval. Checked on app start/resume and
+  /// when account/profile pages open — no background polling.
+  static const entitlementRefreshInterval = Duration(minutes: 15);
+
+  bool entitlementRefreshDue(DateTime now) {
+    if (!hasLicense) return false;
+    final state = entitlementState;
+    if (state == null || !state.signatureValid) return true;
+    final received = state.receivedAt;
+    if (received <= 0) return true;
+    return now.millisecondsSinceEpoch - received >=
+        entitlementRefreshInterval.inMilliseconds;
+  }
+
   /// [profiles] in the chosen order: by name, or by measured delay
   /// (fastest first; untested and failed last, by name among
   /// themselves). The stored order is never touched.
@@ -1931,7 +1947,16 @@ class XrayProfileStore extends ChangeNotifier {
   /// until a refresh succeeds. Data is never deleted by a lock.
   bool can(Entitlement e, [DateTime? now]) {
     final state = entitlementState;
-    if (state != null) return state.allows(e, now);
+    if (state != null) {
+      // Advance the persisted high-water mark (throttled) so a
+      // rolled-back clock cannot extend the offline window.
+      final at = now ?? DateTime.now();
+      if (at.millisecondsSinceEpoch - state.lastSeenAt > 60000) {
+        entitlementState = state.observedAt(at);
+        _changed();
+      }
+      return state.allows(e, now);
+    }
     if (!hasLicense || licenseError?.isEntitlement == true) {
       return false;
     }
@@ -1962,7 +1987,10 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = LicenseInfo.fromJson(license['info']);
     licenseActive = license['active'] == true;
     licenseError = LicenseErrorKind.values.asNameMap()[license['error']];
-    entitlementState = EntitlementState.fromJson(license['entitlements']);
+    entitlementState = EntitlementState.fromJson(
+      license['entitlements'],
+      deviceToken: licenseToken,
+    );
     final grace = license['legacy_grace_until'];
     legacyEntitlementGraceUntil = grace is num && grace > 0
         ? grace.toInt()

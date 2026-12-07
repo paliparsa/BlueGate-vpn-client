@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -49,9 +50,11 @@ class _AccountsPageState extends State<AccountsPage> {
     // A quota figure a day old or more is read again when this page opens:
     // an account that is not in use is read nowhere else, so its figure would
     // keep a limit that no longer applies.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => widget.core.refreshStaleQuotas(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.core.refreshStaleQuotas();
+      final store = widget.store;
+      if (store != null) unawaited(refreshEntitlements(store));
+    });
   }
 
   @override
