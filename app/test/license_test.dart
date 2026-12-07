@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bluegate_vpn/app_info.dart';
 import 'package:bluegate_vpn/core/core_api.dart';
 import 'package:bluegate_vpn/core/core_controller.dart';
 import 'package:bluegate_vpn/core/engine_actions.dart';
@@ -41,6 +42,14 @@ Map<String, Object?> okBody({
 };
 
 void main() {
+  test('appVersion default matches pubspec (never 0.0.0)', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final v = RegExp(r'^version:\s*(\d+\.\d+\.\d+)', multiLine: true)
+        .firstMatch(pubspec)!
+        .group(1);
+    expect(appVersion, v);
+  });
+
   group('license code formatting', () {
     test('groups, uppercases, and accepts paste forms', () {
       expect(
@@ -86,7 +95,8 @@ void main() {
       expect(sent['deviceId'], 'bg-device-1');
       expect(sent['platform'], Platform.operatingSystem);
       expect(sent.containsKey('deviceName'), isTrue);
-      expect(sent.containsKey('appVersion'), isTrue);
+      expect(sent['appVersion'], appVersion);
+      expect(appVersion, isNot('0.0.0'));
       expect(result.token, 'tok-1');
       expect(result.info.planName, 'Pro 100GB');
       expect(result.info.deviceCap, 3);
