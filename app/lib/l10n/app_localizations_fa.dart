@@ -2455,4 +2455,17 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get editorErrorTcpUserTimeout => 'مهلت TCP نمی‌تواند منفی باشد.';
+
+  @override
+  String licenseDaysLeft(int days) {
+    return '$days روز مانده';
+  }
+
+  @override
+  String licenseRemaining(String amount) {
+    return '$amount باقی مانده';
+  }
+
+  @override
+  String get licenseExpiredTitle => 'اشتراک منقضی شده است';
 }

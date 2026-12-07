@@ -2485,4 +2485,17 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get editorErrorTcpUserTimeout =>
       'TCP user timeout cannot be negative.';
+
+  @override
+  String licenseDaysLeft(int days) {
+    return '$days days left';
+  }
+
+  @override
+  String licenseRemaining(String amount) {
+    return '$amount remaining';
+  }
+
+  @override
+  String get licenseExpiredTitle => 'Subscription expired';
 }

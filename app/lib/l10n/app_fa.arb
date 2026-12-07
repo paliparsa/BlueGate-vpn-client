@@ -786,5 +786,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "licenseDaysLeft": "{days} روز مانده",
+  "licenseRemaining": "{amount} باقی مانده",
+  "licenseExpiredTitle": "اشتراک منقضی شده است"
 }

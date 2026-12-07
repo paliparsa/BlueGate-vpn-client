@@ -786,5 +786,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "licenseDaysLeft": "{days} days left",
+  "licenseRemaining": "{amount} remaining",
+  "licenseExpiredTitle": "Subscription expired"
 }

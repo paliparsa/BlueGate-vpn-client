@@ -1471,5 +1471,22 @@
         "type": "String"
       }
     }
+  },
+  "licenseDaysLeft": "{days} days left",
+  "licenseRemaining": "{amount} remaining",
+  "licenseExpiredTitle": "Subscription expired",
+  "@licenseDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@licenseRemaining": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

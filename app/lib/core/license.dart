@@ -144,6 +144,28 @@ class LicenseInfo {
   /// Worth showing the renewal banner for.
   bool needsRenewal([DateTime? now]) => expiringSoon(now) || quotaAlmostUsed;
 
+  /// Whole days until expiry, rounded up; null without expiry,
+  /// 0 once expired.
+  int? daysLeft([DateTime? now]) {
+    if (expiryTime <= 0) return null;
+    final ms = expiryTime - (now ?? DateTime.now()).millisecondsSinceEpoch;
+    if (ms <= 0) return 0;
+    return (ms + Duration.millisecondsPerDay - 1) ~/
+        Duration.millisecondsPerDay;
+  }
+
+  bool expired([DateTime? now]) =>
+      expiryTime > 0 &&
+      expiryTime <= (now ?? DateTime.now()).millisecondsSinceEpoch;
+
+  /// 0..1 of a finite quota; null when unlimited.
+  double? get quotaFraction =>
+      totalBytes > 0 ? (usedBytes / totalBytes).clamp(0, 1) : null;
+
+  /// Bytes left of a finite quota; null when unlimited.
+  int? get remainingBytes =>
+      totalBytes > 0 ? (totalBytes - usedBytes).clamp(0, totalBytes) : null;
+
   Map<String, Object?> toJson() => {
     'plan_name': planName,
     'status': status,

@@ -365,6 +365,44 @@ void main() {
     expect(find.byType(BgProfileMenu), findsOneWidget);
   });
 
+  group('license info stats', () {
+    test('daysLeft, expired, quota fraction and remaining', () {
+      final now = DateTime(2026, 12, 7);
+      LicenseInfo info(int expiry, int used, int total) => LicenseInfo(
+        planName: 'P',
+        status: 'active',
+        expiryTime: expiry,
+        usedBytes: used,
+        totalBytes: total,
+        deviceCount: 1,
+        deviceCap: 3,
+        configsUpdatedAt: 0,
+      );
+      final future = info(
+        now.add(const Duration(hours: 36)).millisecondsSinceEpoch,
+        25,
+        100,
+      );
+      expect(future.daysLeft(now), 2);
+      expect(future.expired(now), isFalse);
+      expect(future.quotaFraction, 0.25);
+      expect(future.remainingBytes, 75);
+      final past = info(
+        now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+        150,
+        100,
+      );
+      expect(past.daysLeft(now), 0);
+      expect(past.expired(now), isTrue);
+      expect(past.quotaFraction, 1);
+      expect(past.remainingBytes, 0);
+      final unlimited = info(0, 10, 0);
+      expect(unlimited.daysLeft(now), isNull);
+      expect(unlimited.quotaFraction, isNull);
+      expect(unlimited.remainingBytes, isNull);
+    });
+  });
+
   group('trial funnel storefront', () {
     Future<List<String>> pumpProfiles(
       WidgetTester tester,
@@ -448,6 +486,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text('2 days left'), findsOneWidget);
+      expect(find.text('1/3'), findsOneWidget);
       await tester.tap(find.text('Renew'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);
@@ -469,11 +509,12 @@ void main() {
       final opened = await pumpProfiles(tester, store);
       expect(
         find.text(
-          'Your subscription has expired. Renew it in the shop to reconnect.',
+          'Subscription expired',
         ),
         findsOneWidget,
       );
       expect(find.text('Buy subscription'), findsOneWidget);
+      expect(find.text('0 days left'), findsOneWidget);
       expect(find.byType(BgProfileMenu), findsNothing);
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();

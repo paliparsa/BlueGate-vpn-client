@@ -4412,6 +4412,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TCP user timeout cannot be negative.'**
   String get editorErrorTcpUserTimeout;
+
+  /// No description provided for @licenseDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String licenseDaysLeft(int days);
+
+  /// No description provided for @licenseRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} remaining'**
+  String licenseRemaining(String amount);
+
+  /// No description provided for @licenseExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription expired'**
+  String get licenseExpiredTitle;
 }
 
 class _AppLocalizationsDelegate
