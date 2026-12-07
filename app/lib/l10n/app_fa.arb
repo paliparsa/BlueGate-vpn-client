@@ -847,6 +847,11 @@
     }
   },
   "policyGroupNeedsTwo": "حداقل دو پروفایل انتخاب کن.",
+  "policyGroupsAndChains": "گروه‌ها و زنجیره‌ها",
+  "proxyChainAdd": "زنجیره پروکسی جدید",
+  "proxyChainName": "اسم زنجیره",
+  "proxyChainHint": "ترافیک به همین ترتیب رد می‌شه؛ برای اضافه‌کردن بزن، با فلش‌ها جابه‌جا کن.",
+  "proxyChainNeedsTwo": "حداقل دو پروفایل انتخاب کن.",
   "healthTest": "تست سلامت",
   "healthTestData": "IP خروجی، سرعت دانلود/آپلود و UDP تعداد {count} کانفیگ تست می‌شود. در مجموع تا حدود {mb} مگابایت حجم مصرف می‌کند.",
   "@healthTestData": {

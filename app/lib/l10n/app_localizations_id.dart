@@ -2625,6 +2625,22 @@ class AppLocalizationsId extends AppLocalizations {
   String get policyGroupNeedsTwo => 'Pick at least two profiles.';
 
   @override
+  String get policyGroupsAndChains => 'Groups & chains';
+
+  @override
+  String get proxyChainAdd => 'New proxy chain';
+
+  @override
+  String get proxyChainName => 'Chain name';
+
+  @override
+  String get proxyChainHint =>
+      'Traffic goes through these in order; tap to add, arrows to reorder.';
+
+  @override
+  String get proxyChainNeedsTwo => 'Pick at least two profiles.';
+
+  @override
   String get healthTest => 'Health test';
 
   @override

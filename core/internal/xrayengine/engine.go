@@ -121,12 +121,28 @@ type Options struct {
 	// (leastPing/leastLoad/random). 2+ links run as a balancer.
 	PolicyLinks    []string `json:"policy_links,omitempty"`
 	PolicyStrategy string   `json:"policy_strategy,omitempty"`
+	// Proxy chain (package 7): member share links in order; 2+
+	// links run chained, first in, last out.
+	ChainLinks []string `json:"chain_links,omitempty"`
 }
 
 // PolicyProfiles parses the policy member links.
 func (o Options) PolicyProfiles() ([]*xrayprofile.Profile, error) {
 	profiles := make([]*xrayprofile.Profile, 0, len(o.PolicyLinks))
 	for _, link := range o.PolicyLinks {
+		profile, err := xrayprofile.ParseLink(link)
+		if err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, profile)
+	}
+	return profiles, nil
+}
+
+// ChainProfiles parses the chain member links, in order.
+func (o Options) ChainProfiles() ([]*xrayprofile.Profile, error) {
+	profiles := make([]*xrayprofile.Profile, 0, len(o.ChainLinks))
+	for _, link := range o.ChainLinks {
 		profile, err := xrayprofile.ParseLink(link)
 		if err != nil {
 			return nil, err
@@ -157,6 +173,9 @@ func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	opts.PolicyStrategy = o.PolicyStrategy
 	if profiles, err := o.PolicyProfiles(); err == nil {
 		opts.PolicyProfiles = profiles
+	}
+	if profiles, err := o.ChainProfiles(); err == nil {
+		opts.ChainProfiles = profiles
 	}
 	return opts
 }
@@ -216,7 +235,7 @@ func (e *Engine) Stats() (up, down int64) {
 	if mgr == nil {
 		return 0, 0
 	}
-	tags := []string{"proxy"}
+	tags := []string{"proxy", "chain-"}
 	for i := 0; i < 128; i++ {
 		tags = append(tags, fmt.Sprintf("proxy-%d", i))
 	}

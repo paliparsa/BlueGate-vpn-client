@@ -113,6 +113,10 @@ type Engine struct {
 	PolicyLinks          []string `json:"policy_links,omitempty"`
 	PolicyLinksEncrypted string   `json:"policy_links_encrypted,omitempty"`
 	PolicyStrategy       string   `json:"policy_strategy,omitempty"`
+	// Proxy chain members (package 7), in order; sealed like
+	// PolicyLinks, only ChainLinksEncrypted appears on disk.
+	ChainLinks          []string `json:"chain_links,omitempty"`
+	ChainLinksEncrypted string   `json:"chain_links_encrypted,omitempty"`
 }
 
 // Xray routing modes (xrayprofile.RoutingMode values).
@@ -649,6 +653,8 @@ func Load(path string) (cfg Config, created bool, err error) {
 		cfg.Engine.XrayLinkEncrypted = ""
 		cfg.Engine.PolicyLinks = nil
 		cfg.Engine.PolicyLinksEncrypted = ""
+		cfg.Engine.ChainLinks = nil
+		cfg.Engine.ChainLinksEncrypted = ""
 		cfg.Engine.XrayKeyWrapped = ""
 		rewrite = true
 	} else if migrate {
@@ -1030,6 +1036,14 @@ func (c Config) Validate() error {
 	for _, link := range c.Engine.PolicyLinks {
 		if len(link) > 16384 || strings.ContainsRune(link, 0) {
 			return errors.New("engine.policy_links member is too long")
+		}
+	}
+	if len(c.Engine.ChainLinks) > 16 {
+		return errors.New("engine.chain_links has too many members")
+	}
+	for _, link := range c.Engine.ChainLinks {
+		if len(link) > 16384 || strings.ContainsRune(link, 0) {
+			return errors.New("engine.chain_links member is too long")
 		}
 	}
 	switch c.Engine.DNSQueryStrategy {

@@ -1718,11 +1718,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
       children: [
         Row(
           children: [
-            Expanded(child: BgSectionHeader(l.policyGroups)),
-            IconButton(
+            Expanded(child: BgSectionHeader(l.policyGroupsAndChains)),
+            PopupMenuButton<String>(
               tooltip: l.policyGroupAdd,
-              onPressed: _addPolicyGroup,
               icon: const Icon(Icons.add_rounded),
+              onSelected: (value) {
+                if (value == 'chain') {
+                  _editProxyChain();
+                } else {
+                  _addPolicyGroup();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'group', child: Text(l.policyGroupAdd)),
+                PopupMenuItem(value: 'chain', child: Text(l.proxyChainAdd)),
+              ],
             ),
           ],
         ),
@@ -1771,9 +1781,186 @@ class _ProfilesPageState extends State<ProfilesPage> {
               ),
             ),
           ),
+        for (final chain in _store.proxyChains)
+          Padding(
+            padding: const EdgeInsets.only(bottom: BgSpacing.sm),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dark ? BgColors.darkCard : BgColors.white,
+                border: Border.all(
+                  color: _store.selectedChainId == chain.id
+                      ? BgColors.statusGreen
+                      : scheme.outlineVariant,
+                ),
+                borderRadius: BorderRadius.circular(BgRadius.lg),
+              ),
+              child: ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(
+                  chain.name,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  [
+                    for (final id in chain.profileIds)
+                      _store.profiles
+                              .where((profile) => profile.id == id)
+                              .firstOrNull
+                              ?.name ??
+                          '?',
+                  ].join(' → '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_store.selectedChainId == chain.id)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: BgColors.statusGreen,
+                      ),
+                    IconButton(
+                      tooltip: l.editProfile,
+                      onPressed: () => _editProxyChain(chain),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                    IconButton(
+                      tooltip: l.deleteProfile,
+                      onPressed: () => _store.deleteProxyChain(chain.id),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ],
+                ),
+                onTap: () async {
+                  _store.selectProxyChain(chain.id);
+                  await _applyPolicySelection();
+                },
+              ),
+            ),
+          ),
         const SizedBox(height: BgSpacing.sm),
       ],
     );
+  }
+
+  /// Creates or edits a proxy chain: tap profiles to append them
+  /// in order, arrows reorder, ✕ removes. One clean dialog.
+  Future<void> _editProxyChain([ProxyChain? existing]) async {
+    final l = AppLocalizations.of(context);
+    final personal = _store.profiles
+        .where(
+          (p) => p.subscriptionId != XrayProfileStore.licenseSubscriptionId,
+        )
+        .toList();
+    final nameController = TextEditingController(text: existing?.name ?? '');
+    final order = <String>[...?existing?.profileIds];
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.proxyChainAdd),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(labelText: l.proxyChainName),
+                  ),
+                  const SizedBox(height: BgSpacing.sm),
+                  Text(l.proxyChainHint),
+                  const SizedBox(height: BgSpacing.sm),
+                  for (var i = 0; i < order.length; i++)
+                    ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 13,
+                        child: Text('${i + 1}'),
+                      ),
+                      title: Text(
+                        personal
+                                .where((p) => p.id == order[i])
+                                .firstOrNull
+                                ?.name ??
+                            '?',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.arrow_upward_rounded),
+                            onPressed: i == 0
+                                ? null
+                                : () => setState(() {
+                                    final id = order.removeAt(i);
+                                    order.insert(i - 1, id);
+                                  }),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.arrow_downward_rounded),
+                            onPressed: i == order.length - 1
+                                ? null
+                                : () => setState(() {
+                                    final id = order.removeAt(i);
+                                    order.insert(i + 1, id);
+                                  }),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => setState(() => order.removeAt(i)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Divider(),
+                  for (final profile in personal)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.add_rounded),
+                      title: Text(profile.name),
+                      subtitle: Text(
+                        '${profile.protocol.toUpperCase()} · ${profile.server}',
+                      ),
+                      onTap: () => setState(() => order.add(profile.id)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: order.length >= 2
+                  ? () => Navigator.pop(context, true)
+                  : null,
+              child: Text(existing == null ? l.proxyChainAdd : l.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (done != true || !mounted) return;
+    try {
+      if (existing == null) {
+        final chain = _store.addProxyChain(nameController.text, order);
+        _store.selectProxyChain(chain.id);
+      } else {
+        _store.updateProxyChain(existing.id, nameController.text, order);
+        if (_store.selectedChainId == existing.id) {
+          _store.selectProxyChain(existing.id);
+        }
+      }
+      await _applyPolicySelection();
+    } on FormatException {
+      if (mounted) showError(context, l.proxyChainNeedsTwo);
+    }
   }
 
   Future<void> _addPolicyGroup() async {

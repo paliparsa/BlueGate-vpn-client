@@ -847,6 +847,11 @@
     }
   },
   "policyGroupNeedsTwo": "Pick at least two profiles.",
+  "policyGroupsAndChains": "Groups & chains",
+  "proxyChainAdd": "New proxy chain",
+  "proxyChainName": "Chain name",
+  "proxyChainHint": "Traffic goes through these in order; tap to add, arrows to reorder.",
+  "proxyChainNeedsTwo": "Pick at least two profiles.",
   "healthTest": "Health test",
   "healthTestData": "Tests exit IP, download/upload speed and UDP for {count} configs. Uses up to about {mb} MB of data in total.",
   "@healthTestData": {

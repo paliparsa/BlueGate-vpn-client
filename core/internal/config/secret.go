@@ -33,13 +33,16 @@ import (
 
 var xrayLinkAAD = []byte("bluegate-xray-link-v1")
 var policyLinksAAD = []byte("bluegate-policy-links-v1")
+var chainLinksAAD = []byte("bluegate-chain-links-v1")
 
 // sealXrayLink encrypts cfg.Engine.XrayLink in place for writing:
 // plaintext cleared, ciphertext + wrapped key set.
 func sealXrayLink(dir string, cfg *Config) error {
-	if cfg.Engine.XrayLink == "" && len(cfg.Engine.PolicyLinks) == 0 {
+	if cfg.Engine.XrayLink == "" && len(cfg.Engine.PolicyLinks) == 0 &&
+		len(cfg.Engine.ChainLinks) == 0 {
 		cfg.Engine.XrayLinkEncrypted = ""
 		cfg.Engine.PolicyLinksEncrypted = ""
+		cfg.Engine.ChainLinksEncrypted = ""
 		cfg.Engine.XrayKeyWrapped = ""
 		return nil
 	}
@@ -78,9 +81,22 @@ func sealXrayLink(dir string, cfg *Config) error {
 	} else {
 		cfg.Engine.PolicyLinksEncrypted = ""
 	}
+	if len(cfg.Engine.ChainLinks) > 0 {
+		nonce3 := make([]byte, gcm.NonceSize())
+		if _, err := rand.Read(nonce3); err != nil {
+			return err
+		}
+		sealed := gcm.Seal(nil, nonce3,
+			[]byte(strings.Join(cfg.Engine.ChainLinks, "\n")), chainLinksAAD)
+		cfg.Engine.ChainLinksEncrypted = base64.StdEncoding.EncodeToString(
+			append(nonce3, sealed...))
+	} else {
+		cfg.Engine.ChainLinksEncrypted = ""
+	}
 	cfg.Engine.XrayKeyWrapped = wrapped
 	cfg.Engine.XrayLink = ""
 	cfg.Engine.PolicyLinks = nil
+	cfg.Engine.ChainLinks = nil
 	return nil
 }
 
@@ -88,8 +104,10 @@ func sealXrayLink(dir string, cfg *Config) error {
 // A plaintext link (older version) is left as-is and reported so the
 // caller rewrites the file sealed.
 func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
-	if cfg.Engine.XrayLinkEncrypted == "" && cfg.Engine.PolicyLinksEncrypted == "" {
-		return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0, nil
+	if cfg.Engine.XrayLinkEncrypted == "" && cfg.Engine.PolicyLinksEncrypted == "" &&
+		cfg.Engine.ChainLinksEncrypted == "" {
+		return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0 ||
+			len(cfg.Engine.ChainLinks) > 0, nil
 	}
 	key, err := unwrapDataKey(dir, cfg.Engine.XrayKeyWrapped)
 	if err != nil {
@@ -129,7 +147,15 @@ func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
 		}
 		cfg.Engine.PolicyLinks = strings.Split(plain, "\n")
 	}
-	return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0, nil
+	if cfg.Engine.ChainLinksEncrypted != "" {
+		plain, err := open(cfg.Engine.ChainLinksEncrypted, chainLinksAAD)
+		if err != nil {
+			return false, err
+		}
+		cfg.Engine.ChainLinks = strings.Split(plain, "\n")
+	}
+	return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0 ||
+		len(cfg.Engine.ChainLinks) > 0, nil
 }
 
 // dataKey returns the existing data key when wrapped still unwraps,

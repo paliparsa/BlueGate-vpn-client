@@ -300,6 +300,38 @@ class PolicyGroup {
   }
 }
 
+/// A user proxy chain: personal profiles in order; traffic enters
+/// the first and exits the last, each hop dialing through the
+/// previous one. Members are profile ids, read fresh at connect.
+class ProxyChain {
+  ProxyChain({required this.id, required this.name, List<String>? profileIds})
+    : profileIds = profileIds ?? [];
+
+  final String id;
+  String name;
+  List<String> profileIds;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'profile_ids': profileIds,
+  };
+
+  static ProxyChain? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'], name = value['name'];
+    if (id is! String || name is! String) return null;
+    return ProxyChain(
+      id: id,
+      name: name,
+      profileIds: [
+        for (final e in (value['profile_ids'] as List? ?? const []))
+          if (e is String) e,
+      ],
+    );
+  }
+}
+
 /// Whether [value] is a usable remote DNS entry: empty (the
 /// defaults), an IP, a hostname, or an https:// DoH URL. Mirrors
 /// xrayprofile.ValidateDNSServer in the Go core.
@@ -1138,6 +1170,11 @@ class XrayProfileStore extends ChangeNotifier {
   /// all license configs. Selecting a single profile clears it.
   List<PolicyGroup> policyGroups = [];
   String? selectedGroupId;
+
+  /// User proxy chains (personal profiles, ordered); selecting one
+  /// clears the policy-group selection and vice versa.
+  List<ProxyChain> proxyChains = [];
+  String? selectedChainId;
   static const licensePolicyGroupId = 'license-policy';
   bool licensePolicyEnabled = false;
   PolicyStrategy licensePolicyStrategy = PolicyStrategy.leastPing;
@@ -1170,6 +1207,77 @@ class XrayProfileStore extends ChangeNotifier {
     return members.length >= 2
         ? (members: members, strategy: group.strategy)
         : null;
+  }
+
+  /// The active chain's members in order, or null when no chain is
+  /// selected / fewer than two members are still alive.
+  List<XrayProfile>? get activeChain {
+    final chain = proxyChains.where((c) => c.id == selectedChainId).firstOrNull;
+    if (chain == null) return null;
+    final byId = {for (final p in profiles) p.id: p};
+    final members = [
+      for (final id in chain.profileIds)
+        if (byId[id] != null &&
+            byId[id]!.subscriptionId != licenseSubscriptionId)
+          byId[id]!,
+    ];
+    return members.length >= 2 ? members : null;
+  }
+
+  List<String> _personalIds(List<String> profileIds) {
+    final personal = profiles
+        .where((p) => p.subscriptionId != licenseSubscriptionId)
+        .map((p) => p.id)
+        .toSet();
+    return profileIds.where(personal.contains).toList();
+  }
+
+  /// Creates a proxy chain over personal profiles, in the given
+  /// order; needs 2+. The same profile may appear twice.
+  ProxyChain addProxyChain(String name, List<String> profileIds) {
+    final members = _personalIds(profileIds);
+    if (members.length < 2) {
+      throw const FormatException('proxy chain needs 2 profiles');
+    }
+    final chain = ProxyChain(
+      id: _newId(),
+      name: name.trim().isEmpty ? 'Proxy chain' : name.trim(),
+      profileIds: members,
+    );
+    proxyChains.add(chain);
+    _changed();
+    return chain;
+  }
+
+  /// Edits a chain's name and ordered members; needs 2+.
+  void updateProxyChain(String id, String name, List<String> profileIds) {
+    final members = _personalIds(profileIds);
+    if (members.length < 2) {
+      throw const FormatException('proxy chain needs 2 profiles');
+    }
+    for (final chain in proxyChains) {
+      if (chain.id == id) {
+        chain.name = name.trim().isEmpty ? chain.name : name.trim();
+        chain.profileIds = members;
+      }
+    }
+    _changed();
+  }
+
+  void deleteProxyChain(String id) {
+    proxyChains.removeWhere((c) => c.id == id);
+    if (selectedChainId == id) selectedChainId = null;
+    _changed();
+  }
+
+  /// Selects a proxy chain for connecting; the last member (the
+  /// exit) becomes the status/fallback profile.
+  void selectProxyChain(String id) {
+    selectedChainId = id;
+    selectedGroupId = null;
+    final active = activeChain;
+    if (active != null) selectedId = active.last.id;
+    _changed();
   }
 
   /// Creates a policy group over personal profiles; needs 2+.
@@ -1207,6 +1315,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// the first member becomes the status/fallback profile.
   void selectPolicyGroup(String id) {
     selectedGroupId = id;
+    selectedChainId = null;
     final active = activePolicyGroup;
     if (active != null) selectedId = active.members.first.id;
     _changed();
@@ -1217,6 +1326,7 @@ class XrayProfileStore extends ChangeNotifier {
     if (strategy != null) licensePolicyStrategy = strategy;
     if (licensePolicyEnabled) {
       selectedGroupId = licensePolicyGroupId;
+      selectedChainId = null;
       final active = activePolicyGroup;
       if (active != null) selectedId = active.members.first.id;
     } else if (selectedGroupId == licensePolicyGroupId) {
@@ -1229,6 +1339,9 @@ class XrayProfileStore extends ChangeNotifier {
     final alive = profiles.map((p) => p.id).toSet();
     for (final group in policyGroups) {
       group.profileIds.removeWhere((id) => !alive.contains(id));
+    }
+    for (final chain in proxyChains) {
+      chain.profileIds.removeWhere((id) => !alive.contains(id));
     }
   }
 
@@ -1278,10 +1391,16 @@ class XrayProfileStore extends ChangeNotifier {
     // Policy group members travel as links; the engines run them
     // as a balancer. Empty list clears a stored group on desktop.
     'policy_links': [
-      if (activePolicyGroup != null)
+      if (activeChain == null && activePolicyGroup != null)
         for (final p in activePolicyGroup!.members) p.link,
     ],
     'policy_strategy': activePolicyGroup?.strategy.wire ?? '',
+    // Chain members in order (first in, last out); empty clears a
+    // stored chain on desktop.
+    'chain_links': [
+      if (activeChain != null)
+        for (final p in activeChain!) p.link,
+    ],
   };
 
   String get engineOptionsJson => jsonEncode(engineOptions);
@@ -1659,6 +1778,11 @@ class XrayProfileStore extends ChangeNotifier {
               ?PolicyGroup.fromJson(g),
           ];
           store.selectedGroupId = settings['selected_group_id'] as String?;
+          store.proxyChains = [
+            for (final c in (settings['proxy_chains'] as List? ?? const []))
+              ?ProxyChain.fromJson(c),
+          ];
+          store.selectedChainId = settings['selected_chain_id'] as String?;
           store.licensePolicyEnabled =
               settings['license_policy_enabled'] == true;
           store.licensePolicyStrategy = PolicyStrategy.fromWire(
@@ -2131,9 +2255,14 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   void select(String id) {
-    if (selectedId == id && selectedGroupId == null) return;
+    if (selectedId == id &&
+        selectedGroupId == null &&
+        selectedChainId == null) {
+      return;
+    }
     selectedId = id;
     selectedGroupId = null;
+    selectedChainId = null;
     _changed();
   }
 
@@ -2269,6 +2398,8 @@ class XrayProfileStore extends ChangeNotifier {
             'license_auto_test': licenseAutoTest,
             'policy_groups': [for (final g in policyGroups) g.toJson()],
             'selected_group_id': selectedGroupId,
+            'proxy_chains': [for (final c in proxyChains) c.toJson()],
+            'selected_chain_id': selectedChainId,
             'license_policy_enabled': licensePolicyEnabled,
             'license_policy_strategy': licensePolicyStrategy.wire,
           },

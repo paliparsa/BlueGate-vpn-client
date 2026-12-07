@@ -247,6 +247,7 @@ void main() {
         'mux': true,
         'policy_links': <String>[],
         'policy_strategy': '',
+        'chain_links': <String>[],
       });
       // Flush every queued save instead of polling for the first file
       // landing: later saves could still be writing at teardown.
@@ -970,6 +971,38 @@ void main() {
         () => store.addPolicyGroup('x', PolicyStrategy.random, [ids.first]),
         throwsFormatException,
       );
+    });
+
+    test('proxy chain order, edit, mutual exclusion (v1.33.0)', () {
+      final store = XrayProfileStore()..addLinks('$vless\n$trojan');
+      final ids = store.profiles.map((p) => p.id).toList();
+      final chain = store.addProxyChain('Chain', [ids.last, ids.first]);
+      store.selectProxyChain(chain.id);
+      // Order preserved: first in, last out; policy suppressed.
+      expect(store.engineOptions['chain_links'], [trojan, vless]);
+      expect(store.engineOptions['policy_links'], isEmpty);
+      expect(store.selectedId, ids.first);
+      // Editing reorders.
+      store.updateProxyChain(chain.id, 'Chain 2', ids);
+      expect(store.engineOptions['chain_links'], [vless, trojan]);
+      // Selecting a group clears the chain and vice versa.
+      final group = store.addPolicyGroup('Auto', PolicyStrategy.random, ids);
+      store.selectPolicyGroup(group.id);
+      expect(store.selectedChainId, isNull);
+      expect(store.engineOptions['chain_links'], isEmpty);
+      store.selectProxyChain(chain.id);
+      expect(store.selectedGroupId, isNull);
+      // Single select clears both; <2 refused; delete clears.
+      store.select(ids.first);
+      expect(store.selectedChainId, isNull);
+      expect(
+        () => store.addProxyChain('x', [ids.first]),
+        throwsFormatException,
+      );
+      store.selectProxyChain(chain.id);
+      store.deleteProxyChain(chain.id);
+      expect(store.selectedChainId, isNull);
+      expect(store.proxyChains, isEmpty);
     });
 
     test('license auto failover uses all license configs', () {

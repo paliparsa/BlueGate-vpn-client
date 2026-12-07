@@ -66,6 +66,8 @@ type XrayView struct {
 	// Policy group in force; member links never leave the core.
 	PolicyStrategy string `json:"policy_strategy,omitempty"`
 	PolicyCount    int    `json:"policy_count,omitempty"`
+	// Proxy chain in force; member links never leave the core.
+	ChainCount int `json:"chain_count,omitempty"`
 }
 
 // EngineOptions are the Xray settings a POST /api/engine may carry;
@@ -84,6 +86,7 @@ type EngineOptions struct {
 	Mux              *bool
 	PolicyLinks      *[]string
 	PolicyStrategy   *string
+	ChainLinks       *[]string
 }
 
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
@@ -104,6 +107,7 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 		Mux:              d.cfg.Engine.Mux,
 		PolicyStrategy:   d.cfg.Engine.PolicyStrategy,
 		PolicyCount:      len(d.cfg.Engine.PolicyLinks),
+		ChainCount:       len(d.cfg.Engine.ChainLinks),
 	}
 	if view.Routing == "" {
 		view.Routing = config.RoutingGlobal
@@ -200,6 +204,14 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if options.PolicyStrategy != nil {
 		next.Engine.PolicyStrategy = strings.TrimSpace(*options.PolicyStrategy)
 	}
+	if options.ChainLinks != nil {
+		next.Engine.ChainLinks = *options.ChainLinks
+		for _, link := range next.Engine.ChainLinks {
+			if _, err := xrayprofile.ParseLink(link); err != nil {
+				return XrayView{}, fmt.Errorf("a proxy chain member link is not usable: %w", err)
+			}
+		}
+	}
 	next.Engine.Mode = mode
 	if err := next.Validate(); err != nil {
 		return XrayView{}, err
@@ -262,6 +274,7 @@ func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 		Mux              *bool                      `json:"mux"`
 		PolicyLinks      *[]string                  `json:"policy_links"`
 		PolicyStrategy   *string                    `json:"policy_strategy"`
+		ChainLinks       *[]string                  `json:"chain_links"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -270,6 +283,7 @@ func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS, DirectDNS: in.DirectDNS, BootstrapDNS: in.BootstrapDNS, DNSHosts: in.DNSHosts, DNSQueryStrategy: in.DNSQueryStrategy, DNSParallel: in.DNSParallel, DNSServeStale: in.DNSServeStale,
 		Sniffing: in.Sniffing, Mux: in.Mux,
 		PolicyLinks: in.PolicyLinks, PolicyStrategy: in.PolicyStrategy,
+		ChainLinks: in.ChainLinks,
 	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -337,6 +351,7 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		Mux:              cfg.Engine.Mux,
 		PolicyLinks:      cfg.Engine.PolicyLinks,
 		PolicyStrategy:   cfg.Engine.PolicyStrategy,
+		ChainLinks:       cfg.Engine.ChainLinks,
 	}.ConfigOptions(port))
 	if err != nil {
 		_ = ln.Close()

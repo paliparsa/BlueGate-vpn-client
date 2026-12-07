@@ -49,6 +49,11 @@ type ConfigOptions struct {
 	// The single profile argument stays the fallback/status profile.
 	PolicyProfiles []*Profile
 	PolicyStrategy string
+	// Proxy chain (package 7): 2+ profiles in order; traffic enters
+	// the first and exits the last. Each later outbound dials
+	// through the previous one (sockopt.dialerProxy). Takes
+	// precedence over a policy group when both are set.
+	ChainProfiles []*Profile
 }
 
 // BuildConfig renders a deterministic Xray JSON config for one profile.
@@ -101,11 +106,16 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 			return nil, err
 		}
 	}
+	for _, member := range opts.ChainProfiles {
+		if err := member.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	if opts.LogLevel == "" {
 		opts.LogLevel = "warning"
 	}
 
-	group := len(opts.PolicyProfiles) >= 2
+	group := len(opts.PolicyProfiles) >= 2 && len(opts.ChainProfiles) < 2
 	cfg := config{
 		Log:       &logConfig{LogLevel: opts.LogLevel},
 		DNS:       buildDNS(opts),
@@ -325,6 +335,27 @@ type muxConfig struct {
 }
 
 func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
+	if len(opts.ChainProfiles) >= 2 {
+		chain := opts.ChainProfiles
+		tag := func(i int) string {
+			if i == len(chain)-1 {
+				return "proxy"
+			}
+			return fmt.Sprintf("chain-%d", i)
+		}
+		// The exit (last) outbound first: routing falls through to
+		// it, and it dials through the previous member, and so on
+		// back to the first, which dials directly.
+		var outbounds []outbound
+		for i := len(chain) - 1; i >= 0; i-- {
+			built := buildProxyOutbound(chain[i], opts, tag(i))
+			if i > 0 {
+				setDialerProxy(&built[0], tag(i-1))
+			}
+			outbounds = append(outbounds, built...)
+		}
+		return outbounds
+	}
 	if len(opts.PolicyProfiles) >= 2 {
 		outbounds := make([]outbound, 0, len(opts.PolicyProfiles)+2)
 		for i, member := range opts.PolicyProfiles {
@@ -412,6 +443,38 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 		}
 	}
 	return outbounds
+}
+
+// setDialerProxy makes an outbound connect through another
+// outbound tag (proxy chain). Custom JSON outbounds keep their raw
+// shape with streamSettings.sockopt.dialerProxy merged in.
+func setDialerProxy(o *outbound, tag string) {
+	if o.raw != nil {
+		ss, _ := o.raw["streamSettings"].(map[string]any)
+		if ss == nil {
+			ss = map[string]any{}
+			o.raw["streamSettings"] = ss
+		}
+		sockopt, _ := ss["sockopt"].(map[string]any)
+		if sockopt == nil {
+			sockopt = map[string]any{}
+			ss["sockopt"] = sockopt
+		}
+		sockopt["dialerProxy"] = tag
+		return
+	}
+	if o.StreamSettings == nil {
+		o.StreamSettings = &streamSettings{}
+	}
+	if o.StreamSettings.Network == "" {
+		// Socks/http/wireguard hops carry no transport, but the
+		// core rejects an empty network once dialerProxy is set.
+		o.StreamSettings.Network = "tcp"
+	}
+	if o.StreamSettings.Sockopt == nil {
+		o.StreamSettings.Sockopt = &sockoptSettings{}
+	}
+	o.StreamSettings.Sockopt.DialerProxy = tag
 }
 
 func outboundProtocol(proto Protocol) string {

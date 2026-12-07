@@ -4689,6 +4689,36 @@ abstract class AppLocalizations {
   /// **'Pick at least two profiles.'**
   String get policyGroupNeedsTwo;
 
+  /// No description provided for @policyGroupsAndChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups & chains'**
+  String get policyGroupsAndChains;
+
+  /// No description provided for @proxyChainAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New proxy chain'**
+  String get proxyChainAdd;
+
+  /// No description provided for @proxyChainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain name'**
+  String get proxyChainName;
+
+  /// No description provided for @proxyChainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic goes through these in order; tap to add, arrows to reorder.'**
+  String get proxyChainHint;
+
+  /// No description provided for @proxyChainNeedsTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least two profiles.'**
+  String get proxyChainNeedsTwo;
+
   /// No description provided for @healthTest.
   ///
   /// In en, this message translates to:

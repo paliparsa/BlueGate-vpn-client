@@ -2614,6 +2614,22 @@ class AppLocalizationsFa extends AppLocalizations {
   String get policyGroupNeedsTwo => 'حداقل دو پروفایل انتخاب کن.';
 
   @override
+  String get policyGroupsAndChains => 'گروه‌ها و زنجیره‌ها';
+
+  @override
+  String get proxyChainAdd => 'زنجیره پروکسی جدید';
+
+  @override
+  String get proxyChainName => 'اسم زنجیره';
+
+  @override
+  String get proxyChainHint =>
+      'ترافیک به همین ترتیب رد می‌شه؛ برای اضافه‌کردن بزن، با فلش‌ها جابه‌جا کن.';
+
+  @override
+  String get proxyChainNeedsTwo => 'حداقل دو پروفایل انتخاب کن.';
+
+  @override
   String get healthTest => 'تست سلامت';
 
   @override

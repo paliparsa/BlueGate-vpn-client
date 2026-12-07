@@ -137,3 +137,26 @@ func TestPolicyGroupConfigLoads(t *testing.T) {
 		}
 	}
 }
+
+// Package 7: a generated proxy-chain config (dialerProxy hops,
+// incl. a WireGuard and a SOCKS hop) must load in the real core.
+func TestProxyChainConfigLoads(t *testing.T) {
+	links := []string{
+		"wireguard://AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=@a.example.com:51820?publickey=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB%3D&address=172.16.0.2%2F32#A",
+		"socks://user:pass@b.example.com:1080#B",
+		"vless://11111111-2222-3333-4444-555555555555@c.example.com:443?security=tls&type=tcp#C",
+	}
+	opts := Options{ChainLinks: links}
+	profiles, err := opts.ChainProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := xrayprofile.BuildConfig(profiles[len(profiles)-1],
+		opts.ConfigOptions(10808))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateConfig(cfg); err != nil {
+		t.Fatalf("core rejected chain config: %v", err)
+	}
+}
