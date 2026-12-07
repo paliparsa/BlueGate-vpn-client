@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
 	"golang.org/x/net/proxy"
 )
 
@@ -111,5 +112,28 @@ func TestEngineErrors(t *testing.T) {
 	}
 	if _, err := MeasureDelay("vless://bad", time.Second); err == nil {
 		t.Error("bad link measured")
+	}
+}
+
+// Package 4: a generated policy-group config (balancer + observatory
+// per strategy) must load in the real embedded core.
+func TestPolicyGroupConfigLoads(t *testing.T) {
+	links := []string{
+		"vless://11111111-2222-3333-4444-555555555555@a.example.com:443?security=tls&type=tcp#A",
+		"trojan://secret@b.example.com:8443#B",
+	}
+	for _, strategy := range []string{"leastPing", "leastLoad", "random"} {
+		opts := Options{PolicyLinks: links, PolicyStrategy: strategy}
+		profiles, err := opts.PolicyProfiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := xrayprofile.BuildConfig(profiles[0], opts.ConfigOptions(10808))
+		if err != nil {
+			t.Fatalf("%s: %v", strategy, err)
+		}
+		if err := ValidateConfig(cfg); err != nil {
+			t.Fatalf("%s: core rejected group config: %v", strategy, err)
+		}
 	}
 }

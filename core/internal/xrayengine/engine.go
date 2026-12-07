@@ -117,6 +117,23 @@ type Options struct {
 	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
 	Sniffing         *bool                     `json:"sniffing,omitempty"`
 	Mux              bool                      `json:"mux,omitempty"`
+	// Policy group (package 4): member share links + strategy
+	// (leastPing/leastLoad/random). 2+ links run as a balancer.
+	PolicyLinks    []string `json:"policy_links,omitempty"`
+	PolicyStrategy string   `json:"policy_strategy,omitempty"`
+}
+
+// PolicyProfiles parses the policy member links.
+func (o Options) PolicyProfiles() ([]*xrayprofile.Profile, error) {
+	profiles := make([]*xrayprofile.Profile, 0, len(o.PolicyLinks))
+	for _, link := range o.PolicyLinks {
+		profile, err := xrayprofile.ParseLink(link)
+		if err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, profile)
+	}
+	return profiles, nil
 }
 
 // ConfigOptions renders the settings into builder options on socksPort.
@@ -137,6 +154,10 @@ func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	opts.DNSQueryStrategy = o.DNSQueryStrategy
 	opts.DNSParallel = o.DNSParallel
 	opts.DNSServeStale = o.DNSServeStale
+	opts.PolicyStrategy = o.PolicyStrategy
+	if profiles, err := o.PolicyProfiles(); err == nil {
+		opts.PolicyProfiles = profiles
+	}
 	return opts
 }
 
@@ -195,11 +216,17 @@ func (e *Engine) Stats() (up, down int64) {
 	if mgr == nil {
 		return 0, 0
 	}
-	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>uplink"); c != nil {
-		up = c.Value()
+	tags := []string{"proxy"}
+	for i := 0; i < 128; i++ {
+		tags = append(tags, fmt.Sprintf("proxy-%d", i))
 	}
-	if c := mgr.GetCounter("outbound>>>proxy>>>traffic>>>downlink"); c != nil {
-		down = c.Value()
+	for _, tag := range tags {
+		if c := mgr.GetCounter("outbound>>>" + tag + ">>>traffic>>>uplink"); c != nil {
+			up += c.Value()
+		}
+		if c := mgr.GetCounter("outbound>>>" + tag + ">>>traffic>>>downlink"); c != nil {
+			down += c.Value()
+		}
 	}
 	return up, down
 }

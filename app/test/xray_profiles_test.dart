@@ -240,6 +240,8 @@ void main() {
         'dns_serve_stale': false,
         'sniffing': false,
         'mux': true,
+        'policy_links': <String>[],
+        'policy_strategy': '',
       });
       for (var i = 0; i < 50; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -900,6 +902,88 @@ void main() {
           expect(text.maxLines, isNot(1), reason: text.data ?? '');
         }
       }
+    });
+  });
+
+  group('policy groups (v1.30.0)', () {
+    test('personal group drives engine options; select clears it', () {
+      final store = XrayProfileStore()..addLinks('$vless\n$trojan');
+      final ids = store.profiles.map((p) => p.id).toList();
+      final group = store.addPolicyGroup('Auto', PolicyStrategy.leastLoad, ids);
+      store.selectPolicyGroup(group.id);
+      expect(store.engineOptions['policy_links'], [vless, trojan]);
+      expect(store.engineOptions['policy_strategy'], 'leastLoad');
+      store.select(ids.last);
+      expect(store.selectedGroupId, isNull);
+      expect(store.engineOptions['policy_links'], isEmpty);
+      expect(
+        () => store.addPolicyGroup('x', PolicyStrategy.random, [ids.first]),
+        throwsFormatException,
+      );
+    });
+
+    test('license auto failover uses all license configs', () {
+      final store = XrayProfileStore();
+      store.applyLicense(
+        const LicenseResult(
+          token: 'tok',
+          info: LicenseInfo(
+            planName: 'Pro',
+            status: 'active',
+            expiryTime: 0,
+            usedBytes: 0,
+            totalBytes: 0,
+            deviceCount: 1,
+            deviceCap: 3,
+            configsUpdatedAt: 0,
+          ),
+          configs: [vless, trojan],
+        ),
+        selectFirst: true,
+      );
+      store.setLicensePolicy(enabled: true, strategy: PolicyStrategy.random);
+      expect(store.engineOptions['policy_links'], [vless, trojan]);
+      expect(store.engineOptions['policy_strategy'], 'random');
+      // License configs stay masked.
+      expect(store.profiles.first.displayServer, contains('***'));
+    });
+
+    testWidgets('activate/test buttons equal height, one line, narrow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final store = XrayProfileStore()..addLinks(vless);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: VpnApp.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ProfilesPage(core: core, store: store),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('BlueGate').first);
+      await tester.pumpAndSettle();
+      final activate = find.ancestor(
+        of: find.text('Activate license'),
+        matching: find.byType(FilledButton),
+      );
+      final testAll = find.ancestor(
+        of: find.text('Test all'),
+        matching: find.byType(OutlinedButton),
+      );
+      expect(tester.getSize(activate).height, tester.getSize(testAll).height);
+      final label = tester.widget<Text>(find.text('Activate license'));
+      expect(label.maxLines, 1);
+      expect(label.softWrap, isFalse);
+      expect(tester.takeException(), isNull);
     });
   });
 }

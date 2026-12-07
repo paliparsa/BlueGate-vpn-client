@@ -2588,4 +2588,28 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get licenseAutoTest => 'تست خودکار بعد از به‌روزرسانی';
+
+  @override
+  String get policyGroups => 'گروه‌های Policy';
+
+  @override
+  String get policyGroupAdd => 'گروه Policy جدید';
+
+  @override
+  String get policyGroupName => 'اسم گروه';
+
+  @override
+  String get policyAutoFailover => 'جابه‌جایی خودکار';
+
+  @override
+  String get policyAutoFailoverHint =>
+      'همه کانفیگ‌های BlueGate یک گروه می‌شن؛ کانفیگ خراب خودکار عوض می‌شه.';
+
+  @override
+  String policyMembers(int count) {
+    return '$count کانفیگ';
+  }
+
+  @override
+  String get policyGroupNeedsTwo => 'حداقل دو پروفایل انتخاب کن.';
 }

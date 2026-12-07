@@ -63,6 +63,9 @@ type XrayView struct {
 	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
 	Sniffing         bool                      `json:"sniffing"`
 	Mux              bool                      `json:"mux"`
+	// Policy group in force; member links never leave the core.
+	PolicyStrategy string `json:"policy_strategy,omitempty"`
+	PolicyCount    int    `json:"policy_count,omitempty"`
 }
 
 // EngineOptions are the Xray settings a POST /api/engine may carry;
@@ -79,6 +82,8 @@ type EngineOptions struct {
 	DNSServeStale    *bool
 	Sniffing         *bool
 	Mux              *bool
+	PolicyLinks      *[]string
+	PolicyStrategy   *string
 }
 
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
@@ -97,6 +102,8 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 		DNSServeStale:    d.cfg.Engine.DNSServeStale,
 		Sniffing:         !d.cfg.Engine.NoSniffing,
 		Mux:              d.cfg.Engine.Mux,
+		PolicyStrategy:   d.cfg.Engine.PolicyStrategy,
+		PolicyCount:      len(d.cfg.Engine.PolicyLinks),
 	}
 	if view.Routing == "" {
 		view.Routing = config.RoutingGlobal
@@ -182,6 +189,17 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if options.Mux != nil {
 		next.Engine.Mux = *options.Mux
 	}
+	if options.PolicyLinks != nil {
+		next.Engine.PolicyLinks = *options.PolicyLinks
+		for _, link := range next.Engine.PolicyLinks {
+			if _, err := xrayprofile.ParseLink(link); err != nil {
+				return XrayView{}, fmt.Errorf("a policy group member link is not usable: %w", err)
+			}
+		}
+	}
+	if options.PolicyStrategy != nil {
+		next.Engine.PolicyStrategy = strings.TrimSpace(*options.PolicyStrategy)
+	}
 	next.Engine.Mode = mode
 	if err := next.Validate(); err != nil {
 		return XrayView{}, err
@@ -229,6 +247,8 @@ func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 		DNSServeStale    *bool                      `json:"dns_serve_stale"`
 		Sniffing         *bool                      `json:"sniffing"`
 		Mux              *bool                      `json:"mux"`
+		PolicyLinks      *[]string                  `json:"policy_links"`
+		PolicyStrategy   *string                    `json:"policy_strategy"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -236,6 +256,7 @@ func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	view, err := s.d.SetEngine(in.Mode, in.Link, EngineOptions{
 		Routing: in.Routing, Rules: in.Rules, RemoteDNS: in.RemoteDNS, DirectDNS: in.DirectDNS, BootstrapDNS: in.BootstrapDNS, DNSHosts: in.DNSHosts, DNSQueryStrategy: in.DNSQueryStrategy, DNSParallel: in.DNSParallel, DNSServeStale: in.DNSServeStale,
 		Sniffing: in.Sniffing, Mux: in.Mux,
+		PolicyLinks: in.PolicyLinks, PolicyStrategy: in.PolicyStrategy,
 	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -286,6 +307,8 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		DNSServeStale:    cfg.Engine.DNSServeStale,
 		Sniffing:         &sniffing,
 		Mux:              cfg.Engine.Mux,
+		PolicyLinks:      cfg.Engine.PolicyLinks,
+		PolicyStrategy:   cfg.Engine.PolicyStrategy,
 	}.ConfigOptions(port))
 	if err != nil {
 		_ = ln.Close()

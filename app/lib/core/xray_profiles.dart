@@ -243,6 +243,62 @@ List<XrayRoutingRule>? importRoutingRules(String text) {
 /// How profile lists are ordered.
 enum ProfileSort { none, name, delay }
 
+/// How a policy group picks its member (Patt-feature package 4):
+/// Xray's balancer strategies, probed by its observatory so a dead
+/// member fails over to a live one without reconnecting.
+enum PolicyStrategy {
+  leastPing('leastPing'),
+  leastLoad('leastLoad'),
+  random('random');
+
+  const PolicyStrategy(this.wire);
+  final String wire;
+
+  static PolicyStrategy fromWire(Object? value) => values.firstWhere(
+    (s) => s.wire == value,
+    orElse: () => PolicyStrategy.leastPing,
+  );
+}
+
+/// A user policy group: several personal profiles run as one
+/// balancer outbound. Members are profile ids; the links are read
+/// fresh at connect time, so edits and subscription updates apply.
+class PolicyGroup {
+  PolicyGroup({
+    required this.id,
+    required this.name,
+    this.strategy = PolicyStrategy.leastPing,
+    List<String>? profileIds,
+  }) : profileIds = profileIds ?? [];
+
+  final String id;
+  String name;
+  PolicyStrategy strategy;
+  List<String> profileIds;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'strategy': strategy.wire,
+    'profile_ids': profileIds,
+  };
+
+  static PolicyGroup? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'], name = value['name'];
+    if (id is! String || name is! String) return null;
+    return PolicyGroup(
+      id: id,
+      name: name,
+      strategy: PolicyStrategy.fromWire(value['strategy']),
+      profileIds: [
+        for (final e in (value['profile_ids'] as List? ?? const []))
+          if (e is String) e,
+      ],
+    );
+  }
+}
+
 /// Whether [value] is a usable remote DNS entry: empty (the
 /// defaults), an IP, a hostname, or an https:// DoH URL. Mirrors
 /// xrayprofile.ValidateDNSServer in the Go core.
@@ -1074,6 +1130,106 @@ class XrayProfileStore extends ChangeNotifier {
   List<XrayProfile> profiles = [];
   List<XraySubscription> subscriptions = [];
   String? selectedId;
+
+  /// User policy groups (personal profiles) and the selected one;
+  /// [licensePolicyGroupId] selects the virtual BlueGate group over
+  /// all license configs. Selecting a single profile clears it.
+  List<PolicyGroup> policyGroups = [];
+  String? selectedGroupId;
+  static const licensePolicyGroupId = 'license-policy';
+  bool licensePolicyEnabled = false;
+  PolicyStrategy licensePolicyStrategy = PolicyStrategy.leastPing;
+
+  /// The active policy group's member profiles and strategy, or
+  /// null when a single profile is selected / the group has fewer
+  /// than two live members.
+  ({List<XrayProfile> members, PolicyStrategy strategy})?
+  get activePolicyGroup {
+    if (selectedGroupId == licensePolicyGroupId) {
+      if (!licensePolicyEnabled) return null;
+      final members = profiles
+          .where((p) => p.subscriptionId == licenseSubscriptionId)
+          .toList();
+      return members.length >= 2
+          ? (members: members, strategy: licensePolicyStrategy)
+          : null;
+    }
+    final group = policyGroups
+        .where((g) => g.id == selectedGroupId)
+        .firstOrNull;
+    if (group == null) return null;
+    final byId = {for (final p in profiles) p.id: p};
+    final members = [
+      for (final id in group.profileIds)
+        if (byId[id] != null &&
+            byId[id]!.subscriptionId != licenseSubscriptionId)
+          byId[id]!,
+    ];
+    return members.length >= 2
+        ? (members: members, strategy: group.strategy)
+        : null;
+  }
+
+  /// Creates a policy group over personal profiles; needs 2+.
+  PolicyGroup addPolicyGroup(
+    String name,
+    PolicyStrategy strategy,
+    List<String> profileIds,
+  ) {
+    final personal = profiles
+        .where((p) => p.subscriptionId != licenseSubscriptionId)
+        .map((p) => p.id)
+        .toSet();
+    final members = profileIds.where(personal.contains).toSet().toList();
+    if (members.length < 2) {
+      throw const FormatException('policy group needs 2 profiles');
+    }
+    final group = PolicyGroup(
+      id: _newId(),
+      name: name.trim().isEmpty ? 'Policy group' : name.trim(),
+      strategy: strategy,
+      profileIds: members,
+    );
+    policyGroups.add(group);
+    _changed();
+    return group;
+  }
+
+  void deletePolicyGroup(String id) {
+    policyGroups.removeWhere((g) => g.id == id);
+    if (selectedGroupId == id) selectedGroupId = null;
+    _changed();
+  }
+
+  /// Selects a policy group (or the license group) for connecting;
+  /// the first member becomes the status/fallback profile.
+  void selectPolicyGroup(String id) {
+    selectedGroupId = id;
+    final active = activePolicyGroup;
+    if (active != null) selectedId = active.members.first.id;
+    _changed();
+  }
+
+  void setLicensePolicy({bool? enabled, PolicyStrategy? strategy}) {
+    if (enabled != null) licensePolicyEnabled = enabled;
+    if (strategy != null) licensePolicyStrategy = strategy;
+    if (licensePolicyEnabled) {
+      selectedGroupId = licensePolicyGroupId;
+      final active = activePolicyGroup;
+      if (active != null) selectedId = active.members.first.id;
+    } else if (selectedGroupId == licensePolicyGroupId) {
+      selectedGroupId = null;
+    }
+    _changed();
+  }
+
+  void _prunePolicyGroups() {
+    final alive = profiles.map((p) => p.id).toSet();
+    for (final group in policyGroups) {
+      group.profileIds.removeWhere((id) => !alive.contains(id));
+    }
+  }
+
   EngineMode mode = EngineMode.xray;
 
   /// The Xray settings (package 6), persisted with the profiles.
@@ -1117,6 +1273,13 @@ class XrayProfileStore extends ChangeNotifier {
     'dns_serve_stale': dnsServeStale,
     'sniffing': sniffing,
     'mux': mux,
+    // Policy group members travel as links; the engines run them
+    // as a balancer. Empty list clears a stored group on desktop.
+    'policy_links': [
+      if (activePolicyGroup != null)
+        for (final p in activePolicyGroup!.members) p.link,
+    ],
+    'policy_strategy': activePolicyGroup?.strategy.wire ?? '',
   };
 
   String get engineOptionsJson => jsonEncode(engineOptions);
@@ -1473,6 +1636,16 @@ class XrayProfileStore extends ChangeNotifier {
           store.licenseAutoRefreshHours =
               licenseHours is int && licenseHours > 0 ? licenseHours : 0;
           store.licenseAutoTest = settings['license_auto_test'] == true;
+          store.policyGroups = [
+            for (final g in (settings['policy_groups'] as List? ?? const []))
+              ?PolicyGroup.fromJson(g),
+          ];
+          store.selectedGroupId = settings['selected_group_id'] as String?;
+          store.licensePolicyEnabled =
+              settings['license_policy_enabled'] == true;
+          store.licensePolicyStrategy = PolicyStrategy.fromWire(
+            settings['license_policy_strategy'],
+          );
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
         final sealed = SealedLicense.fromJson(j['license_encrypted']);
@@ -1717,6 +1890,12 @@ class XrayProfileStore extends ChangeNotifier {
   bool applyLicense(LicenseResult result, {bool selectFirst = false}) {
     _lockedLicenseBlob = null;
     final beforeLink = selected?.link;
+    final beforeGroupLinks = selectedGroupId == licensePolicyGroupId
+        ? profiles
+              .where((p) => p.subscriptionId == licenseSubscriptionId)
+              .map((p) => p.link)
+              .join('\n')
+        : null;
     if (result.token != null) licenseToken = result.token;
     licenseInfo = result.info;
     licenseActive = true;
@@ -1758,6 +1937,7 @@ class XrayProfileStore extends ChangeNotifier {
     );
     if (selectFirst && brought.isNotEmpty) {
       selectedId = brought.first.id;
+      selectedGroupId = licensePolicyEnabled ? licensePolicyGroupId : null;
     } else if (!profiles.any((p) => p.id == selectedId)) {
       final again = profiles.where((p) => p.link == beforeLink);
       selectedId = again.isNotEmpty
@@ -1767,6 +1947,9 @@ class XrayProfileStore extends ChangeNotifier {
                 : (profiles.isEmpty ? null : profiles.first.id));
     }
     _changed();
+    if (beforeGroupLinks != null) {
+      return brought.map((p) => p.link).join('\n') != beforeGroupLinks;
+    }
     return selected?.link != beforeLink;
   }
 
@@ -1796,6 +1979,7 @@ class XrayProfileStore extends ChangeNotifier {
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
+    if (selectedGroupId == licensePolicyGroupId) selectedGroupId = null;
     _changed();
   }
 
@@ -1810,6 +1994,7 @@ class XrayProfileStore extends ChangeNotifier {
         .toSet();
     if (gone.isEmpty) return;
     profiles.removeWhere((p) => gone.contains(p.id));
+    _prunePolicyGroups();
     delays.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
@@ -1842,6 +2027,7 @@ class XrayProfileStore extends ChangeNotifier {
       return;
     }
     profiles.removeWhere((p) => p.id == id);
+    _prunePolicyGroups();
     delays.remove(id);
     if (selectedId == id) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
@@ -1922,8 +2108,9 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   void select(String id) {
-    if (selectedId == id) return;
+    if (selectedId == id && selectedGroupId == null) return;
     selectedId = id;
+    selectedGroupId = null;
     _changed();
   }
 
@@ -2051,6 +2238,10 @@ class XrayProfileStore extends ChangeNotifier {
             'sub_auto_update_hours': subAutoUpdateHours,
             'license_auto_refresh_hours': licenseAutoRefreshHours,
             'license_auto_test': licenseAutoTest,
+            'policy_groups': [for (final g in policyGroups) g.toJson()],
+            'selected_group_id': selectedGroupId,
+            'license_policy_enabled': licensePolicyEnabled,
+            'license_policy_strategy': licensePolicyStrategy.wire,
           },
           'selected_id': selectedId,
           'profiles': [

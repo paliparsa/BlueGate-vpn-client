@@ -832,5 +832,13 @@
   "subscriptionAutoUpdateDefault": "پیش‌فرض سراسری",
   "licenseAutoRefresh": "به‌روزرسانی خودکار BlueGate",
   "licenseAutoRefreshEveryOpen": "هر بار باز شدن",
-  "licenseAutoTest": "تست خودکار بعد از به‌روزرسانی"
+  "licenseAutoTest": "تست خودکار بعد از به‌روزرسانی",
+  "policyGroups": "گروه‌های Policy",
+  "policyGroupAdd": "گروه Policy جدید",
+  "policyGroupName": "اسم گروه",
+  "policyAutoFailover": "جابه‌جایی خودکار",
+  "policyAutoFailoverHint": "همه کانفیگ‌های BlueGate یک گروه می‌شن؛ کانفیگ خراب خودکار عوض می‌شه.",
+  "policyMembers": "{count} کانفیگ",
+  "@policyMembers": {"placeholders": {"count": {"type": "int"}}},
+  "policyGroupNeedsTwo": "حداقل دو پروفایل انتخاب کن."
 }

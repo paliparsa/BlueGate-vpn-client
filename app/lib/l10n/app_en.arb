@@ -1558,5 +1558,13 @@
   "subscriptionAutoUpdateDefault": "Global default",
   "licenseAutoRefresh": "BlueGate auto-refresh",
   "licenseAutoRefreshEveryOpen": "Every open",
-  "licenseAutoTest": "Test automatically after refresh"
+  "licenseAutoTest": "Test automatically after refresh",
+  "policyGroups": "Policy groups",
+  "policyGroupAdd": "New policy group",
+  "policyGroupName": "Group name",
+  "policyAutoFailover": "Auto failover",
+  "policyAutoFailoverHint": "All BlueGate configs run as one group; a dead config switches automatically.",
+  "policyMembers": "{count} configs",
+  "@policyMembers": {"placeholders": {"count": {"type": "int"}}},
+  "policyGroupNeedsTwo": "Pick at least two profiles."
 }

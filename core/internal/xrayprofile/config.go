@@ -41,6 +41,13 @@ type ConfigOptions struct {
 	Mux              bool
 	NoSniffing       bool
 	NoStats          bool
+	// Policy group (package 4): when PolicyProfiles holds 2+ profiles
+	// they become balancer outbounds (proxy-0, proxy-1, ...) picked by
+	// PolicyStrategy (leastPing, leastLoad, or random) with Xray's
+	// observatory probing them, so a dead member fails over live.
+	// The single profile argument stays the fallback/status profile.
+	PolicyProfiles []*Profile
+	PolicyStrategy string
 }
 
 // BuildConfig renders a deterministic Xray JSON config for one profile.
@@ -83,16 +90,49 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 	if err := ValidateRoutingRules(opts.Rules); err != nil {
 		return nil, err
 	}
+	switch opts.PolicyStrategy {
+	case "", "leastPing", "leastLoad", "random":
+	default:
+		return nil, fmt.Errorf("policy strategy %q is not usable", opts.PolicyStrategy)
+	}
+	for _, member := range opts.PolicyProfiles {
+		if err := member.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	if opts.LogLevel == "" {
 		opts.LogLevel = "warning"
 	}
 
+	group := len(opts.PolicyProfiles) >= 2
 	cfg := config{
 		Log:       &logConfig{LogLevel: opts.LogLevel},
 		DNS:       buildDNS(opts),
 		Inbounds:  buildInbounds(opts),
 		Outbounds: buildOutbounds(p, opts),
-		Routing:   buildRouting(opts.Routing, opts.Rules),
+		Routing:   buildRouting(opts.Routing, opts.Rules, group, opts.PolicyStrategy),
+	}
+	if group {
+		strategy := opts.PolicyStrategy
+		if strategy == "" {
+			strategy = "leastPing"
+		}
+		if strategy == "leastLoad" {
+			cfg.BurstObservatory = &burstObservatoryConfig{
+				SubjectSelector: []string{"proxy-"},
+				PingConfig: burstPingConfig{
+					Destination: "http://www.gstatic.com/generate_204",
+					Interval:    "30s", Sampling: 3, Timeout: "5s",
+				},
+			}
+		} else {
+			cfg.Observatory = &observatoryConfig{
+				SubjectSelector:   []string{"proxy-"},
+				ProbeURL:          "http://www.gstatic.com/generate_204",
+				ProbeInterval:     "30s",
+				EnableConcurrency: true,
+			}
+		}
 	}
 	if !opts.NoStats {
 		cfg.Stats = &struct{}{}
@@ -111,13 +151,34 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 }
 
 type config struct {
-	Log       *logConfig     `json:"log,omitempty"`
-	DNS       *dnsConfig     `json:"dns,omitempty"`
-	Inbounds  []inbound      `json:"inbounds"`
-	Outbounds []outbound     `json:"outbounds"`
-	Routing   *routingConfig `json:"routing,omitempty"`
-	Stats     *struct{}      `json:"stats,omitempty"`
-	Policy    *policyConfig  `json:"policy,omitempty"`
+	Log              *logConfig              `json:"log,omitempty"`
+	DNS              *dnsConfig              `json:"dns,omitempty"`
+	Inbounds         []inbound               `json:"inbounds"`
+	Outbounds        []outbound              `json:"outbounds"`
+	Routing          *routingConfig          `json:"routing,omitempty"`
+	Stats            *struct{}               `json:"stats,omitempty"`
+	Policy           *policyConfig           `json:"policy,omitempty"`
+	Observatory      *observatoryConfig      `json:"observatory,omitempty"`
+	BurstObservatory *burstObservatoryConfig `json:"burstObservatory,omitempty"`
+}
+
+type observatoryConfig struct {
+	SubjectSelector   []string `json:"subjectSelector"`
+	ProbeURL          string   `json:"probeUrl"`
+	ProbeInterval     string   `json:"probeInterval"`
+	EnableConcurrency bool     `json:"enableConcurrency"`
+}
+
+type burstObservatoryConfig struct {
+	SubjectSelector []string        `json:"subjectSelector"`
+	PingConfig      burstPingConfig `json:"pingConfig"`
+}
+
+type burstPingConfig struct {
+	Destination string `json:"destination"`
+	Interval    string `json:"interval"`
+	Sampling    int    `json:"sampling"`
+	Timeout     string `json:"timeout"`
 }
 
 type logConfig struct {
@@ -263,19 +324,39 @@ type muxConfig struct {
 }
 
 func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
+	if len(opts.PolicyProfiles) >= 2 {
+		outbounds := make([]outbound, 0, len(opts.PolicyProfiles)+2)
+		for i, member := range opts.PolicyProfiles {
+			outbounds = append(outbounds, buildProxyOutbound(member, opts, fmt.Sprintf("proxy-%d", i))...)
+		}
+		return append(outbounds,
+			outbound{Tag: "direct", Protocol: "freedom"},
+			outbound{Tag: "block", Protocol: "blackhole"})
+	}
+	return buildProxyOutbound(p, opts, "proxy")
+}
+
+// buildProxyOutbound renders one profile's outbound under tag, plus
+// direct/block (and any ECH outbound) for the single-profile shape;
+// group members return just their own outbound (plus ECH).
+func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 	if p.Protocol == ProtocolCustom {
 		// The user's raw outbound, verbatim except the tag routing
 		// and delay tests address it by.
 		raw, _ := parseCustomOutbound(p.CustomJSON)
-		raw["tag"] = "proxy"
-		return []outbound{
-			{Tag: "proxy", Protocol: raw["protocol"].(string), Settings: raw["settings"], raw: raw},
-			{Tag: "direct", Protocol: "freedom"},
-			{Tag: "block", Protocol: "blackhole"},
+		raw["tag"] = tag
+		out := []outbound{
+			{Tag: tag, Protocol: raw["protocol"].(string), Settings: raw["settings"], raw: raw},
 		}
+		if tag == "proxy" {
+			out = append(out,
+				outbound{Tag: "direct", Protocol: "freedom"},
+				outbound{Tag: "block", Protocol: "blackhole"})
+		}
+		return out
 	}
 	proxy := outbound{
-		Tag:      "proxy",
+		Tag:      tag,
 		Protocol: outboundProtocol(p.Protocol),
 		Settings: outboundSettings(p),
 	}
@@ -302,10 +383,11 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 			XudpProxyUDP443: "reject",
 		}
 	}
-	outbounds := []outbound{
-		proxy,
-		{Tag: "direct", Protocol: "freedom"},
-		{Tag: "block", Protocol: "blackhole"},
+	outbounds := []outbound{proxy}
+	if tag == "proxy" {
+		outbounds = append(outbounds,
+			outbound{Tag: "direct", Protocol: "freedom"},
+			outbound{Tag: "block", Protocol: "blackhole"})
 	}
 	// The ECH outbound is appended after the others and dialed
 	// through tlsSettings.echSockopt.dialerProxy. An invalid
@@ -678,11 +760,25 @@ func firstNonEmpty(values ...string) string {
 type routingConfig struct {
 	DomainStrategy string        `json:"domainStrategy"`
 	Rules          []routingRule `json:"rules"`
+	Balancers      []balancer    `json:"balancers,omitempty"`
+}
+
+type balancer struct {
+	Tag      string           `json:"tag"`
+	Selector []string         `json:"selector"`
+	Strategy balancerStrategy `json:"strategy"`
+}
+
+type balancerStrategy struct {
+	Type     string         `json:"type"`
+	Settings map[string]any `json:"settings,omitempty"`
 }
 
 type routingRule struct {
 	Type        string   `json:"type"`
-	OutboundTag string   `json:"outboundTag"`
+	OutboundTag string   `json:"outboundTag,omitempty"`
+	BalancerTag string   `json:"balancerTag,omitempty"`
+	InboundTag  []string `json:"inboundTag,omitempty"`
 	IP          []string `json:"ip,omitempty"`
 	Domain      []string `json:"domain,omitempty"`
 	Port        string   `json:"port,omitempty"`
@@ -756,7 +852,7 @@ var bypassCNIRDomains = []string{
 	"domain:youku.com", "domain:mi.com", "domain:huawei.com",
 }
 
-func buildRouting(mode RoutingMode, rules []RoutingRule) *routingConfig {
+func buildRouting(mode RoutingMode, rules []RoutingRule, group bool, strategy string) *routingConfig {
 	r := &routingConfig{DomainStrategy: "AsIs", Rules: []routingRule{}}
 	// User rules first, in order; the preset mode's rules follow.
 	for _, rule := range rules {
@@ -767,7 +863,12 @@ func buildRouting(mode RoutingMode, rules []RoutingRule) *routingConfig {
 			// Resolve names so IP rules can match them too.
 			r.DomainStrategy = "IPIfNonMatch"
 		}
-		r.Rules = append(r.Rules, rule.toConfigRule())
+		built := rule.toConfigRule()
+		if group && built.OutboundTag == "proxy" {
+			built.OutboundTag = ""
+			built.BalancerTag = "policy"
+		}
+		r.Rules = append(r.Rules, built)
 	}
 	switch mode {
 	case RoutingGlobal:
@@ -786,6 +887,25 @@ func buildRouting(mode RoutingMode, rules []RoutingRule) *routingConfig {
 		)
 	default:
 		// Unknown mode: treat as global rather than failing config build.
+	}
+	if group {
+		if strategy == "" {
+			strategy = "leastPing"
+		}
+		b := balancer{Tag: "policy", Selector: []string{"proxy-"},
+			Strategy: balancerStrategy{Type: strategy}}
+		if strategy == "leastLoad" {
+			b.Strategy.Settings = map[string]any{
+				"expected": 1, "baselines": []string{"1s"}, "tolerance": 0.01,
+			}
+		}
+		r.Balancers = []balancer{b}
+		// Everything not matched above goes through the balancer
+		// instead of falling through to the first outbound.
+		r.Rules = append(r.Rules, routingRule{
+			Type: "field", BalancerTag: "policy",
+			InboundTag: []string{"socks-in", "http-in"},
+		})
 	}
 	return r
 }

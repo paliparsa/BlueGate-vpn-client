@@ -2618,4 +2618,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get licenseAutoTest => 'Test automatically after refresh';
+
+  @override
+  String get policyGroups => 'Policy groups';
+
+  @override
+  String get policyGroupAdd => 'New policy group';
+
+  @override
+  String get policyGroupName => 'Group name';
+
+  @override
+  String get policyAutoFailover => 'Auto failover';
+
+  @override
+  String get policyAutoFailoverHint =>
+      'All BlueGate configs run as one group; a dead config switches automatically.';
+
+  @override
+  String policyMembers(int count) {
+    return '$count configs';
+  }
+
+  @override
+  String get policyGroupNeedsTwo => 'Pick at least two profiles.';
 }

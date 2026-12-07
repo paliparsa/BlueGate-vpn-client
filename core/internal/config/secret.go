@@ -32,12 +32,14 @@ import (
 )
 
 var xrayLinkAAD = []byte("bluegate-xray-link-v1")
+var policyLinksAAD = []byte("bluegate-policy-links-v1")
 
 // sealXrayLink encrypts cfg.Engine.XrayLink in place for writing:
 // plaintext cleared, ciphertext + wrapped key set.
 func sealXrayLink(dir string, cfg *Config) error {
-	if cfg.Engine.XrayLink == "" {
+	if cfg.Engine.XrayLink == "" && len(cfg.Engine.PolicyLinks) == 0 {
 		cfg.Engine.XrayLinkEncrypted = ""
+		cfg.Engine.PolicyLinksEncrypted = ""
 		cfg.Engine.XrayKeyWrapped = ""
 		return nil
 	}
@@ -57,11 +59,28 @@ func sealXrayLink(dir string, cfg *Config) error {
 	if _, err := rand.Read(nonce); err != nil {
 		return err
 	}
-	sealed := gcm.Seal(nil, nonce, []byte(cfg.Engine.XrayLink), xrayLinkAAD)
-	cfg.Engine.XrayLinkEncrypted = base64.StdEncoding.EncodeToString(
-		append(nonce, sealed...))
+	if cfg.Engine.XrayLink != "" {
+		sealed := gcm.Seal(nil, nonce, []byte(cfg.Engine.XrayLink), xrayLinkAAD)
+		cfg.Engine.XrayLinkEncrypted = base64.StdEncoding.EncodeToString(
+			append(nonce, sealed...))
+	} else {
+		cfg.Engine.XrayLinkEncrypted = ""
+	}
+	if len(cfg.Engine.PolicyLinks) > 0 {
+		nonce2 := make([]byte, gcm.NonceSize())
+		if _, err := rand.Read(nonce2); err != nil {
+			return err
+		}
+		sealed := gcm.Seal(nil, nonce2,
+			[]byte(strings.Join(cfg.Engine.PolicyLinks, "\n")), policyLinksAAD)
+		cfg.Engine.PolicyLinksEncrypted = base64.StdEncoding.EncodeToString(
+			append(nonce2, sealed...))
+	} else {
+		cfg.Engine.PolicyLinksEncrypted = ""
+	}
 	cfg.Engine.XrayKeyWrapped = wrapped
 	cfg.Engine.XrayLink = ""
+	cfg.Engine.PolicyLinks = nil
 	return nil
 }
 
@@ -69,12 +88,8 @@ func sealXrayLink(dir string, cfg *Config) error {
 // A plaintext link (older version) is left as-is and reported so the
 // caller rewrites the file sealed.
 func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
-	if cfg.Engine.XrayLinkEncrypted == "" {
-		return cfg.Engine.XrayLink != "", nil
-	}
-	raw, err := base64.StdEncoding.DecodeString(cfg.Engine.XrayLinkEncrypted)
-	if err != nil {
-		return false, errors.New("stored Xray link is not readable")
+	if cfg.Engine.XrayLinkEncrypted == "" && cfg.Engine.PolicyLinksEncrypted == "" {
+		return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0, nil
 	}
 	key, err := unwrapDataKey(dir, cfg.Engine.XrayKeyWrapped)
 	if err != nil {
@@ -88,16 +103,33 @@ func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	if len(raw) < gcm.NonceSize()+gcm.Overhead() {
-		return false, errors.New("stored Xray link is not readable")
+	open := func(encoded string, aad []byte) (string, error) {
+		raw, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil || len(raw) < gcm.NonceSize()+gcm.Overhead() {
+			return "", errors.New("stored Xray link is not readable")
+		}
+		plain, err := gcm.Open(nil, raw[:gcm.NonceSize()],
+			raw[gcm.NonceSize():], aad)
+		if err != nil {
+			return "", errors.New("stored Xray link failed authentication")
+		}
+		return string(plain), nil
 	}
-	plain, err := gcm.Open(nil, raw[:gcm.NonceSize()],
-		raw[gcm.NonceSize():], xrayLinkAAD)
-	if err != nil {
-		return false, errors.New("stored Xray link failed authentication")
+	if cfg.Engine.XrayLinkEncrypted != "" {
+		plain, err := open(cfg.Engine.XrayLinkEncrypted, xrayLinkAAD)
+		if err != nil {
+			return false, err
+		}
+		cfg.Engine.XrayLink = plain
 	}
-	cfg.Engine.XrayLink = string(plain)
-	return cfg.Engine.XrayLink != "", nil
+	if cfg.Engine.PolicyLinksEncrypted != "" {
+		plain, err := open(cfg.Engine.PolicyLinksEncrypted, policyLinksAAD)
+		if err != nil {
+			return false, err
+		}
+		cfg.Engine.PolicyLinks = strings.Split(plain, "\n")
+	}
+	return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0, nil
 }
 
 // dataKey returns the existing data key when wrapped still unwraps,

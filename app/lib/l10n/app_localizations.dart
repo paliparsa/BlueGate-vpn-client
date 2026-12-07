@@ -4646,6 +4646,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Test automatically after refresh'**
   String get licenseAutoTest;
+
+  /// No description provided for @policyGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy groups'**
+  String get policyGroups;
+
+  /// No description provided for @policyGroupAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New policy group'**
+  String get policyGroupAdd;
+
+  /// No description provided for @policyGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get policyGroupName;
+
+  /// No description provided for @policyAutoFailover.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto failover'**
+  String get policyAutoFailover;
+
+  /// No description provided for @policyAutoFailoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'All BlueGate configs run as one group; a dead config switches automatically.'**
+  String get policyAutoFailoverHint;
+
+  /// No description provided for @policyMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} configs'**
+  String policyMembers(int count);
+
+  /// No description provided for @policyGroupNeedsTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least two profiles.'**
+  String get policyGroupNeedsTwo;
 }
 
 class _AppLocalizationsDelegate

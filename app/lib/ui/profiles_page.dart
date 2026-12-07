@@ -1407,42 +1407,63 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
                 children: [
                   if (_tab == 0) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _activateLicense,
-                            icon: const Icon(Icons.key_rounded, size: 20),
-                            label: Text(l.licenseActivate),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _activateLicense,
+                              icon: const Icon(Icons.key_rounded, size: 20),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l.licenseActivate,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                textStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: BgSpacing.sm),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: licenseProfiles.isEmpty || _testingAll
-                                ? null
-                                : () => _pingAll(licenseProfiles),
-                            icon: const Icon(Icons.speed_rounded, size: 20),
-                            label: Text(l.testAllProfiles),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                          const SizedBox(width: BgSpacing.sm),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: licenseProfiles.isEmpty || _testingAll
+                                  ? null
+                                  : () => _pingAll(licenseProfiles),
+                              icon: const Icon(Icons.speed_rounded, size: 20),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l.testAllProfiles,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                textStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: BgSpacing.md),
+                    if (licenseAll.length >= 2) ...[
+                      _licensePolicyCard(licenseAll.length),
+                      const SizedBox(height: BgSpacing.md),
+                    ],
                     _licenseCard(),
                     if (licenseProfiles.isNotEmpty) ...[
                       BgSectionHeader(l.engineBlueGate),
@@ -1467,6 +1488,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                           onAction: _showAddSheet,
                         ),
                       ),
+                    if (mineCount >= 2) _policyGroupsSection(),
                     if (manual.isNotEmpty)
                       _collapsibleGroup(
                         key: 'manual',
@@ -1499,6 +1521,240 @@ class _ProfilesPageState extends State<ProfilesPage> {
         );
       },
     );
+  }
+
+  Future<void> _applyPolicySelection() async {
+    if (_store.mode == EngineMode.xray && mounted) {
+      await runShowingErrors(
+        context,
+        () => applySelectedProfile(_core, _store),
+      );
+    }
+  }
+
+  Widget _strategyChips(
+    PolicyStrategy selected,
+    ValueChanged<PolicyStrategy> onChanged,
+  ) {
+    return Wrap(
+      spacing: BgSpacing.sm,
+      children: [
+        for (final strategy in PolicyStrategy.values)
+          ChoiceChip(
+            label: Text(strategy.wire),
+            selected: selected == strategy,
+            onSelected: (_) => onChanged(strategy),
+          ),
+      ],
+    );
+  }
+
+  /// BlueGate auto failover: every license config as one policy
+  /// group. Configs stay masked and non-editable; only the
+  /// strategy and the toggle are the user's.
+  Widget _licensePolicyCard(int count) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dark ? BgColors.darkCard : BgColors.white,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(BgSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.swap_horiz_rounded, size: 22),
+                const SizedBox(width: BgSpacing.sm),
+                Expanded(
+                  child: Text(
+                    '${l.policyAutoFailover} · ${l.policyMembers(count)}',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Switch(
+                  value: _store.licensePolicyEnabled,
+                  onChanged: (value) async {
+                    _store.setLicensePolicy(enabled: value);
+                    await _applyPolicySelection();
+                  },
+                ),
+              ],
+            ),
+            Text(
+              l.policyAutoFailoverHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (_store.licensePolicyEnabled) ...[
+              const SizedBox(height: BgSpacing.md),
+              _strategyChips(_store.licensePolicyStrategy, (strategy) async {
+                _store.setLicensePolicy(strategy: strategy);
+                await _applyPolicySelection();
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _policyGroupsSection() {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: BgSectionHeader(l.policyGroups)),
+            IconButton(
+              tooltip: l.policyGroupAdd,
+              onPressed: _addPolicyGroup,
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ],
+        ),
+        for (final group in _store.policyGroups)
+          Padding(
+            padding: const EdgeInsets.only(bottom: BgSpacing.sm),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dark ? BgColors.darkCard : BgColors.white,
+                border: Border.all(
+                  color: _store.selectedGroupId == group.id
+                      ? BgColors.statusGreen
+                      : scheme.outlineVariant,
+                ),
+                borderRadius: BorderRadius.circular(BgRadius.lg),
+              ),
+              child: ListTile(
+                leading: const Icon(Icons.hub_rounded),
+                title: Text(
+                  group.name,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  '${group.strategy.wire} · '
+                  '${l.policyMembers(group.profileIds.length)}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_store.selectedGroupId == group.id)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: BgColors.statusGreen,
+                      ),
+                    IconButton(
+                      tooltip: l.deleteProfile,
+                      onPressed: () => _store.deletePolicyGroup(group.id),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ],
+                ),
+                onTap: () async {
+                  _store.selectPolicyGroup(group.id);
+                  await _applyPolicySelection();
+                },
+              ),
+            ),
+          ),
+        const SizedBox(height: BgSpacing.sm),
+      ],
+    );
+  }
+
+  Future<void> _addPolicyGroup() async {
+    final l = AppLocalizations.of(context);
+    final personal = _store.profiles
+        .where(
+          (p) => p.subscriptionId != XrayProfileStore.licenseSubscriptionId,
+        )
+        .toList();
+    final nameController = TextEditingController();
+    var strategy = PolicyStrategy.leastPing;
+    final checked = <String>{};
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(l.policyGroupAdd),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(labelText: l.policyGroupName),
+                  ),
+                  const SizedBox(height: BgSpacing.md),
+                  _strategyChips(
+                    strategy,
+                    (value) => setState(() => strategy = value),
+                  ),
+                  const SizedBox(height: BgSpacing.sm),
+                  for (final profile in personal)
+                    CheckboxListTile(
+                      dense: true,
+                      value: checked.contains(profile.id),
+                      title: Text(profile.name),
+                      subtitle: Text(
+                        '${profile.protocol.toUpperCase()} · ${profile.server}',
+                      ),
+                      onChanged: (value) => setState(() {
+                        if (value == true) {
+                          checked.add(profile.id);
+                        } else {
+                          checked.remove(profile.id);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: checked.length >= 2
+                  ? () => Navigator.pop(context, true)
+                  : null,
+              child: Text(l.policyGroupAdd),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (done != true || !mounted) return;
+    try {
+      final group = _store.addPolicyGroup(
+        nameController.text,
+        strategy,
+        checked.toList(),
+      );
+      _store.selectPolicyGroup(group.id);
+      await _applyPolicySelection();
+    } on FormatException {
+      if (mounted) showError(context, l.policyGroupNeedsTwo);
+    }
   }
 
   /// A personal subscription's volume and time, big and readable:

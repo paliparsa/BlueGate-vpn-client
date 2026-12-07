@@ -108,6 +108,11 @@ type Engine struct {
 	DNSServeStale    bool                      `json:"dns_serve_stale,omitempty"`
 	NoSniffing       bool                      `json:"no_sniffing,omitempty"`
 	Mux              bool                      `json:"mux,omitempty"`
+	// Policy group members (package 4): share links, sealed at rest
+	// like XrayLink; only PolicyLinksEncrypted appears on disk.
+	PolicyLinks          []string `json:"policy_links,omitempty"`
+	PolicyLinksEncrypted string   `json:"policy_links_encrypted,omitempty"`
+	PolicyStrategy       string   `json:"policy_strategy,omitempty"`
 }
 
 // Xray routing modes (xrayprofile.RoutingMode values).
@@ -642,6 +647,8 @@ func Load(path string) (cfg Config, created bool, err error) {
 		}
 		cfg.Engine.XrayLink = ""
 		cfg.Engine.XrayLinkEncrypted = ""
+		cfg.Engine.PolicyLinks = nil
+		cfg.Engine.PolicyLinksEncrypted = ""
 		cfg.Engine.XrayKeyWrapped = ""
 		rewrite = true
 	} else if migrate {
@@ -1011,6 +1018,19 @@ func (c Config) Validate() error {
 	}
 	if err := xrayprofile.ValidateDNSHosts(c.Engine.DNSHosts); err != nil {
 		return err
+	}
+	switch c.Engine.PolicyStrategy {
+	case "", "leastPing", "leastLoad", "random":
+	default:
+		return fmt.Errorf("engine.policy_strategy %q is not supported", c.Engine.PolicyStrategy)
+	}
+	if len(c.Engine.PolicyLinks) > 128 {
+		return errors.New("engine.policy_links has too many members")
+	}
+	for _, link := range c.Engine.PolicyLinks {
+		if len(link) > 16384 || strings.ContainsRune(link, 0) {
+			return errors.New("engine.policy_links member is too long")
+		}
 	}
 	switch c.Engine.DNSQueryStrategy {
 	case "", "UseIP", "UseIPv4", "UseIPv6":

@@ -2,7 +2,7 @@ name: bluegate_vpn
 description: "Cross-platform shell for the Go VPN core"
 publish_to: 'none'
 
-version: 1.29.0+279
+version: 1.30.0+280
 
 environment:
   sdk: ^3.13.5
