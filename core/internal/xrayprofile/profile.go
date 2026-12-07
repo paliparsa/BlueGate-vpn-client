@@ -108,6 +108,18 @@ type Profile struct {
 	// CustomJSON is the raw outbound JSON for ProtocolCustom.
 	CustomJSON string `json:"customJson,omitempty"`
 
+	// Advanced Patt-style fields, persisted in share links and
+	// applied by BuildConfig.
+	DialMode             string `json:"dialMode,omitempty"`
+	TCPUserTimeout       int    `json:"tcpUserTimeout,omitempty"`
+	TargetStrategy       string `json:"targetStrategy,omitempty"`
+	BrowserDialer        string `json:"browserDialer,omitempty"`
+	FinalMask            string `json:"finalMask,omitempty"`
+	CurvePreferences     string `json:"curvePreferences,omitempty"`
+	SessionResumption    bool   `json:"sessionResumption,omitempty"`
+	VerifyPeerCertByName string `json:"verifyPeerCertByName,omitempty"`
+	PinnedCA256          string `json:"pinnedCA256,omitempty"`
+
 	// Extra preserves unrecognized share-link query parameters so a
 	// round-trip does not silently drop them.
 	Extra map[string]string `json:"extra,omitempty"`

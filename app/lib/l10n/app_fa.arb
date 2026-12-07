@@ -730,6 +730,7 @@
   "duplicateProfile": "دوبل کردن",
   "profileCopyName": "{name} کپی",
   "editorProtocol": "پروتکل",
+  "editorSectionProtocol": "پروتکل",
   "editorSectionBasic": "پایه",
   "editorSectionNetwork": "شبکه",
   "editorSectionSecurity": "امنیت",
@@ -765,8 +766,20 @@
   "editorErrorPort": "پورتی بین ۱ تا ۶۵۵۳۵ وارد کن.",
   "editorErrorCredential": "UUID یا پسورد را وارد کن.",
   "editorErrorMethod": "متد رمزنگاری را وارد کن.",
+  "editorErrorAlterId": "Alter ID نمی‌تواند منفی باشد.",
   "editorErrorPublicKey": "ریالیتی به کلید عمومی نیاز دارد.",
   "editorErrorJson": "JSON خروجی معتبر با protocol وارد کن.",
+  "editorDialMode": "حالت Dial",
+  "editorTcpUserTimeout": "مهلت TCP کاربر (ms)",
+  "editorTargetStrategy": "استراتژی مقصد",
+  "editorBrowserDialer": "Browser dialer",
+  "editorFinalMask": "Final mask (JSON)",
+  "editorCurvePreferences": "Curve preferences",
+  "editorSessionResumption": "ازسرگیری نشست",
+  "editorVerifyPeerCertByName": "بررسی گواهی با نام",
+  "editorPinnedCA256": "Pinned CA SHA-256",
+  "editorErrorFinalMask": "Final mask باید JSON معتبر باشد.",
+  "editorErrorTcpUserTimeout": "مهلت TCP نمی‌تواند منفی باشد.",
   "@profileCopyName": {
     "placeholders": {
       "name": {

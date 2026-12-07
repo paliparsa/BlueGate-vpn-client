@@ -39,6 +39,15 @@ class ProfileFields {
     this.ech = '',
     this.plugin = '',
     this.customJson = '',
+    this.dialMode = '',
+    this.tcpUserTimeout = 0,
+    this.targetStrategy = '',
+    this.browserDialer = '',
+    this.finalMask = '',
+    this.curvePreferences = '',
+    this.sessionResumption = false,
+    this.verifyPeerCertByName = '',
+    this.pinnedCA256 = '',
     Map<String, String>? extra,
     Map<String, Object?>? extraJson,
   }) : extra = extra ?? {},
@@ -78,6 +87,15 @@ class ProfileFields {
   String spiderX;
   String ech;
   String plugin;
+  String dialMode;
+  int tcpUserTimeout;
+  String targetStrategy;
+  String browserDialer;
+  String finalMask;
+  String curvePreferences;
+  bool sessionResumption;
+  String verifyPeerCertByName;
+  String pinnedCA256;
 
   /// Raw outbound JSON for the custom protocol.
   String customJson;
@@ -94,6 +112,76 @@ const editorProtocols = [
   'http',
   'custom',
 ];
+
+/// PattNG/PattN option lists (values only; own implementation).
+const editorTcpHeaderTypes = ['none', 'http'];
+const editorKcpHeaderTypes = [
+  'none',
+  'srtp',
+  'utp',
+  'wechat-video',
+  'dtls',
+  'wireguard',
+];
+const editorGrpcModes = ['gun', 'multi'];
+const editorXhttpModes = ['auto', 'packet-up', 'stream-up', 'stream-one'];
+const editorFingerprints = [
+  '',
+  'chrome',
+  'hellochrome_120',
+  'firefox',
+  'safari',
+  'ios',
+  'android',
+  'edge',
+  '360',
+  'qq',
+  'random',
+  'randomized',
+  'unsafe',
+];
+const editorTargetStrategies = [
+  '',
+  'AsIs',
+  'UseIP',
+  'UseIPv4',
+  'UseIPv6',
+  'UseIPv4v6',
+  'UseIPv6v4',
+];
+const editorBrowserDialers = ['', 'Disable', 'OkHttp', 'WebView'];
+const editorCurvePreferences = [
+  '',
+  'X25519MLKEM768',
+  'X25519',
+  'X25519MLKEM768,X25519',
+];
+const editorAlpnOptions = [
+  '',
+  'h3',
+  'h2',
+  'http/1.1',
+  'h3,h2,http/1.1',
+  'h3,h2',
+  'h2,http/1.1',
+];
+
+/// New-profile defaults following PattNG/PattN: socks 1080, http
+/// 8080, everything else 443; trojan starts on TLS, the rest on
+/// no stream security; tcp transport, header/mode defaults set.
+ProfileFields defaultProfileFields(String protocol) => ProfileFields(
+  protocol: protocol,
+  port: protocol == 'socks'
+      ? 1080
+      : protocol == 'http'
+      ? 8080
+      : 443,
+  security: protocol == 'trojan' ? 'tls' : 'none',
+  headerType: 'none',
+  customJson: protocol == 'custom'
+      ? '{\n  "protocol": "vless",\n  "settings": {\n    "vnext": [{\n      "address": "example.com",\n      "port": 443,\n      "users": [{"id": "", "encryption": "none"}]\n    }]\n  }\n}'
+      : '',
+);
 
 const editorTransports = [
   'tcp',
@@ -163,6 +251,7 @@ ProfileFields _parseUrl(String raw, String scheme) {
         f.username = Uri.decodeComponent(userInfo);
       }
     }
+    _applyQuery(f, uri.queryParameters);
     return f;
   }
   f.credential = Uri.decodeComponent(userInfo);
@@ -214,6 +303,24 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         f.ech = v;
       case 'plugin':
         f.plugin = v;
+      case 'dialmode' || 'dm':
+        f.dialMode = v;
+      case 'tcpusertimeout' || 'tut':
+        f.tcpUserTimeout = int.tryParse(v) ?? 0;
+      case 'targetstrategy' || 'ts':
+        f.targetStrategy = v;
+      case 'browserdialer' || 'bd':
+        f.browserDialer = v;
+      case 'finalmask' || 'fm':
+        f.finalMask = v;
+      case 'curvepreferences' || 'cp':
+        f.curvePreferences = v;
+      case 'sessionresumption' || 'enablesessionresumption' || 'esr':
+        f.sessionResumption = _truthy(v);
+      case 'verifypeercertbyname' || 'vpcbn':
+        f.verifyPeerCertByName = v;
+      case 'pinnedca256' || 'pinnedpeercertificatechainsha256' || 'pcs':
+        f.pinnedCA256 = v;
       default:
         f.extra[e.key] = v;
     }
@@ -272,6 +379,16 @@ ProfileFields _parseVmess(String raw) {
     alpn: s('alpn'),
     fingerprint: s('fp'),
     ech: s('ech'),
+    dialMode: s('dialMode'),
+    tcpUserTimeout: int.tryParse(s('tcpUserTimeout')) ?? 0,
+    targetStrategy: s('targetStrategy'),
+    browserDialer: s('browserDialer'),
+    finalMask: s('finalMask'),
+    curvePreferences: s('curvePreferences'),
+    sessionResumption:
+        map['sessionResumption'] == true || _truthy(s('sessionResumption')),
+    verifyPeerCertByName: s('verifyPeerCertByName'),
+    pinnedCA256: s('pinnedCA256'),
   );
   f.security = switch (s('tls').toLowerCase()) {
     'tls' => 'tls',
@@ -296,6 +413,15 @@ ProfileFields _parseVmess(String raw) {
     'alpn',
     'fp',
     'ech',
+    'dialMode',
+    'tcpUserTimeout',
+    'targetStrategy',
+    'browserDialer',
+    'finalMask',
+    'curvePreferences',
+    'sessionResumption',
+    'verifyPeerCertByName',
+    'pinnedCA256',
   };
   for (final e in map.entries) {
     if (!known.contains(e.key)) f.extraJson[e.key] = e.value;
@@ -443,8 +569,19 @@ String buildProfileLink(ProfileFields f) {
       if (f.method.trim().isEmpty) throw const FormatException('method');
       if (f.credential.isEmpty) throw const FormatException('credential');
   }
+  if (f.tcpUserTimeout < 0) throw const FormatException('tcpUserTimeout');
+  if (f.finalMask.trim().isNotEmpty) {
+    try {
+      jsonDecode(f.finalMask);
+    } on FormatException {
+      throw const FormatException('finalMask');
+    }
+  }
+  if (f.protocol == 'vmess' && f.alterId < 0) {
+    throw const FormatException('alterId');
+  }
   if (f.security == 'reality' &&
-      (f.protocol == 'vless' || f.protocol == 'trojan') &&
+      f.protocol != 'ss' &&
       f.publicKey.trim().isEmpty) {
     throw const FormatException('publicKey');
   }
@@ -470,27 +607,52 @@ Map<String, String> _query(ProfileFields f) {
     if (v.trim().isNotEmpty) q[k] = v.trim();
   }
 
-  if (f.transport != 'tcp') q['type'] = f.transport;
-  if (f.security != 'none') q['security'] = f.security;
-  set('sni', f.sni);
-  set('host', f.host);
-  set('path', f.path);
-  set('serviceName', f.serviceName);
-  set('mode', f.mode);
+  // Only the fields the chosen transport/security actually use are
+  // written, matching the editor's conditional fields; unknown
+  // parameters in [ProfileFields.extra] are still preserved.
+  final t = f.transport;
+  if (t != 'tcp') q['type'] = t;
+  if (t == 'tcp' || t == 'kcp') {
+    if (f.headerType.trim() != 'none') set('headerType', f.headerType);
+  }
+  if (t == 'grpc' || t == 'xhttp') set('mode', f.mode);
+  if (t != 'kcp') set('host', f.host);
+  if (t == 'ws' || t == 'httpupgrade' || t == 'xhttp' || t == 'http') {
+    set('path', f.path);
+  }
+  if (t == 'grpc') set('serviceName', f.serviceName);
+  if (t == 'kcp') set('seed', f.seed);
   set('flow', f.flow);
   if (f.protocol == 'vless' && f.encryption.trim() != 'none') {
     set('encryption', f.encryption);
   }
-  set('fp', f.fingerprint);
-  set('alpn', f.alpn);
-  set('pbk', f.publicKey);
-  set('sid', f.shortId);
-  set('spx', f.spiderX);
-  if (f.headerType.trim() != 'none') set('headerType', f.headerType);
-  set('seed', f.seed);
-  set('cipherSuites', f.cipherSuites);
-  if (f.allowInsecure) q['allowInsecure'] = '1';
-  set('ech', f.ech);
+  if (f.security != 'none') {
+    q['security'] = f.security;
+    set('sni', f.sni);
+    set('fp', f.fingerprint);
+  }
+  if (f.security == 'tls') {
+    set('alpn', f.alpn);
+    set('cipherSuites', f.cipherSuites);
+    set('ech', f.ech);
+    if (f.allowInsecure) q['allowInsecure'] = '1';
+  }
+  if (f.security == 'reality') {
+    set('pbk', f.publicKey);
+    set('sid', f.shortId);
+    set('spx', f.spiderX);
+  }
+  set('dialMode', f.dialMode);
+  if (f.tcpUserTimeout > 0) q['tcpUserTimeout'] = '${f.tcpUserTimeout}';
+  set('targetStrategy', f.targetStrategy);
+  if (t == 'ws' || t == 'xhttp') set('browserDialer', f.browserDialer);
+  set('finalMask', f.finalMask);
+  if (f.security == 'tls') {
+    set('curvePreferences', f.curvePreferences);
+    if (f.sessionResumption) q['sessionResumption'] = '1';
+    set('verifyPeerCertByName', f.verifyPeerCertByName);
+    set('pinnedCA256', f.pinnedCA256);
+  }
   for (final e in f.extra.entries) {
     q.putIfAbsent(e.key, () => e.value);
   }
@@ -519,6 +681,7 @@ String _buildProxy(ProfileFields f) {
     userInfo: userInfo,
     host: f.address.trim(),
     port: f.port,
+    queryParameters: _query(f).isEmpty ? null : _query(f),
     fragment: f.name.trim().isEmpty ? null : f.name.trim(),
   );
   return uri.toString();
@@ -535,16 +698,27 @@ String _buildVmess(ProfileFields f) {
     'aid': '${f.alterId}',
     'scy': f.securityCipher.trim().isEmpty ? 'auto' : f.securityCipher.trim(),
     'net': f.transport,
-    'type': f.headerType.trim(),
-    'host': f.host.trim(),
+    'type': (f.transport == 'tcp' || f.transport == 'kcp')
+        ? f.headerType.trim()
+        : '',
+    'host': f.transport == 'kcp' ? '' : f.host.trim(),
     'path': f.transport == 'grpc' && f.serviceName.trim().isNotEmpty
         ? f.serviceName.trim()
         : f.path.trim(),
     'tls': f.security == 'none' ? '' : f.security,
-    'sni': f.sni.trim(),
-    'alpn': f.alpn.trim(),
-    'fp': f.fingerprint.trim(),
-    if (f.ech.trim().isNotEmpty) 'ech': f.ech.trim(),
+    'sni': f.security == 'none' ? '' : f.sni.trim(),
+    'alpn': f.security == 'tls' ? f.alpn.trim() : '',
+    'fp': f.security == 'none' ? '' : f.fingerprint.trim(),
+    if (f.security == 'tls' && f.ech.trim().isNotEmpty) 'ech': f.ech.trim(),
+    'dialMode': f.dialMode.trim(),
+    'tcpUserTimeout': f.tcpUserTimeout,
+    'targetStrategy': f.targetStrategy.trim(),
+    'browserDialer': f.browserDialer.trim(),
+    'finalMask': f.finalMask.trim(),
+    'curvePreferences': f.curvePreferences.trim(),
+    'sessionResumption': f.sessionResumption,
+    'verifyPeerCertByName': f.verifyPeerCertByName.trim(),
+    'pinnedCA256': f.pinnedCA256.trim(),
   };
   return 'vmess://${base64.encode(utf8.encode(jsonEncode(payload)))}';
 }
@@ -555,7 +729,7 @@ String _buildSs(ProfileFields f) {
       .replaceAll('=', '');
   final q = <String, String>{
     if (f.plugin.trim().isNotEmpty) 'plugin': f.plugin.trim(),
-    ...f.extra,
+    ..._query(f),
   };
   var link = 'ss://$userinfo@${_hostPort(f)}';
   if (q.isNotEmpty) {

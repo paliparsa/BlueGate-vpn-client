@@ -2334,6 +2334,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get editorProtocol => 'Protocol';
 
   @override
+  String get editorSectionProtocol => 'Protocol';
+
+  @override
   String get editorSectionBasic => 'Basic';
 
   @override
@@ -2439,8 +2442,45 @@ class AppLocalizationsHu extends AppLocalizations {
   String get editorErrorMethod => 'Enter the encryption method.';
 
   @override
+  String get editorErrorAlterId => 'Alter ID cannot be negative.';
+
+  @override
   String get editorErrorPublicKey => 'Reality needs a public key.';
 
   @override
   String get editorErrorJson => 'Enter valid outbound JSON with a protocol.';
+
+  @override
+  String get editorDialMode => 'Dial mode';
+
+  @override
+  String get editorTcpUserTimeout => 'TCP user timeout (ms)';
+
+  @override
+  String get editorTargetStrategy => 'Target strategy';
+
+  @override
+  String get editorBrowserDialer => 'Browser dialer';
+
+  @override
+  String get editorFinalMask => 'Final mask (JSON)';
+
+  @override
+  String get editorCurvePreferences => 'Curve preferences';
+
+  @override
+  String get editorSessionResumption => 'Session resumption';
+
+  @override
+  String get editorVerifyPeerCertByName => 'Verify peer cert by name';
+
+  @override
+  String get editorPinnedCA256 => 'Pinned CA SHA-256';
+
+  @override
+  String get editorErrorFinalMask => 'Final mask must be valid JSON.';
+
+  @override
+  String get editorErrorTcpUserTimeout =>
+      'TCP user timeout cannot be negative.';
 }

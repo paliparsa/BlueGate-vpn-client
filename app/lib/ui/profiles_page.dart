@@ -178,17 +178,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
       ),
     );
     if (protocol == null || !mounted) return;
-    final fields = ProfileFields(
-      protocol: protocol,
-      port: protocol == 'socks'
-          ? 1080
-          : protocol == 'http'
-          ? 8080
-          : 443,
-      customJson: protocol == 'custom'
-          ? '{\n  "protocol": "vless",\n  "settings": {\n    "vnext": [{\n      "address": "example.com",\n      "port": 443,\n      "users": [{"id": "", "encryption": "none"}]\n    }]\n  }\n}'
-          : '',
-    );
+    final fields = defaultProfileFields(protocol);
     final link = await showProfileEditor(
       context,
       fields: fields,
@@ -196,7 +186,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
     if (link == null || !mounted) return;
     try {
-      _store.addManualProfile(link, name: fields.name);
+      final created = _store.addManualProfile(link, name: fields.name);
+      _store.select(created.id);
     } on FormatException {
       showError(context, l.invalidProfileLink);
     }

@@ -730,6 +730,7 @@
   "duplicateProfile": "Duplicate",
   "profileCopyName": "{name} copy",
   "editorProtocol": "Protocol",
+  "editorSectionProtocol": "Protocol",
   "editorSectionBasic": "Basic",
   "editorSectionNetwork": "Network",
   "editorSectionSecurity": "Security",
@@ -765,8 +766,20 @@
   "editorErrorPort": "Enter a port between 1 and 65535.",
   "editorErrorCredential": "Enter the UUID or password.",
   "editorErrorMethod": "Enter the encryption method.",
+  "editorErrorAlterId": "Alter ID cannot be negative.",
   "editorErrorPublicKey": "Reality needs a public key.",
   "editorErrorJson": "Enter valid outbound JSON with a protocol.",
+  "editorDialMode": "Dial mode",
+  "editorTcpUserTimeout": "TCP user timeout (ms)",
+  "editorTargetStrategy": "Target strategy",
+  "editorBrowserDialer": "Browser dialer",
+  "editorFinalMask": "Final mask (JSON)",
+  "editorCurvePreferences": "Curve preferences",
+  "editorSessionResumption": "Session resumption",
+  "editorVerifyPeerCertByName": "Verify peer cert by name",
+  "editorPinnedCA256": "Pinned CA SHA-256",
+  "editorErrorFinalMask": "Final mask must be valid JSON.",
+  "editorErrorTcpUserTimeout": "TCP user timeout cannot be negative.",
   "@profileCopyName": {
     "placeholders": {
       "name": {

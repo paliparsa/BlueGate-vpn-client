@@ -4113,6 +4113,12 @@ abstract class AppLocalizations {
   /// **'Protocol'**
   String get editorProtocol;
 
+  /// No description provided for @editorSectionProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get editorSectionProtocol;
+
   /// No description provided for @editorSectionBasic.
   ///
   /// In en, this message translates to:
@@ -4323,6 +4329,12 @@ abstract class AppLocalizations {
   /// **'Enter the encryption method.'**
   String get editorErrorMethod;
 
+  /// No description provided for @editorErrorAlterId.
+  ///
+  /// In en, this message translates to:
+  /// **'Alter ID cannot be negative.'**
+  String get editorErrorAlterId;
+
   /// No description provided for @editorErrorPublicKey.
   ///
   /// In en, this message translates to:
@@ -4334,6 +4346,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter valid outbound JSON with a protocol.'**
   String get editorErrorJson;
+
+  /// No description provided for @editorDialMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial mode'**
+  String get editorDialMode;
+
+  /// No description provided for @editorTcpUserTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP user timeout (ms)'**
+  String get editorTcpUserTimeout;
+
+  /// No description provided for @editorTargetStrategy.
+  ///
+  /// In en, this message translates to:
+  /// **'Target strategy'**
+  String get editorTargetStrategy;
+
+  /// No description provided for @editorBrowserDialer.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser dialer'**
+  String get editorBrowserDialer;
+
+  /// No description provided for @editorFinalMask.
+  ///
+  /// In en, this message translates to:
+  /// **'Final mask (JSON)'**
+  String get editorFinalMask;
+
+  /// No description provided for @editorCurvePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Curve preferences'**
+  String get editorCurvePreferences;
+
+  /// No description provided for @editorSessionResumption.
+  ///
+  /// In en, this message translates to:
+  /// **'Session resumption'**
+  String get editorSessionResumption;
+
+  /// No description provided for @editorVerifyPeerCertByName.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify peer cert by name'**
+  String get editorVerifyPeerCertByName;
+
+  /// No description provided for @editorPinnedCA256.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned CA SHA-256'**
+  String get editorPinnedCA256;
+
+  /// No description provided for @editorErrorFinalMask.
+  ///
+  /// In en, this message translates to:
+  /// **'Final mask must be valid JSON.'**
+  String get editorErrorFinalMask;
+
+  /// No description provided for @editorErrorTcpUserTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP user timeout cannot be negative.'**
+  String get editorErrorTcpUserTimeout;
 }
 
 class _AppLocalizationsDelegate

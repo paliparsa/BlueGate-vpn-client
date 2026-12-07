@@ -152,6 +152,24 @@ func applyQuery(p *Profile, q url.Values) {
 			p.Plugin = v
 		case "ech", "echconfiglist":
 			p.EchConfigList = v
+		case "dialmode", "dm":
+			p.DialMode = v
+		case "tcpusertimeout", "tut":
+			p.TCPUserTimeout, _ = strconv.Atoi(v)
+		case "targetstrategy", "ts":
+			p.TargetStrategy = v
+		case "browserdialer", "bd":
+			p.BrowserDialer = v
+		case "finalmask", "fm":
+			p.FinalMask = v
+		case "curvepreferences", "cp":
+			p.CurvePreferences = v
+		case "sessionresumption", "enablesessionresumption", "esr":
+			p.SessionResumption = truthy(v)
+		case "verifypeercertbyname", "vpcbn":
+			p.VerifyPeerCertByName = v
+		case "pinnedca256", "pinnedpeercertificatechainsha256", "pcs":
+			p.PinnedCA256 = v
 		default:
 			if p.Extra == nil {
 				p.Extra = map[string]string{}
@@ -240,6 +258,15 @@ type vmessJSON struct {
 	ALPN string `json:"alpn"`
 	FP   string `json:"fp"`
 	ECH  string `json:"ech"`
+	DM   string `json:"dialMode"`
+	TUT  any    `json:"tcpUserTimeout"`
+	TS   string `json:"targetStrategy"`
+	BD   string `json:"browserDialer"`
+	FM   string `json:"finalMask"`
+	CP   string `json:"curvePreferences"`
+	ESR  any    `json:"sessionResumption"`
+	VPC  string `json:"verifyPeerCertByName"`
+	PCS  string `json:"pinnedCA256"`
 }
 
 func parseVMess(raw string) (*Profile, error) {
@@ -264,20 +291,33 @@ func parseVMess(raw string) (*Profile, error) {
 	}
 	aid, _ := anyInt(v.Aid)
 	p := &Profile{
-		Protocol:       ProtocolVMess,
-		Name:           v.PS,
-		Address:        v.Add,
-		Port:           port,
-		UUID:           v.ID,
-		AlterID:        aid,
-		SecurityCipher: v.Scy,
-		Transport:      normalizeTransport(v.Net),
-		HeaderType:     v.Type,
-		Host:           v.Host,
-		Path:           v.Path,
-		SNI:            v.SNI,
-		Fingerprint:    v.FP,
-		EchConfigList:  v.ECH,
+		Protocol:             ProtocolVMess,
+		Name:                 v.PS,
+		Address:              v.Add,
+		Port:                 port,
+		UUID:                 v.ID,
+		AlterID:              aid,
+		SecurityCipher:       v.Scy,
+		Transport:            normalizeTransport(v.Net),
+		HeaderType:           v.Type,
+		Host:                 v.Host,
+		Path:                 v.Path,
+		SNI:                  v.SNI,
+		Fingerprint:          v.FP,
+		EchConfigList:        v.ECH,
+		DialMode:             v.DM,
+		TargetStrategy:       v.TS,
+		BrowserDialer:        v.BD,
+		FinalMask:            v.FM,
+		CurvePreferences:     v.CP,
+		VerifyPeerCertByName: v.VPC,
+		PinnedCA256:          v.PCS,
+	}
+	p.TCPUserTimeout, _ = anyInt(v.TUT)
+	if b, ok := v.ESR.(bool); ok {
+		p.SessionResumption = b
+	} else if str, ok := v.ESR.(string); ok {
+		p.SessionResumption = truthy(str)
 	}
 	if remark != "" && p.Name == "" {
 		p.Name = remark
@@ -426,6 +466,7 @@ func parseProxyLink(raw string, proto Protocol) (*Profile, error) {
 			}
 		}
 	}
+	applyQuery(p, u.Query())
 	return p, nil
 }
 

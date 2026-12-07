@@ -146,6 +146,7 @@ func buildInbounds(opts ConfigOptions) []inbound {
 type outbound struct {
 	Tag            string          `json:"tag"`
 	Protocol       string          `json:"protocol"`
+	TargetStrategy string          `json:"targetStrategy,omitempty"`
 	Settings       any             `json:"settings,omitempty"`
 	StreamSettings *streamSettings `json:"streamSettings,omitempty"`
 	Mux            *muxConfig      `json:"mux,omitempty"`
@@ -183,8 +184,16 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 		Protocol: outboundProtocol(p.Protocol),
 		Settings: outboundSettings(p),
 	}
+	if p.TargetStrategy != "" && !strings.EqualFold(p.TargetStrategy, "AsIs") {
+		proxy.TargetStrategy = p.TargetStrategy
+	}
 	if p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP {
 		proxy.StreamSettings = buildStreamSettings(p)
+	} else if p.DialMode != "" || p.TCPUserTimeout > 0 || p.FinalMask != "" {
+		// Socks/http outbounds have no transport, but sockopt and
+		// finalmask still apply (Patt behaviour).
+		proxy.StreamSettings = &streamSettings{}
+		applySockoptFinalMask(proxy.StreamSettings, p)
 	}
 	if opts.Mux {
 		proxy.Mux = &muxConfig{Enabled: true}
@@ -271,15 +280,35 @@ type streamSettings struct {
 	XHTTPSettings       any              `json:"xhttpSettings,omitempty"`
 	KCPSettings         any              `json:"kcpSettings,omitempty"`
 	HTTPSettings        any              `json:"httpSettings,omitempty"`
+	Sockopt             *sockoptSettings `json:"sockopt,omitempty"`
+	Finalmask           json.RawMessage  `json:"finalmask,omitempty"`
+}
+
+type sockoptSettings struct {
+	DialMode       string `json:"dialMode,omitempty"`
+	TCPUserTimeout int    `json:"tcpUserTimeout,omitempty"`
+}
+
+func applySockoptFinalMask(ss *streamSettings, p *Profile) {
+	if p.DialMode != "" || p.TCPUserTimeout > 0 {
+		ss.Sockopt = &sockoptSettings{DialMode: p.DialMode, TCPUserTimeout: p.TCPUserTimeout}
+	}
+	if strings.TrimSpace(p.FinalMask) != "" && json.Valid([]byte(p.FinalMask)) {
+		ss.Finalmask = json.RawMessage(p.FinalMask)
+	}
 }
 
 type tlsSettings struct {
-	ServerName    string   `json:"serverName,omitempty"`
-	ALPN          []string `json:"alpn,omitempty"`
-	Fingerprint   string   `json:"fingerprint,omitempty"`
-	AllowInsecure bool     `json:"allowInsecure,omitempty"`
-	CipherSuites  string   `json:"cipherSuites,omitempty"`
-	EchConfigList string   `json:"echConfigList,omitempty"`
+	ServerName                string   `json:"serverName,omitempty"`
+	ALPN                      []string `json:"alpn,omitempty"`
+	Fingerprint               string   `json:"fingerprint,omitempty"`
+	AllowInsecure             bool     `json:"allowInsecure,omitempty"`
+	CipherSuites              string   `json:"cipherSuites,omitempty"`
+	EchConfigList             string   `json:"echConfigList,omitempty"`
+	CurvePreferences          []string `json:"curvePreferences,omitempty"`
+	EnableSessionResumption   bool     `json:"enableSessionResumption,omitempty"`
+	VerifyPeerCertByName      string   `json:"verifyPeerCertByName,omitempty"`
+	PinnedPeerCertChainSHA256 string   `json:"pinnedPeerCertificateChainSha256,omitempty"`
 }
 
 type realitySettings struct {
@@ -313,12 +342,16 @@ func buildStreamSettings(p *Profile) *streamSettings {
 	switch security {
 	case SecurityTLS:
 		ss.TLSSettings = &tlsSettings{
-			ServerName:    p.SNI,
-			ALPN:          p.ALPN,
-			Fingerprint:   fingerprint,
-			AllowInsecure: p.AllowInsecure,
-			CipherSuites:  p.CipherSuites,
-			EchConfigList: p.EchConfigList,
+			ServerName:                p.SNI,
+			ALPN:                      p.ALPN,
+			Fingerprint:               fingerprint,
+			AllowInsecure:             p.AllowInsecure,
+			CipherSuites:              p.CipherSuites,
+			EchConfigList:             p.EchConfigList,
+			CurvePreferences:          splitList(p.CurvePreferences),
+			EnableSessionResumption:   p.SessionResumption,
+			VerifyPeerCertByName:      p.VerifyPeerCertByName,
+			PinnedPeerCertChainSHA256: p.PinnedCA256,
 		}
 	case SecurityReality:
 		ss.RealitySettings = &realitySettings{
@@ -352,6 +385,9 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		}
 	case "ws":
 		ws := map[string]any{"path": pathOrRoot(p.Path)}
+		if p.BrowserDialer != "" {
+			ws["browserDialer"] = p.BrowserDialer
+		}
 		if p.Host != "" {
 			ws["headers"] = map[string]any{"Host": p.Host}
 		}
@@ -375,6 +411,9 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		if p.Mode != "" {
 			xh["mode"] = p.Mode
 		}
+		if p.BrowserDialer != "" {
+			xh["browserDialer"] = p.BrowserDialer
+		}
 		ss.XHTTPSettings = xh
 	case "kcp":
 		kcp := map[string]any{}
@@ -392,6 +431,7 @@ func buildStreamSettings(p *Profile) *streamSettings {
 		}
 		ss.HTTPSettings = h
 	}
+	applySockoptFinalMask(ss, p)
 	return ss
 }
 

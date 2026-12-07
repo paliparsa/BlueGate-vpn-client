@@ -84,6 +84,19 @@ func (p *Profile) query() url.Values {
 	}
 	set("plugin", p.Plugin)
 	set("ech", p.EchConfigList)
+	set("dialMode", p.DialMode)
+	if p.TCPUserTimeout > 0 {
+		q.Set("tcpUserTimeout", strconv.Itoa(p.TCPUserTimeout))
+	}
+	set("targetStrategy", p.TargetStrategy)
+	set("browserDialer", p.BrowserDialer)
+	set("finalMask", p.FinalMask)
+	set("curvePreferences", p.CurvePreferences)
+	if p.SessionResumption {
+		q.Set("sessionResumption", "1")
+	}
+	set("verifyPeerCertByName", p.VerifyPeerCertByName)
+	set("pinnedCA256", p.PinnedCA256)
 	for k, v := range p.Extra {
 		if q.Get(k) == "" {
 			q.Set(k, v)
@@ -109,22 +122,31 @@ func (p *Profile) vmessLink() (string, error) {
 		tls = string(p.Security)
 	}
 	payload := map[string]any{
-		"v":    "2",
-		"ps":   p.Name,
-		"add":  p.Address,
-		"port": strconv.Itoa(p.Port),
-		"id":   p.UUID,
-		"aid":  strconv.Itoa(p.AlterID),
-		"scy":  p.SecurityCipher,
-		"net":  p.Transport,
-		"type": p.HeaderType,
-		"host": p.Host,
-		"path": p.Path,
-		"tls":  tls,
-		"sni":  p.SNI,
-		"alpn": strings.Join(p.ALPN, ","),
-		"fp":   p.Fingerprint,
-		"ech":  p.EchConfigList,
+		"v":                    "2",
+		"ps":                   p.Name,
+		"add":                  p.Address,
+		"port":                 strconv.Itoa(p.Port),
+		"id":                   p.UUID,
+		"aid":                  strconv.Itoa(p.AlterID),
+		"scy":                  p.SecurityCipher,
+		"net":                  p.Transport,
+		"type":                 p.HeaderType,
+		"host":                 p.Host,
+		"path":                 p.Path,
+		"tls":                  tls,
+		"sni":                  p.SNI,
+		"alpn":                 strings.Join(p.ALPN, ","),
+		"fp":                   p.Fingerprint,
+		"ech":                  p.EchConfigList,
+		"dialMode":             p.DialMode,
+		"tcpUserTimeout":       p.TCPUserTimeout,
+		"targetStrategy":       p.TargetStrategy,
+		"browserDialer":        p.BrowserDialer,
+		"finalMask":            p.FinalMask,
+		"curvePreferences":     p.CurvePreferences,
+		"sessionResumption":    p.SessionResumption,
+		"verifyPeerCertByName": p.VerifyPeerCertByName,
+		"pinnedCA256":          p.PinnedCA256,
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -136,8 +158,8 @@ func (p *Profile) vmessLink() (string, error) {
 func (p *Profile) ssLink() string {
 	userinfo := base64.RawURLEncoding.EncodeToString([]byte(p.Method + ":" + p.Password))
 	link := "ss://" + userinfo + "@" + net.JoinHostPort(p.Address, strconv.Itoa(p.Port))
-	if p.Plugin != "" {
-		link += "/?plugin=" + url.QueryEscape(p.Plugin)
+	if q := p.query(); len(q) > 0 {
+		link += "/?" + q.Encode()
 	}
 	if p.Name != "" {
 		link += "#" + url.PathEscape(p.Name)
@@ -149,6 +171,7 @@ func (p *Profile) proxyLink(scheme string) string {
 	u := &url.URL{
 		Scheme:   scheme,
 		Host:     net.JoinHostPort(p.Address, strconv.Itoa(p.Port)),
+		RawQuery: p.query().Encode(),
 		Fragment: p.Name,
 	}
 	if p.Username != "" {

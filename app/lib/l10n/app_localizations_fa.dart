@@ -2307,6 +2307,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get editorProtocol => 'پروتکل';
 
   @override
+  String get editorSectionProtocol => 'پروتکل';
+
+  @override
   String get editorSectionBasic => 'پایه';
 
   @override
@@ -2412,8 +2415,44 @@ class AppLocalizationsFa extends AppLocalizations {
   String get editorErrorMethod => 'متد رمزنگاری را وارد کن.';
 
   @override
+  String get editorErrorAlterId => 'Alter ID نمی‌تواند منفی باشد.';
+
+  @override
   String get editorErrorPublicKey => 'ریالیتی به کلید عمومی نیاز دارد.';
 
   @override
   String get editorErrorJson => 'JSON خروجی معتبر با protocol وارد کن.';
+
+  @override
+  String get editorDialMode => 'حالت Dial';
+
+  @override
+  String get editorTcpUserTimeout => 'مهلت TCP کاربر (ms)';
+
+  @override
+  String get editorTargetStrategy => 'استراتژی مقصد';
+
+  @override
+  String get editorBrowserDialer => 'Browser dialer';
+
+  @override
+  String get editorFinalMask => 'Final mask (JSON)';
+
+  @override
+  String get editorCurvePreferences => 'Curve preferences';
+
+  @override
+  String get editorSessionResumption => 'ازسرگیری نشست';
+
+  @override
+  String get editorVerifyPeerCertByName => 'بررسی گواهی با نام';
+
+  @override
+  String get editorPinnedCA256 => 'Pinned CA SHA-256';
+
+  @override
+  String get editorErrorFinalMask => 'Final mask باید JSON معتبر باشد.';
+
+  @override
+  String get editorErrorTcpUserTimeout => 'مهلت TCP نمی‌تواند منفی باشد.';
 }

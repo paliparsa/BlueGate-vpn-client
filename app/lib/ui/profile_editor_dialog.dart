@@ -32,7 +32,8 @@ class _ProfileEditorDialog extends StatefulWidget {
 class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
   late final ProfileFields _f = widget.fields;
   final Map<String, TextEditingController> _c = {};
-  String? _error;
+  String? _errorKey;
+  String? _errorText;
 
   TextEditingController _controller(String key, String value) =>
       _c.putIfAbsent(key, () => TextEditingController(text: value));
@@ -73,6 +74,11 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
     _f.spiderX = _text('spiderX');
     _f.ech = _text('ech');
     _f.plugin = _text('plugin');
+    _f.dialMode = _text('dialMode');
+    _f.tcpUserTimeout = int.tryParse(_text('tcpUserTimeout')) ?? 0;
+    _f.finalMask = _text('finalMask');
+    _f.verifyPeerCertByName = _text('verifyPeerCertByName');
+    _f.pinnedCA256 = _text('pinnedCA256');
     _f.customJson = _c['customJson']?.text ?? '';
   }
 
@@ -82,17 +88,30 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
     try {
       Navigator.pop(context, buildProfileLink(_f));
     } on FormatException catch (e) {
-      setState(
-        () => _error = switch (e.message) {
+      // Per-field error, shown under the offending field like Patt.
+      setState(() {
+        _errorKey = switch (e.message) {
+          'address' || 'port' || 'credential' || 'method' => e.message,
+          'publicKey' => 'publicKey',
+          'alterId' => 'alterId',
+          'finalMask' => 'finalMask',
+          'tcpUserTimeout' => 'tcpUserTimeout',
+          'json' => 'customJson',
+          _ => null,
+        };
+        _errorText = switch (e.message) {
           'address' => l.editorErrorAddress,
           'port' => l.editorErrorPort,
           'credential' => l.editorErrorCredential,
           'method' => l.editorErrorMethod,
           'publicKey' => l.editorErrorPublicKey,
+          'alterId' => l.editorErrorAlterId,
+          'finalMask' => l.editorErrorFinalMask,
+          'tcpUserTimeout' => l.editorErrorTcpUserTimeout,
           'json' => l.editorErrorJson,
           _ => l.invalidProfileLink,
-        },
-      );
+        };
+      });
     }
   }
 
@@ -111,7 +130,14 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
       keyboardType: number ? TextInputType.number : TextInputType.text,
       minLines: minLines,
       maxLines: maxLines,
-      decoration: InputDecoration(labelText: label, isDense: true),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        errorText: _errorKey == key ? _errorText : null,
+      ),
+      onChanged: (_) {
+        if (_errorKey == key) setState(() => _errorKey = null);
+      },
     );
   }
 
@@ -119,12 +145,19 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
     String label,
     String value,
     List<String> options,
-    ValueChanged<String> onChanged,
-  ) {
+    ValueChanged<String> onChanged, {
+    String? errorKey,
+  }) {
     final items = {...options, if (value.isNotEmpty) value}.toList();
     return DropdownButtonFormField<String>(
       initialValue: items.contains(value) ? value : items.first,
-      decoration: InputDecoration(labelText: label, isDense: true),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        errorText: errorKey != null && _errorKey == errorKey
+            ? _errorText
+            : null,
+      ),
       items: [
         for (final o in items) DropdownMenuItem(value: o, child: Text(o)),
       ],
@@ -179,6 +212,9 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
         _field('address', l.editorAddress, f.address),
         _field('port', l.editorPort, '${f.port}', number: true),
       ],
+    ];
+
+    final protocolFields = <Widget>[
       if (f.protocol == 'vless' || f.protocol == 'vmess')
         _field('credential', l.editorUuid, f.credential),
       if (f.protocol == 'trojan' || f.protocol == 'ss' || isProxy)
@@ -218,6 +254,7 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
           (v) {
             f.method = v;
           },
+          errorKey: 'method',
         ),
         _field('plugin', l.editorPlugin, f.plugin),
       ],
@@ -235,17 +272,57 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
       if (hasStream) ...[
         _dropdown(l.editorTransport, f.transport, editorTransports, (v) {
           f.transport = v;
+          // Patt defaults for the newly shown conditional field.
+          if (v == 'tcp' || v == 'kcp') f.headerType = 'none';
+          if (v == 'grpc') f.mode = 'gun';
+          if (v == 'xhttp') f.mode = 'auto';
         }),
-        _field('host', l.editorHost, f.host),
+        if (f.transport == 'tcp' || f.transport == 'kcp')
+          _dropdown(
+            l.editorHeaderType,
+            f.headerType.isEmpty ? 'none' : f.headerType,
+            f.transport == 'tcp' ? editorTcpHeaderTypes : editorKcpHeaderTypes,
+            (v) => f.headerType = v,
+          ),
+        if (f.transport == 'grpc' || f.transport == 'xhttp')
+          _dropdown(
+            l.editorMode,
+            f.mode.isEmpty ? (f.transport == 'grpc' ? 'gun' : 'auto') : f.mode,
+            f.transport == 'grpc' ? editorGrpcModes : editorXhttpModes,
+            (v) => f.mode = v,
+          ),
+        if (f.transport != 'kcp') _field('host', l.editorHost, f.host),
         if (f.transport == 'grpc')
           _field('serviceName', l.editorServiceName, f.serviceName)
-        else
+        else if (f.transport == 'ws' ||
+            f.transport == 'httpupgrade' ||
+            f.transport == 'xhttp' ||
+            f.transport == 'http')
           _field('path', l.editorPath, f.path),
-        if (f.transport == 'xhttp' || f.transport == 'grpc')
-          _field('mode', l.editorMode, f.mode),
-        if (f.transport == 'tcp' || f.transport == 'kcp')
-          _field('headerType', l.editorHeaderType, f.headerType),
         if (f.transport == 'kcp') _field('seed', l.editorSeed, f.seed),
+        if (f.transport == 'ws' || f.transport == 'xhttp')
+          _dropdown(
+            l.editorBrowserDialer,
+            f.browserDialer,
+            editorBrowserDialers,
+            (v) => f.browserDialer = v,
+          ),
+      ],
+      if (!isCustom) ...[
+        _field('finalMask', l.editorFinalMask, f.finalMask),
+        _field('dialMode', l.editorDialMode, f.dialMode),
+        _field(
+          'tcpUserTimeout',
+          l.editorTcpUserTimeout,
+          f.tcpUserTimeout == 0 ? '' : '${f.tcpUserTimeout}',
+          number: true,
+        ),
+        _dropdown(
+          l.editorTargetStrategy,
+          f.targetStrategy,
+          editorTargetStrategies,
+          (v) => f.targetStrategy = v,
+        ),
       ],
     ];
 
@@ -261,12 +338,37 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
         ),
         if (f.security != 'none') ...[
           _field('sni', l.editorSni, f.sni),
-          _field('fingerprint', l.editorFingerprint, f.fingerprint),
-          _field('cipherSuites', l.editorCipherSuites, f.cipherSuites),
+          _dropdown(
+            l.editorFingerprint,
+            f.fingerprint,
+            editorFingerprints,
+            (v) => f.fingerprint = v,
+          ),
         ],
         if (f.security == 'tls') ...[
-          _field('alpn', l.editorAlpn, f.alpn),
+          _dropdown(l.editorAlpn, f.alpn, editorAlpnOptions, (v) {
+            f.alpn = v;
+          }),
+          _field('cipherSuites', l.editorCipherSuites, f.cipherSuites),
           _field('ech', l.editorEch, f.ech),
+          _dropdown(
+            l.editorCurvePreferences,
+            f.curvePreferences,
+            editorCurvePreferences,
+            (v) => f.curvePreferences = v,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l.editorSessionResumption),
+            value: f.sessionResumption,
+            onChanged: (v) => setState(() => f.sessionResumption = v),
+          ),
+          _field(
+            'verifyPeerCertByName',
+            l.editorVerifyPeerCertByName,
+            f.verifyPeerCertByName,
+          ),
+          _field('pinnedCA256', l.editorPinnedCA256, f.pinnedCA256),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l.editorAllowInsecure),
@@ -295,12 +397,13 @@ class _ProfileEditorDialogState extends State<_ProfileEditorDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _section(l.editorSectionBasic, basic, twoColumn),
+                  _section(l.editorSectionProtocol, protocolFields, twoColumn),
                   _section(l.editorSectionNetwork, network, twoColumn),
                   _section(l.editorSectionSecurity, security, twoColumn),
-                  if (_error != null) ...[
+                  if (_errorKey == null && _errorText != null) ...[
                     const SizedBox(height: BgSpacing.md),
                     Text(
-                      _error!,
+                      _errorText!,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
