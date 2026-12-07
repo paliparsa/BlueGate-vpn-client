@@ -1953,7 +1953,8 @@ class XrayProfileStore extends ChangeNotifier {
       final at = now ?? DateTime.now();
       if (at.millisecondsSinceEpoch - state.lastSeenAt > 60000) {
         entitlementState = state.observedAt(at);
-        _changed();
+        // Persist without notifying: can() runs during build.
+        _saveTail = _saveTail.then((_) => _save());
       }
       return state.allows(e, now);
     }
