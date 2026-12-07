@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'android_core.dart';
@@ -250,12 +251,31 @@ Future<void> refreshLicense(
       at.isBefore(store.licenseRefreshNotBefore!)) {
     return;
   }
+  // The user's auto-refresh interval: automatic refreshes wait
+  // until it has passed since the last successful one; a manual
+  // refresh (force) always goes through.
+  if (!force && !store.licenseRefreshDue(at)) return;
   try {
     final result = await (client ?? LicenseClient()).configs(token);
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
     final changed = store.applyLicense(result);
     if (changed) await applySelectedProfile(core, store);
+    if (store.licenseAutoTest) {
+      unawaited(
+        pingProfilesBatch(
+          store.profiles
+              .where(
+                (p) =>
+                    p.subscriptionId == XrayProfileStore.licenseSubscriptionId,
+              )
+              .toList(),
+          (profile) => profileDelay(core, profile),
+          onStart: (profile) => store.noteTesting(profile.id),
+          onResult: (profile, ms) => store.noteDelay(profile.id, ms),
+        ),
+      );
+    }
   } on LicenseException catch (e) {
     if (e.kind.isEntitlement) {
       store.markLicenseInactive(e.kind);
@@ -265,6 +285,25 @@ Future<void> refreshLicense(
       final seconds = shift >= 6 ? 1800 : 30 << shift;
       store.licenseRefreshNotBefore = at.add(Duration(seconds: seconds));
     }
+  }
+}
+
+/// Auto-updates due personal subscriptions, then pings the
+/// profiles of any that asked for a test after update. Used on
+/// app start and when the profiles page opens.
+Future<void> autoUpdateSubscriptionsAndTest(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  final updated = await store.autoUpdateSubscriptions();
+  for (final sub in updated) {
+    if (!sub.autoTest) continue;
+    await pingProfilesBatch(
+      store.profiles.where((p) => p.subscriptionId == sub.id).toList(),
+      (profile) => profileDelay(core, profile),
+      onStart: (profile) => store.noteTesting(profile.id),
+      onResult: (profile, ms) => store.noteDelay(profile.id, ms),
+    );
   }
 }
 

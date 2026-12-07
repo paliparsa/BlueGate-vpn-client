@@ -2541,4 +2541,79 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get addCustomJsonProfile => 'Custom JSON profile';
+
+  @override
+  String get subscriptionSettings => 'Subscription settings';
+
+  @override
+  String get subscriptionEnabled => 'Enabled';
+
+  @override
+  String get subscriptionDisabled => 'Disabled';
+
+  @override
+  String get subscriptionFilter => 'Name filter (regex)';
+
+  @override
+  String get subscriptionFilterHint =>
+      'Only configs whose name matches stay after an update';
+
+  @override
+  String get subscriptionUserAgent => 'Custom User-Agent';
+
+  @override
+  String get subscriptionHeaders => 'Custom headers';
+
+  @override
+  String get subscriptionHeadersHint =>
+      'One header per line: Name: value. Sent only to this subscription link';
+
+  @override
+  String get subscriptionAutoTest => 'Test automatically after update';
+
+  @override
+  String get subscriptionOverrideAddress => 'Override server address';
+
+  @override
+  String get subscriptionOverridePort => 'Override port';
+
+  @override
+  String get subscriptionOverrideWarning =>
+      'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
+
+  @override
+  String subscriptionOverridePreview(String from, String to) {
+    return 'Preview: $from → $to';
+  }
+
+  @override
+  String subscriptionUsage(String used, String total) {
+    return '$used of $total';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String get subscriptionExpired => 'Expired';
+
+  @override
+  String get subscriptionInvalidFilter => 'That filter pattern is not valid.';
+
+  @override
+  String get subscriptionInvalidHeaders => 'Those headers are not valid.';
+
+  @override
+  String get subscriptionAutoUpdateDefault => 'Global default';
+
+  @override
+  String get licenseAutoRefresh => 'BlueGate auto-refresh';
+
+  @override
+  String get licenseAutoRefreshEveryOpen => 'Every open';
+
+  @override
+  String get licenseAutoTest => 'Test automatically after refresh';
 }

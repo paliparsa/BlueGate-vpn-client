@@ -4514,6 +4514,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom JSON profile'**
   String get addCustomJsonProfile;
+
+  /// No description provided for @subscriptionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription settings'**
+  String get subscriptionSettings;
+
+  /// No description provided for @subscriptionEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get subscriptionEnabled;
+
+  /// No description provided for @subscriptionDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get subscriptionDisabled;
+
+  /// No description provided for @subscriptionFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Name filter (regex)'**
+  String get subscriptionFilter;
+
+  /// No description provided for @subscriptionFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only configs whose name matches stay after an update'**
+  String get subscriptionFilterHint;
+
+  /// No description provided for @subscriptionUserAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom User-Agent'**
+  String get subscriptionUserAgent;
+
+  /// No description provided for @subscriptionHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom headers'**
+  String get subscriptionHeaders;
+
+  /// No description provided for @subscriptionHeadersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One header per line: Name: value. Sent only to this subscription link'**
+  String get subscriptionHeadersHint;
+
+  /// No description provided for @subscriptionAutoTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test automatically after update'**
+  String get subscriptionAutoTest;
+
+  /// No description provided for @subscriptionOverrideAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Override server address'**
+  String get subscriptionOverrideAddress;
+
+  /// No description provided for @subscriptionOverridePort.
+  ///
+  /// In en, this message translates to:
+  /// **'Override port'**
+  String get subscriptionOverridePort;
+
+  /// No description provided for @subscriptionOverrideWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.'**
+  String get subscriptionOverrideWarning;
+
+  /// No description provided for @subscriptionOverridePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {from} → {to}'**
+  String subscriptionOverridePreview(String from, String to);
+
+  /// No description provided for @subscriptionUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {total}'**
+  String subscriptionUsage(String used, String total);
+
+  /// No description provided for @subscriptionExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String subscriptionExpires(String date);
+
+  /// No description provided for @subscriptionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get subscriptionExpired;
+
+  /// No description provided for @subscriptionInvalidFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'That filter pattern is not valid.'**
+  String get subscriptionInvalidFilter;
+
+  /// No description provided for @subscriptionInvalidHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Those headers are not valid.'**
+  String get subscriptionInvalidHeaders;
+
+  /// No description provided for @subscriptionAutoUpdateDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Global default'**
+  String get subscriptionAutoUpdateDefault;
+
+  /// No description provided for @licenseAutoRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate auto-refresh'**
+  String get licenseAutoRefresh;
+
+  /// No description provided for @licenseAutoRefreshEveryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Every open'**
+  String get licenseAutoRefreshEveryOpen;
+
+  /// No description provided for @licenseAutoTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test automatically after refresh'**
+  String get licenseAutoTest;
 }
 
 class _AppLocalizationsDelegate

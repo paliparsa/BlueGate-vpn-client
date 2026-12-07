@@ -342,6 +342,9 @@ void main() {
     // BlueGate tab first when a license exists: card + license config,
     // manual profile not mixed in, no overflow/copy menu on the row.
     expect(find.text('BlueGate license'), findsOneWidget);
+    // The card grew (auto-refresh controls): scroll the config in.
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
     expect(find.text('License One'), findsOneWidget);
     // The license config address is masked: first/last two host
     // characters only, never the full host.

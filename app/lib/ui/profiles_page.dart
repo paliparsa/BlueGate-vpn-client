@@ -77,7 +77,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (_store.hasLicense) {
       unawaited(refreshLicense(_core, _store));
     }
-    unawaited(_store.autoUpdateSubscriptions());
+    unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
   }
 
   @override
@@ -326,6 +326,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
         showError(
           context,
           AppLocalizations.of(context).profilesAdded(result.added),
+        );
+      }
+      if (sub.autoTest && mounted) {
+        unawaited(
+          _pingAll(
+            _store.profiles.where((p) => p.subscriptionId == sub.id).toList(),
+          ),
         );
       }
       if (_store.mode == EngineMode.xray && mounted) {
@@ -681,7 +688,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   _store.subAutoUpdateHours,
                   (v) {
                     _store.setSubAutoUpdateHours(v);
-                    unawaited(_store.autoUpdateSubscriptions());
+                    unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
                   },
                 ),
               ],
@@ -700,39 +707,37 @@ class _ProfilesPageState extends State<ProfilesPage> {
     final scheme = theme.colorScheme;
     final info = _store.licenseInfo;
     final dark = scheme.brightness == Brightness.dark;
+    // Stat tiles never ellipsize: key numbers (remaining data,
+    // expiry date, devices) wrap in full, even on narrow phones.
     Widget statTile(IconData icon, String value, String label) {
-      return Expanded(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            border: Border.all(color: scheme.outlineVariant),
-            borderRadius: BorderRadius.circular(BgRadius.md),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(BgSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-                const SizedBox(height: BgSpacing.sm),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(BgRadius.md),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(BgSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              const SizedBox(height: BgSpacing.sm),
+              Text(
+                value,
+                softWrap: true,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+              ),
+              Text(
+                label,
+                softWrap: true,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
@@ -884,9 +889,21 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   ),
                 ),
               const SizedBox(height: BgSpacing.md),
-              Row(
-                children: [
-                  statTile(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final dataTile = statTile(
+                    Icons.data_usage_rounded,
+                    info.remainingBytes == null
+                        ? l.licenseUnlimited
+                        : l.licenseRemaining(formatBytes(info.remainingBytes!)),
+                    info.totalBytes > 0
+                        ? l.licenseQuota(
+                            formatBytes(info.usedBytes),
+                            formatBytes(info.totalBytes),
+                          )
+                        : l.licenseUnlimited,
+                  );
+                  final expiryTile = statTile(
                     Icons.schedule_rounded,
                     info.daysLeft() == null
                         ? l.licenseNoExpiry
@@ -901,27 +918,43 @@ class _ProfilesPageState extends State<ProfilesPage> {
                               ),
                             ),
                           ),
-                  ),
-                  const SizedBox(width: BgSpacing.sm),
-                  statTile(
+                  );
+                  final devicesTile = statTile(
                     Icons.devices_rounded,
                     '${info.deviceCount}/${info.deviceCap}',
                     l.licenseDevices(info.deviceCount, info.deviceCap),
-                  ),
-                  const SizedBox(width: BgSpacing.sm),
-                  statTile(
-                    Icons.data_usage_rounded,
-                    info.remainingBytes == null
-                        ? l.licenseUnlimited
-                        : l.licenseRemaining(formatBytes(info.remainingBytes!)),
-                    info.totalBytes > 0
-                        ? l.licenseQuota(
-                            formatBytes(info.usedBytes),
-                            formatBytes(info.totalBytes),
-                          )
-                        : l.licenseUnlimited,
-                  ),
-                ],
+                  );
+                  if (constraints.maxWidth < 520) {
+                    // Narrow phone: remaining data prominent on its
+                    // own row, expiry and devices share the next;
+                    // nothing truncates.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        dataTile,
+                        const SizedBox(height: BgSpacing.sm),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: expiryTile),
+                            const SizedBox(width: BgSpacing.sm),
+                            Expanded(child: devicesTile),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: dataTile),
+                      const SizedBox(width: BgSpacing.sm),
+                      Expanded(child: expiryTile),
+                      const SizedBox(width: BgSpacing.sm),
+                      Expanded(child: devicesTile),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: BgSpacing.md),
               if (info.quotaFraction != null) ...[
@@ -930,7 +963,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   child: LinearProgressIndicator(
                     value: info.quotaFraction,
                     minHeight: 8,
-                    backgroundColor: scheme.surfaceContainerLow,
+                    backgroundColor: dark ? BgColors.gray800 : BgColors.gray200,
                     color: info.quotaAlmostUsed
                         ? BgColors.statusRed
                         : BgColors.statusGreen,
@@ -991,6 +1024,57 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     onPressed: _licenseBusy ? null : _deactivateLicense,
                     icon: const Icon(Icons.key_off_rounded, size: 18),
                     label: Text(l.licenseDeactivate),
+                  ),
+                ],
+              ),
+              if (_store.licenseLastRefreshAt != null) ...[
+                const SizedBox(height: BgSpacing.sm),
+                Text(
+                  l.subscriptionUpdated(
+                    _store.licenseLastRefreshAt!
+                        .toIso8601String()
+                        .substring(0, 16)
+                        .replaceAll('T', ' '),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: BgSpacing.md),
+              Wrap(
+                spacing: BgSpacing.sm,
+                runSpacing: BgSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    l.licenseAutoRefresh,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  for (final (hours, label) in [
+                    (0, l.licenseAutoRefreshEveryOpen),
+                    (1, l.subscriptionAutoUpdateHours(1)),
+                    (6, l.subscriptionAutoUpdateHours(6)),
+                    (12, l.subscriptionAutoUpdateHours(12)),
+                    (24, l.subscriptionAutoUpdateHours(24)),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _store.licenseAutoRefreshHours == hours,
+                      onSelected: _store.licenseAutoRefreshHours == hours
+                          ? null
+                          : (_) => _store.setLicenseAutoRefreshHours(hours),
+                    ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text(l.licenseAutoTest)),
+                  Switch(
+                    value: _store.licenseAutoTest,
+                    onChanged: _store.setLicenseAutoTest,
                   ),
                 ],
               ),
@@ -1293,14 +1377,67 @@ class _ProfilesPageState extends State<ProfilesPage> {
   String _subscriptionSubtitle(XraySubscription sub) {
     final l = AppLocalizations.of(context);
     final updated = sub.updatedAt;
+    final info = sub.userInfo;
     return [
       l.subscriptionProfileCount(_store.countOf(sub.id)),
+      if (!sub.enabled) l.subscriptionDisabled,
+      if (info != null && info.total > 0)
+        l.subscriptionUsage(formatBytes(info.used), formatBytes(info.total)),
+      if (info != null && info.expiry != null)
+        info.expiredAt(DateTime.now())
+            ? l.subscriptionExpired
+            : l.subscriptionExpires(formatDate(l, info.expiry!)),
       updated == null
           ? l.subscriptionNeverUpdated
           : l.subscriptionUpdated(
               updated.toIso8601String().substring(0, 16).replaceAll('T', ' '),
             ),
     ].join(' · ');
+  }
+
+  Future<void> _subscriptionSettings(XraySubscription sub) async {
+    final l = AppLocalizations.of(context);
+    final first = _store.profiles
+        .where((p) => p.subscriptionId == sub.id)
+        .firstOrNull;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => _SubscriptionSettingsDialog(
+        sub: sub,
+        previewProfile: first,
+        onSave:
+            ({
+              required name,
+              required enabled,
+              required autoUpdateHours,
+              required clearAutoUpdateHours,
+              required filterRegex,
+              required userAgent,
+              required headers,
+              required autoTest,
+              required overrideAddress,
+              required overridePort,
+            }) {
+              _store.updateSubscriptionSettings(
+                sub.id,
+                name: name,
+                enabled: enabled,
+                autoUpdateHours: autoUpdateHours,
+                clearAutoUpdateHours: clearAutoUpdateHours,
+                filterRegex: filterRegex,
+                userAgent: userAgent,
+                headers: headers,
+                autoTest: autoTest,
+                overrideAddress: overrideAddress,
+                overridePort: overridePort,
+              );
+            },
+      ),
+    );
+    if (saved == true && mounted) {
+      unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
+      showError(context, l.subscriptionSettings);
+    }
   }
 
   Widget _subscriptionActions(XraySubscription sub) {
@@ -1317,6 +1454,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.refresh_rounded),
+        ),
+        IconButton(
+          tooltip: l.subscriptionSettings,
+          onPressed: () => _subscriptionSettings(sub),
+          icon: const Icon(Icons.settings_outlined),
         ),
         IconButton(
           tooltip: l.deleteSubscription,
@@ -1750,6 +1892,273 @@ class _RemoteDnsFieldState extends State<_RemoteDnsField> {
       ),
       onSubmitted: (_) => _apply(),
       onTapOutside: (_) => _apply(),
+    );
+  }
+}
+
+/// One personal subscription's professional settings: enable,
+/// its own auto-update interval, name filter, User-Agent and
+/// headers (only ever sent to this subscription's URL), auto-test
+/// after update, and the address/port override with its warning
+/// and a live preview on the first profile.
+class _SubscriptionSettingsDialog extends StatefulWidget {
+  const _SubscriptionSettingsDialog({
+    required this.sub,
+    required this.previewProfile,
+    required this.onSave,
+  });
+
+  final XraySubscription sub;
+  final XrayProfile? previewProfile;
+  final void Function({
+    required String name,
+    required bool enabled,
+    required int? autoUpdateHours,
+    required bool clearAutoUpdateHours,
+    required String filterRegex,
+    required String userAgent,
+    required Map<String, String> headers,
+    required bool autoTest,
+    required String overrideAddress,
+    required int overridePort,
+  })
+  onSave;
+
+  @override
+  State<_SubscriptionSettingsDialog> createState() =>
+      _SubscriptionSettingsDialogState();
+}
+
+class _SubscriptionSettingsDialogState
+    extends State<_SubscriptionSettingsDialog> {
+  late final _name = TextEditingController(text: widget.sub.name);
+  late final _filter = TextEditingController(text: widget.sub.filterRegex);
+  late final _userAgent = TextEditingController(text: widget.sub.userAgent);
+  late final _headers = TextEditingController(
+    text: widget.sub.headers.entries
+        .map((e) => '${e.key}: ${e.value}')
+        .join('\n'),
+  );
+  late final _overrideAddress = TextEditingController(
+    text: widget.sub.overrideAddress,
+  );
+  late final _overridePort = TextEditingController(
+    text: widget.sub.overridePort > 0 ? '${widget.sub.overridePort}' : '',
+  );
+  late bool _enabled = widget.sub.enabled;
+  late int? _autoUpdateHours = widget.sub.autoUpdateHours;
+  late bool _autoTest = widget.sub.autoTest;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [
+      _name,
+      _filter,
+      _userAgent,
+      _headers,
+      _overrideAddress,
+      _overridePort,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? get _preview {
+    final profile = widget.previewProfile;
+    final address = _overrideAddress.text.trim();
+    final port = int.tryParse(_overridePort.text.trim()) ?? 0;
+    if (profile == null || (address.isEmpty && port <= 0)) return null;
+    try {
+      final rewritten = parseProfileLink(
+        applySubscriptionOverride(profile.link, address, port),
+      );
+      return AppLocalizations.of(context)
+          .subscriptionOverridePreview(profile.server, rewritten.server);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  void _save() {
+    final l = AppLocalizations.of(context);
+    final filter = _filter.text.trim();
+    if (filter.isNotEmpty) {
+      try {
+        RegExp(filter);
+      } on FormatException {
+        setState(() => _error = l.subscriptionInvalidFilter);
+        return;
+      }
+    }
+    final Map<String, String> headers;
+    try {
+      headers = parseSubscriptionHeaders(_headers.text);
+    } on FormatException {
+      setState(() => _error = l.subscriptionInvalidHeaders);
+      return;
+    }
+    final portText = _overridePort.text.trim();
+    final port = portText.isEmpty ? 0 : int.tryParse(portText);
+    if (port == null || port < 0 || port > 65535) {
+      setState(() => _error = l.subscriptionOverridePort);
+      return;
+    }
+    try {
+      widget.onSave(
+        name: _name.text,
+        enabled: _enabled,
+        autoUpdateHours: _autoUpdateHours,
+        clearAutoUpdateHours: _autoUpdateHours == null,
+        filterRegex: filter,
+        userAgent: _userAgent.text,
+        headers: headers,
+        autoTest: _autoTest,
+        overrideAddress: _overrideAddress.text,
+        overridePort: port,
+      );
+    } on FormatException {
+      setState(() => _error = l.subscriptionInvalidFilter);
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    Widget field(
+      TextEditingController controller,
+      String label, {
+      String? hint,
+      int maxLines = 1,
+      TextInputType? keyboardType,
+      ValueChanged<String>? onChanged,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: BgSpacing.md),
+        child: TextField(
+          controller: controller,
+          autocorrect: false,
+          enableSuggestions: false,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(labelText: label, hintText: hint),
+          onChanged: onChanged,
+        ),
+      );
+    }
+
+    final preview = _preview;
+    return AlertDialog(
+      title: Text(l.subscriptionSettings),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              field(_name, l.subscriptionName),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.subscriptionEnabled),
+                value: _enabled,
+                onChanged: (v) => setState(() => _enabled = v),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              Text(
+                l.subscriptionAutoUpdate,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              Wrap(
+                spacing: BgSpacing.sm,
+                runSpacing: BgSpacing.sm,
+                children: [
+                  for (final (hours, label) in <(int?, String)>[
+                    (null, l.subscriptionAutoUpdateDefault),
+                    (0, l.subscriptionAutoUpdateOff),
+                    (6, l.subscriptionAutoUpdateHours(6)),
+                    (12, l.subscriptionAutoUpdateHours(12)),
+                    (24, l.subscriptionAutoUpdateHours(24)),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _autoUpdateHours == hours,
+                      onSelected: _autoUpdateHours == hours
+                          ? null
+                          : (_) => setState(() => _autoUpdateHours = hours),
+                    ),
+                ],
+              ),
+              const SizedBox(height: BgSpacing.lg),
+              field(
+                _filter,
+                l.subscriptionFilter,
+                hint: l.subscriptionFilterHint,
+              ),
+              field(_userAgent, l.subscriptionUserAgent),
+              field(
+                _headers,
+                l.subscriptionHeaders,
+                hint: l.subscriptionHeadersHint,
+                maxLines: 3,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.subscriptionAutoTest),
+                value: _autoTest,
+                onChanged: (v) => setState(() => _autoTest = v),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              field(
+                _overrideAddress,
+                l.subscriptionOverrideAddress,
+                onChanged: (_) => setState(() {}),
+              ),
+              field(
+                _overridePort,
+                l.subscriptionOverridePort,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+              ),
+              Text(
+                l.subscriptionOverrideWarning,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: BgColors.statusRed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (preview != null) ...[
+                const SizedBox(height: BgSpacing.sm),
+                Text(preview, style: theme.textTheme.bodySmall),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: BgSpacing.sm),
+                Text(
+                  _error!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: BgColors.statusRed,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(l.save)),
+      ],
     );
   }
 }

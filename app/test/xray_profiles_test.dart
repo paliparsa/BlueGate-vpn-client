@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bluegate_vpn/core/engine_actions.dart';
+import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:bluegate_vpn/ui/widgets.dart';
 import 'package:flutter/services.dart';
@@ -99,7 +100,9 @@ void main() {
 
     test('subscription update replaces profiles, keeps selection', () async {
       var body = '$vless\n$trojan';
-      final store = XrayProfileStore(fetcher: (_) async => body);
+      final store = XrayProfileStore(
+        fetcher: (_) async => (body: body, headers: const <String, String>{}),
+      );
       final sub = await store.addSubscription('Sub', 'https://example.com/s');
       expect(store.countOf(sub.id), 2);
       final chosen = store.profiles.firstWhere((p) => p.link == trojan);
@@ -117,7 +120,9 @@ void main() {
     });
 
     test('non-http(s) subscription is refused and not kept', () async {
-      final store = XrayProfileStore(fetcher: (_) async => vless);
+      final store = XrayProfileStore(
+        fetcher: (_) async => (body: vless, headers: const <String, String>{}),
+      );
       await expectLater(
         store.addSubscription('Sub', 'ftp://example.com/s'),
         throwsFormatException,
@@ -270,24 +275,24 @@ void main() {
     test('subscription auto-update only when due', () async {
       var fetches = 0;
       final store = XrayProfileStore(
-        fetcher: (url) async {
+        fetcher: (request) async {
           fetches++;
-          return vless;
+          return (body: vless, headers: const <String, String>{});
         },
       );
       await store.addSubscription('Sub', 'https://example.com/sub');
       expect(fetches, 1);
       // Off: never due.
-      expect(await store.autoUpdateSubscriptions(), 0);
+      expect(await store.autoUpdateSubscriptions(), isEmpty);
       store.setSubAutoUpdateHours(6);
       final now = DateTime.now();
       // Just updated: not due yet.
-      expect(await store.autoUpdateSubscriptions(now: now), 0);
+      expect(await store.autoUpdateSubscriptions(now: now), isEmpty);
       // Seven hours on: due.
       expect(
-        await store.autoUpdateSubscriptions(
+        (await store.autoUpdateSubscriptions(
           now: now.add(const Duration(hours: 7)),
-        ),
+        )).length,
         1,
       );
       expect(fetches, 2);
@@ -335,7 +340,7 @@ void main() {
       final store = XrayProfileStore(
         fetcher: (_) async {
           fetches++;
-          return vless;
+          return (body: vless, headers: const <String, String>{});
         },
       );
       final first = await store.importText('https://example.com/sub');
@@ -493,7 +498,9 @@ void main() {
       expect(again.profiles.single.name, 'Renamed');
       expect(again.profiles.single.link, trojan);
 
-      final subStore = XrayProfileStore(fetcher: (_) async => vless);
+      final subStore = XrayProfileStore(
+        fetcher: (_) async => (body: vless, headers: const <String, String>{}),
+      );
       final sub = await subStore.addSubscription(
         'Sub',
         'https://example.com/s',
@@ -525,7 +532,9 @@ void main() {
     }
 
     testWidgets('personal groups collapse; header tap expands', (tester) async {
-      final store = XrayProfileStore(fetcher: (_) async => trojan);
+      final store = XrayProfileStore(
+        fetcher: (_) async => (body: trojan, headers: const <String, String>{}),
+      );
       store.addLinks(vless);
       await store.addSubscription('My Sub', 'https://example.com/s');
       // Select the subscription profile: its group starts open, the
@@ -565,7 +574,9 @@ void main() {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final store = XrayProfileStore(fetcher: (_) async => trojan);
+      final store = XrayProfileStore(
+        fetcher: (_) async => (body: trojan, headers: const <String, String>{}),
+      );
       store.addLinks(vless);
       await store.addSubscription('My Sub', 'https://example.com/s');
       store.select(
@@ -590,6 +601,232 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.mode, EngineMode.mozilla);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('professional subscriptions (v1.27.0)', () {
+    test('user-info header parses usage and expiry', () {
+      final info = SubscriptionUserInfo.parseHeader(
+        'upload=100; download=200; total=1000; expire=1893456000',
+      )!;
+      expect(info.used, 300);
+      expect(info.remaining, 700);
+      expect(info.expiry!.year, 2030);
+      expect(SubscriptionUserInfo.parseHeader(''), isNull);
+      expect(SubscriptionUserInfo.parseHeader('junk'), isNull);
+    });
+
+    test('headers parse and blocked names refuse', () {
+      expect(parseSubscriptionHeaders('X-Key: abc\n\nAccept: text/plain'), {
+        'X-Key': 'abc',
+        'Accept': 'text/plain',
+      });
+      expect(
+        () => parseSubscriptionHeaders('Host: evil.example'),
+        throwsFormatException,
+      );
+      expect(() => parseSubscriptionHeaders('no colon'), throwsFormatException);
+    });
+
+    test('override rewrites address/port per scheme, custom untouched', () {
+      final v = applySubscriptionOverride(vless, 'cdn.example.net', 8443);
+      expect(parseProfileLink(v).server, 'cdn.example.net:8443');
+      expect(parseProfileLink(v).name, 'My Server');
+      final vm = applySubscriptionOverride(vmess, '', 2053);
+      expect(parseProfileLink(vm).server, 'vm.example.net:2053');
+      final legacy = applySubscriptionOverride(ssLegacy, 'new.example.com', 0);
+      expect(parseProfileLink(legacy).server, 'new.example.com:1080');
+      const custom = 'custom://e30#Custom';
+      expect(applySubscriptionOverride(custom, 'x.example', 1), custom);
+    });
+
+    test(
+      'update sends own UA/headers, filters, overrides, keeps usage',
+      () async {
+        SubscriptionRequest? seen;
+        final store = XrayProfileStore(
+          fetcher: (request) async {
+            seen = request;
+            return (
+              body: '$vless\n$trojan',
+              headers: const {
+                'subscription-userinfo':
+                    'upload=1; download=2; total=100; expire=1893456000',
+              },
+            );
+          },
+        );
+        final sub = await store.addSubscription('Sub', 'https://example.com/s');
+        store.updateSubscriptionSettings(
+          sub.id,
+          filterRegex: 'My',
+          userAgent: 'MyAgent/1.0',
+          headers: const {'X-Key': 'abc'},
+          overrideAddress: 'cdn.example.net',
+          overridePort: 8443,
+        );
+        final result = await store.updateSubscription(sub.id);
+        expect(seen!.userAgent, 'MyAgent/1.0');
+        expect(seen!.headers, {'X-Key': 'abc'});
+        expect(result.added, 1);
+        expect(store.profiles.single.server, 'cdn.example.net:8443');
+        final kept = store.subscriptions.single;
+        expect(kept.userInfo!.used, 3);
+        expect(kept.userInfo!.total, 100);
+        // Settings persist.
+        final dir = await Directory.systemTemp.createTemp('bg-sub-pro');
+        addTearDown(() => dir.delete(recursive: true));
+        final fileStore = await XrayProfileStore.load(
+          dir.path,
+          fetcher: (_) async => (body: vless, headers: const <String, String>{}),
+        );
+        final s2 = await fileStore.addSubscription(
+          'S',
+          'https://example.com/s',
+        );
+        fileStore.updateSubscriptionSettings(
+          s2.id,
+          enabled: false,
+          autoUpdateHours: 6,
+          autoTest: true,
+        );
+        fileStore.setLicenseAutoRefreshHours(12);
+        fileStore.setLicenseAutoTest(true);
+        await fileStore.flushSaves();
+        final again = await XrayProfileStore.load(dir.path);
+        expect(again.subscriptions.single.enabled, isFalse);
+        expect(again.subscriptions.single.autoUpdateHours, 6);
+        expect(again.subscriptions.single.autoTest, isTrue);
+        expect(again.licenseAutoRefreshHours, 12);
+        expect(again.licenseAutoTest, isTrue);
+      },
+    );
+
+    test('per-subscription interval and disabled gate auto-update', () async {
+      var fetches = 0;
+      final store = XrayProfileStore(
+        fetcher: (_) async {
+          fetches++;
+          return (body: vless, headers: const <String, String>{});
+        },
+      );
+      final a = await store.addSubscription('A', 'https://a.example/s');
+      final b = await store.addSubscription('B', 'https://b.example/s');
+      store.setSubAutoUpdateHours(24);
+      store.updateSubscriptionSettings(a.id, autoUpdateHours: 6);
+      store.updateSubscriptionSettings(b.id, enabled: false);
+      final now = DateTime.now();
+      // 7h on: A (own 6h) is due despite the global 24h; B disabled.
+      final updated = await store.autoUpdateSubscriptions(
+        now: now.add(const Duration(hours: 7)),
+      );
+      expect(updated.map((s) => s.id), [a.id]);
+      expect(fetches, 3);
+      // Manual update of a disabled subscription still works.
+      await store.updateSubscription(b.id);
+      expect(fetches, 4);
+      // Bad settings refuse and change nothing.
+      expect(
+        () => store.updateSubscriptionSettings(a.id, filterRegex: '['),
+        throwsFormatException,
+      );
+      expect(store.subscriptions.first.filterRegex, '');
+    });
+
+    test('license refresh interval gates automatic refresh only', () {
+      final store = XrayProfileStore();
+      store.applyLicense(
+        const LicenseResult(
+          token: 'tok',
+          info: LicenseInfo(
+            planName: 'Pro',
+            status: 'active',
+            expiryTime: 0,
+            usedBytes: 0,
+            totalBytes: 0,
+            deviceCount: 1,
+            deviceCap: 3,
+            configsUpdatedAt: 1,
+          ),
+          configs: [vless],
+        ),
+      );
+      final now = DateTime.now();
+      expect(store.licenseLastRefreshAt, isNotNull);
+      expect(store.licenseRefreshDue(now), isTrue); // 0 = every open
+      store.setLicenseAutoRefreshHours(6);
+      expect(store.licenseRefreshDue(now), isFalse);
+      expect(
+        store.licenseRefreshDue(now.add(const Duration(hours: 7))),
+        isTrue,
+      );
+      // The license group refuses personal-subscription settings.
+      expect(
+        () => store.updateSubscriptionSettings(
+          XrayProfileStore.licenseSubscriptionId,
+          enabled: false,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    testWidgets('license stats do not truncate on a narrow phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = XrayProfileStore();
+      store.applyLicense(
+        LicenseResult(
+          token: 'tok',
+          info: LicenseInfo(
+            planName: 'Pro',
+            status: 'active',
+            expiryTime: DateTime(2030, 1, 2).millisecondsSinceEpoch,
+            usedBytes: 165 * 1024 * 1024,
+            totalBytes: 30 * 1024 * 1024 * 1024,
+            deviceCount: 1,
+            deviceCap: 3,
+            configsUpdatedAt: 1,
+          ),
+          configs: const [vless],
+        ),
+      );
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: VpnApp.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ProfilesPage(core: core, store: store),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Full values present, and no stat text ellipsizes.
+      expect(find.textContaining('remaining'), findsOneWidget);
+      expect(find.textContaining('165'), findsWidgets);
+      expect(find.text('1 of 3 devices'), findsOneWidget);
+      // The stat values/labels themselves never ellipsize (other
+      // chrome, like the status capsule, may).
+      for (final finder in [
+        find.textContaining('remaining'),
+        find.textContaining('165'),
+        find.text('1 of 3 devices'),
+        find.textContaining('Expires'),
+      ]) {
+        for (final element in finder.evaluate()) {
+          final text = element.widget as Text;
+          expect(text.overflow, isNot(TextOverflow.ellipsis),
+              reason: text.data ?? '');
+          expect(text.maxLines, isNot(1), reason: text.data ?? '');
+        }
+      }
     });
   });
 }

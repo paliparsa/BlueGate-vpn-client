@@ -684,7 +684,13 @@
   "profilesFilterAll": "همه",
   "profilesSelect": "انتخاب",
   "profilesSelectedCount": "{count} انتخاب شده",
-  "@profilesSelectedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@profilesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "profilesTestSelected": "تست انتخاب‌شده‌ها",
   "profilesDeleteSelected": "حذف انتخاب‌شده‌ها",
   "subscriptionAutoUpdate": "به‌روزرسانی خودکار اشتراک",
@@ -804,5 +810,27 @@
   "keepEditing": "ادامه ویرایش",
   "linkPreview": "پیش‌نمایش لینک",
   "linkPreviewInvalid": "برای پیش‌نمایش لینک، فیلدهای لازم رو کامل کن.",
-  "addCustomJsonProfile": "پروفایل JSON سفارشی"
+  "addCustomJsonProfile": "پروفایل JSON سفارشی",
+  "subscriptionSettings": "تنظیمات اشتراک",
+  "subscriptionEnabled": "فعال",
+  "subscriptionDisabled": "غیرفعال",
+  "subscriptionFilter": "فیلتر نام (regex)",
+  "subscriptionFilterHint": "فقط کانفیگ‌هایی که اسمشان با این الگو جور است بعد از به‌روزرسانی می‌مانند",
+  "subscriptionUserAgent": "User-Agent سفارشی",
+  "subscriptionHeaders": "هدرهای سفارشی",
+  "subscriptionHeadersHint": "هر خط یک هدر: Name: value — فقط به همین لینک اشتراک فرستاده می‌شود",
+  "subscriptionAutoTest": "تست خودکار بعد از به‌روزرسانی",
+  "subscriptionOverrideAddress": "جایگزینی آدرس سرور",
+  "subscriptionOverridePort": "جایگزینی پورت",
+  "subscriptionOverrideWarning": "هشدار: آدرس یا پورت همه کانفیگ‌های این اشتراک عوض می‌شود؛ اگر اشتباه باشد اتصال کار نمی‌کند.",
+  "subscriptionOverridePreview": "پیش‌نمایش: {from} → {to}",
+  "subscriptionUsage": "{used} از {total}",
+  "subscriptionExpires": "انقضا {date}",
+  "subscriptionExpired": "منقضی شده",
+  "subscriptionInvalidFilter": "الگوی فیلتر درست نیست.",
+  "subscriptionInvalidHeaders": "هدرها درست نیستند.",
+  "subscriptionAutoUpdateDefault": "پیش‌فرض سراسری",
+  "licenseAutoRefresh": "به‌روزرسانی خودکار BlueGate",
+  "licenseAutoRefreshEveryOpen": "هر بار باز شدن",
+  "licenseAutoTest": "تست خودکار بعد از به‌روزرسانی"
 }

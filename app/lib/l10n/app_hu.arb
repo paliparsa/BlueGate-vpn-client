@@ -684,7 +684,13 @@
   "profilesFilterAll": "All",
   "profilesSelect": "Select",
   "profilesSelectedCount": "{count} selected",
-  "@profilesSelectedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@profilesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "profilesTestSelected": "Test selected",
   "profilesDeleteSelected": "Delete selected",
   "subscriptionAutoUpdate": "Subscription auto-update",
@@ -804,5 +810,27 @@
   "keepEditing": "Keep editing",
   "linkPreview": "Link preview",
   "linkPreviewInvalid": "Complete the required fields to preview the link.",
-  "addCustomJsonProfile": "Custom JSON profile"
+  "addCustomJsonProfile": "Custom JSON profile",
+  "subscriptionSettings": "Subscription settings",
+  "subscriptionEnabled": "Enabled",
+  "subscriptionDisabled": "Disabled",
+  "subscriptionFilter": "Name filter (regex)",
+  "subscriptionFilterHint": "Only configs whose name matches stay after an update",
+  "subscriptionUserAgent": "Custom User-Agent",
+  "subscriptionHeaders": "Custom headers",
+  "subscriptionHeadersHint": "One header per line: Name: value. Sent only to this subscription link",
+  "subscriptionAutoTest": "Test automatically after update",
+  "subscriptionOverrideAddress": "Override server address",
+  "subscriptionOverridePort": "Override port",
+  "subscriptionOverrideWarning": "Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.",
+  "subscriptionOverridePreview": "Preview: {from} → {to}",
+  "subscriptionUsage": "{used} of {total}",
+  "subscriptionExpires": "Expires {date}",
+  "subscriptionExpired": "Expired",
+  "subscriptionInvalidFilter": "That filter pattern is not valid.",
+  "subscriptionInvalidHeaders": "Those headers are not valid.",
+  "subscriptionAutoUpdateDefault": "Global default",
+  "licenseAutoRefresh": "BlueGate auto-refresh",
+  "licenseAutoRefreshEveryOpen": "Every open",
+  "licenseAutoTest": "Test automatically after refresh"
 }

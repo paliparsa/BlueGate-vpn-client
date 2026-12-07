@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
   )..start();
   // Fresh license configs/entitlement on start, in the background.
   unawaited(refreshLicense(core, profiles));
-  unawaited(profiles.autoUpdateSubscriptions());
+  unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
   // Back in front: the core tries again at once, not after a wait.
   AppLifecycleListener(
     onResume: () {
@@ -112,7 +112,7 @@ Future<void> runAndroid() async {
     turnOn: AndroidCore.setOn,
   )..start();
   unawaited(refreshLicense(core, profiles));
-  unawaited(profiles.autoUpdateSubscriptions());
+  unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
   AppLifecycleListener(
     onResume: () {
       core.retryNow();

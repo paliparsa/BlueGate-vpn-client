@@ -2513,4 +2513,79 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get addCustomJsonProfile => 'پروفایل JSON سفارشی';
+
+  @override
+  String get subscriptionSettings => 'تنظیمات اشتراک';
+
+  @override
+  String get subscriptionEnabled => 'فعال';
+
+  @override
+  String get subscriptionDisabled => 'غیرفعال';
+
+  @override
+  String get subscriptionFilter => 'فیلتر نام (regex)';
+
+  @override
+  String get subscriptionFilterHint =>
+      'فقط کانفیگ‌هایی که اسمشان با این الگو جور است بعد از به‌روزرسانی می‌مانند';
+
+  @override
+  String get subscriptionUserAgent => 'User-Agent سفارشی';
+
+  @override
+  String get subscriptionHeaders => 'هدرهای سفارشی';
+
+  @override
+  String get subscriptionHeadersHint =>
+      'هر خط یک هدر: Name: value — فقط به همین لینک اشتراک فرستاده می‌شود';
+
+  @override
+  String get subscriptionAutoTest => 'تست خودکار بعد از به‌روزرسانی';
+
+  @override
+  String get subscriptionOverrideAddress => 'جایگزینی آدرس سرور';
+
+  @override
+  String get subscriptionOverridePort => 'جایگزینی پورت';
+
+  @override
+  String get subscriptionOverrideWarning =>
+      'هشدار: آدرس یا پورت همه کانفیگ‌های این اشتراک عوض می‌شود؛ اگر اشتباه باشد اتصال کار نمی‌کند.';
+
+  @override
+  String subscriptionOverridePreview(String from, String to) {
+    return 'پیش‌نمایش: $from → $to';
+  }
+
+  @override
+  String subscriptionUsage(String used, String total) {
+    return '$used از $total';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'انقضا $date';
+  }
+
+  @override
+  String get subscriptionExpired => 'منقضی شده';
+
+  @override
+  String get subscriptionInvalidFilter => 'الگوی فیلتر درست نیست.';
+
+  @override
+  String get subscriptionInvalidHeaders => 'هدرها درست نیستند.';
+
+  @override
+  String get subscriptionAutoUpdateDefault => 'پیش‌فرض سراسری';
+
+  @override
+  String get licenseAutoRefresh => 'به‌روزرسانی خودکار BlueGate';
+
+  @override
+  String get licenseAutoRefreshEveryOpen => 'هر بار باز شدن';
+
+  @override
+  String get licenseAutoTest => 'تست خودکار بعد از به‌روزرسانی';
 }

@@ -159,6 +159,78 @@ class XrayProfile {
   }
 }
 
+/// Usage and expiry a subscription provider reports in the
+/// `subscription-userinfo` response header
+/// (`upload=..; download=..; total=..; expire=..`, bytes and a Unix
+/// expiry; total 0 or absent is unlimited, expire 0 is no expiry).
+@immutable
+class SubscriptionUserInfo {
+  const SubscriptionUserInfo({
+    this.upload = 0,
+    this.download = 0,
+    this.total = 0,
+    this.expire = 0,
+  });
+
+  final int upload;
+  final int download;
+  final int total;
+
+  /// Unix seconds; 0 means no expiry.
+  final int expire;
+
+  int get used => upload + download;
+
+  /// Bytes left, or null when unlimited.
+  int? get remaining => total > 0 ? (total - used).clamp(0, total) : null;
+
+  DateTime? get expiry =>
+      expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire * 1000) : null;
+
+  bool expiredAt(DateTime now) =>
+      expire > 0 && now.millisecondsSinceEpoch >= expire * 1000;
+
+  Map<String, Object?> toJson() => {
+    'upload': upload,
+    'download': download,
+    'total': total,
+    'expire': expire,
+  };
+
+  static SubscriptionUserInfo? fromJson(Object? j) {
+    if (j is! Map<String, Object?>) return null;
+    int read(String key) =>
+        j[key] is int && (j[key] as int) > 0 ? j[key] as int : 0;
+    return SubscriptionUserInfo(
+      upload: read('upload'),
+      download: read('download'),
+      total: read('total'),
+      expire: read('expire'),
+    );
+  }
+
+  /// Parses the header value; null when it carries nothing usable.
+  static SubscriptionUserInfo? parseHeader(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final fields = <String, int>{};
+    for (final part in value.split(';')) {
+      final eq = part.indexOf('=');
+      if (eq <= 0) continue;
+      final n = int.tryParse(part.substring(eq + 1).trim());
+      if (n != null && n >= 0) {
+        fields[part.substring(0, eq).trim().toLowerCase()] = n;
+      }
+    }
+    if (fields.isEmpty) return null;
+    return SubscriptionUserInfo(
+      upload: fields['upload'] ?? 0,
+      download: fields['download'] ?? 0,
+      total: fields['total'] ?? 0,
+      expire: fields['expire'] ?? 0,
+    );
+  }
+}
+
 /// A subscription the user added: its profiles are replaced wholesale
 /// on every update.
 @immutable
@@ -169,6 +241,15 @@ class XraySubscription {
     required this.url,
     this.updatedAt,
     this.managed = false,
+    this.enabled = true,
+    this.autoUpdateHours,
+    this.filterRegex = '',
+    this.userAgent = '',
+    this.headers = const {},
+    this.autoTest = false,
+    this.overrideAddress = '',
+    this.overridePort = 0,
+    this.userInfo,
   });
 
   final String id;
@@ -180,18 +261,61 @@ class XraySubscription {
   /// from the shop, never edited or deleted by hand.
   final bool managed;
 
+  /// Disabled subscriptions keep their profiles but never
+  /// auto-update; a manual update still works.
+  final bool enabled;
+
+  /// This subscription's own auto-update interval in hours: null
+  /// follows the global setting, 0 is off.
+  final int? autoUpdateHours;
+
+  /// Only profiles whose name matches stay after an update.
+  final String filterRegex;
+
+  /// Sent only to this subscription's URL; empty is the default.
+  final String userAgent;
+
+  /// Extra request headers, sent only to this subscription's URL
+  /// (and dropped if it redirects to another origin).
+  final Map<String, String> headers;
+
+  /// Ping every profile right after a successful update.
+  final bool autoTest;
+
+  /// Rewrites every brought-in profile's server address/port.
+  /// Empty/0 keeps what the provider sent.
+  final String overrideAddress;
+  final int overridePort;
+
+  /// Last usage/expiry the provider reported, when it sends any.
+  final SubscriptionUserInfo? userInfo;
+
+  bool get hasOverride => overrideAddress.isNotEmpty || overridePort > 0;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'url': url,
     'updated_at': updatedAt?.toIso8601String(),
     'managed': managed,
+    'enabled': enabled,
+    'auto_update_hours': autoUpdateHours,
+    'filter_regex': filterRegex,
+    'user_agent': userAgent,
+    'headers': headers,
+    'auto_test': autoTest,
+    'override_address': overrideAddress,
+    'override_port': overridePort,
+    'user_info': userInfo?.toJson(),
   };
 
   static XraySubscription? fromJson(Object? j) {
     if (j is! Map<String, Object?>) return null;
     final id = j['id'], url = j['url'];
     if (id is! String || url is! String) return null;
+    final rawHeaders = j['headers'];
+    final hours = j['auto_update_hours'];
+    final port = j['override_port'];
     return XraySubscription(
       id: id,
       name: j['name'] is String && (j['name'] as String).isNotEmpty
@@ -200,17 +324,141 @@ class XraySubscription {
       url: url,
       updatedAt: DateTime.tryParse('${j['updated_at']}'),
       managed: j['managed'] == true,
+      enabled: j['enabled'] != false,
+      autoUpdateHours: hours is int && hours >= 0 ? hours : null,
+      filterRegex: j['filter_regex'] as String? ?? '',
+      userAgent: j['user_agent'] as String? ?? '',
+      headers: rawHeaders is Map<String, Object?>
+          ? {
+              for (final e in rawHeaders.entries)
+                if (e.value is String) e.key: e.value as String,
+            }
+          : const {},
+      autoTest: j['auto_test'] == true,
+      overrideAddress: j['override_address'] as String? ?? '',
+      overridePort: port is int && port > 0 && port <= 65535 ? port : 0,
+      userInfo: SubscriptionUserInfo.fromJson(j['user_info']),
     );
   }
 
-  XraySubscription copyWith({DateTime? updatedAt}) => XraySubscription(
+  XraySubscription copyWith({
+    String? name,
+    DateTime? updatedAt,
+    bool? enabled,
+    int? autoUpdateHours,
+    bool clearAutoUpdateHours = false,
+    String? filterRegex,
+    String? userAgent,
+    Map<String, String>? headers,
+    bool? autoTest,
+    String? overrideAddress,
+    int? overridePort,
+    SubscriptionUserInfo? userInfo,
+    bool clearUserInfo = false,
+  }) => XraySubscription(
     id: id,
-    name: name,
+    name: name ?? this.name,
     url: url,
     updatedAt: updatedAt ?? this.updatedAt,
     managed: managed,
+    enabled: enabled ?? this.enabled,
+    autoUpdateHours: clearAutoUpdateHours
+        ? null
+        : (autoUpdateHours ?? this.autoUpdateHours),
+    filterRegex: filterRegex ?? this.filterRegex,
+    userAgent: userAgent ?? this.userAgent,
+    headers: headers ?? this.headers,
+    autoTest: autoTest ?? this.autoTest,
+    overrideAddress: overrideAddress ?? this.overrideAddress,
+    overridePort: overridePort ?? this.overridePort,
+    userInfo: clearUserInfo ? null : (userInfo ?? this.userInfo),
   );
 }
+
+/// Headers a subscription may not set: they belong to the HTTP
+/// layer, and a spoofed Host would send the request elsewhere.
+const _blockedSubscriptionHeaders = {
+  'host',
+  'content-length',
+  'connection',
+  'transfer-encoding',
+};
+
+/// Parses the settings dialog's header lines (`Name: value`, one
+/// per line). Throws [FormatException] on a malformed or blocked
+/// header; blank lines are skipped.
+Map<String, String> parseSubscriptionHeaders(String text) {
+  final headers = <String, String>{};
+  for (final raw in text.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    final colon = line.indexOf(':');
+    final name = colon > 0 ? line.substring(0, colon).trim() : '';
+    final value = colon > 0 ? line.substring(colon + 1).trim() : '';
+    if (name.isEmpty ||
+        !RegExp(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]+$").hasMatch(name) ||
+        value.contains('\r') ||
+        _blockedSubscriptionHeaders.contains(name.toLowerCase())) {
+      throw FormatException('bad subscription header: $line');
+    }
+    headers[name] = value;
+  }
+  return headers;
+}
+
+/// Rewrites [link]'s server address and/or port (the subscription
+/// override). Custom JSON profiles are left untouched; a link that
+/// cannot be rewritten comes back as it was.
+String applySubscriptionOverride(String link, String address, int port) {
+  if (address.isEmpty && port <= 0) return link;
+  final cut = link.indexOf('://');
+  if (cut <= 0) return link;
+  final scheme = link.substring(0, cut).toLowerCase();
+  try {
+    if (scheme == 'vmess') {
+      final hash = link.indexOf('#');
+      final body = link.substring(cut + 3, hash >= 0 ? hash : null);
+      final decoded = jsonDecode(utf8.decode(_decodeBase64Loose(body)));
+      if (decoded is! Map<String, Object?>) return link;
+      if (address.isNotEmpty) decoded['add'] = address;
+      if (port > 0) decoded['port'] = '$port';
+      final encoded = base64.encode(utf8.encode(jsonEncode(decoded)));
+      return 'vmess://$encoded${hash >= 0 ? link.substring(hash) : ''}';
+    }
+    if (scheme == 'custom') return link;
+    if (scheme == 'ss' && !link.substring(cut + 3).contains('@')) {
+      // Legacy ss://base64(method:password@host:port).
+      final hash = link.indexOf('#');
+      final body = link.substring(cut + 3, hash >= 0 ? hash : null);
+      final decoded = utf8.decode(_decodeBase64Loose(body));
+      final at = decoded.lastIndexOf('@');
+      if (at <= 0) return link;
+      final uri = Uri.tryParse('ss://${decoded.substring(at + 1)}');
+      if (uri == null || uri.host.isEmpty) return link;
+      final host = address.isEmpty ? uri.host : address;
+      final newPort = port > 0 ? port : uri.port;
+      final rebuilt =
+          '${decoded.substring(0, at + 1)}${_hostPort(host, newPort)}';
+      return 'ss://${base64.encode(utf8.encode(rebuilt))}'
+          '${hash >= 0 ? link.substring(hash) : ''}';
+    }
+    final uri = Uri.tryParse(link);
+    if (uri == null || uri.host.isEmpty) return link;
+    return uri
+        .replace(
+          host: address.isEmpty ? uri.host : address,
+          port: port > 0 ? port : (uri.hasPort ? uri.port : null),
+        )
+        .toString();
+  } on FormatException {
+    return link;
+  }
+}
+
+String _hostPort(String host, int port) =>
+    host.contains(':') && !host.startsWith('[')
+    ? '[$host]:$port'
+    : '$host:$port';
 
 /// What [parseProfileLink] reads out of a share link.
 typedef ParsedProfile = ({String name, String protocol, String server});
@@ -407,30 +655,74 @@ List<int> _decodeBase64Loose(String text) {
   return (links: links, bad: bad);
 }
 
-/// Fetches a subscription body; injectable for tests.
-typedef SubscriptionFetcher = Future<String> Function(Uri url);
+/// One subscription fetch: the URL plus that subscription's own
+/// User-Agent and headers (never sent anywhere else).
+typedef SubscriptionRequest = ({
+  Uri url,
+  String userAgent,
+  Map<String, String> headers,
+});
 
-Future<String> _fetchHttps(Uri url) async {
+/// What a subscription fetch brought back: the body and the
+/// response headers (lower-cased names), for `subscription-userinfo`.
+typedef SubscriptionResponse = ({String body, Map<String, String> headers});
+
+/// Fetches a subscription; injectable for tests.
+typedef SubscriptionFetcher = Future<SubscriptionResponse> Function(
+  SubscriptionRequest request,
+);
+
+Future<SubscriptionResponse> _fetchHttps(SubscriptionRequest request) async {
+  var url = request.url;
   if (url.scheme != 'https' && url.scheme != 'http') {
     throw const FormatException('subscription URL must be http or https');
   }
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
-    ..userAgent = 'BlueGate VPN';
+    ..userAgent = request.userAgent.isEmpty
+        ? 'BlueGate VPN'
+        : request.userAgent;
   try {
-    final request = await client.getUrl(url);
-    final response = await request.close().timeout(const Duration(seconds: 20));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException('HTTP ${response.statusCode}', uri: url);
-    }
-    final bytes = <int>[];
-    await for (final chunk in response) {
-      bytes.addAll(chunk);
-      if (bytes.length > 2 * 1024 * 1024) {
-        throw const HttpException('subscription too large');
+    // Redirects are followed by hand so the subscription's custom
+    // headers only ever go to its own origin: a redirect elsewhere
+    // drops them.
+    for (var hop = 0; hop <= 5; hop++) {
+      final req = await client.getUrl(url);
+      req.followRedirects = false;
+      if (url.origin == request.url.origin) {
+        request.headers.forEach(req.headers.set);
       }
+      final response = await req.close().timeout(const Duration(seconds: 20));
+      if (response.isRedirect) {
+        final location = response.headers.value(HttpHeaders.locationHeader);
+        await response.drain<void>();
+        if (location == null || hop == 5) {
+          throw HttpException('subscription redirect failed', uri: url);
+        }
+        url = url.resolve(location);
+        if (url.scheme != 'https' && url.scheme != 'http') {
+          throw const FormatException('subscription URL must be http or https');
+        }
+        continue;
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.drain<void>();
+        throw HttpException('HTTP ${response.statusCode}', uri: url);
+      }
+      final bytes = <int>[];
+      await for (final chunk in response) {
+        bytes.addAll(chunk);
+        if (bytes.length > 2 * 1024 * 1024) {
+          throw const HttpException('subscription too large');
+        }
+      }
+      final headers = <String, String>{};
+      response.headers.forEach((name, values) {
+        headers[name.toLowerCase()] = values.join(', ');
+      });
+      return (body: utf8.decode(bytes, allowMalformed: true), headers: headers);
     }
-    return utf8.decode(bytes, allowMalformed: true);
+    throw HttpException('subscription redirect failed', uri: url);
   } finally {
     client.close(force: true);
   }
@@ -560,8 +852,16 @@ class XrayProfileStore extends ChangeNotifier {
   bool mux = false;
   ProfileSort sort = ProfileSort.none;
 
-  /// Subscription auto-update interval in hours; 0 is off.
+  /// Subscription auto-update interval in hours; 0 is off. A
+  /// subscription's own interval overrides this default.
   int subAutoUpdateHours = 0;
+
+  /// BlueGate license auto-refresh interval in hours; 0 refreshes
+  /// on every app start / profiles open, as before.
+  int licenseAutoRefreshHours = 0;
+
+  /// Ping the license configs right after a successful refresh.
+  bool licenseAutoTest = false;
 
   /// The settings as the engines take them (desktop API fields and
   /// the Android options JSON share these names).
@@ -611,6 +911,33 @@ class XrayProfileStore extends ChangeNotifier {
     _changed();
   }
 
+  void setLicenseAutoRefreshHours(int value) {
+    if (licenseAutoRefreshHours == value) return;
+    licenseAutoRefreshHours = value;
+    _changed();
+  }
+
+  void setLicenseAutoTest(bool value) {
+    if (licenseAutoTest == value) return;
+    licenseAutoTest = value;
+    _changed();
+  }
+
+  /// When the license configs/usage last refreshed successfully.
+  DateTime? get licenseLastRefreshAt => subscriptions
+      .where((s) => s.id == licenseSubscriptionId)
+      .firstOrNull
+      ?.updatedAt;
+
+  /// Whether an automatic license refresh is due at [now] under
+  /// [licenseAutoRefreshHours] (0 = every check, as before).
+  bool licenseRefreshDue(DateTime now) {
+    if (licenseAutoRefreshHours <= 0) return true;
+    final last = licenseLastRefreshAt;
+    return last == null ||
+        now.difference(last) >= Duration(hours: licenseAutoRefreshHours);
+  }
+
   /// [profiles] in the chosen order: by name, or by measured delay
   /// (fastest first; untested and failed last, by name among
   /// themselves). The stored order is never touched.
@@ -637,33 +964,93 @@ class XrayProfileStore extends ChangeNotifier {
     return list;
   }
 
-  /// Subscriptions whose auto-update is due at [now].
+  /// Subscriptions whose auto-update is due at [now]: enabled,
+  /// not managed, and past their own interval (or the global one).
   List<XraySubscription> dueSubscriptions(DateTime now) {
-    if (subAutoUpdateHours <= 0) return const [];
-    final interval = Duration(hours: subAutoUpdateHours);
     return [
       for (final sub in subscriptions)
-        if (!sub.managed &&
-            (sub.updatedAt == null ||
-                now.difference(sub.updatedAt!) >= interval))
-          sub,
+        if (!sub.managed && sub.enabled && _subDue(sub, now)) sub,
     ];
   }
 
+  bool _subDue(XraySubscription sub, DateTime now) {
+    final hours = sub.autoUpdateHours ?? subAutoUpdateHours;
+    if (hours <= 0) return false;
+    return sub.updatedAt == null ||
+        now.difference(sub.updatedAt!) >= Duration(hours: hours);
+  }
+
   /// Updates every due subscription, best effort: one failing
-  /// subscription does not stop the others. Returns how many
-  /// updated. Checked on app start and when profiles open.
-  Future<int> autoUpdateSubscriptions({DateTime? now}) async {
-    var updated = 0;
+  /// subscription does not stop the others. Returns the ones that
+  /// updated (fresh copies, for auto-test). Checked on app start
+  /// and when profiles open.
+  Future<List<XraySubscription>> autoUpdateSubscriptions({
+    DateTime? now,
+  }) async {
+    final updated = <XraySubscription>[];
     for (final sub in dueSubscriptions(now ?? DateTime.now())) {
       try {
         await updateSubscription(sub.id);
-        updated++;
+        updated.add(subscriptions.firstWhere((s) => s.id == sub.id));
       } on Exception {
         // Offline or the provider is down: try again next check.
       }
     }
     return updated;
+  }
+
+  /// Saves one personal subscription's professional settings.
+  /// Throws [FormatException] on a bad filter/headers/port; nothing
+  /// changes then. The license group refuses: the shop controls it.
+  void updateSubscriptionSettings(
+    String id, {
+    String? name,
+    bool? enabled,
+    int? autoUpdateHours,
+    bool clearAutoUpdateHours = false,
+    String? filterRegex,
+    String? userAgent,
+    Map<String, String>? headers,
+    bool? autoTest,
+    String? overrideAddress,
+    int? overridePort,
+  }) {
+    final index = subscriptions.indexWhere((s) => s.id == id);
+    if (index < 0 || subscriptions[index].managed) {
+      throw const FormatException('managed subscription');
+    }
+    if (filterRegex != null && filterRegex.isNotEmpty) {
+      try {
+        RegExp(filterRegex);
+      } on FormatException {
+        throw const FormatException('invalid subscription filter');
+      }
+    }
+    if (headers != null) {
+      // Re-validate through the same gate the dialog uses.
+      parseSubscriptionHeaders(
+        headers.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
+      );
+    }
+    if (overridePort != null && (overridePort < 0 || overridePort > 65535)) {
+      throw const FormatException('bad override port');
+    }
+    if (autoUpdateHours != null && autoUpdateHours < 0) {
+      throw const FormatException('bad auto-update interval');
+    }
+    subscriptions[index] = subscriptions[index].copyWith(
+      name: name?.trim().isEmpty == true ? null : name?.trim(),
+      enabled: enabled,
+      autoUpdateHours: autoUpdateHours,
+      clearAutoUpdateHours: clearAutoUpdateHours,
+      filterRegex: filterRegex?.trim(),
+      userAgent: userAgent?.trim(),
+      headers: headers,
+      autoTest: autoTest,
+      overrideAddress: overrideAddress?.trim(),
+      overridePort: overridePort,
+    );
+    _changed();
   }
 
   /// The BlueGate license, when activated: its configs live in the
@@ -772,6 +1159,10 @@ class XrayProfileStore extends ChangeNotifier {
               ProfileSort.none;
           final hours = settings['sub_auto_update_hours'];
           store.subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
+          final licenseHours = settings['license_auto_refresh_hours'];
+          store.licenseAutoRefreshHours =
+              licenseHours is int && licenseHours > 0 ? licenseHours : 0;
+          store.licenseAutoTest = settings['license_auto_test'] == true;
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
         final sealed = SealedLicense.fromJson(j['license_encrypted']);
@@ -918,17 +1309,52 @@ class XrayProfileStore extends ChangeNotifier {
     return subscriptions.firstWhere((s) => s.id == sub.id);
   }
 
-  /// Fetches [id] again and replaces its profiles. The selection
-  /// follows its link when the new list still holds it. Returns how
-  /// many profiles it brought and how many lines were unusable.
+  /// Fetches [id] again and replaces its profiles, applying the
+  /// subscription's filter and address/port override, and keeping
+  /// the usage/expiry it reports. The selection follows its link
+  /// when the new list still holds it. Returns how many profiles
+  /// it brought and how many lines were unusable or filtered out.
   Future<({int added, int bad})> updateSubscription(String id) async {
     final sub = subscriptions.firstWhere((s) => s.id == id);
     if (sub.managed) {
       throw const FormatException('managed subscription');
     }
-    final body = await _fetcher(Uri.parse(sub.url));
-    final decoded = decodeSubscriptionBody(body);
-    if (decoded.links.isEmpty) {
+    RegExp? filter;
+    if (sub.filterRegex.isNotEmpty) {
+      try {
+        filter = RegExp(sub.filterRegex);
+      } on FormatException {
+        throw const FormatException('invalid subscription filter');
+      }
+    }
+    final response = await _fetcher((
+      url: Uri.parse(sub.url),
+      userAgent: sub.userAgent,
+      headers: sub.headers,
+    ));
+    final decoded = decodeSubscriptionBody(response.body);
+    final links = <String>[];
+    var bad = decoded.bad;
+    for (final raw in decoded.links) {
+      final link = sub.hasOverride
+          ? applySubscriptionOverride(
+              raw,
+              sub.overrideAddress,
+              sub.overridePort,
+            )
+          : raw;
+      try {
+        final parsed = parseProfileLink(link);
+        if (filter != null && !filter.hasMatch(parsed.name)) {
+          bad++;
+          continue;
+        }
+        links.add(link);
+      } on FormatException {
+        bad++;
+      }
+    }
+    if (links.isEmpty) {
       throw const FormatException('subscription has no profiles');
     }
     final selectedLink = selected?.link;
@@ -937,7 +1363,7 @@ class XrayProfileStore extends ChangeNotifier {
         if (p.subscriptionId == id) p.link: p.id,
     };
     profiles.removeWhere((p) => p.subscriptionId == id);
-    for (final link in decoded.links) {
+    for (final link in links) {
       final parsed = parseProfileLink(link);
       profiles.add(
         XrayProfile(
@@ -956,12 +1382,21 @@ class XrayProfileStore extends ChangeNotifier {
       selectedId = again.isEmpty ? profiles.first.id : again.first.id;
     }
     selectedId ??= profiles.first.id;
+    final info = SubscriptionUserInfo.parseHeader(
+      response.headers['subscription-userinfo'],
+    );
     subscriptions = [
       for (final s in subscriptions)
-        s.id == id ? s.copyWith(updatedAt: DateTime.now()) : s,
+        s.id == id
+            ? s.copyWith(
+                updatedAt: DateTime.now(),
+                userInfo: info,
+                clearUserInfo: info == null,
+              )
+            : s,
     ];
     _changed();
-    return (added: decoded.links.length, bad: decoded.bad);
+    return (added: links.length, bad: bad);
   }
 
   /// Takes in a successful activate/configs answer: the managed
@@ -1297,6 +1732,8 @@ class XrayProfileStore extends ChangeNotifier {
             'mux': mux,
             'sort': sort.name,
             'sub_auto_update_hours': subAutoUpdateHours,
+            'license_auto_refresh_hours': licenseAutoRefreshHours,
+            'license_auto_test': licenseAutoTest,
           },
           'selected_id': selectedId,
           'profiles': [
