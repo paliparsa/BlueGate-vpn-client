@@ -21,6 +21,7 @@ import 'browser_signin.dart';
 import 'bypass_apps_page.dart';
 import 'connection_mode.dart';
 import 'design.dart';
+import 'entitlement_gate.dart';
 import 'format.dart';
 import 'port_dialog.dart';
 import 'widgets.dart';
@@ -369,42 +370,73 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
   );
 }
 
-/// BlueGate first on the home page: without a license, buying or a
-/// free trial is one tap at the top, before anything Mozilla.
+/// Sign-in banner (v1.37): without a license the app still opens
+/// and gated areas stay locked; home says plainly how to unlock:
+/// Telegram sign-in for the free trial, or a license code.
 class _BlueGateShopBanner extends StatelessWidget {
-  const _BlueGateShopBanner({required this.profiles});
+  const _BlueGateShopBanner({
+    required this.core,
+    required this.profiles,
+    this.onOpenProfiles,
+  });
 
+  final CoreController core;
   final XrayProfileStore profiles;
+  final VoidCallback? onOpenProfiles;
 
   @override
   Widget build(BuildContext context) {
     if (profiles.hasLicense) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
-    Future<void> open(String url) async {
-      final opened = await openUrl(url);
-      if (!opened && context.mounted) {
-        showError(context, l.licenseBotOpenFailed);
-      }
-    }
-
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          FilledButton.icon(
-            onPressed: () => open(blueGateTrialUrl),
-            icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-            label: Text(l.licenseHomeTrial),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(BgRadius.lg),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(BgSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l.loginTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              Text(
+                l.loginHint,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: BgSpacing.md),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => showTelegramLogin(context, core, profiles),
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: Text(l.loginTelegram),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      profiles.openBlueGateTabOnce = true;
+                      onOpenProfiles?.call();
+                    },
+                    icon: const Icon(Icons.key_rounded, size: 18),
+                    label: Text(l.licenseHaveCode),
+                  ),
+                ],
+              ),
+            ],
           ),
-          OutlinedButton.icon(
-            onPressed: () => open(blueGateBuyUrl),
-            icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-            label: Text(l.licenseBuy),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -572,7 +604,11 @@ class _DesktopHome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _BlueGateShopBanner(profiles: profiles),
+        _BlueGateShopBanner(
+          core: core,
+          profiles: profiles,
+          onOpenProfiles: onOpenProfiles,
+        ),
         Center(
           child: _PowerOrb(
             palette: p,
@@ -1467,7 +1503,11 @@ class _PhoneHome extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _BlueGateShopBanner(profiles: profiles),
+          _BlueGateShopBanner(
+            core: core,
+            profiles: profiles,
+            onOpenProfiles: onOpenProfiles,
+          ),
           const Spacer(),
           SizedBox(height: short ? 4 : 16),
           Center(

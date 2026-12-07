@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_settings.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
 import '../core/license.dart';
 import '../core/models.dart';
 import '../core/xray_profiles.dart';
@@ -38,9 +39,13 @@ class AccountsPage extends StatefulWidget {
 }
 
 class _AccountsPageState extends State<AccountsPage> {
+  /// 0 = BlueGate, 1 = Firefox (v1.37 two-tab Accounts).
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
+    _tab = widget.store?.mode == EngineMode.xray ? 0 : 1;
     // A quota figure a day old or more is read again when this page opens:
     // an account that is not in use is read nowhere else, so its figure would
     // keep a limit that no longer applies.
@@ -92,68 +97,227 @@ class _AccountsPageState extends State<AccountsPage> {
           ],
         ),
         const SizedBox(height: 20),
-        if (widget.store != null &&
-            !widget.store!.can(Entitlement.addAccount)) ...[
-          LockedCard(core: core, store: widget.store!),
-          const SizedBox(height: 12),
-        ],
-        if (core.accounts == null)
-          const Center(child: CircularProgressIndicator())
-        else ...[
-          if (list.isEmpty)
-            const NoAccountsPanel()
-          else
-            for (var i = 0; i < list.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              _AccountCard(
-                core: core,
-                settings: settings,
-                account: list[i],
-                threshold: threshold,
-                first: i == 0,
-                last: i == list.length - 1,
-              ),
-            ],
-          const SizedBox(height: 12),
-          _SignInMethodRow(settings: settings),
-          // Nothing to switch to with one account.
-          if (list.length > 1) ...[
-            const SizedBox(height: 12),
-            _AccountSwitching(core: core, percent: threshold),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 0, label: Text('BlueGate')),
+            ButtonSegment(value: 1, label: Text('Firefox')),
           ],
-        ],
-        // More accounts, more data: each has its own month's allowance,
-        // and the app moves to the next one by itself.
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.info_outline_rounded,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                [
-                  if (_noLimitNow(list))
-                    l.accountsGuideUnlimited
-                  else
-                    l.accountsGuide(_allowance(list)),
-                  if (list.length > 1 && !_noLimitNow(list))
-                    l.accountsOrderNote(threshold.round()),
-                ].join(' '),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
+          selected: {_tab},
+          onSelectionChanged: (v) => setState(() => _tab = v.first),
         ),
         const SizedBox(height: 16),
-        const _CreateAccountGuide(),
+        if (_tab == 0)
+          _BlueGateAccountTab(
+            core: core,
+            store: widget.store,
+            onOpenProfiles: widget.onOpenProfiles,
+          )
+        else ...[
+          if (widget.store != null &&
+              !widget.store!.can(Entitlement.addAccount)) ...[
+            LockedCard(core: core, store: widget.store!),
+            const SizedBox(height: 12),
+          ],
+          if (core.accounts == null)
+            const Center(child: CircularProgressIndicator())
+          else ...[
+            if (list.isEmpty)
+              const NoAccountsPanel()
+            else
+              for (var i = 0; i < list.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                _AccountCard(
+                  core: core,
+                  settings: settings,
+                  account: list[i],
+                  threshold: threshold,
+                  first: i == 0,
+                  last: i == list.length - 1,
+                ),
+              ],
+            const SizedBox(height: 12),
+            _SignInMethodRow(settings: settings),
+            // Nothing to switch to with one account.
+            if (list.length > 1) ...[
+              const SizedBox(height: 12),
+              _AccountSwitching(core: core, percent: threshold),
+            ],
+          ],
+          // More accounts, more data: each has its own month's allowance,
+          // and the app moves to the next one by itself.
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  [
+                    if (_noLimitNow(list))
+                      l.accountsGuideUnlimited
+                    else
+                      l.accountsGuide(_allowance(list)),
+                    if (list.length > 1 && !_noLimitNow(list))
+                      l.accountsOrderNote(threshold.round()),
+                  ].join(' '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const _CreateAccountGuide(),
+        ],
       ],
+    );
+  }
+}
+
+/// The BlueGate tab of Accounts: sign-in state, trial/paid status,
+/// remaining time and data, license switching, and sign-out.
+/// The Firefox tab keeps the Mozilla accounts as before.
+class _BlueGateAccountTab extends StatelessWidget {
+  const _BlueGateAccountTab({
+    required this.core,
+    required this.store,
+    this.onOpenProfiles,
+  });
+
+  final CoreController core;
+  final XrayProfileStore? store;
+  final VoidCallback? onOpenProfiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = this.store;
+    if (store == null) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final info = store.licenseInfo;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(BgSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  store.hasLicense
+                      ? (info?.planName.isNotEmpty == true
+                            ? info!.planName
+                            : l.licenseTitle)
+                      : l.loginTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                Text(
+                  store.hasLicense
+                      ? [
+                          if (store.isTrial) l.licenseTrial,
+                          if (info?.daysLeft() != null)
+                            l.licenseDaysLeft(info!.daysLeft()!),
+                          if (info?.remainingBytes != null)
+                            l.licenseRemaining(
+                              formatBytes(info!.remainingBytes!),
+                            )
+                          else if (info != null)
+                            l.licenseUnlimited,
+                          if (info != null)
+                            '${info.deviceCount}/${info.deviceCap}',
+                        ].join(' · ')
+                      : l.loginHint,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: BgSpacing.md),
+                if (!store.hasLicense)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () =>
+                            showTelegramLogin(context, core, store),
+                        icon: const Icon(Icons.send_rounded, size: 18),
+                        label: Text(l.loginTelegram),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          store.openBlueGateTabOnce = true;
+                          onOpenProfiles?.call();
+                        },
+                        icon: const Icon(Icons.key_rounded, size: 18),
+                        label: Text(l.licenseHaveCode),
+                      ),
+                    ],
+                  )
+                else ...[
+                  LicenseSwitcher(core: core, store: store),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => runShowingErrors(
+                          context,
+                          () => refreshLicense(core, store, force: true),
+                        ),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(l.licenseRefresh),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              content: Text(l.licenseDeactivateConfirm),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  child: Text(l.cancel),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  child: Text(l.licenseDeactivate),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true && context.mounted) {
+                            await runShowingErrors(
+                              context,
+                              () => deactivateLicense(core, store),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: Text(l.licenseDeactivate),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

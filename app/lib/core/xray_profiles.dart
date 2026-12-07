@@ -1272,6 +1272,12 @@ class XrayProfileStore extends ChangeNotifier {
   Map<String, Object?>? _lockedLicenseBlob;
   bool get licenseLocked => _lockedLicenseBlob != null;
 
+  /// The last sealed license section known on disk. A save whose
+  /// sealing fails (platform key channel not ready yet) keeps this
+  /// verbatim instead of dropping the license from the file, which
+  /// used to log the user out on the next start.
+  Map<String, Object?>? _lastSealedLicense;
+
   /// License refresh backoff (package 7): transient failures push
   /// the next automatic refresh out; manual refresh ignores it.
   int licenseRefreshFailures = 0;
@@ -1898,7 +1904,11 @@ class XrayProfileStore extends ChangeNotifier {
       profiles.any((p) => p.subscriptionId == licenseSubscriptionId);
 
   void _readLicense(Map<String, Object?> license) {
-    deviceId = license['device_id'] as String?;
+    // The top-level device_id (outside the sealed license) wins:
+    // it survives logout and a locked/unreadable license blob, so
+    // signing in again reuses the same device slot at the shop
+    // instead of creating a duplicate session.
+    deviceId ??= license['device_id'] as String?;
     licenseToken = license['token'] as String?;
     licenseInfo = LicenseInfo.fromJson(license['info']);
     licenseActive = license['active'] == true;
@@ -1918,8 +1928,16 @@ class XrayProfileStore extends ChangeNotifier {
     }
   }
 
-  /// The stable device id, generated on first use.
-  String ensureDeviceId() => deviceId ??= newDeviceId();
+  /// The stable device id: generated once, persisted outside the
+  /// sealed license, and kept across logout/relogin so the shop
+  /// reuses this device's slot instead of adding a second session.
+  String ensureDeviceId() {
+    if (deviceId == null) {
+      deviceId = newDeviceId();
+      _changed();
+    }
+    return deviceId!;
+  }
 
   /// Measured delays by profile id, in milliseconds; -1 did not answer.
   final Map<String, int> delays = {};
@@ -2085,12 +2103,30 @@ class XrayProfileStore extends ChangeNotifier {
           store._applySettings(settings);
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
+        store.deviceId = j['device_id'] as String?;
         final sealed = SealedLicense.fromJson(j['license_encrypted']);
         if (sealed != null) {
+          store._lastSealedLicense =
+              j['license_encrypted'] as Map<String, Object?>;
           try {
-            final license = await store._sealer.open(sealed);
-            store._readLicense(license);
-          } on Exception {
+            // The platform key channel (Android Keystore, Windows
+            // DPAPI, macOS Keychain) may not be registered yet when
+            // main() loads the store before runApp: retry briefly
+            // instead of treating the license as locked/gone.
+            Map<String, Object?>? license;
+            for (var attempt = 0; attempt < 8; attempt++) {
+              try {
+                license = await store._sealer.open(sealed);
+                break;
+              } catch (_) {
+                // StateError too: the wrapper throws it when the
+                // channel answers nothing yet.
+                if (attempt == 7) rethrow;
+                await Future<void>.delayed(const Duration(milliseconds: 250));
+              }
+            }
+            store._readLicense(license!);
+          } catch (_) {
             // Wrong/gone key or tampering: keep the blob untouched.
             store._lockedLicenseBlob =
                 j['license_encrypted'] as Map<String, Object?>;
@@ -2106,6 +2142,12 @@ class XrayProfileStore extends ChangeNotifier {
       // First run: empty.
     } on FormatException {
       // A broken file: empty, rewritten on the next change.
+    }
+    if (store.deviceId == null) {
+      // First run, or an older file whose id lived only inside the
+      // sealed license (read above when it opened): pin it now.
+      store.deviceId = newDeviceId();
+      migratePlaintext = true;
     }
     if (migratePlaintext) {
       // Remove the plaintext license section from disk now, not on
@@ -2427,6 +2469,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// Forgets the license here: token, info, and its profiles.
   void clearLicense() {
     _lockedLicenseBlob = null;
+    _lastSealedLicense = null;
     licenseToken = null;
     licenseInfo = null;
     licenseActive = false;
@@ -2696,8 +2739,11 @@ class XrayProfileStore extends ChangeNotifier {
                 ?.toJson(),
           });
           sealedJson = sealed.toJson();
+          _lastSealedLicense = sealedJson;
         } on Exception {
-          sealedJson = null;
+          // Never drop a stored license because sealing failed
+          // once: keep the previous sealed section on disk.
+          sealedJson = _lastSealedLicense;
         }
       }
       final tmp = File('${f.path}.tmp');
@@ -2705,6 +2751,7 @@ class XrayProfileStore extends ChangeNotifier {
         const JsonEncoder.withIndent('  ').convert({
           'version': 2,
           'mode': mode.name,
+          'device_id': deviceId,
           'settings': settingsJson,
           'selected_id': selectedId,
           'profiles': [

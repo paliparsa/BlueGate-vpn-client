@@ -268,6 +268,9 @@ Future<void> activateLicense(
     deviceId: store.ensureDeviceId(),
   );
   store.applyLicense(result, selectFirst: true);
+  // The token must be on disk before anything else: closing the
+  // app right after signing in must not lose the login.
+  await store.flushSaves();
   if (store.selected == null) {
     // The shop answered but brought no usable configs.
     throw const LicenseException(LicenseErrorKind.upstream);
@@ -305,6 +308,7 @@ Future<void> completeTelegramLogin(
     ),
     selectFirst: true,
   );
+  await store.flushSaves();
   try {
     await switchEngineMode(core, store, EngineMode.xray);
   } on Exception {
@@ -344,6 +348,7 @@ Future<void> switchLicenseTo(
     ),
     selectFirst: true,
   );
+  await store.flushSaves();
   if (wasOn) await applySelectedProfile(core, store);
 }
 
@@ -448,4 +453,5 @@ Future<void> deactivateLicense(
     }
   }
   store.clearLicense();
+  await store.flushSaves();
 }

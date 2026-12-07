@@ -15,7 +15,6 @@ import 'about_page.dart';
 import 'accounts_page.dart';
 import 'announcement_panel.dart';
 import 'design.dart';
-import 'entitlement_gate.dart';
 import 'focus_ring.dart';
 import 'format.dart';
 import 'logs_page.dart';
@@ -483,12 +482,8 @@ class _ShellState extends State<Shell> {
           if (widget.settings.firstRun && status != null) {
             return WelcomePage(core: core, settings: widget.settings);
           }
-          // First entry (package 2): no license on this device yet
-          // means Telegram sign-in or a code first. Existing code
-          // users hold a token and pass straight through.
-          if (status != null && !_profiles.hasLicense) {
-            return LoginGatePage(core: core, store: _profiles);
-          }
+          // No forced sign-in gate (v1.37): the app opens, gated
+          // areas stay locked, and home shows the sign-in banner.
           final pages = [
             _Page.overview,
             _Page.servers,

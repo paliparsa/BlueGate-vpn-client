@@ -31,6 +31,29 @@ LicenseResult result() => const LicenseResult(
   configs: [vless],
 );
 
+/// Key wrapper whose unwrap fails the first [failures] times, like
+/// a platform key channel that is not registered yet at startup.
+class _FlakyWrapper implements LicenseKeyWrapper {
+  _FlakyWrapper(this.failures);
+  int failures;
+  Uint8List? _key;
+
+  @override
+  Future<String> wrap(Uint8List key) async {
+    _key = key;
+    return 'flaky';
+  }
+
+  @override
+  Future<Uint8List> unwrap(String wrapped) async {
+    if (failures > 0) {
+      failures--;
+      throw StateError('channel not ready');
+    }
+    return _key!;
+  }
+}
+
 void main() {
   group('AES-256-GCM', () {
     test('NIST vector', () {
@@ -113,12 +136,7 @@ void main() {
             },
           ],
           'subscriptions': [
-            {
-              'id': 'license',
-              'name': 'BlueGate',
-              'url': '',
-              'managed': true,
-            },
+            {'id': 'license', 'name': 'BlueGate', 'url': '', 'managed': true},
           ],
           'license': {
             'device_id': 'bg-device-1',
@@ -147,8 +165,7 @@ void main() {
       final file = File('${dir.path}/xray-profiles.json');
       final j = jsonDecode(await file.readAsString()) as Map<String, Object?>;
       final sealed = j['license_encrypted'] as Map<String, Object?>;
-      final cipher = base64.decode(sealed['ciphertext'] as String)
-        ..[0] ^= 1;
+      final cipher = base64.decode(sealed['ciphertext'] as String)..[0] ^= 1;
       sealed['ciphertext'] = base64.encode(cipher);
       await file.writeAsString(jsonEncode(j));
 
@@ -161,6 +178,35 @@ void main() {
       expect(after, contains(sealed['ciphertext'] as String));
       expect(after, isNot(contains('tok-secret-1')));
     });
+  });
+
+  test('login survives restart when key channel starts late', () async {
+    final dir = await Directory.systemTemp.createTemp('bg-restart');
+    addTearDown(() => dir.delete(recursive: true));
+    final wrapper = _FlakyWrapper(0);
+    final store = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+    store.applyLicense(result(), selectFirst: true);
+    await store.flushSaves();
+    // Reopen: unwrap fails twice before the channel is ready.
+    wrapper.failures = 2;
+    final again = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+    expect(again.hasLicense, isTrue);
+    expect(again.licenseToken, 'tok-secret-1');
+    expect(again.selected?.link, vless);
+  });
+
+  test('device id survives logout and reopen', () async {
+    final dir = await Directory.systemTemp.createTemp('bg-device');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = await XrayProfileStore.load(dir.path);
+    final id = store.ensureDeviceId();
+    store.applyLicense(result(), selectFirst: true);
+    await store.flushSaves();
+    store.clearLicense();
+    await store.flushSaves();
+    final again = await XrayProfileStore.load(dir.path);
+    expect(again.hasLicense, isFalse);
+    expect(again.ensureDeviceId(), id);
   });
 
   test('refresh backoff gates automatic refresh only', () async {
@@ -200,4 +246,3 @@ void main() {
     expect(store.licenseRefreshFailures, 2);
   });
 }
-
