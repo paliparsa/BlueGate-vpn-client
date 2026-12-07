@@ -54,6 +54,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   final Set<String> _checked = {};
   bool _testingAll = false;
   bool _healthTesting = false;
+  bool _bestBusy = false;
 
   /// Bumped to cancel a running test-all.
   int _pingRun = 0;
@@ -118,6 +119,24 @@ class _ProfilesPageState extends State<ProfilesPage> {
       onResult: (profile, ms) => _store.noteDelay(profile.id, ms),
     );
     if (mounted && run == _pingRun) setState(() => _testingAll = false);
+  }
+
+  Future<void> _bestConfig() async {
+    if (_bestBusy || _testingAll) return;
+    final l = AppLocalizations.of(context);
+    if (!_store.can(Entitlement.connectBlueGate)) {
+      showError(context, l.lockedHint);
+      return;
+    }
+    setState(() => _bestBusy = true);
+    try {
+      final best = await connectBestLicenseConfig(_core, _store);
+      if (mounted && best == null) showError(context, l.bestConfigNone);
+    } on Exception catch (e) {
+      if (mounted) showError(context, '$e');
+    } finally {
+      if (mounted) setState(() => _bestBusy = false);
+    }
   }
 
   void _stopPingAll() {
@@ -1151,7 +1170,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                             formatBytes(info.usedBytes),
                             formatBytes(info.totalBytes),
                           )
-                        : l.licenseUnlimited,
+                        : '',
                   );
                   final expiryTile = statTile(
                     Icons.schedule_rounded,
@@ -1328,6 +1347,20 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     onChanged: _store.setLicenseAutoTest,
                   ),
                 ],
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _bestBusy || _testingAll ? null : _bestConfig,
+                  icon: _bestBusy
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.speed_rounded, size: 18),
+                  label: Text(l.bestConfig),
+                ),
               ),
             ],
           ],

@@ -2590,6 +2590,12 @@ class AppLocalizationsFa extends AppLocalizations {
   String get licenseAutoTest => 'تست خودکار بعد از به‌روزرسانی';
 
   @override
+  String get bestConfig => 'بهترین کانفیگ';
+
+  @override
+  String get bestConfigNone => 'هیچ کانفیگی جواب نداد';
+
+  @override
   String get policyGroups => 'گروه‌های Policy';
 
   @override

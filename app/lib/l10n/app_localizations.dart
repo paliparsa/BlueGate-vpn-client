@@ -4647,6 +4647,18 @@ abstract class AppLocalizations {
   /// **'Test automatically after refresh'**
   String get licenseAutoTest;
 
+  /// No description provided for @bestConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Best config'**
+  String get bestConfig;
+
+  /// No description provided for @bestConfigNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No config answered'**
+  String get bestConfigNone;
+
   /// No description provided for @policyGroups.
   ///
   /// In en, this message translates to:

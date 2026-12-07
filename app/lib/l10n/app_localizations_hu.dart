@@ -2618,6 +2618,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get licenseAutoTest => 'Test automatically after refresh';
 
   @override
+  String get bestConfig => 'Best config';
+
+  @override
+  String get bestConfigNone => 'No config answered';
+
+  @override
   String get policyGroups => 'Policy groups';
 
   @override

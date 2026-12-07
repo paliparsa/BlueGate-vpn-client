@@ -213,6 +213,39 @@ Future<void> testAllProfiles(CoreController core, XrayProfileStore store) {
   );
 }
 
+/// Pings every BlueGate license config, selects the lowest-ping
+/// one and connects it. Returns null when none answers.
+Future<XrayProfile?> connectBestLicenseConfig(
+  CoreController core,
+  XrayProfileStore store, {
+  Future<int> Function(XrayProfile)? measure,
+  Future<void> Function()? connect,
+}) async {
+  final profiles = store.profiles
+      .where((p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId)
+      .toList();
+  XrayProfile? best;
+  var bestMs = 1 << 62;
+  await pingProfilesBatch(
+    profiles,
+    measure ?? (profile) => profileDelay(core, profile),
+    onStart: (profile) => store.noteTesting(profile.id),
+    onResult: (profile, ms) {
+      store.noteDelay(profile.id, ms);
+      if (ms > 0 && ms < bestMs) {
+        best = profile;
+        bestMs = ms;
+      }
+    },
+  );
+  if (best == null) return null;
+  store.setLicensePolicy(enabled: false);
+  store.select(best!.id);
+  store.setMode(EngineMode.xray);
+  await (connect ?? () => setEngineOn(core, store, true))();
+  return best;
+}
+
 /// A profile's real delay in milliseconds; -1 when it cannot connect.
 Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   if (Platform.isAndroid) return XrayAndroid.delay(profile.link);

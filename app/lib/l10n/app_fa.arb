@@ -833,6 +833,8 @@
   "licenseAutoRefresh": "به‌روزرسانی خودکار BlueGate",
   "licenseAutoRefreshEveryOpen": "هر بار باز شدن",
   "licenseAutoTest": "تست خودکار بعد از به‌روزرسانی",
+  "bestConfig": "بهترین کانفیگ",
+  "bestConfigNone": "هیچ کانفیگی جواب نداد",
   "policyGroups": "گروه‌های Policy",
   "policyGroupAdd": "گروه Policy جدید",
   "policyGroupName": "اسم گروه",

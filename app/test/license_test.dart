@@ -242,6 +242,26 @@ void main() {
       expect(store.profiles.map((p) => p.link), [manual]);
     });
 
+    test('best config pings license configs and connects lowest', () async {
+      final store = XrayProfileStore();
+      store.applyLicense(result([vless, trojan]), selectFirst: true);
+      store.setLicensePolicy(enabled: true);
+      var connected = false;
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final best = await connectBestLicenseConfig(
+        core,
+        store,
+        measure: (p) async => p.link == trojan ? 30 : 90,
+        connect: () async => connected = true,
+      );
+      expect(best?.link, trojan);
+      expect(store.selected?.link, trojan);
+      expect(store.licensePolicyEnabled, isFalse);
+      expect(connected, isTrue);
+    });
+
     test('device id, token, and info persist', () async {
       final dir = await Directory.systemTemp.createTemp('bg-license');
       addTearDown(() => dir.delete(recursive: true));

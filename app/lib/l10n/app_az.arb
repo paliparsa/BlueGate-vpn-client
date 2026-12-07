@@ -833,6 +833,8 @@
   "licenseAutoRefresh": "BlueGate auto-refresh",
   "licenseAutoRefreshEveryOpen": "Every open",
   "licenseAutoTest": "Test automatically after refresh",
+  "bestConfig": "Best config",
+  "bestConfigNone": "No config answered",
   "policyGroups": "Policy groups",
   "policyGroupAdd": "New policy group",
   "policyGroupName": "Group name",
