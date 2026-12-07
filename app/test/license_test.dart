@@ -347,7 +347,7 @@ void main() {
     expect(find.textContaining('ex***om:443'), findsOneWidget);
     expect(find.textContaining('example.com'), findsNothing);
     expect(find.text('Mine'), findsNothing);
-    expect(find.byType(PopupMenuButton<void>), findsNothing);
+    expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
     expect(find.text('Copy link'), findsNothing);
 
     // My profiles tab: the manual group starts collapsed (the
@@ -361,7 +361,7 @@ void main() {
     expect(find.text('Mine'), findsOneWidget);
     expect(find.textContaining('mine.example.com:443'), findsOneWidget);
     expect(find.text('License One'), findsNothing);
-    expect(find.byType(PopupMenuButton<void>), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert_rounded), findsOneWidget);
   });
 
   group('trial funnel storefront', () {
@@ -473,7 +473,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Buy subscription'), findsOneWidget);
-      expect(find.byType(PopupMenuButton<void>), findsNothing);
+      expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
       await tester.tap(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       expect(opened, [blueGateBuyUrl]);

@@ -169,6 +169,9 @@ void main() {
         null,
       ),
     );
+    // Import lives in the toolbar add menu now.
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import from clipboard'));
     await tester.pumpAndSettle();
     expect(find.text('SS One'), findsOneWidget);
@@ -533,7 +536,8 @@ void main() {
       await tester.tap(find.text('Mozilla'));
       await tester.pumpAndSettle();
       expect(store.mode, EngineMode.mozilla);
-      await tester.tap(find.text('BlueGate').first);
+      // The engine switch is the last 'BlueGate' (tab is first).
+      await tester.tap(find.text('BlueGate').last);
       await tester.pumpAndSettle();
       expect(store.mode, EngineMode.xray);
     });
@@ -554,7 +558,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       // Test-all sits in the top action row, above the groups.
-      final testAllY = tester.getTopLeft(find.text('Test all')).dy;
+      final testAllY = tester.getTopLeft(find.byIcon(Icons.speed_rounded)).dy;
       final groupY = tester.getTopLeft(find.text('My Sub')).dy;
       expect(testAllY, lessThan(groupY));
       // Collapsed manual group expands on desktop too.
@@ -574,16 +578,13 @@ void main() {
       final store = XrayProfileStore()..addLinks(vless);
       await pumpProfiles(tester, store);
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<void>));
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
       // The full field editor opens; an empty address is refused.
       expect(find.widgetWithText(TextField, 'Address'), findsOneWidget);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Address'),
-        '',
-      );
+      await tester.enterText(find.widgetWithText(TextField, 'Address'), '');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Enter the server address.'), findsOneWidget);
