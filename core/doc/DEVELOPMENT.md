@@ -94,9 +94,9 @@ One Ed25519 key signs updates: a release's `SHA256SUMS.txt` (`SHA256SUMS.txt.sig
 
 ### Releasing
 
-A release is the version in `app/pubspec.yaml` and its tag `v<version>`, which CI builds and publishes. After all packages are published, update `BlueGate-vpn-client/updates.json` in `paliparsa/update-manifests`: each `platforms` record names its offered version, full download URLs, signed-checksum and signature URLs, and an optional mandatory notice. Android uses two such records, `stable` for daily checks and `latest` for manual checks; publish the stable release before advancing `latest`, and advance `stable` when ready for automatic offers. Platforms may advance independently. Keep the old `.github/updates.json` and versioned release aliases during the transition for installed clients that still require them. Its existing CI checks remain in force.
+A release is the version in `app/pubspec.yaml` and its tag `v<version>`, which CI builds and publishes with fixed asset names. There is no in-app update offer or button: users download a new release manually. `.github/updates.json` stays `{}` so no old client is offered a version whose assets do not exist, and no versioned release aliases are published.
 
-The release job appends `# BlueGate VPN version: <version>` to the checksum list before signing it. This binds fixed-name packages to their version. Do not remove that comment or modify the list after signing. A fixed filename from an older release still works when the list also signs its matching versioned alias. The manifest changes download locations, not the embedded signing key or the required signature/hash checks. See [App updates](OPERATOR.md#app-updates) for the metadata and installation contract.
+The release job appends `# BlueGate VPN version: <version>` to the checksum list before signing it. This binds fixed-name packages to their version. Do not remove that comment or modify the list after signing. The signed checksum list remains the integrity contract for manual downloads and the TUN service.
 
 ### Trying the app's updates locally
 

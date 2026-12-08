@@ -60,7 +60,6 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 🛡 Open source, secure, and community-driven
 
-🔄 Automatic updates
 
 🛡 BlueGate mode: VLESS/VMess/Trojan/Shadowsocks profiles and subscriptions (Xray engine), or a BlueGate license code from the shop — license configs are stored encrypted and cannot be copied out of the app
 
@@ -90,7 +89,7 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 **Which file should I download?**
 
-- **Android:** if you are not sure, take **Universal**; it installs on every phone. **ARMv8** is for most of today's phones and is smaller.
+- **Android:** if you are not sure, take **Universal**; it installs on every phone and can be installed over a split APK of the same version. **ARMv8** is for most of today's phones and is smaller.
 - **Windows:** **Setup** is a normal installer; **Portable** needs no install and runs from any folder.
 - **Linux:** **App** for a Linux desktop (with a graphical environment); **Core** for a server (without a graphical environment, with a web panel).
 - **A server, in Docker:** the core image from the same release tag. See [Docker](#docker).

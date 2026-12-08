@@ -23,7 +23,7 @@ def main():
             mirror = os.path.join(folder, name)
             target = os.path.join(ROOT, os.path.relpath(mirror, MIRRORS)[:-4])
             with open(mirror) as f:
-                data = base64.b64decode(f.read())
+                data = base64.b64decode(f.read(), validate=True)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target, 'wb') as f:
                 f.write(data)

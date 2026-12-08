@@ -6,13 +6,16 @@ project(bluegate_vpn LANGUAGES CXX)
 # app/tool/app_icons.py from the logo); decode them to the binary
 # files at configure time, before anything packages them.
 find_program(BLUEGATE_PYTHON NAMES python3 python)
+if(NOT BLUEGATE_PYTHON)
+  message(FATAL_ERROR "Python is required to decode the app icons")
+endif()
 if(BLUEGATE_PYTHON)
   execute_process(
     COMMAND "${BLUEGATE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../tool/decode_icons.py"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
     RESULT_VARIABLE _decode_icons_result)
   if(NOT _decode_icons_result EQUAL 0)
-    message(WARNING "decode_icons.py failed; icons may be stale")
+    message(FATAL_ERROR "decode_icons.py failed; refusing to build with stale icons")
   endif()
 endif()
 

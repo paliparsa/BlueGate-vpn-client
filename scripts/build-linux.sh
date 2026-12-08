@@ -64,7 +64,7 @@ core_goflags="$goflags$local_ldflags"
 core_tags=''
 [ -z "$local_tags" ] || core_tags="-tags $local_tags"
 
-(cd "$root/app" && flutter pub get && flutter build linux --release --no-pub --dart-define=APP_VERSION="$version")
+(cd "$root/app" && flutter pub get --enforce-lockfile && flutter build linux --release --no-pub --dart-define=APP_VERSION="$version")
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -86,7 +86,7 @@ engine="$root/third_party/aether/linux-$arch/aether"
 if [ -f "$engine" ]; then
   install -m 0755 "$engine" "$app/core/aether"
 else
-  echo "No WARP engine at $engine; the build has no WARP" >&2
+  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No WARP engine; continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No WARP engine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
 fi
 install -m 0644 "$root/LICENSE" "$app/LICENSE"
 # Links under the app's and the core's names before 1.0.9, which the update

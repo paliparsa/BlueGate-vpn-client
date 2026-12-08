@@ -92,7 +92,7 @@ type appPackage struct {
 
 // windowsPackage is the Windows app's zip.
 var windowsPackage = appPackage{
-	name:   func(v string) string { return "BlueGate-VPN-" + v + "-Windows-x64.zip" },
+	name:   func(string) string { return "BlueGate-VPN-Windows-x64.zip" },
 	app:    "bluegate-vpn.exe",
 	core:   "core/bluegate-vpn-core.exe",
 	unpack: unzip,

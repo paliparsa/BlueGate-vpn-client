@@ -54,8 +54,8 @@ try {
     # The packages from the local cache when it has them; from pub.dev
     # otherwise (a new machine). pub.dev refuses some requests from some
     # countries (its security advisories), which an offline get avoids.
-    flutter pub get --offline
-    if ($LASTEXITCODE -ne 0) { flutter pub get }
+    flutter pub get --offline --enforce-lockfile
+    if ($LASTEXITCODE -ne 0) { flutter pub get --enforce-lockfile }
     if ($LASTEXITCODE -ne 0) { throw 'flutter pub get failed' }
     flutter build windows --release --no-pub --dart-define=APP_VERSION=$version
     if ($LASTEXITCODE -ne 0) { throw 'flutter build failed' }
@@ -102,7 +102,7 @@ $warpEngine = "$root\third_party\aether\windows-x64\aether.exe"
 if (Test-Path $warpEngine) {
     Copy-Item $warpEngine "$out\core\aether.exe" -Force
 } else {
-    Write-Host "No WARP engine at $warpEngine; the build has no WARP"
+    if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No WARP engine; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No WARP engine at $warpEngine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
 }
 
 # A clean copy named as the user sees it, for the zip and the installer.

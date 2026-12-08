@@ -6,17 +6,14 @@
 # Usage: fetch-xray-core.sh <os> <arch> <target-dir> [sha256]
 #   os:   linux | windows | macos   (darwin accepted)
 #   arch: amd64 | arm64 | 386 | armv7
-#   sha256 (optional): expected SHA256 of the downloaded zip. When
-#   omitted, the release's .dgst file is fetched and its SHA2-256 line
-#   is used for verification instead.
+#   sha256 (required): the pinned expected SHA256 of the downloaded zip.
 #
 # Pinned version: v26.9.27 of patterniha/Xray-core (verified to exist
 # 2026-12-06; asset naming Xray-<os>-<arch>.zip verified for
 # linux-64, linux-arm64-v8a, macos-64, macos-arm64-v8a; windows-64
 # follows the same upstream naming but was not individually verified).
-# No per-asset checksums are pinned yet: verification relies on the
-# release .dgst unless a checksum argument is supplied. Pin checksums
-# here before wiring into release builds.
+# A checksum must be pinned by the caller; a digest fetched from the
+# same release as the archive is not a pin (audit minor 17).
 set -euo pipefail
 
 XRAY_VERSION="${XRAY_VERSION:-v26.9.27}"
@@ -25,7 +22,7 @@ XRAY_REPO="${XRAY_REPO:-patterniha/Xray-core}"
 os="${1:?usage: fetch-xray-core.sh <os> <arch> <target-dir> [sha256]}"
 arch="${2:?usage: fetch-xray-core.sh <os> <arch> <target-dir> [sha256]}"
 target_dir="${3:?usage: fetch-xray-core.sh <os> <arch> <target-dir> [sha256]}"
-expected_sha="${4:-}"
+expected_sha="${4:?usage: fetch-xray-core.sh <os> <arch> <target-dir> <sha256>}"
 
 case "$os" in
   linux)   asset_os="linux" ;;
@@ -52,25 +49,14 @@ trap 'rm -rf "$tmp_dir"' EXIT
 echo "Downloading ${asset} (${XRAY_REPO} ${XRAY_VERSION})"
 curl -fsSL --retry 3 -o "$tmp_dir/$asset" "$base_url/$asset"
 
-if [ -z "$expected_sha" ]; then
-  # Fall back to the digest file published beside the asset.
-  if curl -fsSL --retry 3 -o "$tmp_dir/$asset.dgst" "$base_url/$asset.dgst"; then
-    expected_sha="$(awk -F'= ' '/SHA2-256/ {print $2}' "$tmp_dir/$asset.dgst" | tr -d ' \r')"
-  fi
+actual_sha="$(sha256sum "$tmp_dir/$asset" | awk '{print $1}')"
+if [ "$actual_sha" != "$expected_sha" ]; then
+  echo "SHA256 mismatch for $asset" >&2
+  echo "  expected: $expected_sha" >&2
+  echo "  actual:   $actual_sha" >&2
+  exit 1
 fi
-
-if [ -n "$expected_sha" ]; then
-  actual_sha="$(sha256sum "$tmp_dir/$asset" | awk '{print $1}')"
-  if [ "$actual_sha" != "$expected_sha" ]; then
-    echo "SHA256 mismatch for $asset" >&2
-    echo "  expected: $expected_sha" >&2
-    echo "  actual:   $actual_sha" >&2
-    exit 1
-  fi
-  echo "SHA256 verified: $actual_sha"
-else
-  echo "WARNING: no checksum available for $asset; skipping verification" >&2
-fi
+echo "SHA256 verified: $actual_sha"
 
 # Extract just the core binary (and geo data when present).
 unzip -o -q "$tmp_dir/$asset" -d "$tmp_dir/extract"

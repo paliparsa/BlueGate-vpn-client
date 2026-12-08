@@ -69,6 +69,7 @@ func (r *release) sign() {
 		sum := sha256.Sum256(data)
 		fmt.Fprintf(&sums, "%s  %s\n", hex.EncodeToString(sum[:]), name)
 	}
+	fmt.Fprintf(&sums, "%s%s\n", versionPrefix, r.version)
 	r.files[SumsFile] = []byte(sums.String())
 	r.files[SigFile] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(r.priv, r.files[SumsFile])) + "\n")
 }

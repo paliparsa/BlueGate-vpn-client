@@ -56,9 +56,9 @@ COPY docker-prebuilt/linux-${TARGETARCH}/bluegate-vpn-core /out/bluegate-vpn-cor
 
 FROM ${CORE} AS core
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-20261123-slim
 
-ARG VERSION=0.0.0
+ARG VERSION=
 ARG SOURCE=https://github.com/paliparsa/BlueGate-vpn-client
 
 RUN apt-get update \
@@ -78,7 +78,7 @@ LABEL org.opencontainers.image.title="BlueGate VPN" \
       org.opencontainers.image.description="Headless BlueGate VPN core: a SOCKS5 and HTTP proxy and the web panel" \
       org.opencontainers.image.licenses="GPL-3.0-only" \
       org.opencontainers.image.source="${SOURCE}" \
-      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.version="${VERSION:-unknown}" \
       org.opencontainers.image.documentation="${SOURCE}/blob/main/docs/DOCKER.md"
 
 ENV TZ=UTC

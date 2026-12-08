@@ -73,6 +73,8 @@ if (Test-Path "$PSScriptRoot\build-local.ps1") {
     $local = & "$PSScriptRoot\build-local.ps1"
 }
 $ldflags += $local.Ldflags
+# Required by the Android core; a build profile must not drop it (audit 31).
+if ($ldflags -notmatch '-checklinkname=0') { $ldflags += ' -checklinkname=0' }
 if ($Diagnostic) { $ldflags += ' -X github.com/paliparsa/BlueGate-vpn-client/core/mobile.diagnostic=1' }
 
 Push-Location "$root\core"
@@ -128,7 +130,7 @@ foreach ($abi in 'arm64-v8a', 'armeabi-v7a', 'x86_64') {
         Copy-Item $engine "$libs\libaether.so" -Force
     } else {
         Remove-Item "$libs\libaether.so" -ErrorAction SilentlyContinue
-        Write-Host "No WARP engine for $abi at $engine; that APK has no WARP"
+        if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No WARP engine for $abi; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No WARP engine for $abi at $engine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
     }
 }
 
@@ -137,8 +139,8 @@ try {
     # The packages from the local cache when it has them; from pub.dev
     # otherwise (a new machine). pub.dev refuses some requests from some
     # countries (its security advisories), which an offline get avoids.
-    flutter pub get --offline
-    if ($LASTEXITCODE -ne 0) { flutter pub get }
+    flutter pub get --offline --enforce-lockfile
+    if ($LASTEXITCODE -ne 0) { flutter pub get --enforce-lockfile }
     if ($LASTEXITCODE -ne 0) { throw 'flutter pub get failed' }
     flutter build apk --release --no-pub --split-per-abi --dart-define=APP_VERSION=$version
     if ($LASTEXITCODE -ne 0) { throw 'flutter build failed' }

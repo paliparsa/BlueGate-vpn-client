@@ -81,7 +81,7 @@ func checkedPackageHash(sums, sig []byte, name, v string) (string, error) {
 		if signedVersion != v {
 			return "", bad("the signed release version does not match %s", v)
 		}
-	} else if ParseSums(sums)[AssetName(v)] != want {
+	} else if ParseSums(sums)[strings.Replace(AssetName(v), "BlueGate-VPN-", "BlueGate-VPN-"+v+"-", 1)] != want {
 		return "", bad("the signed checksum list does not bind the package to version %s", v)
 	}
 	return want, nil

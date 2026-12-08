@@ -172,15 +172,18 @@ download() {
   local file="$1"
   step "Downloading $file ${DIM}($VERSION)"
   fetch "$BASE_URL/$file" "$tmp/$file" || die "could not download $BASE_URL/$file"
-  if fetch "$BASE_URL/SHA256SUMS.txt" "$tmp/SHA256SUMS.txt" 2>/dev/null; then
-    local line
-    line="$(awk -v f="$file" '{ n = $2; sub(/^\*/, "", n) } n == f' "$tmp/SHA256SUMS.txt")"
-    [ -n "$line" ] || die "$file is missing from SHA256SUMS.txt"
-    (cd "$tmp" && printf '%s\n' "$line" | sha256_check) || die "$file does not match its checksum"
-    ok "downloaded and checked (SHA-256)"
-  else
-    warn "no SHA256SUMS.txt in the release; the checksum is skipped"
-  fi
+  # The checksum list and its signature are part of the release contract:
+  # never install a file whose checksum cannot be checked (audit minor 16).
+  fetch "$BASE_URL/SHA256SUMS.txt" "$tmp/SHA256SUMS.txt" ||
+    die "could not download SHA256SUMS.txt; refusing to install unchecked"
+  fetch "$BASE_URL/SHA256SUMS.txt.sig" "$tmp/SHA256SUMS.txt.sig" ||
+    die "could not download SHA256SUMS.txt.sig; refusing to install unchecked"
+  [ -s "$tmp/SHA256SUMS.txt.sig" ] || die "SHA256SUMS.txt.sig is empty"
+  local line
+  line="$(awk -v f="$file" '{ n = $2; sub(/^\*/, "", n) } n == f' "$tmp/SHA256SUMS.txt")"
+  [ -n "$line" ] || die "$file is missing from SHA256SUMS.txt"
+  (cd "$tmp" && printf '%s\n' "$line" | sha256_check) || die "$file does not match its checksum"
+  ok "downloaded and checked (SHA-256)"
 }
 
 # The Go and file name of this machine's processor.

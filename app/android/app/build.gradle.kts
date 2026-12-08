@@ -28,6 +28,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // No 32-bit x86 build is published; do not carry its libraries
+            // in the universal APK (audit minor 17).
+            excludes += "lib/x86/**"
         }
     }
 
@@ -122,7 +125,6 @@ dependencies {
 // files before resources are merged. Standard-library Python only.
 val decodeIcons = tasks.register<Exec>("decodeIcons") {
     workingDir = rootProject.projectDir.resolve("..")
-    isIgnoreExitValue = true
     val python = listOf("python3", "python").firstOrNull { name ->
         try {
             ProcessBuilder(name, "--version").start().waitFor() == 0
@@ -133,7 +135,8 @@ val decodeIcons = tasks.register<Exec>("decodeIcons") {
     if (python != null) {
         commandLine(python, "tool/decode_icons.py")
     } else {
-        commandLine("true")
+        // Stale binary icons must never ship silently (audit minor 14).
+        throw GradleException("Python is required to decode the app icons")
     }
 }
 tasks.named("preBuild") { dependsOn(decodeIcons) }

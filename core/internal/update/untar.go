@@ -17,7 +17,7 @@ import (
 // (scripts/build-linux.sh): a bluegate-vpn folder with the app, its lib/ and
 // data/, and core/.
 var linuxPackage = appPackage{
-	name:   func(v string) string { return "BlueGate-VPN-" + v + "-Linux-" + runtime.GOARCH + ".tar.gz" },
+	name:   func(string) string { return "BlueGate-VPN-Linux-" + runtime.GOARCH + ".tar.gz" },
 	app:    "bluegate-vpn",
 	core:   "core/bluegate-vpn-core",
 	unpack: untar,
@@ -27,7 +27,7 @@ var linuxPackage = appPackage{
 // VPN.app, for Apple silicon and Intel, as the disk image holds it. The
 // app's folder is the bundle, so an update replaces its Contents.
 var macPackage = appPackage{
-	name:   func(v string) string { return "BlueGate-VPN-" + v + "-macOS.tar.gz" },
+	name:   func(string) string { return "BlueGate-VPN-macOS.tar.gz" },
 	app:    "Contents/MacOS/BlueGate VPN",
 	core:   "Contents/MacOS/bluegate-vpn-core",
 	unpack: untar,

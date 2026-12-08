@@ -134,8 +134,7 @@ code/device checks carry it. The shop base URL is
 2. Verify release assets exist for Android/Windows/macOS/Linux and
    install one build per platform; activate a real license code and
    connect in BlueGate mode.
-3. Only then bump `.github/updates.json` to 1.13.0 (so the in-app
-   updater never offers a missing download) and push.
+3. Keep `.github/updates.json` as `{}`: there is no in-app updater.
 4. Confirm the shop API is deployed (BlueGateShop license packages)
    and `kBlueGateShopBaseUrl` points at the final domain.
 

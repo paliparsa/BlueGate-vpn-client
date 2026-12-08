@@ -13,15 +13,15 @@ import (
 
 func signVersion(r *release, v string) {
 	r.sign()
-	r.files[SumsFile] = append(r.files[SumsFile], []byte(versionPrefix+v+"\n")...)
+	if v != r.version {
+		r.files[SumsFile] = []byte(strings.Replace(string(r.files[SumsFile]), versionPrefix+r.version, versionPrefix+v, 1))
+	}
 	r.files[SigFile] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(r.priv, r.files[SumsFile])))
 }
 
 func TestManifestDownloadUsesExactURLsAndSurvivesRestart(t *testing.T) {
 	r := newRelease(t, "1.2.3")
-	name := "BlueGate-VPN-Windows-x64.zip"
-	r.files[name] = r.files[AssetName(r.version)]
-	delete(r.files, AssetName(r.version))
+	name := AssetName(r.version)
 	signVersion(r, r.version)
 	var paths []string
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -87,16 +87,29 @@ func TestFixedPackageNeedsASignedMatchingVersion(t *testing.T) {
 	for _, mode := range []string{"matching", "older", "missing", "tampered", "legacy alias"} {
 		t.Run(mode, func(t *testing.T) {
 			r := newRelease(t, "1.2.3")
-			name := "BlueGate-VPN-Windows-x64.zip"
-			r.files[name] = r.files[AssetName(r.version)]
-			if mode != "legacy alias" {
-				delete(r.files, AssetName(r.version))
+			name := AssetName(r.version)
+			if mode == "legacy alias" {
+				// An old release whose signed list names only the versioned alias.
+				r.files["BlueGate-VPN-"+r.version+"-Windows-x64.zip"] = r.files[name]
+				delete(r.files, name)
+				r.files[name] = r.files["BlueGate-VPN-"+r.version+"-Windows-x64.zip"]
 			}
 			switch mode {
 			case "older":
 				signVersion(r, "1.1.0")
 			case "missing", "legacy alias":
 				r.sign()
+				// Strip the signed version comment and re-sign, as an old
+				// release's list looked.
+				lines := strings.Split(string(r.files[SumsFile]), "\n")
+				kept := lines[:0]
+				for _, line := range lines {
+					if !strings.HasPrefix(line, versionPrefix) {
+						kept = append(kept, line)
+					}
+				}
+				r.files[SumsFile] = []byte(strings.Join(kept, "\n"))
+				r.files[SigFile] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(r.priv, r.files[SumsFile])))
 			default:
 				signVersion(r, r.version)
 			}
