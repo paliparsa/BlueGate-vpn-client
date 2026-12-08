@@ -267,6 +267,14 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
         _waiting = false;
         _error = _errorText(e.kind);
       });
+    } catch (_) {
+      // A malformed shop answer must not wedge the dialog in
+      // its waiting state (audit important 7).
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _error = _errorText(LicenseErrorKind.server);
+      });
     }
   }
 
@@ -288,6 +296,13 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
         setState(() {
           _waiting = false;
           _error = _errorText(e.kind);
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _waiting = false;
+          _error = _errorText(LicenseErrorKind.server);
         });
       }
     }

@@ -12,6 +12,12 @@ import 'secure_store.dart';
 import 'server_country.dart';
 import 'xray_android.dart';
 
+/// Malformed saved/backup/shop data must degrade, never crash:
+/// a wrong-typed field reads as absent (audit important 6).
+String? _strOrNull(Object? v) => v is String ? v : null;
+List<Object?> _listOrEmpty(Object? v) =>
+    v is List ? v.cast<Object?>() : const [];
+
 /// Which connection engine the home power button drives: Mozilla's
 /// servers, or BlueGate (Xray) with the selected profile.
 enum EngineMode { mozilla, xray }
@@ -98,18 +104,18 @@ class XrayRoutingRule {
   static XrayRoutingRule? fromJson(Object? value) {
     if (value is! Map) return null;
     List<String> strings(Object? v) => [
-      for (final e in (v as List? ?? const []))
+      for (final e in _listOrEmpty(v))
         if (e is String && e.trim().isNotEmpty) e.trim(),
     ];
     final outbound = value['outbound'];
     return XrayRoutingRule(
-      name: value['name'] as String? ?? '',
+      name: _strOrNull(value['name']) ?? '',
       enabled: value['enabled'] != false,
       outbound: outbound is String ? outbound : 'direct',
       domain: strings(value['domain']),
       ip: strings(value['ip']),
-      port: value['port'] as String? ?? '',
-      network: value['network'] as String? ?? '',
+      port: _strOrNull(value['port']) ?? '',
+      network: _strOrNull(value['network']) ?? '',
       protocol: strings(value['protocol']),
       process: strings(value['process']),
     );
@@ -295,7 +301,7 @@ class PolicyGroup {
       name: name,
       strategy: PolicyStrategy.fromWire(value['strategy']),
       profileIds: [
-        for (final e in (value['profile_ids'] as List? ?? const []))
+        for (final e in _listOrEmpty(value['profile_ids']))
           if (e is String) e,
       ],
     );
@@ -327,7 +333,7 @@ class ProxyChain {
       id: id,
       name: name,
       profileIds: [
-        for (final e in (value['profile_ids'] as List? ?? const []))
+        for (final e in _listOrEmpty(value['profile_ids']))
           if (e is String) e,
       ],
     );
@@ -478,7 +484,7 @@ class XrayProfile {
         link: link,
         protocol: parsed.protocol,
         server: parsed.server,
-        subscriptionId: j['subscription_id'] as String?,
+        subscriptionId: _strOrNull(j['subscription_id']),
       );
     } on FormatException {
       return null;
@@ -653,8 +659,8 @@ class XraySubscription {
       managed: j['managed'] == true,
       enabled: j['enabled'] != false,
       autoUpdateHours: hours is int && hours >= 0 ? hours : null,
-      filterRegex: j['filter_regex'] as String? ?? '',
-      userAgent: j['user_agent'] as String? ?? '',
+      filterRegex: _strOrNull(j['filter_regex']) ?? '',
+      userAgent: _strOrNull(j['user_agent']) ?? '',
       headers: rawHeaders is Map<String, Object?>
           ? {
               for (final e in rawHeaders.entries)
@@ -662,7 +668,7 @@ class XraySubscription {
             }
           : const {},
       autoTest: j['auto_test'] == true,
-      overrideAddress: j['override_address'] as String? ?? '',
+      overrideAddress: _strOrNull(j['override_address']) ?? '',
       overridePort: port is int && port > 0 && port <= 65535 ? port : 0,
       userInfo: SubscriptionUserInfo.fromJson(j['user_info']),
     );
@@ -1090,7 +1096,13 @@ ClipboardImport classifyClipboardImport(String? raw) {
     if (uri != null &&
         (uri.scheme == 'https' || uri.scheme == 'http') &&
         uri.host.isNotEmpty &&
-        uri.userInfo.isEmpty) {
+        uri.userInfo.isEmpty &&
+        // An unauthenticated HTTP proxy profile (host:port, no
+        // path/query; the fragment is its name) is a profile, not
+        // a subscription (audit important 11).
+        !(uri.hasPort &&
+            (uri.path.isEmpty || uri.path == '/') &&
+            !uri.hasQuery)) {
       return (
         kind: ClipboardImportKind.subscription,
         url: text,
@@ -1190,8 +1202,8 @@ class ProfileBackup {
   /// non-http subscription URLs).
   final int invalid;
 
-  int get groupCount => (settings['policy_groups'] as List? ?? const []).length;
-  int get chainCount => (settings['proxy_chains'] as List? ?? const []).length;
+  int get groupCount => _listOrEmpty(settings['policy_groups']).length;
+  int get chainCount => _listOrEmpty(settings['proxy_chains']).length;
 
   static const kind = 'bluegate-profile-backup';
   static const maxBytes = 10 * 1024 * 1024;
@@ -2025,8 +2037,8 @@ class XrayProfileStore extends ChangeNotifier {
     // it survives logout and a locked/unreadable license blob, so
     // signing in again reuses the same device slot at the shop
     // instead of creating a duplicate session.
-    deviceId ??= license['device_id'] as String?;
-    licenseToken = license['token'] as String?;
+    deviceId ??= _strOrNull(license['device_id']);
+    licenseToken = _strOrNull(license['token']);
     licenseInfo = LicenseInfo.fromJson(license['info']);
     licenseActive = license['active'] == true;
     licenseError = LicenseErrorKind.values.asNameMap()[license['error']];
@@ -2122,12 +2134,12 @@ class XrayProfileStore extends ChangeNotifier {
   void _applySettings(Map<String, Object?> settings) {
     routing = XrayRouting.fromWire(settings['routing']);
     routingRules = [
-      for (final r in (settings['routing_rules'] as List? ?? const []))
+      for (final r in _listOrEmpty(settings['routing_rules']))
         ?XrayRoutingRule.fromJson(r),
     ];
-    remoteDns = settings['remote_dns'] as String? ?? '';
-    directDns = settings['direct_dns'] as String? ?? '';
-    bootstrapDns = settings['bootstrap_dns'] as String? ?? '';
+    remoteDns = _strOrNull(settings['remote_dns']) ?? '';
+    directDns = _strOrNull(settings['direct_dns']) ?? '';
+    bootstrapDns = _strOrNull(settings['bootstrap_dns']) ?? '';
     final hosts = settings['dns_hosts'];
     dnsHosts = hosts is Map
         ? {
@@ -2205,15 +2217,15 @@ class XrayProfileStore extends ChangeNotifier {
         : 0;
     licenseAutoTest = settings['license_auto_test'] == true;
     policyGroups = [
-      for (final g in (settings['policy_groups'] as List? ?? const []))
+      for (final g in _listOrEmpty(settings['policy_groups']))
         ?PolicyGroup.fromJson(g),
     ];
-    selectedGroupId = settings['selected_group_id'] as String?;
+    selectedGroupId = _strOrNull(settings['selected_group_id']);
     proxyChains = [
-      for (final c in (settings['proxy_chains'] as List? ?? const []))
+      for (final c in _listOrEmpty(settings['proxy_chains']))
         ?ProxyChain.fromJson(c),
     ];
-    selectedChainId = settings['selected_chain_id'] as String?;
+    selectedChainId = _strOrNull(settings['selected_chain_id']);
     licensePolicyEnabled = settings['license_policy_enabled'] == true;
     licensePolicyStrategy = PolicyStrategy.fromWire(
       settings['license_policy_strategy'],
@@ -2245,20 +2257,19 @@ class XrayProfileStore extends ChangeNotifier {
       final j = jsonDecode(await store.file!.readAsString());
       if (j is Map<String, Object?>) {
         store.profiles = [
-          for (final p in (j['profiles'] as List<Object?>? ?? const []))
-            ?XrayProfile.fromJson(p),
+          for (final p in _listOrEmpty(j['profiles'])) ?XrayProfile.fromJson(p),
         ];
         store.subscriptions = [
-          for (final s in (j['subscriptions'] as List<Object?>? ?? const []))
+          for (final s in _listOrEmpty(j['subscriptions']))
             ?XraySubscription.fromJson(s),
         ];
-        store.selectedId = j['selected_id'] as String?;
+        store.selectedId = _strOrNull(j['selected_id']);
         final settings = j['settings'];
         if (settings is Map<String, Object?>) {
           store._applySettings(settings);
         }
         store.mode = EngineMode.values.asNameMap()[j['mode']] ?? store.mode;
-        store.deviceId = j['device_id'] as String?;
+        store.deviceId = _strOrNull(j['device_id']);
         final sealed = SealedLicense.fromJson(j['license_encrypted']);
         if (sealed != null) {
           store._lastSealedLicense =
@@ -2348,6 +2359,13 @@ class XrayProfileStore extends ChangeNotifier {
       }
       try {
         final parsed = parseProfileLink(line);
+        if (parsed.protocol == 'wireguard' && !can(Entitlement.wireGuard)) {
+          // The gate lives here so base64 blobs and uppercase
+          // schemes cannot slip past the page's text check
+          // (audit important 11).
+          skipped++;
+          continue;
+        }
         profiles.add(
           XrayProfile(
             id: _newId(),
@@ -2468,6 +2486,10 @@ class XrayProfileStore extends ChangeNotifier {
           : raw;
       try {
         final parsed = parseProfileLink(link);
+        if (parsed.protocol == 'wireguard' && !can(Entitlement.wireGuard)) {
+          bad++;
+          continue;
+        }
         if (filter != null && !filter.hasMatch(parsed.name)) {
           bad++;
           continue;
@@ -3047,6 +3069,16 @@ class XrayProfileStore extends ChangeNotifier {
   /// stay. Returns what was added and what was already here.
   ({int profiles, int subscriptions, int groups, int chains, int skipped})
   importBackup(ProfileBackup backup, {bool applySettings = false}) {
+    // Parse groups/chains before touching anything: a malformed
+    // backup must not half-import (audit important 6).
+    final backupGroups = [
+      for (final e in _listOrEmpty(backup.settings['policy_groups']))
+        ?PolicyGroup.fromJson(e),
+    ];
+    final backupChains = [
+      for (final e in _listOrEmpty(backup.settings['proxy_chains']))
+        ?ProxyChain.fromJson(e),
+    ];
     var skipped = backup.invalid;
     final subIds = <String, String>{};
     var addedSubs = 0;
@@ -3096,9 +3128,7 @@ class XrayProfileStore extends ChangeNotifier {
         if (profileIds[id] != null) profileIds[id]!,
     ];
     var addedGroups = 0, addedChains = 0;
-    for (final e in (backup.settings['policy_groups'] as List? ?? const [])) {
-      final group = PolicyGroup.fromJson(e);
-      if (group == null) continue;
+    for (final group in backupGroups) {
       final members = remap(group.profileIds).toSet().toList();
       final dupe = policyGroups.any(
         (g) =>
@@ -3120,9 +3150,7 @@ class XrayProfileStore extends ChangeNotifier {
       );
       addedGroups++;
     }
-    for (final e in (backup.settings['proxy_chains'] as List? ?? const [])) {
-      final chain = ProxyChain.fromJson(e);
-      if (chain == null) continue;
+    for (final chain in backupChains) {
       final members = remap(chain.profileIds);
       final dupe = proxyChains.any(
         (c) => c.name == chain.name && c.profileIds.join() == members.join(),

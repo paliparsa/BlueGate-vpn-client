@@ -427,18 +427,27 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   Future<void> _importText(String? text) async {
     final l = AppLocalizations.of(context);
-    final trimmed = text?.trim() ?? '';
     if (!_store.can(Entitlement.personalProfiles)) {
       showError(context, l.lockedHint);
       return;
     }
-    if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) &&
+    final classified = classifyClipboardImport(text);
+    if (classified.kind == ClipboardImportKind.subscription &&
         !_store.can(Entitlement.personalSubscriptions)) {
       showError(context, l.lockedHint);
       return;
     }
-    if (trimmed.contains('wireguard://') &&
-        !_store.can(Entitlement.wireGuard)) {
+    // Parsed protocols, not raw text: uppercase schemes and
+    // base64 blobs are seen too (audit important 11). A
+    // subscription's contents are gated in the store on update.
+    if (!_store.can(Entitlement.wireGuard) &&
+        classified.links.any((link) {
+          try {
+            return parseProfileLink(link).protocol == 'wireguard';
+          } on FormatException {
+            return false;
+          }
+        })) {
       showError(context, l.lockedHint);
       return;
     }

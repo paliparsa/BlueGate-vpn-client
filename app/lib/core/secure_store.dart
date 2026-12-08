@@ -90,9 +90,7 @@ class _LinuxKeyWrapper implements LicenseKeyWrapper {
 
   @override
   Future<String> wrap(Uint8List key) async {
-    // One fixed account, overwritten on every wrap: a fresh random account
-    // per wrap leaked an orphaned Secret Service item each time.
-    const id = 'license-key';
+    final id = _randomId();
     try {
       final r = await _secretTool([
         'store',
@@ -164,6 +162,13 @@ class _FileKeyWrapper implements LicenseKeyWrapper {
   }
 }
 
+String _randomId() {
+  final random = Random.secure();
+  return base64Url
+      .encode(List.generate(18, (_) => random.nextInt(256)))
+      .replaceAll('=', '');
+}
+
 /// A sealed license section as stored in xray-profiles.json.
 class SealedLicense {
   const SealedLicense({
@@ -193,7 +198,8 @@ class SealedLicense {
         nonce: base64.decode(j['nonce'] as String),
         ciphertext: base64.decode(j['ciphertext'] as String),
       );
-    } on Exception {
+    } catch (_) {
+      // Wrong-typed fields throw TypeError, not Exception.
       return null;
     }
   }

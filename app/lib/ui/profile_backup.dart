@@ -76,7 +76,22 @@ class ProfileBackupTile extends StatelessWidget {
       builder: (context) => _ImportPreviewDialog(backup: backup),
     );
     if (apply == null || !context.mounted) return;
-    final done = store.importBackup(backup, applySettings: apply);
+    final ({
+      int profiles,
+      int subscriptions,
+      int groups,
+      int chains,
+      int skipped,
+    })
+    done;
+    try {
+      done = store.importBackup(backup, applySettings: apply);
+    } catch (_) {
+      if (context.mounted) {
+        showError(context, 'That backup could not be imported.');
+      }
+      return;
+    }
     if (apply) await onChanged();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import '../app_info.dart';
 import 'profile_editor.dart' show sha256Hex;
 
+/// A malformed shop answer must read as a server error, never a
+/// TypeError that wedges the sign-in dialog (audit important 7).
+String? _strOrNull(Object? v) => v is String ? v : null;
+
 /// BlueGate license activation against the BlueGateShop API. The shop
 /// validates the code, caps devices, and returns the customer's
 /// configs; the app never sees the subscription URL behind them.
@@ -318,9 +322,15 @@ class EntitlementState {
     final ms = now.millisecondsSinceEpoch;
     if (ms <= lastSeenAt) return this;
     return EntitlementState(
-      kind: kind, status: status, open: open, validUntil: validUntil,
-      token: token, issuedAt: issuedAt, receivedAt: receivedAt,
-      lastSeenAt: ms, signatureValid: signatureValid,
+      kind: kind,
+      status: status,
+      open: open,
+      validUntil: validUntil,
+      token: token,
+      issuedAt: issuedAt,
+      receivedAt: receivedAt,
+      lastSeenAt: ms,
+      signatureValid: signatureValid,
     );
   }
 
@@ -358,7 +368,7 @@ class EntitlementState {
           e: open is Map && open[e.name] == true,
       },
       validUntil: num_(j['valid_until']),
-      token: j['token'] as String?,
+      token: _strOrNull(j['token']),
       issuedAt: num_(j['issued_at']),
       receivedAt: num_(j['received_at']),
       lastSeenAt: num_(j['last_seen_at']),
@@ -382,11 +392,11 @@ class EntitlementState {
       validUntil: j['entitlementValidUntil'] is num
           ? (j['entitlementValidUntil'] as num).toInt()
           : 0,
-      token: j['entitlementToken'] as String?,
+      token: _strOrNull(j['entitlementToken']),
       receivedAt: nowMs,
       lastSeenAt: nowMs,
     );
-    return state._verified(deviceToken ?? (j['token'] as String?));
+    return state._verified(deviceToken ?? _strOrNull(j['token']));
   }
 
   /// This state with [signatureValid] set from verifying [token]
@@ -407,12 +417,18 @@ class EntitlementState {
         payload['status'] == status &&
         payload['exp'] == validUntil &&
         ents is Map &&
-        Entitlement.values.every((e) => (ents[e.name] == true) == (open[e] ?? false));
+        Entitlement.values.every(
+          (e) => (ents[e.name] == true) == (open[e] ?? false),
+        );
     if (!matches) return _withValid(false);
     final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
     return EntitlementState(
-      kind: kind, status: status, open: open, validUntil: validUntil,
-      token: token, issuedAt: iat,
+      kind: kind,
+      status: status,
+      open: open,
+      validUntil: validUntil,
+      token: token,
+      issuedAt: iat,
       receivedAt: receivedAt == 0 ? iat : receivedAt,
       lastSeenAt: max(lastSeenAt, iat),
       signatureValid: true,
@@ -420,9 +436,15 @@ class EntitlementState {
   }
 
   EntitlementState _withValid(bool valid) => EntitlementState(
-    kind: kind, status: status, open: open, validUntil: validUntil,
-    token: token, issuedAt: issuedAt, receivedAt: receivedAt,
-    lastSeenAt: lastSeenAt, signatureValid: valid,
+    kind: kind,
+    status: status,
+    open: open,
+    validUntil: validUntil,
+    token: token,
+    issuedAt: issuedAt,
+    receivedAt: receivedAt,
+    lastSeenAt: lastSeenAt,
+    signatureValid: valid,
   );
 }
 
@@ -436,14 +458,8 @@ List<int> _sha256(List<int> bytes) => _hexBytes(sha256Hex(bytes));
 List<int> _hmacSha256(List<int> key, List<int> message) {
   final k = key.length > 64 ? _sha256(key) : key;
   final padded = [...k, ...List.filled(64 - k.length, 0)];
-  final inner = _sha256([
-    for (final b in padded) b ^ 0x36,
-    ...message,
-  ]);
-  return _sha256([
-    for (final b in padded) b ^ 0x5c,
-    ...inner,
-  ]);
+  final inner = _sha256([for (final b in padded) b ^ 0x36, ...message]);
+  return _sha256([for (final b in padded) b ^ 0x5c, ...inner]);
 }
 
 /// Verifies a shop entitlement token (v2) for [deviceToken]:
@@ -463,10 +479,7 @@ Map<String, Object?>? verifyEntitlementToken(
       sha256Hex(utf8.encode('bluegate-license-token:v1:$deviceToken')),
     );
     final prk = _hmacSha256(utf8.encode('bluegate-license'), tokenHash);
-    final key = _hmacSha256(prk, [
-      ...utf8.encode('entitlement-signing:v2'),
-      1,
-    ]);
+    final key = _hmacSha256(prk, [...utf8.encode('entitlement-signing:v2'), 1]);
     final expected = _hmacSha256(key, utf8.encode(parts[0]));
     final given = b64url(parts[1]);
     if (given.length != expected.length) return null;
@@ -677,8 +690,12 @@ class LicenseClient {
   }
 
   Future<LicenseResult> configs(String token) async {
-    final j = await _call('POST', '/api/license/configs',
-        token: token, body: await _deviceInfo());
+    final j = await _call(
+      'POST',
+      '/api/license/configs',
+      token: token,
+      body: await _deviceInfo(),
+    );
     return _result(j, deviceToken: token);
   }
 
@@ -694,13 +711,13 @@ class LicenseClient {
         'appVersion': appVersion,
       },
     );
-    final code = j['code'] as String?;
+    final code = _strOrNull(j['code']);
     if (code == null || code.isEmpty) {
       throw const LicenseException(LicenseErrorKind.server);
     }
     return AppLoginStart(
       code: code,
-      deepLink: j['deepLink'] as String?,
+      deepLink: _strOrNull(j['deepLink']),
       expiresAt: j['expiresAt'] is num ? (j['expiresAt'] as num).toInt() : 0,
     );
   }
@@ -725,7 +742,7 @@ class LicenseClient {
       error: j['error'] is String
           ? LicenseErrorKind.fromServer(j['error'] as String)
           : null,
-      token: j['token'] as String?,
+      token: _strOrNull(j['token']),
       createdTrial: j['createdTrial'] == true,
       info: sub is Map
           ? LicenseInfo(
@@ -747,8 +764,12 @@ class LicenseClient {
   /// Current entitlements + license list for a device token, without
   /// fetching configs. Admin changes land here on refresh.
   Future<LicenseResult> entitlements(String token) async {
-    final j = await _call('POST', '/api/license/entitlements',
-        token: token, body: await _deviceInfo());
+    final j = await _call(
+      'POST',
+      '/api/license/entitlements',
+      token: token,
+      body: await _deviceInfo(),
+    );
     return _result(j, deviceToken: token);
   }
 
@@ -820,7 +841,7 @@ class LicenseClient {
     final answer = await _callRaw(method, path, token: token, body: body);
     final decoded = answer.body;
     if (decoded['ok'] != true) {
-      final error = decoded['error'] as String?;
+      final error = _strOrNull(decoded['error']);
       var kind = LicenseErrorKind.fromServer(error);
       if (kind == LicenseErrorKind.unknown) {
         // No reason given: the status still tells the story.
@@ -842,7 +863,7 @@ class LicenseClient {
   }) {
     int num_(Object? v) => v is num ? v.toInt() : 0;
     final sub = j['subscription'];
-    final token = j['token'] as String?;
+    final token = _strOrNull(j['token']);
     if (needToken && (token == null || token.isEmpty)) {
       throw const LicenseException(LicenseErrorKind.server);
     }
@@ -859,7 +880,8 @@ class LicenseClient {
         configsUpdatedAt: num_(j['configsUpdatedAt']),
       ),
       configs: [
-        for (final c in (j['configs'] as List<Object?>? ?? const []))
+        for (final c
+            in (j['configs'] is List ? j['configs'] as List : const []))
           if (c is String && c.trim().isNotEmpty) c.trim(),
       ],
       entitlements: EntitlementState.fromResponse(
@@ -891,8 +913,7 @@ class LicenseClient {
       return 'Android device';
     }
     try {
-      return cleanDeviceName(
-          Platform.localHostname, Platform.operatingSystem);
+      return cleanDeviceName(Platform.localHostname, Platform.operatingSystem);
     } on Exception {
       return cleanDeviceName(null, Platform.operatingSystem);
     }
@@ -914,10 +935,10 @@ class LicenseClient {
   }
 
   Future<Map<String, Object?>> _deviceInfo() async => {
-        'deviceName': await deviceName(),
-        'platform': Platform.operatingSystem,
-        'appVersion': appVersion,
-      };
+    'deviceName': await deviceName(),
+    'platform': Platform.operatingSystem,
+    'appVersion': appVersion,
+  };
 }
 
 /// A stable per-install device id, generated once and persisted by
