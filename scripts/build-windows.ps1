@@ -25,8 +25,11 @@ $root = Split-Path -Parent $PSScriptRoot
 
 # The icons are base64 text in the repository (app\tool\icons); decode
 # them to the binary files before packaging (stdlib Python only).
-python "$root\app\tool\decode_icons.py"
-if ($LASTEXITCODE -ne 0) { python3 "$root\app\tool\decode_icons.py" }
+$python = Get-Command python3 -ErrorAction SilentlyContinue
+if (-not $python) { $python = Get-Command python -ErrorAction SilentlyContinue }
+if (-not $python) { throw 'Python is required to decode the app icons' }
+& $python.Source "$root\app\tool\decode_icons.py"
+if ($LASTEXITCODE -ne 0) { throw 'decode_icons.py failed' }
 
 $match = Select-String -Path "$root\app\pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+\.\d+)'
 if (-not $match) { throw 'No version in app\pubspec.yaml' }
@@ -112,6 +115,18 @@ Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $app | Out-Null
 Get-ChildItem $out -Force | Where-Object { $_.Name -notin 'user-data', 'portable' } | Copy-Item -Destination $app -Recurse
 try {
+# The zip and the installer are only as good as this copy: refuse to package
+# a stage that is missing a piece, or that somehow carries user data.
+foreach ($needed in 'bluegate-vpn.exe', 'd3dcompiler_47.dll', 'core\bluegate-vpn-core.exe',
+        'core\bluegate-vpn-tun.exe', 'data\flutter_assets') {
+    if (-not (Test-Path "$app\$needed")) { throw "the staged app is missing $needed" }
+}
+if ($env:BLUEGATE_ALLOW_NO_WARP -ne '1' -and -not (Test-Path "$app\core\aether.exe")) {
+    throw 'the staged app is missing core\aether.exe (the WARP engine)'
+}
+foreach ($forbidden in 'user-data', 'portable') {
+    if (Test-Path "$app\$forbidden") { throw "the staged app must not carry $forbidden" }
+}
     # The zip also carries the app and the core under their names before
     # 1.0.9, which the update of those versions checks for and starts: a
     # copy of the app, which starts the one under the new name, and an
@@ -129,5 +144,7 @@ try {
 
 Write-Host "Built $out"
 foreach ($f in $zip, "$root\dist\$setupName.exe") {
-    Write-Host ("Built {0} ({1:N1} MB)" -f $f, ((Get-Item $f).Length / 1MB))
+    $item = Get-Item $f
+    if ($item.Length -eq 0) { throw "$f is empty" }
+    Write-Host ("Built {0} ({1:N1} MB)" -f $f, ($item.Length / 1MB))
 }

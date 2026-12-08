@@ -16,7 +16,8 @@ if (-not ($env:BLUEGATE_VPN_SIGNING_KEY -or $env:BLUEGATE_VPN_SIGNING_KEY_FILE))
 }
 Push-Location (Join-Path (Split-Path -Parent $PSScriptRoot) 'core')
 try {
-    $public = (go run ./tools/sign -public).Trim()
+    $public = go run ./tools/sign -public
     if ($LASTEXITCODE -ne 0 -or -not $public) { throw 'reading the signing key failed' }
+    $public = $public.Trim()
     $public
 } finally { Pop-Location }
