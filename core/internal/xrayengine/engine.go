@@ -16,6 +16,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -291,15 +293,20 @@ func ValidateConfig(configJSON []byte) error {
 var delayTestURL = "https://www.gstatic.com/generate_204"
 
 // MeasureDelay starts a throwaway instance for the link on a free loopback
-// port and measures real delay through its socks inbound. Like
-// PattNG/v2rayNG, a first untimed request warms the tunnel (proxy, TLS and
-// DNS handshakes) and the reported number is a second request reusing
-// that connection, so it reflects per-request round-trip instead of
-// one-off connection setup. The whole test shares the timeout budget, so
-// a broken profile fails within it instead of hanging a test-all.
+// port and measures real delay through its socks inbound, the way
+// PattNG/PattN do: a 1s TCP reachability pre-check of the server (skipped
+// for WireGuard, custom and h3-ALPN profiles, as in PattNG), then two
+// timed requests to the 204 endpoint on one kept-alive connection,
+// reporting the smaller. timeout bounds each request on its own (PattNG
+// uses 12s), never both together, and the profile fails only when both
+// requests fail — a slow cold handshake no longer paints a working
+// server red.
 func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	p, err := xrayprofile.ParseLink(link)
 	if err != nil {
+		return -1, err
+	}
+	if err := tcpPrecheck(p); err != nil {
 		return -1, err
 	}
 	port, err := freePort()
@@ -324,30 +331,62 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 		return -1, err
 	}
 	transport := &http.Transport{
-		DialContext:         dialer.(proxy.ContextDialer).DialContext,
-		ForceAttemptHTTP2:   true,
+		DialContext: dialer.(proxy.ContextDialer).DialContext,
+		// PattNG's native measure: 6s TLS handshake budget, keep-alives
+		// on, no forced HTTP/2.
+		TLSHandshakeTimeout: 6 * time.Second,
+		DisableKeepAlives:   false,
 		MaxIdleConnsPerHost: 1,
-		IdleConnTimeout:     timeout,
 	}
 	defer transport.CloseIdleConnections()
-	return measureRealDelay(&http.Client{Transport: transport}, delayTestURL, timeout)
+	return measureRealDelay(&http.Client{Transport: transport, Timeout: timeout}, delayTestURL, timeout)
 }
 
-// measureRealDelay warms the connection with one untimed request, then
-// times a second request on the kept-alive connection. Both share one
-// deadline: a profile that cannot answer the warm-up fails fast and the
-// timed request never starts.
+// tcpPrecheck is PattNG's reachability gate before the real-delay test:
+// one direct TCP connect to the server with a 1s budget. WireGuard,
+// custom and h3-ALPN profiles skip it (no plain TCP endpoint to probe),
+// as do profiles without a server address or port.
+func tcpPrecheck(p *xrayprofile.Profile) error {
+	if p.Protocol == xrayprofile.ProtocolWireGuard || p.Protocol == xrayprofile.ProtocolCustom {
+		return nil
+	}
+	if len(p.ALPN) > 0 && strings.HasPrefix(p.ALPN[0], "h3") {
+		return nil
+	}
+	if p.Address == "" || p.Port <= 0 {
+		return nil
+	}
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(p.Address, strconv.Itoa(p.Port)), time.Second)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
+// measureRealDelay times two requests on the kept-alive connection and
+// reports the smaller, like PattNG/PattN: the first absorbs the cold
+// handshakes, the second rides the warm connection. Each request gets
+// the full timeout on its own; the test fails only when both fail.
 func measureRealDelay(client *http.Client, url string, timeout time.Duration) (int64, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	if err := delayProbe(ctx, client, url); err != nil {
-		return -1, err
+	var best int64 = -1
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		start := time.Now()
+		err := delayProbe(ctx, client, url)
+		cancel()
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if ms := time.Since(start).Milliseconds(); best < 0 || ms < best {
+			best = ms
+		}
 	}
-	start := time.Now()
-	if err := delayProbe(ctx, client, url); err != nil {
-		return -1, err
+	if best < 0 {
+		return -1, lastErr
 	}
-	return time.Since(start).Milliseconds(), nil
+	return best, nil
 }
 
 func delayProbe(ctx context.Context, client *http.Client, url string) error {

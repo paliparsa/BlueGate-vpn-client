@@ -252,9 +252,10 @@ Future<int> profileDelay(CoreController core, XrayProfile profile) async {
     final delay = Platform.isAndroid
         ? XrayAndroid.delay(profile.link)
         : core.call((api) => api.xrayDelay(link: profile.link));
-    // The engine test itself budgets 3s; this guard only frees the
-    // batch worker if a channel/core call ever hangs past it.
-    return await delay.timeout(const Duration(seconds: 4));
+    // PattNG-style measure: 1s TCP pre-check plus two requests with
+    // 12s each; this guard only frees the batch worker if a
+    // channel/core call ever hangs past that.
+    return await delay.timeout(const Duration(seconds: 30));
   } on Exception {
     return -1;
   }
@@ -275,8 +276,8 @@ Future<ConfigHealth> profileHealth(
 
 /// How many profiles ping at once in a test-all. Each test opens
 /// its own throwaway engine instance; eight keeps a phone and the
-/// network from contending enough to inflate the numbers, while a
-/// broken profile still frees its slot within the 3s test budget.
+/// network from contending enough to inflate the numbers. A broken
+/// profile frees its slot after its two failed attempts.
 const pingAllConcurrency = 8;
 
 /// Pings every profile in [profiles] with [measure], at most

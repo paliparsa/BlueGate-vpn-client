@@ -194,11 +194,10 @@ func TestCoreSettingsConfigLoads(t *testing.T) {
 	}
 }
 
-// Real delay (v1.41.0): the first request only warms the tunnel; the
-// reported number is the second, kept-alive request, so one-off
-// handshakes do not inflate it. A dead endpoint fails inside the
-// shared budget instead of hanging.
-func TestMeasureRealDelayWarmsUpFirst(t *testing.T) {
+// Real delay (v1.43.0, PattNG/PattN method): two timed requests on one
+// kept-alive connection, the smaller reported, so the cold first
+// handshake does not inflate the number.
+func TestMeasureRealDelayBestOfTwo(t *testing.T) {
 	var requests atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if requests.Add(1) == 1 {
@@ -212,10 +211,10 @@ func TestMeasureRealDelayWarmsUpFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	if requests.Load() != 2 {
-		t.Fatalf("requests = %d, want warm-up + timed", requests.Load())
+		t.Fatalf("requests = %d, want two timed attempts", requests.Load())
 	}
 	if ms >= 150 {
-		t.Fatalf("delay = %dms, want the warm second request, not the cold first", ms)
+		t.Fatalf("delay = %dms, want the smaller of the two attempts", ms)
 	}
 }
 
@@ -230,5 +229,45 @@ func TestMeasureRealDelayBrokenFailsFast(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("broken profile took %v, want fail-fast inside the budget", elapsed)
+	}
+}
+
+// A working server whose first (cold) request fails or times out is not
+// painted red: the second attempt still counts.
+func TestMeasureRealDelaySecondAttemptSaves(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if _, err := measureRealDelay(srv.Client(), srv.URL, 3*time.Second); err != nil {
+		t.Fatalf("second attempt should save the test: %v", err)
+	}
+}
+
+// PattNG's 1s TCP pre-check: reachable server passes, dead port fails,
+// WireGuard skips it.
+func TestTCPPrecheck(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	ok := &xrayprofile.Profile{Protocol: xrayprofile.ProtocolVLESS, Address: "127.0.0.1", Port: port}
+	if err := tcpPrecheck(ok); err != nil {
+		t.Fatalf("reachable server rejected: %v", err)
+	}
+	dead := &xrayprofile.Profile{Protocol: xrayprofile.ProtocolVLESS, Address: "127.0.0.1", Port: 1}
+	if err := tcpPrecheck(dead); err == nil {
+		t.Fatal("dead port passed the pre-check")
+	}
+	wg := &xrayprofile.Profile{Protocol: xrayprofile.ProtocolWireGuard, Address: "127.0.0.1", Port: 1}
+	if err := tcpPrecheck(wg); err != nil {
+		t.Fatalf("WireGuard must skip the pre-check: %v", err)
 	}
 }
