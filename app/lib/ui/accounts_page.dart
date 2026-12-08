@@ -97,7 +97,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 label: Text(l.addAccount),
               ),
             const SizedBox(width: 4),
-            BackupMenuButton(core: core),
+            BackupMenuButton(core: core, store: widget.store),
           ],
         ),
         const SizedBox(height: 20),

@@ -94,38 +94,42 @@ Future<void> toggleEngine(CoreController core, XrayProfileStore store) {
   return setEngineOn(core, store, !connectionMachine.desiredOn);
 }
 
+/// The one entitlement gate for connecting in [mode] (audit
+/// package 1): the power button and a mode switch that moves a
+/// live connection both pass through here, so switching engines
+/// can never carry a connection somewhere the user has no access
+/// to. Turning off never calls this.
+void checkConnectGate(XrayProfileStore store, EngineMode mode) {
+  if (mode == EngineMode.mozilla) {
+    if (!store.can(Entitlement.addAccount)) {
+      throw const EntitlementLockedException(Entitlement.addAccount);
+    }
+    return;
+  }
+  final selected = store.selected;
+  final gate =
+      selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId
+      ? Entitlement.connectBlueGate
+      : Entitlement.connectPersonal;
+  if (!store.can(gate)) throw EntitlementLockedException(gate);
+  if (selected?.protocol == 'wireguard' && !store.can(Entitlement.wireGuard)) {
+    throw const EntitlementLockedException(Entitlement.wireGuard);
+  }
+  final grouped =
+      store.selectedChainId != null ||
+      (store.selectedGroupId != null &&
+          store.selectedGroupId != XrayProfileStore.licensePolicyGroupId);
+  if (grouped && !store.can(Entitlement.groupsChains)) {
+    throw const EntitlementLockedException(Entitlement.groupsChains);
+  }
+}
+
 Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
   bool on,
 ) async {
-  if (on) {
-    // Entitlement gates (package 2): connecting needs the matching
-    // access. Turning off is always allowed.
-    if (store.mode == EngineMode.mozilla) {
-      if (!store.can(Entitlement.addAccount)) {
-        throw const EntitlementLockedException(Entitlement.addAccount);
-      }
-    } else {
-      final selected = store.selected;
-      final gate =
-          selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId
-          ? Entitlement.connectBlueGate
-          : Entitlement.connectPersonal;
-      if (!store.can(gate)) throw EntitlementLockedException(gate);
-      if (selected?.protocol == 'wireguard' &&
-          !store.can(Entitlement.wireGuard)) {
-        throw const EntitlementLockedException(Entitlement.wireGuard);
-      }
-      final grouped =
-          store.selectedChainId != null ||
-          (store.selectedGroupId != null &&
-              store.selectedGroupId != XrayProfileStore.licensePolicyGroupId);
-      if (grouped && !store.can(Entitlement.groupsChains)) {
-        throw const EntitlementLockedException(Entitlement.groupsChains);
-      }
-    }
-  }
+  if (on) checkConnectGate(store, store.mode);
   if (store.mode == EngineMode.mozilla) {
     await core.setOn(on);
     return;
@@ -241,42 +245,54 @@ Future<void> _switchEngineModeNow(
   if (next == EngineMode.xray && store.selected == null) {
     throw const CoreApiException(0, 'no-profile');
   }
+  // Moving a live connection needs access to the destination
+  // engine, exactly like pressing power there (audit necessary 1).
+  if (wasOn) checkConnectGate(store, next);
   // The mode changes first, so the switch the user tapped moves at
-  // once even while the connection is still moving (or the core is
-  // slow/unreachable and the move then reports its error). Before
-  // this, a tap could look completely dead.
+  // once even while the connection is still moving; a failure
+  // rolls it back instead of leaving the UI in the new mode with
+  // the connection (or its error) in the old one (important 1).
   store.setMode(next);
-  if (Platform.isAndroid) {
-    if (wasOn && previous == EngineMode.xray) {
-      await XrayAndroid.stop();
-      if (!await store.settleAndroidState(false)) {
-        throw const CoreApiException(
-          0,
-          'Could not stop the previous connection. Please try again.',
-        );
+  try {
+    if (Platform.isAndroid) {
+      if (wasOn && previous == EngineMode.xray) {
+        await XrayAndroid.stop();
+        if (!await store.settleAndroidState(false)) {
+          throw const CoreApiException(
+            0,
+            'Could not stop the previous connection. Please try again.',
+          );
+        }
+      } else if (wasOn) {
+        await core.setOn(false);
       }
-    } else if (wasOn) {
-      await core.setOn(false);
+      // Already inside the machine's operation: run the transition
+      // directly instead of queueing behind ourselves.
+      if (wasOn) await _setEngineOnNow(core, store, true);
+      return;
     }
-    // Already inside the machine's operation: run the transition
-    // directly instead of queueing behind ourselves.
-    if (wasOn) await _setEngineOnNow(core, store, true);
-    return;
+    // Desktop, stopped: only the mode choice changes. The core is
+    // told the engine on the next connect, so a core that is still
+    // starting cannot fail (or half-apply) a plain mode switch.
+    if (!wasOn) return;
+    // The computer's core keeps the engine in its config: tell it, and a
+    // running proxy restarts on the other engine by itself.
+    if (next == EngineMode.xray) {
+      await core.call(
+        (api) => api.setEngine(
+          'xray',
+          link: store.selected!.link,
+          options: store.engineOptions,
+        ),
+      );
+    } else {
+      await core.call((api) => api.setEngine('mozilla'));
+    }
+    await core.refresh();
+  } on Exception {
+    store.setMode(previous);
+    rethrow;
   }
-  // The computer's core keeps the engine in its config: tell it, and a
-  // running proxy restarts on the other engine by itself.
-  if (next == EngineMode.xray) {
-    await core.call(
-      (api) => api.setEngine(
-        'xray',
-        link: store.selected!.link,
-        options: store.engineOptions,
-      ),
-    );
-  } else {
-    await core.call((api) => api.setEngine('mozilla'));
-  }
-  await core.refresh();
 }
 
 /// Applies a newly selected profile to a running (or still
@@ -426,6 +442,22 @@ Future<void> pingProfilesBatch(
   await Future.wait([for (var i = 0; i < workers; i++) worker()]);
 }
 
+/// A shop answer with no usable config is not a successful
+/// sign-in (audit necessary 3): checked before anything is
+/// applied, so a personal profile being selected cannot make an
+/// empty license look activated and the old state stays intact.
+void _requireUsableLicenseConfigs(LicenseResult result) {
+  for (final link in result.configs) {
+    try {
+      parseProfileLink(link);
+      return;
+    } on FormatException {
+      // Keep looking; one usable config is enough.
+    }
+  }
+  throw const LicenseException(LicenseErrorKind.upstream);
+}
+
 /// Activates a BlueGate license code: the shop's configs become the
 /// managed BlueGate group, the first is selected, and the mode
 /// switches to BlueGate (a running connection moves with it).
@@ -440,21 +472,14 @@ Future<void> activateLicense(
     code: code,
     deviceId: store.ensureDeviceId(),
   );
+  _requireUsableLicenseConfigs(result);
   store.applyLicense(result, selectFirst: true);
   // The token must be on disk before anything else: closing the
   // app right after signing in must not lose the login.
   await store.flushSaves();
-  if (store.selected == null) {
-    // The shop answered but brought no usable configs.
-    throw const LicenseException(LicenseErrorKind.upstream);
-  }
-  try {
-    await switchEngineMode(core, store, EngineMode.xray);
-  } on Exception {
-    // The core may be unreachable (desktop still starting); the mode
-    // choice itself still holds for the next connect.
-    store.setMode(EngineMode.xray);
-  }
+  // A switch failure is reported, not swallowed (important 1);
+  // the license itself is already saved above.
+  await switchEngineMode(core, store, EngineMode.xray);
 }
 
 /// Completes an approved Telegram app-login: the poll's token
@@ -470,23 +495,18 @@ Future<void> completeTelegramLogin(
   if (token == null) {
     throw const LicenseException(LicenseErrorKind.server);
   }
-  final result = await (client ?? LicenseClient()).configs(token);
-  store.applyLicense(
-    LicenseResult(
-      token: token,
-      info: result.info,
-      configs: result.configs,
-      entitlements: result.entitlements ?? poll.entitlements,
-      licenses: result.licenses.isNotEmpty ? result.licenses : poll.licenses,
-    ),
-    selectFirst: true,
+  final fetched = await (client ?? LicenseClient()).configs(token);
+  final result = LicenseResult(
+    token: token,
+    info: fetched.info,
+    configs: fetched.configs,
+    entitlements: fetched.entitlements ?? poll.entitlements,
+    licenses: fetched.licenses.isNotEmpty ? fetched.licenses : poll.licenses,
   );
+  _requireUsableLicenseConfigs(result);
+  store.applyLicense(result, selectFirst: true);
   await store.flushSaves();
-  try {
-    await switchEngineMode(core, store, EngineMode.xray);
-  } on Exception {
-    store.setMode(EngineMode.xray);
-  }
+  await switchEngineMode(core, store, EngineMode.xray);
 }
 
 /// Switches this device to another active license on the account:
@@ -553,6 +573,10 @@ Future<void> refreshLicense(
   if (!force && !store.licenseRefreshDue(at)) return;
   try {
     final result = await (client ?? LicenseClient()).configs(token);
+    // Signed out or switched license while this was in flight:
+    // the answer belongs to the old token and must not resurrect
+    // it (audit necessary 4).
+    if (store.licenseToken != token) return;
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
     final changed = store.applyLicense(result);
@@ -573,6 +597,7 @@ Future<void> refreshLicense(
       );
     }
   } on LicenseException catch (e) {
+    if (store.licenseToken != token) return;
     if (e.kind.isEntitlement) {
       store.markLicenseInactive(e.kind);
     } else {
@@ -605,10 +630,12 @@ Future<void> refreshEntitlements(
   if (!store.entitlementRefreshDue(at)) return;
   try {
     final result = await (client ?? LicenseClient()).entitlements(token);
+    if (store.licenseToken != token) return;
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
     store.applyEntitlements(result);
   } on LicenseException catch (e) {
+    if (store.licenseToken != token) return;
     if (e.kind.isEntitlement) {
       store.markLicenseInactive(e.kind);
     } else {

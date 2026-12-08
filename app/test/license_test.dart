@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
+import 'package:bluegate_vpn/ui/backup.dart';
 import 'package:bluegate_vpn/ui/profile_components.dart';
 import 'package:bluegate_vpn/ui/profiles_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,13 +108,19 @@ void main() {
     });
 
     test('device name never localhost (v1.42.0)', () {
-      expect(LicenseClient.cleanDeviceName('localhost', 'android'),
-          'Android device');
-      expect(LicenseClient.cleanDeviceName('Galaxy S24', 'android'),
-          'Galaxy S24');
+      expect(
+        LicenseClient.cleanDeviceName('localhost', 'android'),
+        'Android device',
+      );
+      expect(
+        LicenseClient.cleanDeviceName('Galaxy S24', 'android'),
+        'Galaxy S24',
+      );
       expect(LicenseClient.cleanDeviceName(null, 'windows'), 'Windows PC');
-      expect(LicenseClient.cleanDeviceName('DESKTOP-ABC', 'windows'),
-          'DESKTOP-ABC');
+      expect(
+        LicenseClient.cleanDeviceName('DESKTOP-ABC', 'windows'),
+        'DESKTOP-ABC',
+      );
     });
 
     test('configs and deactivate send the bearer token', () async {
@@ -343,6 +351,93 @@ void main() {
       await deactivateLicense(core, store, client: client);
       expect(store.hasLicense, isFalse);
       expect(store.profiles.map((p) => p.link), [manual]);
+    });
+
+    // Audit package 1 (v1.47.0).
+    test('connect gate covers both engines, mode switch included', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.entitlementState = EntitlementState(
+        kind: 'paid',
+        status: 'active',
+        open: {
+          for (final e in Entitlement.values)
+            e: e == Entitlement.connectPersonal,
+        },
+        validUntil: DateTime.now()
+            .add(const Duration(days: 1))
+            .millisecondsSinceEpoch,
+      );
+      checkConnectGate(store, EngineMode.xray);
+      expect(
+        () => checkConnectGate(store, EngineMode.mozilla),
+        throwsA(isA<EntitlementLockedException>()),
+      );
+    });
+
+    test('activation with no usable config is not a sign-in', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.setMode(EngineMode.mozilla);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async =>
+            (status: 200, body: jsonEncode(okBody(configs: const []))),
+      );
+      await expectLater(
+        activateLicense(core, store, 'BG-ABCD-1234-EFGH-5678', client: client),
+        throwsA(
+          isA<LicenseException>().having(
+            (e) => e.kind,
+            'kind',
+            LicenseErrorKind.upstream,
+          ),
+        ),
+      );
+      expect(store.hasLicense, isFalse);
+      expect(store.mode, EngineMode.mozilla);
+      // Same for an approved Telegram login with zero configs.
+      await expectLater(
+        completeTelegramLogin(
+          core,
+          store,
+          const AppLoginPoll(status: 'approved', token: 'tok-1'),
+          client: client,
+        ),
+        throwsA(isA<LicenseException>()),
+      );
+      expect(store.hasLicense, isFalse);
+      expect(store.mode, EngineMode.mozilla);
+    });
+
+    test('refresh answering after sign-out does not resurrect it', () async {
+      final store = XrayProfileStore();
+      store.applyLicense(result([vless]), selectFirst: true);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final answer = Completer<({int status, String body})>();
+      final client = LicenseClient(transport: (m, u, h, body) => answer.future);
+      final refreshing = refreshLicense(
+        core,
+        store,
+        client: client,
+        force: true,
+      );
+      store.clearLicense();
+      answer.complete((status: 200, body: jsonEncode(okBody())));
+      await refreshing;
+      expect(store.hasLicense, isFalse);
+      expect(store.profiles, isEmpty);
+    });
+
+    test('stopped mode switch needs no core and lands', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      await switchEngineMode(core, store, EngineMode.mozilla);
+      expect(store.mode, EngineMode.mozilla);
     });
   });
 
@@ -954,5 +1049,37 @@ void main() {
       expect(s.usageUncertain, isTrue);
       expect(LicenseSummary.fromJson(s.toJson())!.usageUncertain, isTrue);
     });
+  });
+
+  testWidgets('accounts backup menu is gated by entitlement', (tester) async {
+    final store = XrayProfileStore();
+    store.entitlementState = EntitlementState(
+      kind: 'paid',
+      status: 'active',
+      open: {for (final e in Entitlement.values) e: false},
+      validUntil: DateTime.now()
+          .add(const Duration(days: 1))
+          .millisecondsSinceEpoch,
+    );
+    final core = CoreController(
+      () async => throw const CoreUnavailable(CoreProblem.starting),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: VpnApp.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BackupMenuButton(core: core, store: store),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(PopupMenuButton<bool>));
+    await tester.pumpAndSettle();
+    final items = tester
+        .widgetList<PopupMenuItem<bool>>(find.byType(PopupMenuItem<bool>))
+        .toList();
+    expect(items.length, 2);
+    expect(items.every((i) => !i.enabled), isTrue);
   });
 }

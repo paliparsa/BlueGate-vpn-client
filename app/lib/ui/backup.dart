@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import '../core/android_core.dart';
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
+import '../core/license.dart';
 import '../core/models.dart';
+import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'design.dart';
 import 'widgets.dart';
@@ -31,11 +33,23 @@ const _zip = XTypeGroup(
 /// The accounts page's "more" button, beside Add account: save a backup,
 /// or add the accounts of one.
 class BackupMenuButton extends StatelessWidget {
-  const BackupMenuButton({super.key, required this.core});
+  const BackupMenuButton({super.key, required this.core, this.store});
 
   final CoreController core;
 
+  /// Entitlement gates (audit important 5): exporting needs the
+  /// backup access; importing adds Mozilla accounts, so it also
+  /// needs add-account access. Locked entries stay visible but
+  /// disabled, like the add button beside them.
+  final XrayProfileStore? store;
+
+  bool get _canExport => store == null || store!.can(Entitlement.backup);
+  bool get _canImport =>
+      store == null ||
+      (store!.can(Entitlement.backup) && store!.can(Entitlement.addAccount));
+
   Future<void> _export(BuildContext context) async {
+    if (!_canExport) return;
     final api = core.api;
     if (api == null) return;
     final l = AppLocalizations.of(context);
@@ -51,6 +65,7 @@ class BackupMenuButton extends StatelessWidget {
   }
 
   Future<void> _import(BuildContext context) async {
+    if (!_canImport) return;
     final api = core.api;
     if (api == null) return;
     final l = AppLocalizations.of(context);
@@ -124,6 +139,7 @@ class BackupMenuButton extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: true,
+          enabled: _canExport,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const BgIconTile(Icons.save_alt_rounded, size: 32),
@@ -135,6 +151,7 @@ class BackupMenuButton extends StatelessWidget {
         ),
         PopupMenuItem(
           value: false,
+          enabled: _canImport,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const BgIconTile(Icons.file_open_outlined, size: 32),
