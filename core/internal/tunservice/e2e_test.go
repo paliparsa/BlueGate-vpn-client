@@ -124,17 +124,24 @@ func TestEndToEnd(t *testing.T) {
 	if code != "200" || !seen.has("example.com:443") {
 		t.Errorf("https://example.com/ through %s gave %q; the stand-in saw %v", fake, code, seen.list())
 	}
-	if n := len(seen.list()); n > 20 {
-		t.Errorf("the stand-in saw %d connections: its own go back into the TUN", n)
+	// Only this test's own targets prove a loop: the runner's system
+	// services also send their traffic through the TUN while it runs, so
+	// the total count depends on the machine, not on the TUN. If the
+	// stand-in's own connections came back into the TUN, each would make
+	// another connection to the same target, over and over.
+	for _, target := range []string{name + ":80", "1.1.1.1:443", "example.com:443"} {
+		if n := seen.count(target); n > 2 {
+			t.Errorf("the stand-in saw %d connections to %s: its own go back into the TUN", n, target)
+		}
 	}
 
 	// Programs that skip the VPN: curl's TCP connects directly, so the
 	// stand-in sees nothing of it.
 	ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "curl"}}}, tunapi.TypeProgramsSet)
-	through := len(seen.list())
+	through := seen.count("1.1.1.1:443")
 	code = sh(t, "curl -sS -m 20 -o /dev/null -w '%{http_code}' https://1.1.1.1/")
-	if (code != "200" && code != "301") || len(seen.list()) != through {
-		t.Errorf("curl directly gave %q; the stand-in saw %v", code, seen.list()[through:])
+	if (code != "200" && code != "301") || seen.count("1.1.1.1:443") != through {
+		t.Errorf("curl directly gave %q; the stand-in saw %v", code, seen.list())
 	}
 	// A call (UDP to a STUN port) of python3 is refused at once, and the
 	// service says so; with python3's UDP skipping the VPN it is not.
@@ -180,6 +187,8 @@ func TestEndToEnd(t *testing.T) {
 
 // callScript sends a STUN binding request, as a call starts, and prints
 // how it ended: "refused" (ICMP unreachable), "reply", or "timeout".
+// 1.1.1.1 runs no STUN service, so a direct call ends in "timeout":
+// that is the proof it was sent directly and not refused.
 const callScript = `import os, socket
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.settimeout(3)
@@ -257,6 +266,16 @@ func (s *targets) list() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.seen...)
+}
+
+func (s *targets) count(target string) int {
+	n := 0
+	for _, x := range s.list() {
+		if x == target {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *targets) has(target string) bool {
