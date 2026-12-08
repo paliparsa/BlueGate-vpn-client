@@ -200,6 +200,70 @@ func TestSwitchingXrayProfileStopsOldEngine(t *testing.T) {
 	}
 }
 
+// Desired vs applied identity: a switch bumps the generation and the
+// status proves the new profile is the applied one; resending the
+// stored config while a different engine runs restarts onto it.
+func TestEngineIdentityGeneration(t *testing.T) {
+	d, _ := runLazyDaemon(t)
+	const linkB = "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ@127.0.0.1:2#Second%20Profile"
+	viewA, err := d.SetEngine(config.EngineXray, testXrayLink, EngineOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if viewA.DesiredIdentity == "" || viewA.DesiredGeneration == 0 {
+		t.Fatalf("desired pair missing: %+v", viewA)
+	}
+	waitForCondition(t, 5*time.Second, func() bool {
+		status, err := d.StatusView()
+		return err == nil && status.Engine.AppliedIdentity == viewA.DesiredIdentity &&
+			status.Engine.AppliedGeneration >= viewA.DesiredGeneration &&
+			status.Engine.Running && !status.Engine.StartedAt.IsZero()
+	})
+	viewB, err := d.SetEngine(config.EngineXray, linkB, EngineOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if viewB.DesiredIdentity == viewA.DesiredIdentity ||
+		viewB.DesiredGeneration <= viewA.DesiredGeneration {
+		t.Fatalf("switch did not bump identity/generation: A=%+v B=%+v", viewA, viewB)
+	}
+	// The answer still names the old applied engine until restart lands.
+	if viewB.AppliedIdentity != viewA.DesiredIdentity {
+		t.Fatalf("applied identity should lag desired: %+v", viewB)
+	}
+	waitForCondition(t, 5*time.Second, func() bool {
+		status, err := d.StatusView()
+		return err == nil && status.Engine.AppliedIdentity == viewB.DesiredIdentity &&
+			status.Engine.Profile == "Second Profile"
+	})
+	// Resend the stored config after pretending another engine runs:
+	// it must restart and re-apply, not no-op on "unchanged".
+	engine := d.currentEngine()
+	engine.identity = "stale"
+	viewC, err := d.SetEngine(config.EngineXray, linkB, EngineOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if viewC.DesiredGeneration <= viewB.DesiredGeneration {
+		t.Fatalf("resend with mismatched engine did not bump: %+v", viewC)
+	}
+	waitForCondition(t, 5*time.Second, func() bool {
+		e := d.currentEngine()
+		return e != nil && e != engine && e.identity == viewC.DesiredIdentity
+	})
+	// Identity is a hash: no link or password in it, and sealed copies
+	// do not change it.
+	cfg := d.config().Engine
+	sealed := cfg
+	sealed.XrayLinkEncrypted = "sealed-copy"
+	if engineIdentity(cfg) != engineIdentity(sealed) {
+		t.Fatal("sealed copy changed identity")
+	}
+	if strings.Contains(viewC.DesiredIdentity, "cGFzc3dvcmQ") {
+		t.Fatal("identity leaks the profile link")
+	}
+}
+
 // An unspecified relay address is replaced by the control connection's
 // peer; a real one is left alone.
 func TestNormalizeRelay(t *testing.T) {

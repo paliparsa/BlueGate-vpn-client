@@ -55,6 +55,10 @@ func (d *Daemon) Connect() {
 	d.lastTest = nil
 	wasOff := d.off
 	d.off = false
+	if wasOff {
+		d.engineGeneration++
+		d.engineIdentity = engineIdentity(d.cfg.Engine)
+	}
 	d.mu.Unlock()
 	if wasOff {
 		logx.Info("proxy turned on=true")
@@ -103,7 +107,9 @@ func (d *Daemon) retryConnect(attempt *connectAttempt) {
 		if engine := d.currentEngine(); engine != nil {
 			if engine.xray != nil {
 				// Xray starts with the engine; there is no wake.
-				if engine.xray.Running() {
+				// Only the desired config counts: a still-running
+				// previous profile must not complete this connect.
+				if engine.xray.Running() && d.engineApplied(engine) {
 					d.markConnected(engine, attempt)
 					return
 				}

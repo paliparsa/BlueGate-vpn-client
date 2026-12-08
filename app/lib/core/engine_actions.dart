@@ -6,6 +6,7 @@ import 'connection.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
 import 'license.dart';
+import 'models.dart';
 import 'xray_android.dart';
 import 'xray_profiles.dart';
 
@@ -151,6 +152,20 @@ Future<void> _setEngineOnNow(
 ) async {
   if (on) checkConnectGate(store, store.mode);
   if (store.mode == EngineMode.mozilla) {
+    if (on && !Platform.isAndroid) {
+      // A stopped mode switch only changed the app's mode; the core
+      // may still hold Xray. Name Mozilla and prove it applied.
+      final desired = await core.call((api) => api.setEngine('mozilla'));
+      await core.setOn(true);
+      if (!await _waitEngineApplied(core, desired, requireRunning: false)) {
+        throw const CoreApiException(
+          0,
+          'Connection failed: the selected engine did not start. '
+          'Please try again.',
+        );
+      }
+      return;
+    }
     await core.setOn(on);
     return;
   }
@@ -204,7 +219,7 @@ Future<void> _setEngineOnNow(
     // turning an already-on proxy "on" again could leave the old
     // config connected while the UI showed the new one.
     if (engineOn(core, store)) await core.setOn(false);
-    await core.call(
+    final desired = await core.call(
       (api) => api.setEngine(
         'xray',
         link: profile!.link,
@@ -212,29 +227,44 @@ Future<void> _setEngineOnNow(
       ),
     );
     await core.setOn(true);
-    // Verify Xray actually came up; proxyOn alone used to claim
-    // "connected" (or flap back) while the engine was still down.
-    var up = false;
-    for (var i = 0; i < 40 && !up; i++) {
-      await core.refresh();
-      final status = core.status;
-      up =
-          (status?.proxyOn ?? false) &&
-          (status?.engine.isXray ?? false) &&
-          (status?.engine.running ?? false);
-      if (!up) {
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-    }
-    if (!up) {
+    // Verify the running engine is this selection, by identity and
+    // generation; "an Xray is running" used to claim connected on
+    // the previous config while the UI showed the new one.
+    if (!await _waitEngineApplied(core, desired, requireRunning: true)) {
       throw const CoreApiException(
         0,
-        'Connection failed: the engine did not start. Please try again.',
+        'Connection failed: the selected config did not start. '
+        'Please try again.',
       );
     }
   } else {
     await core.setOn(false);
   }
+}
+
+/// Waits until the core reports the desired engine identity applied
+/// (and, for Xray, running). False on timeout: the caller fails
+/// clearly instead of showing connected on whatever engine happens
+/// to be up. A core too old to report identity never matches.
+Future<bool> _waitEngineApplied(
+  CoreController core,
+  XrayEngineInfo desired, {
+  required bool requireRunning,
+}) async {
+  for (var i = 0; i < 75; i++) {
+    await core.refresh();
+    final status = core.status;
+    final engine = status?.engine;
+    if ((status?.proxyOn ?? false) &&
+        engine != null &&
+        engine.mode == desired.mode &&
+        engine.appliedMatches(desired) &&
+        (!requireRunning || engine.running)) {
+      return true;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  }
+  return false;
 }
 
 /// Switches the mode through the same state machine, so it can
@@ -296,19 +326,29 @@ Future<void> _switchEngineModeNow(
     // starting cannot fail (or half-apply) a plain mode switch.
     if (!wasOn) return;
     // The computer's core keeps the engine in its config: tell it, and a
-    // running proxy restarts on the other engine by itself.
-    if (next == EngineMode.xray) {
-      await core.call(
-        (api) => api.setEngine(
-          'xray',
-          link: store.selected!.link,
-          options: store.engineOptions,
-        ),
+    // running proxy restarts on the other engine by itself. Wait for
+    // the applied identity to prove the other engine is what runs;
+    // a bare refresh used to report connected on the old engine.
+    final desired = next == EngineMode.xray
+        ? await core.call(
+            (api) => api.setEngine(
+              'xray',
+              link: store.selected!.link,
+              options: store.engineOptions,
+            ),
+          )
+        : await core.call((api) => api.setEngine('mozilla'));
+    if (!await _waitEngineApplied(
+      core,
+      desired,
+      requireRunning: next == EngineMode.xray,
+    )) {
+      throw const CoreApiException(
+        0,
+        'Connection failed: the selected engine did not start. '
+        'Please try again.',
       );
-    } else {
-      await core.call((api) => api.setEngine('mozilla'));
     }
-    await core.refresh();
   } on Exception {
     store.setMode(previous);
     rethrow;

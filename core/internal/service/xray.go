@@ -14,7 +14,10 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -51,6 +54,18 @@ type XrayView struct {
 	Server   string `json:"server,omitempty"`
 	Up       int64  `json:"up_bytes"`
 	Down     int64  `json:"down_bytes"`
+	// Desired vs applied engine identity: the generation/identity the
+	// user last asked for, and the pair the running engine was
+	// started with. Identity is a hash of the engine config (mode,
+	// link, options, group/chain members), never the link itself.
+	// Applied matches desired only when the running engine really is
+	// the selected config.
+	DesiredGeneration uint64    `json:"desired_generation,omitempty"`
+	AppliedGeneration uint64    `json:"applied_generation,omitempty"`
+	DesiredIdentity   string    `json:"desired_identity,omitempty"`
+	AppliedIdentity   string    `json:"applied_identity,omitempty"`
+	ProbeOK           bool      `json:"probe_ok,omitempty"`
+	StartedAt         time.Time `json:"started_at,omitzero"`
 	// The Xray settings in force (package 6).
 	Routing            string                    `json:"routing"`
 	Rules              []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
@@ -113,6 +128,46 @@ type EngineOptions struct {
 	ChainLinks         *[]string
 }
 
+// engineIdentity hashes the engine config that decides what runs:
+// mode, profile link, every Xray option, and policy/chain members.
+// The sealed-at-rest copies are excluded (they change on every save
+// without changing what runs), and defaults are normalized so the
+// same effective config hashes the same.
+func engineIdentity(engine config.Engine) string {
+	engine.XrayLinkEncrypted = ""
+	engine.XrayKeyWrapped = ""
+	engine.PolicyLinksEncrypted = ""
+	engine.ChainLinksEncrypted = ""
+	if engine.Mode == "" {
+		engine.Mode = config.EngineMozilla
+	}
+	if engine.Routing == "" {
+		engine.Routing = config.RoutingGlobal
+	}
+	data, err := json.Marshal(engine)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// engineApplied reports whether engine is the desired config: same
+// identity, and started for the current generation or a later one
+// (a power-on after SetEngine bumps the generation once more).
+func (d *Daemon) engineApplied(engine *proxyEngine) bool {
+	if engine == nil || engine.identity == "" {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	desired := d.engineIdentity
+	if desired == "" {
+		desired = engineIdentity(d.cfg.Engine)
+	}
+	return engine.identity == desired && engine.generation >= d.engineGeneration
+}
+
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
 // is d.engine.
 func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
@@ -151,6 +206,21 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 	if view.Mode == "" {
 		view.Mode = config.EngineMozilla
 	}
+	view.DesiredGeneration = d.engineGeneration
+	view.DesiredIdentity = d.engineIdentity
+	if view.DesiredIdentity == "" {
+		view.DesiredIdentity = engineIdentity(d.cfg.Engine)
+	}
+	if engine != nil {
+		view.AppliedGeneration = engine.generation
+		view.AppliedIdentity = engine.identity
+		view.StartedAt = engine.startedAt
+		if engine.xray != nil {
+			view.ProbeOK = engine.xray.Connected()
+		} else {
+			view.ProbeOK = engine.connected
+		}
+	}
 	if engine != nil && engine.xray != nil {
 		view.Running = engine.xray.Running()
 		view.Up, view.Down = engine.xray.Stats()
@@ -168,6 +238,10 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 // link is validated before anything is saved, stored in the private
 // config file, and the engine restarts on the change.
 func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, error) {
+	// One SetEngine at a time: concurrent calls used to read the same
+	// base config and the older write could win.
+	d.engineMu.Lock()
+	defer d.engineMu.Unlock()
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	link = strings.TrimSpace(link)
 	switch mode {
@@ -291,13 +365,23 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	if err := config.Save(d.paths.Config, next); err != nil {
 		return XrayView{}, err
 	}
+	identity := engineIdentity(next.Engine)
 	d.mu.Lock()
 	changed := !reflect.DeepEqual(d.cfg.Engine, next.Engine)
+	// Restart not only on a config change: resending the stored
+	// config while a different engine (or none, or a stopped Xray)
+	// is running must still apply it.
+	applied := d.engine != nil && d.engine.identity == identity &&
+		(mode != config.EngineXray || (d.engine.xray != nil && d.engine.xray.Running()))
 	d.cfg = next
+	if changed || !applied {
+		d.engineGeneration++
+		d.engineIdentity = identity
+	}
 	view := d.xrayViewLocked(d.engine)
 	d.mu.Unlock()
-	if changed {
-		logx.Info("engine mode=%s", mode)
+	if changed || !applied {
+		logx.Info("engine mode=%s generation=%d", mode, view.DesiredGeneration)
 		d.RequestRestart()
 	}
 	return view, nil

@@ -228,14 +228,24 @@ type Daemon struct {
 	connectAttempt *connectAttempt
 	connectFailure string
 	engine         *proxyEngine
-	state          engineState
-	countries      []serverlist.Country
-	locationsMu    sync.Mutex
-	exit           *proxy.ExitProbeResult
-	lastTest       *proxy.ConnectionTestResult
-	dashboard      *dashboardServer
-	pings          []proxy.LocationPing
-	pingedAt       time.Time
+	// engineGeneration and engineIdentity name the engine config the
+	// user last asked for (SetEngine, a power-on, or a settings save
+	// that changed the engine). The running engine carries the pair it
+	// was started with, so status can prove the applied config is the
+	// desired one instead of merely "an engine is running".
+	engineGeneration uint64
+	engineIdentity   string
+	// engineMu serializes SetEngine so two concurrent calls cannot
+	// overwrite each other with the older config winning.
+	engineMu    sync.Mutex
+	state       engineState
+	countries   []serverlist.Country
+	locationsMu sync.Mutex
+	exit        *proxy.ExitProbeResult
+	lastTest    *proxy.ConnectionTestResult
+	dashboard   *dashboardServer
+	pings       []proxy.LocationPing
+	pingedAt    time.Time
 
 	// ffVersion is the Firefox version the server list is evaluated for.
 	ffVersion   string
@@ -287,22 +297,24 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		return nil, fmt.Errorf("dashboard session key: %w", err)
 	}
 	d := &Daemon{
-		paths:        paths,
-		sessionKey:   sessionKey,
-		notices:      &proxy.Notices{},
-		conns:        &proxy.Connections{},
-		usage:        newUsageRecorder(paths.Usage),
-		routing:      routingState{wake: make(chan struct{}, 1)},
-		forceVerbose: forceVerbose,
-		store:        store,
-		mgr:          mgr,
-		pool:         proxy.NewAccountPool(store, mgr),
-		failover:     proxy.NewServerFailover(paths.Selection),
-		restart:      make(chan struct{}, 1),
-		stop:         make(chan struct{}),
-		finished:     make(chan struct{}),
-		cfg:          cfg,
-		state:        engineState{Phase: PhaseStarting, Message: "Starting", Since: time.Now()},
+		paths:            paths,
+		sessionKey:       sessionKey,
+		notices:          &proxy.Notices{},
+		conns:            &proxy.Connections{},
+		usage:            newUsageRecorder(paths.Usage),
+		routing:          routingState{wake: make(chan struct{}, 1)},
+		forceVerbose:     forceVerbose,
+		store:            store,
+		mgr:              mgr,
+		pool:             proxy.NewAccountPool(store, mgr),
+		failover:         proxy.NewServerFailover(paths.Selection),
+		restart:          make(chan struct{}, 1),
+		stop:             make(chan struct{}),
+		finished:         make(chan struct{}),
+		cfg:              cfg,
+		engineGeneration: 1,
+		engineIdentity:   engineIdentity(cfg.Engine),
+		state:            engineState{Phase: PhaseStarting, Message: "Starting", Since: time.Now()},
 	}
 	d.signins = newSignInRegistry(d)
 	d.loadSavedLocations()
@@ -576,6 +588,12 @@ func (d *Daemon) setOn(on bool) {
 	d.off = !on
 	if on {
 		d.connectFailure = ""
+		if changed {
+			// A fresh power-on is a new desired generation: the
+			// engine that comes up must carry it (or a later one).
+			d.engineGeneration++
+			d.engineIdentity = engineIdentity(d.cfg.Engine)
+		}
 	}
 	d.mu.Unlock()
 	if changed {
@@ -1171,6 +1189,10 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	}
 	d.mu.Lock()
 	d.cfg = next
+	if identity := engineIdentity(next.Engine); identity != d.engineIdentity {
+		d.engineGeneration++
+		d.engineIdentity = identity
+	}
 	d.mu.Unlock()
 	// Before the engine restarts on it; the location pings take it too.
 	proxy.SetUpstreamIPVersion(next.Proxy.IPVersion)

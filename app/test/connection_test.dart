@@ -119,6 +119,47 @@ void main() {
       expect(phases, [ConnectionPhase.connecting, ConnectionPhase.connected]);
     });
   });
+
+  group('engine identity (v1.63.0)', () {
+    XrayEngineInfo info(Map<String, Object?> j) => XrayEngineInfo.fromJson(j);
+
+    test('applied matches only the desired identity and generation', () {
+      final desired = info({
+        'mode': 'xray',
+        'desired_generation': 5,
+        'desired_identity': 'new-config',
+        'applied_generation': 4,
+        'applied_identity': 'old-config',
+      });
+      // The setEngine answer itself still shows the old engine.
+      expect(desired.appliedMatches(desired), isFalse);
+      final applied = info({
+        'mode': 'xray',
+        'running': true,
+        'desired_generation': 6,
+        'desired_identity': 'new-config',
+        'applied_generation': 6,
+        'applied_identity': 'new-config',
+        'probe_ok': true,
+        'started_at': '2026-01-01T00:00:00Z',
+      });
+      expect(applied.appliedMatches(desired), isTrue);
+      expect(applied.probeOk, isTrue);
+      expect(applied.startedAt, isNotNull);
+      // A later desired config invalidates the running engine.
+      final newer = info({
+        'mode': 'xray',
+        'desired_generation': 7,
+        'desired_identity': 'third-config',
+      });
+      expect(applied.appliedMatches(newer), isFalse);
+      // An old core without identity never matches.
+      expect(
+        info({'mode': 'xray', 'running': true}).appliedMatches(desired),
+        isFalse,
+      );
+    });
+  });
 }
 
 /// Proxy on, Xray engine never running.

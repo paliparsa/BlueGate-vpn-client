@@ -61,6 +61,10 @@ type proxyEngine struct {
 	// Mozilla mode. xrayProfile is the profile it runs (no link kept).
 	xray        *xrayengine.Engine
 	xrayProfile *xrayprofile.Profile
+	// generation and identity are the desired pair this engine was
+	// started for (Daemon.engineGeneration/engineIdentity at start).
+	generation uint64
+	identity   string
 	// selected and selectionSource are guarded by idle.mu: before the
 	// first wake they show the expected choice (expectedSelection), which
 	// the first wake replaces with the real one.
@@ -80,14 +84,29 @@ func (e *proxyEngine) selection() (proxy.Candidate, string) {
 // taken listen address, with no account, or when every account waits for
 // a quota reset or a new sign-in (read from the local account state).
 func (d *Daemon) startEngine() (*proxyEngine, error) {
-	cfg := d.config()
+	// Snapshot the config with the desired generation/identity it
+	// belongs to: a SetEngine landing during the start bumps the
+	// desired pair, so this engine reports itself as the older
+	// generation and the queued restart replaces it.
+	d.mu.Lock()
+	cfg := d.cfg
+	cfg.Accounts.Order = append([]config.AccountRef(nil), d.cfg.Accounts.Order...)
+	generation, identity := d.engineGeneration, d.engineIdentity
+	if identity == "" {
+		identity = engineIdentity(cfg.Engine)
+	}
+	d.mu.Unlock()
 	// A taken listen address is reported first, whatever the accounts.
 	ln, err := listenTCP(ListenerProxy, cfg.Proxy.Listen)
 	if err != nil {
 		return nil, err
 	}
 	if xrayMode(cfg) {
-		return d.startXrayEngine(cfg, ln)
+		engine, err := d.startXrayEngine(cfg, ln)
+		if err == nil {
+			engine.generation, engine.identity = generation, identity
+		}
+		return engine, err
 	}
 	if d.mgr.Len() == 0 {
 		_ = ln.Close()
@@ -112,6 +131,8 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 		listener:   ln,
 		transport:  engineTransport(cfg),
 		startedAt:  time.Now(),
+		generation: generation,
+		identity:   identity,
 	}
 	engine.selected, engine.selectionSource = d.expectedSelection(cfg)
 	engine.idle.lastUsed, engine.idle.sleeping = engine.startedAt, engine.startedAt

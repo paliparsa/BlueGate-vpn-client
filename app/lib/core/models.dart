@@ -185,9 +185,7 @@ class UpstreamTest {
     : ok = _bool(j['ok']),
       stage = _str(j['stage']),
       error = _str(j['error']),
-      kinds = [
-        for (final k in j['kinds'] as List? ?? const []) '$k',
-      ],
+      kinds = [for (final k in j['kinds'] as List? ?? const []) '$k'],
       ms = _int(j['ms']),
       ip = _str(j['ip']),
       country = _str(j['country']);
@@ -526,7 +524,13 @@ class XrayEngineInfo {
       protocol = _str(j['protocol']),
       server = _str(j['server']),
       upBytes = _int(j['up_bytes']),
-      downBytes = _int(j['down_bytes']);
+      downBytes = _int(j['down_bytes']),
+      desiredGeneration = _int(j['desired_generation']),
+      appliedGeneration = _int(j['applied_generation']),
+      desiredIdentity = _str(j['desired_identity']),
+      appliedIdentity = _str(j['applied_identity']),
+      probeOk = _bool(j['probe_ok']),
+      startedAt = _time(j['started_at']);
 
   final String mode;
   final bool running;
@@ -536,7 +540,27 @@ class XrayEngineInfo {
   final int upBytes;
   final int downBytes;
 
+  /// The engine config the user last asked for, and the one the
+  /// running engine was started with (identity is a core-side hash
+  /// of mode/link/options, never the link). The applied pair proves
+  /// the running engine is the selected config.
+  final int desiredGeneration;
+  final int appliedGeneration;
+  final String desiredIdentity;
+  final String appliedIdentity;
+  final bool probeOk;
+  final DateTime? startedAt;
+
   bool get isXray => mode == 'xray';
+
+  /// Whether the running engine is [desired] (the identity a
+  /// setEngine answer named), started for that generation or a
+  /// later one (the power-on after it bumps once more).
+  bool appliedMatches(XrayEngineInfo desired) =>
+      desired.desiredIdentity.isNotEmpty &&
+      desiredIdentity == desired.desiredIdentity &&
+      appliedIdentity == desired.desiredIdentity &&
+      appliedGeneration >= desired.desiredGeneration;
 }
 
 /// `GET /api/status`.
