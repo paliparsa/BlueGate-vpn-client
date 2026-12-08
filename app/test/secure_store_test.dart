@@ -54,6 +54,38 @@ class _FlakyWrapper implements LicenseKeyWrapper {
   }
 }
 
+/// Wrapper that really Base64-encodes the key, like the platform
+/// channels do, instead of handing the bytes back directly.
+class _Base64Wrapper implements LicenseKeyWrapper {
+  @override
+  Future<String> wrap(Uint8List key) async => base64.encode(key);
+
+  @override
+  Future<Uint8List> unwrap(String wrapped) async =>
+      base64.decode(repairLicenseBase64Padding(wrapped));
+}
+
+/// Old Windows behavior: the final Base64 character was dropped.
+/// For a 32-byte key that character is padding, so Dart repair can
+/// recover the stored blob.
+class _LegacyTruncatingWrapper extends _Base64Wrapper {
+  @override
+  Future<String> wrap(Uint8List key) async {
+    final encoded = await super.wrap(key);
+    return encoded.substring(0, encoded.length - 1);
+  }
+}
+
+class _SwitchableWrapper extends _Base64Wrapper {
+  bool bad = false;
+
+  @override
+  Future<Uint8List> unwrap(String wrapped) async {
+    if (bad) return Uint8List(32);
+    return super.unwrap(wrapped);
+  }
+}
+
 void main() {
   group('AES-256-GCM', () {
     test('NIST vector', () {
@@ -207,6 +239,84 @@ void main() {
     final again = await XrayProfileStore.load(dir.path);
     expect(again.hasLicense, isFalse);
     expect(again.ensureDeviceId(), id);
+  });
+
+  test('legacy truncated Base64 padding is repaired', () {
+    expect(repairLicenseBase64Padding('abc'), 'abc=');
+    expect(repairLicenseBase64Padding('ab'), 'ab==');
+    expect(repairLicenseBase64Padding('abcd'), 'abcd');
+    expect(repairLicenseBase64Padding('abc='), 'abc=');
+    expect(
+      repairLicenseBase64Padding('secret-service:abc'),
+      'secret-service:abc',
+    );
+    expect(repairLicenseBase64Padding('file:v1'), 'file:v1');
+  });
+
+  test(
+    'legacy Windows wrapped key survives restart and is normalized',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('bg-legacy-wrap');
+      addTearDown(() => dir.delete(recursive: true));
+      final wrapper = _LegacyTruncatingWrapper();
+      final store = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+      store.applyLicense(result(), selectFirst: true);
+      await store.flushSaves();
+      final file = File('${dir.path}/xray-profiles.json');
+      var json = jsonDecode(await file.readAsString()) as Map<String, Object?>;
+      var sealed = json['license_encrypted'] as Map<String, Object?>;
+      expect((sealed['wrapped_key'] as String).length % 4, 3);
+
+      final again = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+      expect(again.hasLicense, isTrue);
+      expect(again.licenseToken, 'tok-secret-1');
+      again.addLinks(manual);
+      await again.flushSaves();
+      json = jsonDecode(await file.readAsString()) as Map<String, Object?>;
+      sealed = json['license_encrypted'] as Map<String, Object?>;
+      expect((sealed['wrapped_key'] as String).length % 4, 0);
+    },
+  );
+
+  test('unverifiable wrapped key is not reported as saved', () async {
+    final dir = await Directory.systemTemp.createTemp('bg-bad-wrap');
+    addTearDown(() => dir.delete(recursive: true));
+    final wrapper = _SwitchableWrapper()..bad = true;
+    final store = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+    store.applyLicense(result(), selectFirst: true);
+    await expectLater(store.flushSaves(), throwsStateError);
+    final onDisk = await File('${dir.path}/xray-profiles.json').readAsString();
+    expect(onDisk, isNot(contains('tok-secret-1')));
+    expect(onDisk, isNot(contains('license_encrypted')));
+  });
+
+  test('failed seal keeps previous license and save chain alive', () async {
+    final dir = await Directory.systemTemp.createTemp('bg-seal-chain');
+    addTearDown(() => dir.delete(recursive: true));
+    final wrapper = _SwitchableWrapper();
+    final store = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+    store.applyLicense(result(), selectFirst: true);
+    await store.flushSaves();
+    final file = File('${dir.path}/xray-profiles.json');
+    final before =
+        jsonDecode(await file.readAsString()) as Map<String, Object?>;
+    final beforeSealed = before['license_encrypted'];
+
+    wrapper.bad = true;
+    store.addLinks(manual);
+    await expectLater(store.flushSaves(), throwsStateError);
+    final during =
+        jsonDecode(await file.readAsString()) as Map<String, Object?>;
+    expect(during['license_encrypted'], beforeSealed);
+
+    wrapper.bad = false;
+    store.addLinks(
+      'vless://11111111-2222-3333-4444-555555555555@other.example.com:443#Other',
+    );
+    await store.flushSaves();
+    final again = await XrayProfileStore.load(dir.path, keyWrapper: wrapper);
+    expect(again.licenseToken, 'tok-secret-1');
+    expect(again.profiles.map((p) => p.link), contains(manual));
   });
 
   test('refresh backoff gates automatic refresh only', () async {

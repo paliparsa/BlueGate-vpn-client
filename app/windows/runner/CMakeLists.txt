@@ -39,5 +39,27 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "d3d11.lib" "crypt32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
+# Real DPAPI/Base64 roundtrip for the stored license key. It runs as
+# part of the Windows build (a truncated Base64 blob once made every
+# Windows login disappear on restart), but its output stays outside
+# the packaged Release folder.
+add_executable(license_key_crypto_test
+  "license_key_crypto_test.cpp"
+)
+apply_standard_settings(license_key_crypto_test)
+target_compile_definitions(license_key_crypto_test PRIVATE "NOMINMAX")
+target_link_libraries(license_key_crypto_test PRIVATE "crypt32.lib")
+set_target_properties(license_key_crypto_test PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/license-key-test"
+  RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/license-key-test"
+  RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/license-key-test"
+  RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/license-key-test"
+)
+add_custom_command(TARGET license_key_crypto_test POST_BUILD
+  COMMAND "$<TARGET_FILE:license_key_crypto_test>"
+  COMMENT "Checking Windows license key DPAPI roundtrip"
+  VERBATIM
+)
+
 # Run the Flutter tool portions of the build. This must not be removed.
-add_dependencies(${BINARY_NAME} flutter_assemble)
+add_dependencies(${BINARY_NAME} flutter_assemble license_key_crypto_test)

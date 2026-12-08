@@ -1291,6 +1291,11 @@ class XrayProfileStore extends ChangeNotifier {
   /// used to log the user out on the next start.
   Map<String, Object?>? _lastSealedLicense;
 
+  /// The last save failure, reported by [flushSaves]. Keeping it
+  /// here lets the save chain itself stay alive after an Error
+  /// (the key wrapper throws StateError, not Exception).
+  Object? _lastSaveError;
+
   /// License refresh backoff (package 7): transient failures push
   /// the next automatic refresh out; manual refresh ignores it.
   int licenseRefreshFailures = 0;
@@ -1992,7 +1997,7 @@ class XrayProfileStore extends ChangeNotifier {
       if (at.millisecondsSinceEpoch - state.lastSeenAt > 60000) {
         entitlementState = state.observedAt(at);
         // Persist without notifying: can() runs during build.
-        _saveTail = _saveTail.then((_) => _save());
+        _queueSave();
       }
       return state.allows(e, now);
     }
@@ -2933,12 +2938,19 @@ class XrayProfileStore extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
-    _saveTail = _saveTail.then((_) => _save());
+    _queueSave();
+  }
+
+  void _queueSave() {
+    // _save records its own failure for flushSaves; the chain must
+    // survive it so the next change still reaches disk.
+    _saveTail = _saveTail.then((_) => _save(), onError: (_) => _save());
   }
 
   Future<void> _save() async {
     final f = file;
     if (f == null) return;
+    Object? saveError;
     try {
       await f.parent.create(recursive: true);
       // The license section (token, device id, configs) is sealed;
@@ -2969,9 +2981,12 @@ class XrayProfileStore extends ChangeNotifier {
           });
           sealedJson = sealed.toJson();
           _lastSealedLicense = sealedJson;
-        } on Exception {
-          // Never drop a stored license because sealing failed
-          // once: keep the previous sealed section on disk.
+        } catch (e) {
+          // StateError too: the platform wrapper throws it. Never
+          // drop a stored license because sealing failed once:
+          // keep the previous sealed section on disk, and let
+          // flushSaves report that this state was not persisted.
+          saveError = e;
           sealedJson = _lastSealedLicense;
         }
       }
@@ -3002,8 +3017,10 @@ class XrayProfileStore extends ChangeNotifier {
         ]).catchError((_) => ProcessResult(0, 0, '', ''));
       }
       await tmp.rename(f.path);
-    } on FileSystemException {
-      // Not fatal: the choice holds until the app quits.
+      _lastSaveError = saveError;
+    } catch (e) {
+      // Recorded for flushSaves instead of poisoning the chain.
+      _lastSaveError = e;
     }
   }
 
@@ -3170,8 +3187,14 @@ class XrayProfileStore extends ChangeNotifier {
     );
   }
 
-  /// Waits for queued saves (tests, shutdown paths).
-  Future<void> flushSaves() => _saveTail;
+  /// Waits for queued saves (tests, shutdown paths). Throws the
+  /// last save failure, if any, so sign-in cannot report success
+  /// for a license that never reached disk in readable form.
+  Future<void> flushSaves() async {
+    await _saveTail;
+    final error = _lastSaveError;
+    if (error != null) throw error;
+  }
 
   @override
   void dispose() {

@@ -29,6 +29,25 @@ abstract interface class LicenseKeyWrapper {
   Future<Uint8List> unwrap(String wrapped);
 }
 
+/// Restores Base64 padding dropped by older Windows builds.
+///
+/// Their native encoder removed the final character. When that
+/// character was padding, the stored DPAPI blob (and the unwrapped
+/// 32-byte key returned to Dart) is one character short and can be
+/// recovered exactly by restoring the padding. A missing data
+/// character cannot be invented; DPAPI still rejects that blob.
+String repairLicenseBase64Padding(String value) {
+  final trimmed = value.trim();
+  // Opaque wrappers (Linux secret-service:<id>, file:v1) are not
+  // Base64 blobs and must pass through untouched.
+  if (!RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(trimmed)) return trimmed;
+  return switch (trimmed.length % 4) {
+    2 => '$trimmed==',
+    3 => '$trimmed=',
+    _ => trimmed,
+  };
+}
+
 /// The platform wrapper for a store in [dataDir] (the directory only
 /// matters for the Linux fallback key file).
 LicenseKeyWrapper platformLicenseKeyWrapper(String dataDir) {
@@ -56,10 +75,12 @@ class _ChannelKeyWrapper implements LicenseKeyWrapper {
 
   @override
   Future<Uint8List> unwrap(String wrapped) async {
-    final key = await MethodChannel(channelName)
-        .invokeMethod<String>('unwrapLicenseKey', {'wrapped': wrapped});
+    final key = await MethodChannel(channelName).invokeMethod<String>(
+      'unwrapLicenseKey',
+      {'wrapped': repairLicenseBase64Padding(wrapped)},
+    );
     if (key == null) throw StateError('key unwrapping unavailable');
-    final bytes = base64.decode(key);
+    final bytes = base64.decode(repairLicenseBase64Padding(key));
     if (bytes.length != 32) throw StateError('bad data key');
     return Uint8List.fromList(bytes);
   }
@@ -218,6 +239,14 @@ class LicenseSealer {
 
   Future<SealedLicense> seal(Map<String, Object?> plaintext) async {
     final key = await _dataKey();
+    // Never write a wrapped key that has not just proved it can be
+    // unwrapped back to this exact data key. This is the check
+    // whose absence let Windows persist a truncated DPAPI blob and
+    // report a successful login that vanished on restart.
+    final verified = await _wrapper.unwrap(_wrappedKey!);
+    if (!_sameBytes(verified, key)) {
+      throw StateError('wrapped license key did not verify');
+    }
     final random = Random.secure();
     final nonce = Uint8List.fromList(
       List.generate(12, (_) => random.nextInt(256)),
@@ -236,9 +265,12 @@ class LicenseSealer {
 
   /// Throws [FormatException] on tampering or a wrong/unavailable key.
   Future<Map<String, Object?>> open(SealedLicense sealed) async {
-    final key = await _wrapper.unwrap(sealed.wrappedKey);
+    final wrappedKey = repairLicenseBase64Padding(sealed.wrappedKey);
+    final key = await _wrapper.unwrap(wrappedKey);
     _key = key;
-    _wrappedKey = sealed.wrappedKey;
+    // Persist the repaired padding on the next save instead of
+    // carrying the old truncated spelling forever.
+    _wrappedKey = wrappedKey;
     final plain = aesGcmDecrypt(key, sealed.nonce, sealed.ciphertext, _aad);
     final decoded = jsonDecode(utf8.decode(plain));
     if (decoded is! Map<String, Object?>) {
@@ -253,8 +285,22 @@ class LicenseSealer {
     final key = Uint8List.fromList(
       List.generate(32, (_) => random.nextInt(256)),
     );
-    _wrappedKey = await _wrapper.wrap(key);
+    final wrappedKey = await _wrapper.wrap(key);
+    final verified = await _wrapper.unwrap(wrappedKey);
+    if (!_sameBytes(verified, key)) {
+      throw StateError('wrapped license key did not verify');
+    }
+    _wrappedKey = wrappedKey;
     return _key = key;
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
   }
 }
 

@@ -26,6 +26,7 @@ class DesktopIntegration {
     required this.settings,
     required this.process,
     required this.navigatorKey,
+    this.beforeQuit,
     this.startHidden = false,
     this.autostarted = false,
     this.manageAutostart = true,
@@ -35,6 +36,9 @@ class DesktopIntegration {
   final AppSettings settings;
   final CoreProcess process;
   final GlobalKey<NavigatorState> navigatorKey;
+
+  /// Flushes queued profile/license saves before a full quit.
+  final Future<void> Function()? beforeQuit;
 
   /// The window stays in the tray: started at sign-in, or by an update in
   /// the tray.
@@ -382,6 +386,12 @@ class DesktopIntegration {
     if (_quitting) return;
     _quitting = true;
     core.stopPolling();
+    try {
+      await beforeQuit?.call();
+    } catch (_) {
+      // A failed save must not trap the user in the app; the last
+      // readable sealed license remains on disk.
+    }
     await process.stop(core.api);
     await _bridge.quit();
   }

@@ -76,6 +76,7 @@ Future<void> main(List<String> args) async {
       settings: settings,
       process: process,
       navigatorKey: navigatorKey,
+      beforeQuit: profiles.flushSaves,
       // --hidden: a new version that its update started in the tray.
       startHidden:
           (args.contains('--autostart') || args.contains('--hidden')) &&

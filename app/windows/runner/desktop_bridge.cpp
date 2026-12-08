@@ -2,12 +2,13 @@
 
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
-#include <wincrypt.h>
 #include <shobjidl.h>
 
 #include <cmath>
 #include <cstring>
 #include <cwchar>
+
+#include "license_key_crypto.h"
 
 namespace {
 
@@ -49,56 +50,6 @@ std::optional<T> Field(const flutter::EncodableMap& map, const char* key) {
     return *value;
   }
   return std::nullopt;
-}
-
-// Whether url is an http or https link. Only these are opened: the shell
-// would also run a local program or open a network path.
-std::string Base64Encode(const unsigned char* data, size_t size) {
-  DWORD out_size = 0;
-  CryptBinaryToStringA(data, static_cast<DWORD>(size),
-                       CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr,
-                       &out_size);
-  std::string out(out_size, '\0');
-  CryptBinaryToStringA(data, static_cast<DWORD>(size),
-                       CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, out.data(),
-                       &out_size);
-  out.resize(out_size > 0 ? out_size - 1 : 0);
-  return out;
-}
-
-bool Base64Decode(const std::string& text, std::string& out) {
-  DWORD size = 0;
-  if (!CryptStringToBinaryA(text.c_str(), 0, CRYPT_STRING_BASE64, nullptr,
-                            &size, nullptr, nullptr)) {
-    return false;
-  }
-  out.resize(size);
-  return CryptStringToBinaryA(
-             text.c_str(), 0, CRYPT_STRING_BASE64,
-             reinterpret_cast<BYTE*>(out.data()), &size, nullptr,
-             nullptr) != FALSE;
-}
-
-// License data-key wrapping with DPAPI (current user; package 7).
-// Entropy binds the blob to this purpose.
-std::optional<std::string> Dpapi(bool protect, const std::string& input_b64) {
-  std::string input;
-  if (!Base64Decode(input_b64, input)) return std::nullopt;
-  static const char kEntropy[] = "BlueGate license key v1";
-  DATA_BLOB in{static_cast<DWORD>(input.size()),
-               reinterpret_cast<BYTE*>(input.data())};
-  DATA_BLOB entropy{static_cast<DWORD>(sizeof(kEntropy) - 1),
-                    reinterpret_cast<BYTE*>(const_cast<char*>(kEntropy))};
-  DATA_BLOB out{};
-  const BOOL ok = protect
-                      ? CryptProtectData(&in, L"BlueGate VPN license key",
-                                         &entropy, nullptr, nullptr, 0, &out)
-                      : CryptUnprotectData(&in, nullptr, &entropy, nullptr,
-                                           nullptr, 0, &out);
-  if (!ok) return std::nullopt;
-  std::string result = Base64Encode(out.pbData, out.cbData);
-  LocalFree(out.pbData);
-  return result;
 }
 
 bool IsWebUrl(const std::string& url) {
@@ -197,7 +148,7 @@ void DesktopBridge::HandleCall(
         args ? Field<std::string>(*args, name == "wrapLicenseKey" ? "key" : "wrapped")
                    .value_or("")
              : "";
-    auto done = Dpapi(name == "wrapLicenseKey", value);
+    auto done = bluegate::license_key::Dpapi(name == "wrapLicenseKey", value);
     if (done) {
       result->Success(flutter::EncodableValue(*done));
     } else {
