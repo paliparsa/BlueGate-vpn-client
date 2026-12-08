@@ -95,13 +95,24 @@ void main() {
       expect(sent['code'], 'BG-ABCD-1234-EFGH-5678');
       expect(sent['deviceId'], 'bg-device-1');
       expect(sent['platform'], Platform.operatingSystem);
-      expect(sent.containsKey('deviceName'), isTrue);
+      expect(sent['deviceName'], isNot('localhost'));
+      expect((sent['deviceName'] as String).isNotEmpty, isTrue);
       expect(sent['appVersion'], appVersion);
       expect(appVersion, isNot('0.0.0'));
       expect(result.token, 'tok-1');
       expect(result.info.planName, 'Pro 100GB');
       expect(result.info.deviceCap, 3);
       expect(result.configs, [vless, trojan]);
+    });
+
+    test('device name never localhost (v1.42.0)', () {
+      expect(LicenseClient.cleanDeviceName('localhost', 'android'),
+          'Android device');
+      expect(LicenseClient.cleanDeviceName('Galaxy S24', 'android'),
+          'Galaxy S24');
+      expect(LicenseClient.cleanDeviceName(null, 'windows'), 'Windows PC');
+      expect(LicenseClient.cleanDeviceName('DESKTOP-ABC', 'windows'),
+          'DESKTOP-ABC');
     });
 
     test('configs and deactivate send the bearer token', () async {
@@ -122,7 +133,7 @@ void main() {
       await client.configs('tok-9');
       final after = await client.deactivate('tok-9');
       expect(seen, [
-        'GET /api/license/configs Bearer tok-9',
+        'POST /api/license/configs Bearer tok-9',
         'POST /api/license/deactivate Bearer tok-9',
       ]);
       expect(after.deviceCount, 0);

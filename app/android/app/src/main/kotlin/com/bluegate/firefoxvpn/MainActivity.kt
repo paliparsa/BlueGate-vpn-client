@@ -29,6 +29,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -127,6 +128,21 @@ class MainActivity : FlutterActivity() {
     private fun isTv(config: Configuration) =
         config.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
 
+    /** User-set device name, else manufacturer + model. */
+    private fun deviceDisplayName(): String {
+        val set = try {
+            Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim()
+        } catch (e: Exception) { null }
+        if (!set.isNullOrEmpty() && !set.equals("localhost", ignoreCase = true)) return set
+        val maker = Build.MANUFACTURER?.trim().orEmpty()
+        val model = Build.MODEL?.trim().orEmpty()
+        return when {
+            model.isEmpty() -> maker.ifEmpty { "Android device" }
+            maker.isEmpty() || model.startsWith(maker, ignoreCase = true) -> model
+            else -> "$maker $model"
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/android")
@@ -134,6 +150,7 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "dataDir" -> result.success(CoreService.dataDir(this).absolutePath)
+                "deviceName" -> result.success(deviceDisplayName())
                 "pendingShortcut" -> {
                     result.success(pendingShortcut)
                     pendingShortcut = null

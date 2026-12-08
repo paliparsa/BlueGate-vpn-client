@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+
 import '../app_info.dart';
 import 'profile_editor.dart' show sha256Hex;
 
@@ -666,7 +668,7 @@ class LicenseClient {
       body: {
         'code': formatLicenseCode(code),
         'deviceId': deviceId,
-        'deviceName': deviceName(),
+        'deviceName': await deviceName(),
         'platform': Platform.operatingSystem,
         'appVersion': appVersion,
       },
@@ -675,7 +677,8 @@ class LicenseClient {
   }
 
   Future<LicenseResult> configs(String token) async {
-    final j = await _call('GET', '/api/license/configs', token: token);
+    final j = await _call('POST', '/api/license/configs',
+        token: token, body: await _deviceInfo());
     return _result(j, deviceToken: token);
   }
 
@@ -686,7 +689,7 @@ class LicenseClient {
       '/api/license/app-login',
       body: {
         'deviceId': deviceId,
-        'deviceName': deviceName(),
+        'deviceName': await deviceName(),
         'platform': Platform.operatingSystem,
         'appVersion': appVersion,
       },
@@ -744,7 +747,8 @@ class LicenseClient {
   /// Current entitlements + license list for a device token, without
   /// fetching configs. Admin changes land here on refresh.
   Future<LicenseResult> entitlements(String token) async {
-    final j = await _call('GET', '/api/license/entitlements', token: token);
+    final j = await _call('POST', '/api/license/entitlements',
+        token: token, body: await _deviceInfo());
     return _result(j, deviceToken: token);
   }
 
@@ -762,7 +766,7 @@ class LicenseClient {
       body: {
         'licenseId': licenseId,
         'deviceId': deviceId,
-        'deviceName': deviceName(),
+        'deviceName': await deviceName(),
         'platform': Platform.operatingSystem,
         'appVersion': appVersion,
       },
@@ -866,15 +870,54 @@ class LicenseClient {
     );
   }
 
-  static String deviceName() {
-    try {
-      final host = Platform.localHostname.trim();
-      if (host.isNotEmpty) return host;
-    } on Exception {
-      // Some platforms refuse; the OS name still identifies the slot.
+  static Future<String>? _deviceNameCache;
+
+  /// Real device name: Android's user-set device name / model via the
+  /// native channel (Platform.localHostname is "localhost" there),
+  /// the computer name on desktop. Never "localhost".
+  static Future<String> deviceName() =>
+      _deviceNameCache ??= _resolveDeviceName();
+
+  static Future<String> _resolveDeviceName() async {
+    if (Platform.isAndroid) {
+      try {
+        final name = await const MethodChannel('app/android')
+            .invokeMethod<String>('deviceName');
+        final clean = cleanDeviceName(name, 'android');
+        if (clean != 'Android device') return clean;
+      } on Exception {
+        // Channel unavailable (tests/old shell): fall through.
+      }
+      return 'Android device';
     }
-    return Platform.operatingSystem;
+    try {
+      return cleanDeviceName(
+          Platform.localHostname, Platform.operatingSystem);
+    } on Exception {
+      return cleanDeviceName(null, Platform.operatingSystem);
+    }
   }
+
+  static String cleanDeviceName(String? name, String platform) {
+    final n = (name ?? '').trim();
+    if (n.isNotEmpty &&
+        !const {'localhost', '127.0.0.1', '::1'}.contains(n.toLowerCase())) {
+      return n.length > 64 ? n.substring(0, 64) : n;
+    }
+    return switch (platform.toLowerCase()) {
+      'android' => 'Android device',
+      'windows' => 'Windows PC',
+      'macos' => 'Mac',
+      'linux' => 'Linux PC',
+      _ => 'Device',
+    };
+  }
+
+  Future<Map<String, Object?>> _deviceInfo() async => {
+        'deviceName': await deviceName(),
+        'platform': Platform.operatingSystem,
+        'appVersion': appVersion,
+      };
 }
 
 /// A stable per-install device id, generated once and persisted by
