@@ -730,10 +730,37 @@ Future<void> refreshEntitlements(
   }
 }
 
+bool _autoUpdateRunning = false;
+
+/// While the app stays open, re-checks every quarter hour whether
+/// a subscription update or license refresh has come due under
+/// the user's interval (6 hours by default). The due checks make
+/// this a no-op until an interval has actually passed, and the
+/// off settings are honoured by those same checks.
+Timer startAutoRefreshTimer(CoreController core, XrayProfileStore store) {
+  return Timer.periodic(const Duration(minutes: 15), (_) {
+    unawaited(refreshLicense(core, store));
+    unawaited(autoUpdateSubscriptionsAndTest(core, store));
+  });
+}
+
 /// Auto-updates due personal subscriptions, then pings the
 /// profiles of any that asked for a test after update. Used on
 /// app start and when the profiles page opens.
 Future<void> autoUpdateSubscriptionsAndTest(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  if (_autoUpdateRunning) return;
+  _autoUpdateRunning = true;
+  try {
+    await _autoUpdateSubscriptionsAndTest(core, store);
+  } finally {
+    _autoUpdateRunning = false;
+  }
+}
+
+Future<void> _autoUpdateSubscriptionsAndTest(
   CoreController core,
   XrayProfileStore store,
 ) async {

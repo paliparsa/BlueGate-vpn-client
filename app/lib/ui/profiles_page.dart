@@ -1063,6 +1063,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       runSpacing: BgSpacing.sm,
                       children: [
                         for (final (hours, label) in [
+                          (-1, l.subscriptionAutoUpdateOff),
                           (0, l.licenseAutoRefreshEveryOpen),
                           (1, l.subscriptionAutoUpdateHours(1)),
                           (6, l.subscriptionAutoUpdateHours(6)),

@@ -1524,13 +1524,16 @@ class XrayProfileStore extends ChangeNotifier {
   String domainStrategy = '';
   ProfileSort sort = ProfileSort.none;
 
+  static const defaultSubAutoUpdateHours = 6;
+  static const defaultLicenseAutoRefreshHours = 6;
+
   /// Subscription auto-update interval in hours; 0 is off. A
   /// subscription's own interval overrides this default.
-  int subAutoUpdateHours = 0;
+  int subAutoUpdateHours = defaultSubAutoUpdateHours;
 
-  /// BlueGate license auto-refresh interval in hours; 0 refreshes
-  /// on every app start / profiles open, as before.
-  int licenseAutoRefreshHours = 0;
+  /// BlueGate license auto-refresh interval in hours; -1 is off,
+  /// 0 refreshes on every app start / profiles open.
+  int licenseAutoRefreshHours = defaultLicenseAutoRefreshHours;
 
   /// Ping the license configs right after a successful refresh.
   bool licenseAutoTest = false;
@@ -1607,6 +1610,9 @@ class XrayProfileStore extends ChangeNotifier {
     'sort': sort.name,
     'sub_auto_update_hours': subAutoUpdateHours,
     'license_auto_refresh_hours': licenseAutoRefreshHours,
+    // Marks settings written after the 6-hour defaults landed, so
+    // an explicit off/every-open choice is not migrated again.
+    'auto_update_defaults_v2': true,
     'license_auto_test': licenseAutoTest,
     'policy_groups': [for (final g in policyGroups) g.toJson()],
     'selected_group_id': selectedGroupId,
@@ -1726,12 +1732,14 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   void setSubAutoUpdateHours(int value) {
+    value = value < 0 ? 0 : value;
     if (subAutoUpdateHours == value) return;
     subAutoUpdateHours = value;
     _changed();
   }
 
   void setLicenseAutoRefreshHours(int value) {
+    value = value < -1 ? -1 : value;
     if (licenseAutoRefreshHours == value) return;
     licenseAutoRefreshHours = value;
     _changed();
@@ -1750,9 +1758,10 @@ class XrayProfileStore extends ChangeNotifier {
       ?.updatedAt;
 
   /// Whether an automatic license refresh is due at [now] under
-  /// [licenseAutoRefreshHours] (0 = every check, as before).
+  /// [licenseAutoRefreshHours] (-1 = off, 0 = every check).
   bool licenseRefreshDue(DateTime now) {
-    if (licenseAutoRefreshHours <= 0) return true;
+    if (licenseAutoRefreshHours < 0) return false;
+    if (licenseAutoRefreshHours == 0) return true;
     final last = licenseLastRefreshAt;
     return last == null ||
         now.difference(last) >= Duration(hours: licenseAutoRefreshHours);
@@ -2189,12 +2198,22 @@ class XrayProfileStore extends ChangeNotifier {
         ? domStrategy as String
         : '';
     sort = ProfileSort.values.asNameMap()[settings['sort']] ?? ProfileSort.none;
+    // Before v1.60.0 both defaults were stored as 0 even when the
+    // user had never chosen anything, so a pre-marker 0 takes the
+    // new 6-hour default. Any other stored interval is the user's
+    // own choice and is preserved; after the marker exists, an
+    // explicit 0 (sub off / license every open) is preserved too.
+    final defaultsV2 = settings['auto_update_defaults_v2'] == true;
     final hours = settings['sub_auto_update_hours'];
-    subAutoUpdateHours = hours is int && hours > 0 ? hours : 0;
+    subAutoUpdateHours = hours is int && hours >= 0
+        ? (!defaultsV2 && hours == 0 ? defaultSubAutoUpdateHours : hours)
+        : defaultSubAutoUpdateHours;
     final licenseHours = settings['license_auto_refresh_hours'];
-    licenseAutoRefreshHours = licenseHours is int && licenseHours > 0
-        ? licenseHours
-        : 0;
+    licenseAutoRefreshHours = licenseHours is int && licenseHours >= -1
+        ? (!defaultsV2 && licenseHours == 0
+              ? defaultLicenseAutoRefreshHours
+              : licenseHours)
+        : defaultLicenseAutoRefreshHours;
     licenseAutoTest = settings['license_auto_test'] == true;
     policyGroups = [
       for (final g in _listOrEmpty(settings['policy_groups']))

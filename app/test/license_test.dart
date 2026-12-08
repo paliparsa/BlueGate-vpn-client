@@ -312,7 +312,7 @@ void main() {
         transport: (m, u, h, body) async =>
             (status: 403, body: jsonEncode({'ok': false, 'error': 'expired'})),
       );
-      await refreshLicense(core, store, client: client);
+      await refreshLicense(core, store, client: client, force: true);
       expect(store.licenseActive, isFalse);
       expect(store.licenseError, LicenseErrorKind.expired);
       expect(store.profiles.single.link, vless);
@@ -323,7 +323,7 @@ void main() {
             throw const LicenseException(LicenseErrorKind.network),
       );
       store.applyLicense(result([vless], token: null));
-      await refreshLicense(core, store, client: flaky);
+      await refreshLicense(core, store, client: flaky, force: true);
       expect(store.licenseActive, isTrue);
     });
 

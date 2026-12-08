@@ -52,10 +52,13 @@ Future<void> main(List<String> args) async {
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
   unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
+  startAutoRefreshTimer(core, profiles);
   // Back in front: the core tries again at once, not after a wait.
   AppLifecycleListener(
     onResume: () {
       core.retryNow();
+      unawaited(refreshLicense(core, profiles));
+      unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
       unawaited(refreshEntitlements(profiles));
       // The BlueGate engine may have been started/stopped while the
       // app was away (notification, system): read its real state.
@@ -121,9 +124,12 @@ Future<void> runAndroid() async {
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
   unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
+  startAutoRefreshTimer(core, profiles);
   AppLifecycleListener(
     onResume: () {
       core.retryNow();
+      unawaited(refreshLicense(core, profiles));
+      unawaited(autoUpdateSubscriptionsAndTest(core, profiles));
       unawaited(refreshEntitlements(profiles));
       // The BlueGate engine may have been started/stopped while the
       // app was away (notification, system): read its real state.

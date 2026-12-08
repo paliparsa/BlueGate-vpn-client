@@ -400,9 +400,8 @@ void main() {
       );
       await store.addSubscription('Sub', 'https://example.com/sub');
       expect(fetches, 1);
-      // Off: never due.
-      expect(await store.autoUpdateSubscriptions(), isEmpty);
-      store.setSubAutoUpdateHours(6);
+      // Default interval is 6 hours.
+      expect(store.subAutoUpdateHours, 6);
       final now = DateTime.now();
       // Just updated: not due yet.
       expect(await store.autoUpdateSubscriptions(now: now), isEmpty);
@@ -414,6 +413,16 @@ void main() {
         1,
       );
       expect(fetches, 2);
+      // Off: never due, but a manual update still works.
+      store.setSubAutoUpdateHours(0);
+      expect(
+        await store.autoUpdateSubscriptions(
+          now: now.add(const Duration(days: 30)),
+        ),
+        isEmpty,
+      );
+      await store.updateSubscription(store.subscriptions.single.id);
+      expect(fetches, 3);
     });
   });
 
@@ -1017,12 +1026,20 @@ void main() {
       );
       final now = DateTime.now();
       expect(store.licenseLastRefreshAt, isNotNull);
-      expect(store.licenseRefreshDue(now), isTrue); // 0 = every open
-      store.setLicenseAutoRefreshHours(6);
+      // Default interval is 6 hours.
+      expect(store.licenseAutoRefreshHours, 6);
       expect(store.licenseRefreshDue(now), isFalse);
       expect(
         store.licenseRefreshDue(now.add(const Duration(hours: 7))),
         isTrue,
+      );
+      // 0 = every open, -1 = off.
+      store.setLicenseAutoRefreshHours(0);
+      expect(store.licenseRefreshDue(now), isTrue);
+      store.setLicenseAutoRefreshHours(-1);
+      expect(
+        store.licenseRefreshDue(now.add(const Duration(days: 30))),
+        isFalse,
       );
       // The license group refuses personal-subscription settings.
       expect(
@@ -1032,6 +1049,34 @@ void main() {
         ),
         throwsFormatException,
       );
+    });
+
+    test('6-hour defaults migrate once, custom and off preserved', () async {
+      final dir = await Directory.systemTemp.createTemp('bg-auto-defaults');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/xray-profiles.json');
+      // Settings as written before v1.60.0: both intervals 0.
+      await file.writeAsString(
+        '{"settings":{"sub_auto_update_hours":0,'
+        '"license_auto_refresh_hours":0}}',
+      );
+      var store = await XrayProfileStore.load(dir.path);
+      expect(store.subAutoUpdateHours, 6);
+      expect(store.licenseAutoRefreshHours, 6);
+      // Explicit off choices survive a reload.
+      store.setSubAutoUpdateHours(0);
+      store.setLicenseAutoRefreshHours(-1);
+      await store.flushSaves();
+      store = await XrayProfileStore.load(dir.path);
+      expect(store.subAutoUpdateHours, 0);
+      expect(store.licenseAutoRefreshHours, -1);
+      // A custom interval is preserved as-is.
+      store.setSubAutoUpdateHours(24);
+      store.setLicenseAutoRefreshHours(12);
+      await store.flushSaves();
+      store = await XrayProfileStore.load(dir.path);
+      expect(store.subAutoUpdateHours, 24);
+      expect(store.licenseAutoRefreshHours, 12);
     });
 
     testWidgets('license stats do not truncate on a narrow phone', (
@@ -1288,7 +1333,7 @@ void main() {
       expect(done.chains, 1);
       expect(target.routing, XrayRouting.bypassLan);
       expect(target.remoteDns, 'https://dns.example/dns-query');
-      expect(target.licenseAutoRefreshHours, 0);
+      expect(target.licenseAutoRefreshHours, 6);
       // Group/chain members point at the imported profiles.
       expect(target.policyGroups.single.profileIds, hasLength(2));
       expect(
