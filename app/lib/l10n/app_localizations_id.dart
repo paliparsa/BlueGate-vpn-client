@@ -28,6 +28,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get stateConnecting => 'Menghubungkan…';
 
   @override
+  String get stateDisconnecting => 'Disconnecting…';
+
+  @override
   String get stateWaiting => 'Menunggu';
 
   @override

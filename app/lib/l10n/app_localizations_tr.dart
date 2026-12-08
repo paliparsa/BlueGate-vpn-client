@@ -28,6 +28,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stateConnecting => 'Bağlanıyor…';
 
   @override
+  String get stateDisconnecting => 'Disconnecting…';
+
+  @override
   String get stateWaiting => 'Beklemede';
 
   @override

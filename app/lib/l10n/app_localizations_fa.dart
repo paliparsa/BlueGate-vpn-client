@@ -28,6 +28,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get stateConnecting => 'در حال اتصال…';
 
   @override
+  String get stateDisconnecting => 'در حال قطع اتصال…';
+
+  @override
   String get stateWaiting => 'در انتظار';
 
   @override

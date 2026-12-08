@@ -1181,7 +1181,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([_store, _core]),
+      listenable: Listenable.merge([_store, _core, connectionMachine]),
       builder: (context, _) {
         final query = _query.trim().toLowerCase();
         bool matches(XrayProfile p) =>
@@ -1220,14 +1220,16 @@ class _ProfilesPageState extends State<ProfilesPage> {
               (p) => p.subscriptionId != XrayProfileStore.licenseSubscriptionId,
             )
             .length;
+        final xrayState = xrayEngineState(_core, _store);
         final capsule = statusCapsuleOf(
           l,
           _core.status,
           null,
           phoneLayout: false,
           xrayMode: _store.mode == EngineMode.xray,
-          xrayOn: _store.xrayOn,
-          xrayConnecting: _store.xrayConnecting,
+          xrayOn: xrayState.on,
+          xrayConnecting: xrayState.connecting,
+          xrayDisconnecting: xrayState.disconnecting,
         );
         final personalOpen = _store.can(Entitlement.personalProfiles);
         final testTargets = _tab == 0

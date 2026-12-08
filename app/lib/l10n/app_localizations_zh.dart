@@ -28,6 +28,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stateConnecting => '正在连接…';
 
   @override
+  String get stateDisconnecting => 'Disconnecting…';
+
+  @override
   String get stateWaiting => '等待中';
 
   @override

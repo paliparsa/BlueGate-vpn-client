@@ -6,6 +6,7 @@
   "navSettings": "تنظیمات",
   "stateConnected": "متصل",
   "stateConnecting": "در حال اتصال…",
+  "stateDisconnecting": "در حال قطع اتصال…",
   "stateWaiting": "در انتظار",
   "waitingForAccount": "برای اتصال، در بخش حساب‌ها یک Firefox Account اضافه کنید.",
   "waitingForEnabledAccount": "همه حساب‌ها خاموش هستند. یکی را در صفحه حساب‌ها روشن کنید.",

@@ -159,6 +159,12 @@ abstract class AppLocalizations {
   /// **'Connecting…'**
   String get stateConnecting;
 
+  /// No description provided for @stateDisconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnecting…'**
+  String get stateDisconnecting;
+
   /// No description provided for @stateWaiting.
   ///
   /// In en, this message translates to:

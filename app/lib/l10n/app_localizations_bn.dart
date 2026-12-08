@@ -28,6 +28,9 @@ class AppLocalizationsBn extends AppLocalizations {
   String get stateConnecting => 'সংযোগ হচ্ছে…';
 
   @override
+  String get stateDisconnecting => 'Disconnecting…';
+
+  @override
   String get stateWaiting => 'অপেক্ষা করছে';
 
   @override

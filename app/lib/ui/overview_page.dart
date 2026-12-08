@@ -333,11 +333,11 @@ Widget _engineSwitch(
 void _xrayPower(
   BuildContext context,
   CoreController core,
-  XrayProfileStore profiles,
-  bool on, {
+  XrayProfileStore profiles, {
   VoidCallback? onOpenProfiles,
 }) {
-  if (!on && profiles.selected == null) {
+  connectionPhase(core, profiles);
+  if (!connectionMachine.desiredOn && profiles.selected == null) {
     // No config yet: guide to the BlueGate storefront/license tab.
     profiles.openBlueGateTabOnce = true;
     if (onOpenProfiles != null) {
@@ -347,7 +347,7 @@ void _xrayPower(
     }
     return;
   }
-  runShowingErrors(context, () => setEngineOn(core, profiles, !on));
+  runShowingErrors(context, () => toggleEngine(core, profiles));
 }
 
 /// Where BlueGate traffic goes: the selected profile, under its engine.
@@ -450,9 +450,9 @@ class _DesktopHome extends StatelessWidget {
   String get _mode => connectionModeShown(status);
 
   /// The button: off, or on with a test that confirms the connection.
-  Future<void> _power(bool on) async {
-    await core.setOn(on);
-    if (on) _testAfterPowerOn(core);
+  Future<void> _power() async {
+    await toggleEngine(core, profiles);
+    if (connectionMachine.desiredOn) _testAfterPowerOn(core);
   }
 
   @override
@@ -482,7 +482,7 @@ class _DesktopHome extends StatelessWidget {
   bool get _xray => profiles.mode == EngineMode.xray;
 
   bool get _confirming => _xray
-      ? engineOn(core, profiles) && !status.engine.running
+      ? connectionPhase(core, profiles) == ConnectionPhase.connecting
       : status.connectPending ||
             (status.proxyOn && _running && !status.confirmedBy(core.lastTest));
 
@@ -501,7 +501,11 @@ class _DesktopHome extends StatelessWidget {
     final theme = Theme.of(context);
     final look = PhaseLook.of(l, status);
     final proxy = status.proxy;
-    final on = _xray ? engineOn(core, profiles) : status.proxyOn;
+    final phase = connectionPhase(core, profiles);
+    final on = _xray
+        ? phase == ConnectionPhase.connected ||
+              phase == ConnectionPhase.connecting
+        : status.proxyOn;
     final confirming = _confirming;
     final test = status.isCurrentTest(core.lastTest) ? core.lastTest : null;
     final noNetwork = !status.connectPending && status.noNetwork && on;
@@ -519,7 +523,7 @@ class _DesktopHome extends StatelessWidget {
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
     final connected = _xray
-        ? on && status.engine.running
+        ? phase == ConnectionPhase.connected
         : on && _running && !confirming;
     final accent = _xray
         ? (!on
@@ -575,7 +579,6 @@ class _DesktopHome extends StatelessWidget {
                     context,
                     core,
                     profiles,
-                    on,
                     onOpenProfiles: onOpenProfiles,
                   )
                 : status.totalAccounts == 0
@@ -586,12 +589,14 @@ class _DesktopHome extends StatelessWidget {
                     onOpenAccounts,
                     profiles,
                   )
-                : runShowingErrors(context, () => _power(!on)),
+                : runShowingErrors(context, () => _power()),
           ),
         ),
         const SizedBox(height: 10),
         Text(
-          confirming
+          phase == ConnectionPhase.disconnecting
+              ? l.stateDisconnecting
+              : confirming
               ? l.stateConnecting
               : connected
               ? l.stateConnected
@@ -1248,9 +1253,9 @@ class _PhoneHome extends StatelessWidget {
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
 
-  Future<void> _toggle(bool on) async {
-    await core.setOn(!on);
-    if (!on) _testAfterPowerOn(core);
+  Future<void> _toggle() async {
+    await toggleEngine(core, profiles);
+    if (connectionMachine.desiredOn) _testAfterPowerOn(core);
   }
 
   void _openBypassApps(BuildContext context) {
@@ -1313,8 +1318,10 @@ class _PhoneHome extends StatelessWidget {
     // Connecting, or connected but still waiting on a passing test: the
     // same connecting state the label shows, so the ring moves with it.
     final xray = profiles.mode == EngineMode.xray;
+    final phase = connectionPhase(core, profiles);
     final connecting = xray
-        ? profiles.xrayConnecting
+        ? phase == ConnectionPhase.connecting ||
+              phase == ConnectionPhase.disconnecting
         : status.connectPending ||
               status.state.phase == Phase.starting ||
               (status.proxyOn && running && !status.confirmedBy(core.lastTest));
@@ -1340,13 +1347,16 @@ class _PhoneHome extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: boxSide),
       child: box,
     );
-    final on = xray ? engineOn(core, profiles) : status.proxyOn;
+    final on = xray
+        ? phase == ConnectionPhase.connected ||
+              phase == ConnectionPhase.connecting
+        : status.proxyOn;
     final proxy = status.proxy;
     // The phone's VPN is "Connecting" until a test confirms it
     // works (the controller tests again meanwhile): with no internet it
     // does not claim to be connected.
     final confirming = xray
-        ? profiles.xrayConnecting
+        ? phase == ConnectionPhase.connecting
         : status.connectPending ||
               (on &&
                   running &&
@@ -1368,7 +1378,7 @@ class _PhoneHome extends StatelessWidget {
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
     final connected = xray
-        ? on
+        ? phase == ConnectionPhase.connected
         : on &&
               running &&
               (status.computerUsesVpn || !canSwitch) &&
@@ -1396,7 +1406,9 @@ class _PhoneHome extends StatelessWidget {
           };
     // In BlueGate mode the Xray engine speaks, not the Mozilla core
     // status (which stays "off" over a live BlueGate connection).
-    final label = confirming
+    final label = phase == ConnectionPhase.disconnecting
+        ? l.stateDisconnecting
+        : confirming
         ? l.stateConnecting
         : xray
         ? (connected ? l.stateConnected : l.stateOff)
@@ -1445,6 +1457,7 @@ class _PhoneHome extends StatelessWidget {
                     xrayMode: xray,
                     xrayOn: xrayState.on,
                     xrayConnecting: xrayState.connecting,
+                    xrayDisconnecting: xrayState.disconnecting,
                   );
                   return BgStatusCapsule(
                     label: capsule.label,
@@ -1480,7 +1493,6 @@ class _PhoneHome extends StatelessWidget {
                       context,
                       core,
                       profiles,
-                      on,
                       onOpenProfiles: onOpenProfiles,
                     )
                   : status.totalAccounts == 0
@@ -1491,7 +1503,7 @@ class _PhoneHome extends StatelessWidget {
                       onOpenAccounts,
                       profiles,
                     )
-                  : runShowingErrors(context, () => _toggle(on)),
+                  : runShowingErrors(context, () => _toggle()),
             ),
           ),
           SizedBox(height: short ? 8 : 14),

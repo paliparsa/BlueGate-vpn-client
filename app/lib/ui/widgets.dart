@@ -165,8 +165,12 @@ bool confirmingOf(
   bool xrayMode = false,
   bool xrayOn = false,
   bool xrayConnecting = false,
+  bool xrayDisconnecting = false,
 }) {
   if (xrayMode) {
+    if (xrayDisconnecting) {
+      return (label: l.stateDisconnecting, kind: BgStatusKind.busy);
+    }
     if (xrayConnecting) {
       return (label: l.stateConnecting, kind: BgStatusKind.busy);
     }

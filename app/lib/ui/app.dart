@@ -428,13 +428,7 @@ class _ShellState extends State<Shell> {
   }
 
   void _toggleConnection() {
-    _runShortcut(
-      () => setEngineOn(
-        widget.core,
-        _profiles,
-        !engineOn(widget.core, _profiles),
-      ),
-    );
+    _runShortcut(() => toggleEngine(widget.core, _profiles));
   }
 
   void _openHome() {
@@ -471,7 +465,11 @@ class _ShellState extends State<Shell> {
     child: Focus(
       autofocus: true,
       child: ListenableBuilder(
-        listenable: Listenable.merge([widget.core, _profiles]),
+        listenable: Listenable.merge([
+          widget.core,
+          _profiles,
+          connectionMachine,
+        ]),
         builder: (context, _) {
           final l = AppLocalizations.of(context);
           final core = widget.core;
@@ -630,6 +628,7 @@ class _ShellState extends State<Shell> {
             xrayMode: _profiles.mode == EngineMode.xray,
             xrayOn: xrayState.on,
             xrayConnecting: xrayState.connecting,
+            xrayDisconnecting: xrayState.disconnecting,
           );
           final statusLabel = capsule.label;
           final statusKind = capsule.kind;

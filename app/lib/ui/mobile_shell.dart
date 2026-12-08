@@ -424,6 +424,7 @@ class _SettingsListState extends State<_SettingsList> {
                     xrayMode: widget.profiles.mode == EngineMode.xray,
                     xrayOn: xrayState.on,
                     xrayConnecting: xrayState.connecting,
+                    xrayDisconnecting: xrayState.disconnecting,
                   );
                   return BgStatusCapsule(
                     label: capsule.label,

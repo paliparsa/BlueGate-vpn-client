@@ -3,11 +3,14 @@ import 'dart:io';
 
 import 'android_core.dart';
 import 'config_health.dart';
+import 'connection.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
 import 'license.dart';
 import 'xray_android.dart';
 import 'xray_profiles.dart';
+
+export 'connection.dart';
 
 /// Driving the two engines from the UI: the home power button and the
 /// Mozilla/BlueGate mode switch, on the computer (through the core's
@@ -21,38 +24,74 @@ bool engineOn(CoreController core, XrayProfileStore store) {
   return (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
 }
 
+/// The single connection phase for every surface. While an
+/// operation settles the machine owns it; when idle, the observed
+/// engine state reconciles it (reopening the app, returning from
+/// the background, a connection started outside this tap).
+ConnectionPhase connectionPhase(CoreController core, XrayProfileStore store) {
+  if (connectionMachine.busy) return connectionMachine.phase;
+  final on = engineOn(core, store);
+  if (on &&
+      store.mode == EngineMode.xray &&
+      !Platform.isAndroid &&
+      !(core.status?.engine.running ?? false)) {
+    // Desktop core accepted the power-on but Xray is not up yet.
+    return ConnectionPhase.connecting;
+  }
+  connectionMachine.observe(on);
+  return connectionMachine.phase;
+}
+
 /// The BlueGate engine's state for status surfaces, on every
-/// platform: on, and whether a start/stop is still settling.
-/// Desktop reads the core status; Android reads the service state
-/// the store polls.
-({bool on, bool connecting}) xrayEngineState(
+/// platform, derived from the one phase so the capsule, the home
+/// headline and the power button can never disagree.
+({bool on, bool connecting, bool disconnecting}) xrayEngineState(
   CoreController core,
   XrayProfileStore store,
 ) {
-  if (Platform.isAndroid) {
-    return (on: store.xrayOn, connecting: store.xrayConnecting);
-  }
-  final status = core.status;
-  final on = (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
-  return (on: on, connecting: on && !(status?.engine.running ?? false));
+  final phase = connectionPhase(core, store);
+  return (
+    on:
+        phase == ConnectionPhase.connected ||
+        phase == ConnectionPhase.connecting,
+    connecting: phase == ConnectionPhase.connecting,
+    disconnecting: phase == ConnectionPhase.disconnecting,
+  );
 }
 
-/// Turns the current mode's engine on or off. Throws with a readable
-/// message when it cannot (no profile chosen, VPN not allowed, the
-/// core refused the link).
-Future<void> _engineQueue = Future.value();
-
-/// Serializes power/selection changes: a license refresh re-applying
-/// the old selection must never land after the user picked a new
-/// config and send the core back to the previous one.
+/// Turns the current mode's engine on or off through the shared
+/// state machine. Repeated identical taps coalesce into the one
+/// running operation; only the latest queued intent runs next, so
+/// tapping again while connecting never queues a flap. Throws with
+/// a readable message when it cannot (no profile chosen, VPN not
+/// allowed, the core refused the link, the engine never came up).
 Future<void> setEngineOn(
   CoreController core,
   XrayProfileStore store,
-  bool on,
-) {
-  final run = _engineQueue.then((_) => _setEngineOnNow(core, store, on));
-  _engineQueue = run.catchError((_) {});
-  return run;
+  bool on, {
+  bool restart = false,
+  String? key,
+}) {
+  final phase = connectionPhase(core, store);
+  if (!restart && !connectionMachine.busy) {
+    if (on && phase == ConnectionPhase.connected) return Future.value();
+    if (!on && phase == ConnectionPhase.disconnected) {
+      return Future.value();
+    }
+  }
+  return connectionMachine.run(
+    key ?? (restart ? 'restart:${store.selected?.id}' : 'power:$on'),
+    on,
+    () => _setEngineOnNow(core, store, on),
+  );
+}
+
+/// The power tap: inverts where the connection is headed, not a
+/// possibly stale observed state, so a second tap while connecting
+/// disconnects exactly once instead of queueing another connect.
+Future<void> toggleEngine(CoreController core, XrayProfileStore store) {
+  connectionPhase(core, store);
+  return setEngineOn(core, store, !connectionMachine.desiredOn);
 }
 
 Future<void> _setEngineOnNow(
@@ -101,7 +140,12 @@ Future<void> _setEngineOnNow(
       // stop first so the new selection is what actually connects.
       if (store.xrayOn) {
         await XrayAndroid.stop();
-        await store.settleAndroidState(false);
+        if (!await store.settleAndroidState(false)) {
+          throw const CoreApiException(
+            0,
+            'Could not stop the previous connection. Please try again.',
+          );
+        }
       }
       final error = await XrayAndroid.start(
         profile!.link,
@@ -117,7 +161,17 @@ Future<void> _setEngineOnNow(
     }
     // The service starts/stops the engine asynchronously: wait for
     // it to report the new state instead of reading "off" at once.
-    await store.settleAndroidState(on);
+    // A timeout is a clear failure, not a silent disconnected.
+    if (!await store.settleAndroidState(on)) {
+      throw CoreApiException(
+        0,
+        on
+            ? 'Connection failed: the engine did not start. '
+                  'Please try again.'
+            : 'Disconnect failed: the engine did not stop. '
+                  'Please try again.',
+      );
+    }
     return;
   }
   if (on) {
@@ -134,21 +188,56 @@ Future<void> _setEngineOnNow(
       ),
     );
     await core.setOn(true);
+    // Verify Xray actually came up; proxyOn alone used to claim
+    // "connected" (or flap back) while the engine was still down.
+    var up = false;
+    for (var i = 0; i < 40 && !up; i++) {
+      await core.refresh();
+      final status = core.status;
+      up =
+          (status?.proxyOn ?? false) &&
+          (status?.engine.isXray ?? false) &&
+          (status?.engine.running ?? false);
+      if (!up) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+    if (!up) {
+      throw const CoreApiException(
+        0,
+        'Connection failed: the engine did not start. Please try again.',
+      );
+    }
   } else {
     await core.setOn(false);
   }
 }
 
-/// Switches the mode. A running connection moves to the other engine;
-/// a stopped one only changes which engine the power button drives.
+/// Switches the mode through the same state machine, so it can
+/// never race a power tap or a config switch. A running (or
+/// connecting) connection moves to the other engine; a stopped one
+/// only changes which engine the power button drives.
 Future<void> switchEngineMode(
   CoreController core,
   XrayProfileStore store,
   EngineMode next,
-) async {
+) {
+  if (store.mode == next) return Future.value();
+  connectionPhase(core, store);
+  final wasOn = connectionMachine.desiredOn;
+  return connectionMachine.run('mode:${next.name}', wasOn, () async {
+    await _switchEngineModeNow(core, store, next, wasOn: wasOn);
+  });
+}
+
+Future<void> _switchEngineModeNow(
+  CoreController core,
+  XrayProfileStore store,
+  EngineMode next, {
+  required bool wasOn,
+}) async {
   if (store.mode == next) return;
   final previous = store.mode;
-  final wasOn = engineOn(core, store);
   if (next == EngineMode.xray && store.selected == null) {
     throw const CoreApiException(0, 'no-profile');
   }
@@ -160,11 +249,18 @@ Future<void> switchEngineMode(
   if (Platform.isAndroid) {
     if (wasOn && previous == EngineMode.xray) {
       await XrayAndroid.stop();
-      await store.settleAndroidState(false);
+      if (!await store.settleAndroidState(false)) {
+        throw const CoreApiException(
+          0,
+          'Could not stop the previous connection. Please try again.',
+        );
+      }
     } else if (wasOn) {
       await core.setOn(false);
     }
-    if (wasOn) await setEngineOn(core, store, true);
+    // Already inside the machine's operation: run the transition
+    // directly instead of queueing behind ourselves.
+    if (wasOn) await _setEngineOnNow(core, store, true);
     return;
   }
   // The computer's core keeps the engine in its config: tell it, and a
@@ -183,13 +279,18 @@ Future<void> switchEngineMode(
   await core.refresh();
 }
 
-/// Applies a newly selected profile to a running BlueGate connection.
+/// Applies a newly selected profile to a running (or still
+/// connecting) BlueGate connection, as a restart through the
+/// machine: picking a config mid-connect lands on the new config
+/// instead of being dropped because the engine was not "on" yet.
 Future<void> applySelectedProfile(
   CoreController core,
   XrayProfileStore store,
 ) async {
-  if (store.mode != EngineMode.xray || !engineOn(core, store)) return;
-  await setEngineOn(core, store, true);
+  if (store.mode != EngineMode.xray) return;
+  connectionPhase(core, store);
+  if (!connectionMachine.desiredOn) return;
+  await setEngineOn(core, store, true, restart: true);
 }
 
 /// Re-applies the Xray settings to a running BlueGate connection
@@ -198,8 +299,10 @@ Future<void> applyXraySettings(
   CoreController core,
   XrayProfileStore store,
 ) async {
-  if (store.mode != EngineMode.xray || !engineOn(core, store)) return;
-  await setEngineOn(core, store, true);
+  if (store.mode != EngineMode.xray) return;
+  connectionPhase(core, store);
+  if (!connectionMachine.desiredOn) return;
+  await setEngineOn(core, store, true, restart: true, key: 'restart:settings');
 }
 
 /// Tests every profile's delay (the Test all shortcut): results
@@ -242,7 +345,7 @@ Future<XrayProfile?> connectBestLicenseConfig(
   store.setLicensePolicy(enabled: false);
   store.select(best!.id);
   store.setMode(EngineMode.xray);
-  await (connect ?? () => setEngineOn(core, store, true))();
+  await (connect ?? () => setEngineOn(core, store, true, restart: true))();
   return best;
 }
 

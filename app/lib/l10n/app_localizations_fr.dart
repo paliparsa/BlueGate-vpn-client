@@ -28,6 +28,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stateConnecting => 'Connexion…';
 
   @override
+  String get stateDisconnecting => 'Disconnecting…';
+
+  @override
   String get stateWaiting => 'En attente';
 
   @override

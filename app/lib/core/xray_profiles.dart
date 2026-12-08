@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'config_health.dart';
+import 'connection.dart';
 import 'license.dart';
 import 'profile_editor.dart';
 import 'secure_store.dart';
@@ -2761,6 +2762,10 @@ class XrayProfileStore extends ChangeNotifier {
         xrayDown = down;
         notifyListeners();
       }
+      // Reconcile the shared phase (reopen/background truth), but
+      // never while a connect/disconnect is settling: a poll that
+      // lands mid-start still says "off" and used to flap the UI.
+      if (mode == EngineMode.xray) connectionMachine.observe(running);
     });
   }
 
@@ -2775,20 +2780,22 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   /// Waits until Android's engine reports [want] (the service starts
-  /// it asynchronously, so an immediate read still says off), or
-  /// gives up after a few seconds and reports what is true then.
-  /// [xrayConnecting] covers the wait for the UI.
-  Future<void> settleAndroidState(bool want) async {
-    if (!Platform.isAndroid) return;
+  /// it asynchronously, so an immediate read still says off).
+  /// Returns whether [want] was reached: a timeout is a clear
+  /// failure for the caller, not a silent "disconnected" the user
+  /// has to tap through again. [xrayConnecting] covers the wait.
+  Future<bool> settleAndroidState(bool want) async {
+    if (!Platform.isAndroid) return true;
     xrayConnecting = true;
     notifyListeners();
     try {
-      for (var i = 0; i < 24; i++) {
+      for (var i = 0; i < 40; i++) {
         await refreshAndroidState();
-        if (xrayOn == want) return;
+        if (xrayOn == want) return true;
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
       await refreshAndroidState();
+      return xrayOn == want;
     } finally {
       xrayConnecting = false;
       notifyListeners();
