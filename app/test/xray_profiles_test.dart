@@ -550,6 +550,22 @@ void main() {
       expect(results.values.every((ms) => ms == 42), isTrue);
     });
 
+    test('a throwing measure reports -1 and the batch continues', () async {
+      final results = <String, int>{};
+      final profiles = [for (var i = 0; i < 5; i++) profile('p$i', 'link-$i')];
+      await pingProfilesBatch(
+        profiles,
+        (p) async {
+          if (p.id == 'p2') throw Exception('boom');
+          return 10;
+        },
+        onResult: (p, ms) => results[p.id] = ms,
+      );
+      expect(results.length, 5);
+      expect(results['p2'], -1);
+      expect(pingAllConcurrency, 8);
+    });
+
     test('cancel stops new tests and drops late results', () async {
       var cancelled = false, measures = 0;
       final results = <String>[];

@@ -248,9 +248,13 @@ Future<XrayProfile?> connectBestLicenseConfig(
 
 /// A profile's real delay in milliseconds; -1 when it cannot connect.
 Future<int> profileDelay(CoreController core, XrayProfile profile) async {
-  if (Platform.isAndroid) return XrayAndroid.delay(profile.link);
   try {
-    return await core.call((api) => api.xrayDelay(link: profile.link));
+    final delay = Platform.isAndroid
+        ? XrayAndroid.delay(profile.link)
+        : core.call((api) => api.xrayDelay(link: profile.link));
+    // The engine test itself budgets 3s; this guard only frees the
+    // batch worker if a channel/core call ever hangs past it.
+    return await delay.timeout(const Duration(seconds: 4));
   } on Exception {
     return -1;
   }
@@ -270,9 +274,10 @@ Future<ConfigHealth> profileHealth(
 }
 
 /// How many profiles ping at once in a test-all. Each test opens
-/// its own throwaway engine instance, so this is a balance: far
-/// faster than the old four, still light on a phone.
-const pingAllConcurrency = 12;
+/// its own throwaway engine instance; eight keeps a phone and the
+/// network from contending enough to inflate the numbers, while a
+/// broken profile still frees its slot within the 3s test budget.
+const pingAllConcurrency = 8;
 
 /// Pings every profile in [profiles] with [measure], at most
 /// [concurrency] at a time. Identical links are measured once and
@@ -300,7 +305,12 @@ Future<void> pingProfilesBatch(
       for (final profile in group) {
         onStart?.call(profile);
       }
-      final ms = await measure(group.first);
+      int ms;
+      try {
+        ms = await measure(group.first);
+      } on Exception {
+        ms = -1;
+      }
       if (cancelled?.call() ?? false) return;
       for (final profile in group) {
         onResult(profile, ms);

@@ -10,8 +10,10 @@ package xrayengine
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -284,9 +286,17 @@ func ValidateConfig(configJSON []byte) error {
 	return err
 }
 
+// delayTestURL is the empty-204 endpoint real-delay tests use; a var so
+// tests can point it at a local server.
+var delayTestURL = "https://www.gstatic.com/generate_204"
+
 // MeasureDelay starts a throwaway instance for the link on a free loopback
-// port and times an HTTP request through its socks inbound, the way
-// PattNG/v2rayNG test a profile. It returns milliseconds.
+// port and measures real delay through its socks inbound. Like
+// PattNG/v2rayNG, a first untimed request warms the tunnel (proxy, TLS and
+// DNS handshakes) and the reported number is a second request reusing
+// that connection, so it reflects per-request round-trip instead of
+// one-off connection setup. The whole test shares the timeout budget, so
+// a broken profile fails within it instead of hanging a test-all.
 func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	p, err := xrayprofile.ParseLink(link)
 	if err != nil {
@@ -313,20 +323,50 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	if err != nil {
 		return -1, err
 	}
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: &http.Transport{DialContext: dialer.(proxy.ContextDialer).DialContext},
+	transport := &http.Transport{
+		DialContext:         dialer.(proxy.ContextDialer).DialContext,
+		ForceAttemptHTTP2:   true,
+		MaxIdleConnsPerHost: 1,
+		IdleConnTimeout:     timeout,
 	}
-	start := time.Now()
-	resp, err := client.Get("http://www.gstatic.com/generate_204")
-	if err != nil {
+	defer transport.CloseIdleConnections()
+	return measureRealDelay(&http.Client{Transport: transport}, delayTestURL, timeout)
+}
+
+// measureRealDelay warms the connection with one untimed request, then
+// times a second request on the kept-alive connection. Both share one
+// deadline: a profile that cannot answer the warm-up fails fast and the
+// timed request never starts.
+func measureRealDelay(client *http.Client, url string, timeout time.Duration) (int64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := delayProbe(ctx, client, url); err != nil {
 		return -1, err
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
-		return -1, errors.New("delay test: unexpected status " + resp.Status)
+	start := time.Now()
+	if err := delayProbe(ctx, client, url); err != nil {
+		return -1, err
 	}
 	return time.Since(start).Milliseconds(), nil
+}
+
+func delayProbe(ctx context.Context, client *http.Client, url string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	// Drain (bounded) so the connection returns to the pool and the
+	// timed request reuses it instead of reconnecting.
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return errors.New("delay test: unexpected status " + resp.Status)
+	}
+	return nil
 }
 
 func freePort() (int, error) {

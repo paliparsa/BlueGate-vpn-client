@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -190,5 +191,44 @@ func TestCoreSettingsConfigLoads(t *testing.T) {
 		if err := ValidateConfig(cfg); err != nil {
 			t.Fatalf("core rejected core-settings config for %s: %v", link, err)
 		}
+	}
+}
+
+// Real delay (v1.41.0): the first request only warms the tunnel; the
+// reported number is the second, kept-alive request, so one-off
+// handshakes do not inflate it. A dead endpoint fails inside the
+// shared budget instead of hanging.
+func TestMeasureRealDelayWarmsUpFirst(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			time.Sleep(150 * time.Millisecond) // cold handshake stand-in
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	ms, err := measureRealDelay(srv.Client(), srv.URL, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("requests = %d, want warm-up + timed", requests.Load())
+	}
+	if ms >= 150 {
+		t.Fatalf("delay = %dms, want the warm second request, not the cold first", ms)
+	}
+}
+
+func TestMeasureRealDelayBrokenFailsFast(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(5 * time.Second)
+	}))
+	defer srv.CloseClientConnections()
+	start := time.Now()
+	if _, err := measureRealDelay(srv.Client(), srv.URL, 300*time.Millisecond); err == nil {
+		t.Fatal("hanging endpoint measured")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("broken profile took %v, want fail-fast inside the budget", elapsed)
 	}
 }

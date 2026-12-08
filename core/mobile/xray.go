@@ -91,7 +91,7 @@ func ValidateXrayConfig(configJSON string) error {
 // XrayDelay times an HTTP request through a throwaway instance for the
 // link (the profile ping test), in milliseconds.
 func XrayDelay(link string) (int64, error) {
-	return xrayengine.MeasureDelay(link, 5*time.Second)
+	return xrayengine.MeasureDelay(link, 3*time.Second)
 }
 
 // XrayHealth runs the config health test (exit IP/country,

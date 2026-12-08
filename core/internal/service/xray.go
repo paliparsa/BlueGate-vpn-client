@@ -313,7 +313,7 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 	if link == "" {
 		return -1, errors.New("no Xray profile link is stored")
 	}
-	return xrayengine.MeasureDelay(link, 5*time.Second)
+	return xrayengine.MeasureDelay(link, 3*time.Second)
 }
 
 // XrayHealth runs the config health test (exit IP/country,
