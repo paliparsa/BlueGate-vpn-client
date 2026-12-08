@@ -630,7 +630,11 @@ Future<void> switchLicenseTo(
 /// refresh). Entitlement errors mark the license inactive and keep
 /// the last configs; transient failures change nothing. A changed
 /// selected profile is re-applied to a live connection.
-Future<void> refreshLicense(
+/// Returns the failure kind, or null on success (or when there is
+/// nothing to refresh), so a manual refresh can report a network
+/// failure instead of claiming the license refreshed (audit
+/// minor 2).
+Future<LicenseErrorKind?> refreshLicense(
   CoreController core,
   XrayProfileStore store, {
   LicenseClient? client,
@@ -638,7 +642,7 @@ Future<void> refreshLicense(
   DateTime? now,
 }) async {
   final token = store.licenseToken;
-  if (token == null) return;
+  if (token == null) return null;
   final at = now ?? DateTime.now();
   // Automatic refreshes back off after transient failures (30s
   // doubling to 30min) so a down shop is not hammered on every page
@@ -646,18 +650,18 @@ Future<void> refreshLicense(
   if (!force &&
       store.licenseRefreshNotBefore != null &&
       at.isBefore(store.licenseRefreshNotBefore!)) {
-    return;
+    return null;
   }
   // The user's auto-refresh interval: automatic refreshes wait
   // until it has passed since the last successful one; a manual
   // refresh (force) always goes through.
-  if (!force && !store.licenseRefreshDue(at)) return;
+  if (!force && !store.licenseRefreshDue(at)) return null;
   try {
     final result = await (client ?? LicenseClient()).configs(token);
     // Signed out or switched license while this was in flight:
     // the answer belongs to the old token and must not resurrect
     // it (audit necessary 4).
-    if (store.licenseToken != token) return;
+    if (store.licenseToken != token) return null;
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
     final changed = store.applyLicense(result);
@@ -678,7 +682,7 @@ Future<void> refreshLicense(
       );
     }
   } on LicenseException catch (e) {
-    if (store.licenseToken != token) return;
+    if (store.licenseToken != token) return null;
     if (e.kind.isEntitlement) {
       store.markLicenseInactive(e.kind);
     } else {
@@ -687,7 +691,9 @@ Future<void> refreshLicense(
       final seconds = shift >= 6 ? 1800 : 30 << shift;
       store.licenseRefreshNotBefore = at.add(Duration(seconds: seconds));
     }
+    return e.kind;
   }
+  return null;
 }
 
 /// Entitlement-only refresh (audit finding 8): admin entitlement

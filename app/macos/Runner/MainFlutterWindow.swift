@@ -93,6 +93,9 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
         result(FlutterError(code: "autostart_failed", message: "LaunchAgent could not be updated", details: nil))
         return
       }
+    case "pickProgram":
+      result(pickProgram(title: args["title"] as? String ?? ""))
+      return
     case "show":
       show()
     case "hide":
@@ -127,6 +130,21 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
       return
     }
     result(nil)
+  }
+
+  /// The program the user picks in the system's open dialog, or nil
+  /// when they cancel (audit important 27: this method was missing
+  /// on macOS, so the Dart call threw MissingPluginException).
+  private func pickProgram(title: String) -> String? {
+    let panel = NSOpenPanel()
+    panel.title = title
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = false
+    panel.allowsMultipleSelection = false
+    panel.treatsFilePackagesAsDirectories = false
+    NSApp.activate(ignoringOtherApps: true)
+    guard panel.runModal() == .OK else { return nil }
+    return panel.url?.path
   }
 
   /// The browser sign-in's web view goes through the core's sign-in proxy

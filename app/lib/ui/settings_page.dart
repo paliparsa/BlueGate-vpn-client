@@ -1445,6 +1445,11 @@ class _SettingsPageState extends State<SettingsPage> {
     } on PlatformException catch (e) {
       if (mounted) showError(context, e.message ?? e.code);
       return;
+    } on MissingPluginException {
+      // A runner without pickProgram must not crash the page
+      // (audit important 27).
+      if (mounted) showError(context, l.licenseErrUnknown);
+      return;
     }
     if (path != null && mounted) await _addProgramNamed(path, path: path);
   }

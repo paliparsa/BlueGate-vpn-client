@@ -148,9 +148,11 @@ void main() {
           isA<FormatException>().having((e) => e.message, 'm', 'security'),
         ),
       );
-      // PattNG requires only a positive port, with no 65535 cap.
+      // A port above 65535 is refused here: the store's parse would
+      // reject the built link on save and lose the edit (audit
+      // important 12).
       expect(
-        buildProfileLink(
+        () => buildProfileLink(
           ProfileFields(
             protocol: 'vless',
             name: 'A',
@@ -159,7 +161,7 @@ void main() {
             credential: 'x',
           ),
         ),
-        contains('a.example.com:70000'),
+        throwsA(isA<FormatException>().having((e) => e.message, 'm', 'port')),
       );
       expect(
         () => buildProfileLink(

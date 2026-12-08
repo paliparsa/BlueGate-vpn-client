@@ -953,8 +953,10 @@ String buildProfileLink(ProfileFields f) {
     return 'custom://$encoded${name.isEmpty ? '' : '#${Uri.encodeComponent(name)}'}';
   }
   if (f.address.trim().isEmpty) throw const FormatException('address');
-  // PattNG only requires a positive port; there is no 65535 cap.
-  if (f.port < 1) throw const FormatException('port');
+  // The store's link parse rejects ports above 65535, so the editor
+  // must refuse them here with the field error instead of accepting
+  // and losing the edit on save (audit important 12).
+  if (f.port < 1 || f.port > 65535) throw const FormatException('port');
   switch (f.protocol) {
     case 'vless' || 'vmess' || 'trojan':
       if (f.credential.trim().isEmpty) {

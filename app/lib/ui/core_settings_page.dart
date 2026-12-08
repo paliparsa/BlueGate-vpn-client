@@ -83,10 +83,17 @@ class _CoreSettingsPageState extends State<CoreSettingsPage> {
       fragmentPackets: _packets,
       fragmentLength: _length.text.trim(),
       fragmentInterval: _interval.text.trim(),
-      fragmentMaxSplit: int.parse(_maxSplit.text.trim()),
+      // A disabled section's fields are not validated and may be
+      // empty; keep the stored value instead of crashing on parse
+      // (audit important 8).
+      fragmentMaxSplit:
+          int.tryParse(_maxSplit.text.trim()) ?? widget.store.fragmentMaxSplit,
       mux: _mux,
-      muxConcurrency: int.parse(_muxConcurrency.text.trim()),
-      muxXudpConcurrency: int.parse(_muxXudp.text.trim()),
+      muxConcurrency:
+          int.tryParse(_muxConcurrency.text.trim()) ??
+          widget.store.muxConcurrency,
+      muxXudpConcurrency:
+          int.tryParse(_muxXudp.text.trim()) ?? widget.store.muxXudpConcurrency,
       muxXudpProxyUdp443: _udp443,
       sniffing: _sniffing,
       sniffDestOverride: [

@@ -593,11 +593,15 @@ class _ProfilesPageState extends State<ProfilesPage> {
     if (_licenseBusy) return;
     setState(() => _licenseBusy = true);
     final wasActive = _store.licenseActive;
-    await refreshLicense(_core, _store, force: true);
+    final failure = await refreshLicense(_core, _store, force: true);
     if (!mounted) return;
     setState(() => _licenseBusy = false);
     final l = AppLocalizations.of(context);
-    if (!_store.licenseActive && _store.licenseError != null) {
+    if (failure != null) {
+      // A network/server failure is not a refresh, even while the
+      // license itself stays active (audit minor 2).
+      showError(context, _licenseErrorText(failure));
+    } else if (!_store.licenseActive && _store.licenseError != null) {
       showError(context, _licenseErrorText(_store.licenseError!));
     } else if (wasActive || _store.licenseActive) {
       showError(context, l.licenseRefreshed);
@@ -2510,7 +2514,20 @@ class _RemoteDnsField extends StatefulWidget {
 
 class _RemoteDnsFieldState extends State<_RemoteDnsField> {
   late final _controller = TextEditingController(text: widget.initial);
+  late String _applied = widget.initial;
   String? _error;
+
+  @override
+  void didUpdateWidget(_RemoteDnsField old) {
+    super.didUpdateWidget(old);
+    // A backup import replaces the stored value under the field;
+    // show it instead of overwriting it with the stale text on the
+    // next tap-outside (audit important 9).
+    if (widget.initial != old.initial && _controller.text.trim() == _applied) {
+      _controller.text = widget.initial;
+      _applied = widget.initial;
+    }
+  }
 
   @override
   void dispose() {
@@ -2526,6 +2543,10 @@ class _RemoteDnsFieldState extends State<_RemoteDnsField> {
       return;
     }
     setState(() => _error = null);
+    // Tapping in and out without a change must not restart the
+    // live connection (audit important 9).
+    if (value == _applied) return;
+    _applied = value;
     widget.onApply(value);
   }
 
@@ -2561,10 +2582,22 @@ class _DnsHostsField extends StatefulWidget {
 }
 
 class _DnsHostsFieldState extends State<_DnsHostsField> {
-  late final _controller = TextEditingController(
-    text: widget.initial.entries.map((e) => '${e.key} = ${e.value}').join('\n'),
-  );
+  static String _render(Map<String, String> hosts) =>
+      hosts.entries.map((e) => '${e.key} = ${e.value}').join('\n');
+
+  late final _controller = TextEditingController(text: _render(widget.initial));
+  late Map<String, String> _applied = widget.initial;
   String? _error;
+
+  @override
+  void didUpdateWidget(_DnsHostsField old) {
+    super.didUpdateWidget(old);
+    if (_render(widget.initial) != _render(old.initial) &&
+        _controller.text == _render(_applied)) {
+      _controller.text = _render(widget.initial);
+      _applied = widget.initial;
+    }
+  }
 
   @override
   void dispose() {
@@ -2579,6 +2612,8 @@ class _DnsHostsFieldState extends State<_DnsHostsField> {
       return;
     }
     setState(() => _error = null);
+    if (_render(hosts) == _render(_applied)) return;
+    _applied = hosts;
     widget.onApply(hosts);
   }
 
