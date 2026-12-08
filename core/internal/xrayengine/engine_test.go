@@ -14,6 +14,15 @@ import (
 	"golang.org/x/net/proxy"
 )
 
+func mustConfigOptions(t *testing.T, opts Options) xrayprofile.ConfigOptions {
+	t.Helper()
+	configOptions, err := opts.ConfigOptions(10808)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return configOptions
+}
+
 func TestEngineFreedomThroughSocks(t *testing.T) {
 	// A local HTTP server reached through the engine's socks inbound and a
 	// freedom outbound: no external network, but the whole instance,
@@ -129,7 +138,7 @@ func TestPolicyGroupConfigLoads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := xrayprofile.BuildConfig(profiles[0], opts.ConfigOptions(10808))
+		cfg, err := xrayprofile.BuildConfig(profiles[0], mustConfigOptions(t, opts))
 		if err != nil {
 			t.Fatalf("%s: %v", strategy, err)
 		}
@@ -153,7 +162,7 @@ func TestProxyChainConfigLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := xrayprofile.BuildConfig(profiles[len(profiles)-1],
-		opts.ConfigOptions(10808))
+		mustConfigOptions(t, opts))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +193,7 @@ func TestCoreSettingsConfigLoads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := xrayprofile.BuildConfig(p, opts.ConfigOptions(10808))
+		cfg, err := xrayprofile.BuildConfig(p, mustConfigOptions(t, opts))
 		if err != nil {
 			t.Fatal(err)
 		}

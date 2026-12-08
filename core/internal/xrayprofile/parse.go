@@ -4,8 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -66,6 +68,11 @@ func parseURLLink(raw string, proto Protocol) (*Profile, error) {
 	p := &Profile{Protocol: proto, Name: u.Fragment}
 	if u.User != nil {
 		cred := u.User.Username()
+		if password, ok := u.User.Password(); ok {
+			// Some panels put the whole credential in user:password
+			// form; dropping the password half breaks the profile.
+			cred += ":" + password
+		}
 		if proto == ProtocolVLESS {
 			p.UUID = cred
 		} else {
@@ -77,7 +84,9 @@ func parseURLLink(raw string, proto Protocol) (*Profile, error) {
 		return nil, err
 	}
 	p.Address, p.Port = host, port
-	applyQuery(p, u.Query())
+	if err := applyQuery(p, u.Query()); err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
@@ -97,15 +106,30 @@ func splitHostPort(hostport string) (string, int, error) {
 }
 
 // applyQuery maps share-link query parameters onto the profile. Unknown
-// parameters are preserved in Extra.
-func applyQuery(p *Profile, q url.Values) {
+// parameters are preserved in Extra. Keys are applied in a fixed
+// priority order so a link carrying both a canonical name and an alias
+// resolves the same way every time, never by map iteration order.
+func applyQuery(p *Profile, q url.Values) error {
+	keys := make([]string, 0, len(q))
+	for key := range q {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		pi, pj := queryKeyPriority(keys[i]), queryKeyPriority(keys[j])
+		if pi != pj {
+			return pi < pj
+		}
+		return strings.ToLower(keys[i]) < strings.ToLower(keys[j])
+	})
 	// Transport first: a bare mode= belongs to gRPC or XHTTP by it.
-	for key, vals := range q {
+	for _, key := range keys {
+		vals := q[key]
 		if strings.EqualFold(key, "type") && len(vals) > 0 {
 			p.Transport = normalizeTransport(vals[0])
 		}
 	}
-	for key, vals := range q {
+	for _, key := range keys {
+		vals := q[key]
 		if len(vals) == 0 {
 			continue
 		}
@@ -127,7 +151,12 @@ func applyQuery(p *Profile, q url.Values) {
 		case "authority":
 			p.Authority = v
 		case "mode":
-			_, hasXhttpMode := q["xhttpMode"]
+			hasXhttpMode := false
+			for other := range q {
+				if strings.EqualFold(other, "xhttpMode") {
+					hasXhttpMode = true
+				}
+			}
 			if p.Transport == "xhttp" && !hasXhttpMode {
 				p.XhttpMode = v
 			} else {
@@ -152,8 +181,10 @@ func applyQuery(p *Profile, q url.Values) {
 		case "fp", "fingerprint":
 			if strings.EqualFold(v, "unsafe") {
 				p.UnsafeFingerprint = true
+				p.Fingerprint = ""
 			} else {
 				p.Fingerprint = v
+				p.UnsafeFingerprint = false
 			}
 		case "alpn":
 			p.ALPN = splitList(v)
@@ -168,10 +199,14 @@ func applyQuery(p *Profile, q url.Values) {
 		case "headertype":
 			p.HeaderType = v
 		case "mtu", "kcpmtu":
+			n, err := queryInt(key, v)
+			if err != nil {
+				return err
+			}
 			if p.Protocol == ProtocolWireGuard {
-				p.WgMtu, _ = strconv.Atoi(v)
+				p.WgMtu = n
 			} else {
-				p.KcpMtu, _ = strconv.Atoi(v)
+				p.KcpMtu = n
 			}
 		case "presharedkey":
 			p.WgPresharedKey = v
@@ -196,10 +231,15 @@ func applyQuery(p *Profile, q url.Values) {
 				p.Extra[key] = v
 			}
 		case "tti", "kcptti":
-			p.KcpTti, _ = strconv.Atoi(v)
+			n, err := queryInt(key, v)
+			if err != nil {
+				return err
+			}
+			p.KcpTti = n
 		case "seed", "key":
 			// mKCP seed travels as seed= (v2rayNG) or key= (some panels).
-			if p.Seed == "" {
+			// seed= is canonical and wins when both are present.
+			if strings.EqualFold(key, "seed") || p.Seed == "" {
 				p.Seed = v
 			}
 		case "ciphersuites", "cipher-suites", "cs":
@@ -217,7 +257,11 @@ func applyQuery(p *Profile, q url.Values) {
 		case "dialmode", "dm":
 			p.DialMode = v
 		case "tcpusertimeout", "tut":
-			p.TCPUserTimeout, _ = strconv.Atoi(v)
+			n, err := queryInt(key, v)
+			if err != nil {
+				return err
+			}
+			p.TCPUserTimeout = n
 		case "targetstrategy", "ts":
 			p.TargetStrategy = v
 		case "browserdialer", "bd":
@@ -238,6 +282,31 @@ func applyQuery(p *Profile, q url.Values) {
 			}
 			p.Extra[key] = v
 		}
+	}
+	return nil
+}
+
+func queryInt(key, value string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil {
+		return 0, fmt.Errorf("xrayprofile: %s must be an integer", key)
+	}
+	return n, nil
+}
+
+// queryKeyPriority puts aliases before the canonical spelling the app
+// itself emits, so the canonical value wins deterministically.
+func queryKeyPriority(key string) int {
+	switch strings.ToLower(key) {
+	case "peer", "fingerprint", "xhttpextra", "publickey", "shortid",
+		"spiderx", "mldsa65verify", "kcpmtu", "kcptti", "key",
+		"cipher-suites", "cs", "insecure", "unsafe-fingerprint",
+		"echconfiglist", "dm", "tut", "ts", "bd", "fm", "cp",
+		"enablesessionresumption", "esr", "vpcbn", "vcn",
+		"pinnedpeercertificatechainsha256", "pcs", "mode":
+		return 0
+	default:
+		return 1
 	}
 }
 
@@ -352,7 +421,7 @@ type vmessJSON struct {
 }
 
 func parseVMess(raw string) (*Profile, error) {
-	body := strings.TrimPrefix(raw, "vmess://")
+	body := raw[strings.Index(raw, "://")+3:]
 	// Some panels append a fragment remark after the base64 payload.
 	remark := ""
 	if i := strings.Index(body, "#"); i >= 0 {
@@ -367,11 +436,18 @@ func parseVMess(raw string) (*Profile, error) {
 	if err := json.Unmarshal(decoded, &v); err != nil {
 		return nil, fmt.Errorf("xrayprofile: vmess JSON: %w", err)
 	}
+	var rawFields map[string]json.RawMessage
+	if err := json.Unmarshal(decoded, &rawFields); err != nil {
+		return nil, fmt.Errorf("xrayprofile: vmess JSON: %w", err)
+	}
 	port, err := anyInt(v.Port)
 	if err != nil {
 		return nil, fmt.Errorf("xrayprofile: vmess port: %w", err)
 	}
-	aid, _ := anyInt(v.Aid)
+	aid, err := anyInt(v.Aid)
+	if err != nil {
+		return nil, fmt.Errorf("xrayprofile: vmess aid: %w", err)
+	}
 	p := &Profile{
 		Protocol:             ProtocolVMess,
 		Name:                 v.PS,
@@ -410,9 +486,42 @@ func parseVMess(raw string) (*Profile, error) {
 		VerifyPeerCertByName: v.VPC,
 		PinnedCA256:          v.PCS,
 	}
-	p.TCPUserTimeout, _ = anyInt(v.TUT)
-	p.KcpMtu, _ = anyInt(v.MTU)
-	p.KcpTti, _ = anyInt(v.TTI)
+	if p.TCPUserTimeout, err = anyInt(v.TUT); err != nil {
+		return nil, fmt.Errorf("xrayprofile: vmess tcpUserTimeout: %w", err)
+	}
+	if p.KcpMtu, err = anyInt(v.MTU); err != nil {
+		return nil, fmt.Errorf("xrayprofile: vmess kcpMtu: %w", err)
+	}
+	if p.KcpTti, err = anyInt(v.TTI); err != nil {
+		return nil, fmt.Errorf("xrayprofile: vmess kcpTti: %w", err)
+	}
+	if strings.EqualFold(p.Fingerprint, "unsafe") {
+		p.UnsafeFingerprint = true
+		p.Fingerprint = ""
+	}
+	known := map[string]bool{
+		"v": true, "ps": true, "add": true, "port": true, "id": true,
+		"aid": true, "scy": true, "net": true, "type": true, "host": true,
+		"path": true, "serviceName": true, "authority": true, "mode": true,
+		"xhttpMode": true, "seed": true, "kcpMtu": true, "kcpTti": true,
+		"xhttpExtra": true, "xdriveService": true, "xdriveSecrets": true,
+		"xdriveExtra": true, "tls": true, "sni": true, "alpn": true,
+		"fp": true, "ech": true, "cipherSuites": true,
+		"allowInsecure": true, "echOutbound": true, "pbk": true,
+		"sid": true, "spx": true, "pqv": true, "dialMode": true,
+		"tcpUserTimeout": true, "targetStrategy": true,
+		"browserDialer": true, "finalMask": true,
+		"curvePreferences": true, "sessionResumption": true,
+		"verifyPeerCertByName": true, "pinnedCA256": true,
+	}
+	for key, value := range rawFields {
+		if !known[key] {
+			if p.ExtraJSON == nil {
+				p.ExtraJSON = map[string]json.RawMessage{}
+			}
+			p.ExtraJSON[key] = value
+		}
+	}
 	if b, ok := v.AI.(bool); ok {
 		p.AllowInsecure = b
 	} else if str, ok := v.AI.(string); ok {
@@ -454,12 +563,15 @@ func parseVMess(raw string) (*Profile, error) {
 func anyInt(v any) (int, error) {
 	switch n := v.(type) {
 	case float64:
+		if n != math.Trunc(n) {
+			return 0, fmt.Errorf("not an integer: %v", v)
+		}
 		return int(n), nil
 	case string:
-		if n == "" {
+		if strings.TrimSpace(n) == "" {
 			return 0, nil
 		}
-		return strconv.Atoi(n)
+		return strconv.Atoi(strings.TrimSpace(n))
 	case nil:
 		return 0, nil
 	default:
@@ -469,7 +581,7 @@ func anyInt(v any) (int, error) {
 
 // parseShadowsocks handles SIP002 and legacy ss:// links.
 func parseShadowsocks(raw string) (*Profile, error) {
-	rest := strings.TrimPrefix(raw, "ss://")
+	rest := raw[strings.Index(raw, "://")+3:]
 	remark := ""
 	if i := strings.Index(rest, "#"); i >= 0 {
 		remark, _ = url.PathUnescape(rest[i+1:])
@@ -482,7 +594,9 @@ func parseShadowsocks(raw string) (*Profile, error) {
 		userinfo, hostpart := rest[:at], rest[at+1:]
 		if i := strings.Index(hostpart, "?"); i >= 0 {
 			q, _ := url.ParseQuery(strings.TrimPrefix(hostpart[i:], "?"))
-			applyQuery(p, q)
+			if err := applyQuery(p, q); err != nil {
+				return nil, err
+			}
 			hostpart = hostpart[:i]
 		}
 		hostpart = strings.TrimSuffix(hostpart, "/")
@@ -577,13 +691,15 @@ func parseProxyLink(raw string, proto Protocol) (*Profile, error) {
 			}
 		}
 	}
-	applyQuery(p, u.Query())
+	if err := applyQuery(p, u.Query()); err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
 // parseCustomLink handles custom://<base64url outbound JSON>#name.
 func parseCustomLink(raw string) (*Profile, error) {
-	rest := strings.TrimPrefix(raw, "custom://")
+	rest := raw[strings.Index(raw, "://")+3:]
 	name := ""
 	if i := strings.Index(rest, "#"); i >= 0 {
 		name, _ = url.PathUnescape(rest[i+1:])

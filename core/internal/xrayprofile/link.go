@@ -55,6 +55,10 @@ func (p *Profile) query() url.Values {
 	}
 	if p.Security != "" && p.Security != SecurityNone {
 		q.Set("security", string(p.Security))
+	} else if p.Protocol == ProtocolTrojan && p.Security == SecurityNone {
+		// Absent security means TLS for Trojan; explicit plain
+		// must say so or the round-trip would upgrade it.
+		q.Set("security", string(SecurityNone))
 	}
 	set("sni", p.SNI)
 	set("host", p.Host)
@@ -140,6 +144,10 @@ func (p *Profile) vmessLink() (string, error) {
 	if p.Security == SecurityTLS || p.Security == SecurityReality {
 		tls = string(p.Security)
 	}
+	fingerprint := p.Fingerprint
+	if p.UnsafeFingerprint {
+		fingerprint = "unsafe"
+	}
 	payload := map[string]any{
 		"v":                    "2",
 		"ps":                   p.Name,
@@ -166,7 +174,7 @@ func (p *Profile) vmessLink() (string, error) {
 		"tls":                  tls,
 		"sni":                  p.SNI,
 		"alpn":                 strings.Join(p.ALPN, ","),
-		"fp":                   p.Fingerprint,
+		"fp":                   fingerprint,
 		"ech":                  p.EchConfigList,
 		"cipherSuites":         p.CipherSuites,
 		"allowInsecure":        p.AllowInsecure,
@@ -184,6 +192,11 @@ func (p *Profile) vmessLink() (string, error) {
 		"sessionResumption":    p.SessionResumption,
 		"verifyPeerCertByName": p.VerifyPeerCertByName,
 		"pinnedCA256":          p.PinnedCA256,
+	}
+	for key, value := range p.ExtraJSON {
+		if _, exists := payload[key]; !exists {
+			payload[key] = value
+		}
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -211,7 +224,7 @@ func (p *Profile) proxyLink(scheme string) string {
 		RawQuery: p.query().Encode(),
 		Fragment: p.Name,
 	}
-	if p.Username != "" {
+	if p.Username != "" || p.Password != "" {
 		u.User = url.UserPassword(p.Username, p.Password)
 	}
 	return u.String()

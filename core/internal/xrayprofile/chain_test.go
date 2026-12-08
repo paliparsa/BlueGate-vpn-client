@@ -44,7 +44,12 @@ func TestBuildConfigProxyChain(t *testing.T) {
 	if routing["balancers"] != nil {
 		t.Fatal("chain + policy produced a balancer")
 	}
-	// One member is not a chain: single proxy shape stays.
-	cfg = buildMap(t, a, ConfigOptions{ChainProfiles: []*Profile{a}})
-	proxyOutbound(t, cfg)
+	// One member is not a chain and must fail loudly instead of
+	// silently becoming a single outbound (audit necessary 6).
+	if _, err := BuildConfig(a, ConfigOptions{ChainProfiles: []*Profile{a}}); err == nil {
+		t.Fatal("one-member chain accepted")
+	}
+	if _, err := BuildConfig(a, ConfigOptions{PolicyProfiles: []*Profile{a}}); err == nil {
+		t.Fatal("one-member policy group accepted")
+	}
 }

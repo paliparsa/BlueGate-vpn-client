@@ -115,12 +115,24 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("policy strategy %q is not usable", opts.PolicyStrategy)
 	}
+	if len(opts.PolicyProfiles) == 1 {
+		return nil, fmt.Errorf("policy group needs at least two profiles")
+	}
+	if len(opts.ChainProfiles) == 1 {
+		return nil, fmt.Errorf("proxy chain needs at least two profiles")
+	}
 	for _, member := range opts.PolicyProfiles {
+		if member == nil {
+			return nil, fmt.Errorf("policy group has an empty profile")
+		}
 		if err := member.Validate(); err != nil {
 			return nil, err
 		}
 	}
 	for _, member := range opts.ChainProfiles {
+		if member == nil {
+			return nil, fmt.Errorf("proxy chain has an empty profile")
+		}
 		if err := member.Validate(); err != nil {
 			return nil, err
 		}
@@ -305,9 +317,9 @@ func validateFragmentRange(name, value string, min, max int) error {
 
 // buildDNS renders remote (proxy) DNS first, then the direct DNS
 // scoped to direct-routed domains when rules name any, then the
-// bootstrap DNS scoped to resolving the remote DoH hostname (or as
-// a plain fallback when the remote is not DoH). Defaults unchanged
-// when no advanced fields are set.
+// bootstrap DNS scoped to resolving the remote DoH hostname. A
+// direct/bootstrap server with no scope is omitted rather than
+// appended as a plain fallback every domain could leak to.
 func buildDNS(opts ConfigOptions) *dnsConfig {
 	servers := make([]any, 0, len(opts.DNSServers)+2)
 	for _, s := range opts.DNSServers {
@@ -316,8 +328,12 @@ func buildDNS(opts ConfigOptions) *dnsConfig {
 	if opts.DNSDirect != "" {
 		var domains []string
 		for _, r := range opts.Rules {
-			if r.IsEnabled() && r.Outbound == "direct" {
-				domains = append(domains, r.Domain...)
+			if r.IsEnabled() && strings.TrimSpace(r.Outbound) == "direct" {
+				for _, domain := range r.Domain {
+					if domain = strings.TrimSpace(domain); domain != "" {
+						domains = append(domains, domain)
+					}
+				}
 			}
 		}
 		if opts.Routing == RoutingBypassCNIR {
@@ -325,8 +341,6 @@ func buildDNS(opts ConfigOptions) *dnsConfig {
 		}
 		if len(domains) > 0 {
 			servers = append(servers, map[string]any{"address": opts.DNSDirect, "domains": domains, "skipFallback": true})
-		} else {
-			servers = append(servers, opts.DNSDirect)
 		}
 	}
 	if opts.DNSBootstrap != "" {
@@ -339,8 +353,6 @@ func buildDNS(opts ConfigOptions) *dnsConfig {
 		}
 		if host != "" {
 			servers = append(servers, map[string]any{"address": opts.DNSBootstrap, "domains": []string{"full:" + host}, "skipFallback": true})
-		} else {
-			servers = append(servers, opts.DNSBootstrap)
 		}
 	}
 	return &dnsConfig{
@@ -438,6 +450,136 @@ type muxConfig struct {
 	XudpProxyUDP443 string `json:"xudpProxyUDP443,omitempty"`
 }
 
+// parseShadowsocksPlugin reads a SIP002 plugin string:
+// name;key=value;flag, with backslash escaping for ; = and \.
+func parseShadowsocksPlugin(plugin string) (string, map[string]string, error) {
+	var parts []string
+	var current strings.Builder
+	escaped := false
+	for _, r := range strings.TrimSpace(plugin) {
+		switch {
+		case escaped:
+			current.WriteRune(r)
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case r == ';':
+			parts = append(parts, current.String())
+			current.Reset()
+		default:
+			current.WriteRune(r)
+		}
+	}
+	if escaped {
+		current.WriteRune('\\')
+	}
+	parts = append(parts, current.String())
+	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
+		return "", nil, fmt.Errorf("xrayprofile: shadowsocks plugin is empty")
+	}
+	opts := map[string]string{}
+	for _, part := range parts[1:] {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		key, value, found := strings.Cut(part, "=")
+		key = strings.ToLower(strings.TrimSpace(key))
+		if !found {
+			value = "true"
+		}
+		opts[key] = strings.TrimSpace(value)
+	}
+	return strings.ToLower(strings.TrimSpace(parts[0])), opts, nil
+}
+
+func validateShadowsocksPlugin(plugin string) error {
+	if strings.TrimSpace(plugin) == "" {
+		return nil
+	}
+	name, opts, err := parseShadowsocksPlugin(plugin)
+	if err != nil {
+		return err
+	}
+	switch name {
+	case "obfs-local", "simple-obfs":
+		if !strings.EqualFold(opts["obfs"], "http") {
+			return fmt.Errorf("xrayprofile: shadowsocks plugin %q mode %q is not supported", name, opts["obfs"])
+		}
+		for key := range opts {
+			if key != "obfs" && key != "obfs-host" {
+				return fmt.Errorf("xrayprofile: shadowsocks plugin %q option %q is not supported", name, key)
+			}
+		}
+	case "v2ray-plugin":
+		switch strings.ToLower(opts["mode"]) {
+		case "", "websocket", "ws":
+		default:
+			return fmt.Errorf("xrayprofile: shadowsocks plugin %q mode %q is not supported", name, opts["mode"])
+		}
+		for key := range opts {
+			switch key {
+			case "mode", "host", "path", "tls":
+			default:
+				return fmt.Errorf("xrayprofile: shadowsocks plugin %q option %q is not supported", name, key)
+			}
+		}
+	default:
+		return fmt.Errorf("xrayprofile: shadowsocks plugin %q is not supported", name)
+	}
+	return nil
+}
+
+// effectiveProfile translates a Shadowsocks SIP002 plugin into the
+// Xray transport it stands for. Xray has no plugin field: obfs-local
+// http is a TCP HTTP header, v2ray-plugin is WebSocket (optionally
+// TLS). Unsupported plugins were rejected by Validate.
+func effectiveProfile(p *Profile) *Profile {
+	if p.Protocol != ProtocolShadowsocks || strings.TrimSpace(p.Plugin) == "" {
+		return p
+	}
+	name, opts, err := parseShadowsocksPlugin(p.Plugin)
+	if err != nil {
+		return p
+	}
+	clone := *p
+	switch name {
+	case "obfs-local", "simple-obfs":
+		// An explicit non-TCP transport already states the wire
+		// shape; the plugin only supplies it when none was given.
+		if clone.Transport != "" && clone.Transport != "tcp" {
+			return p
+		}
+		clone.Transport = "tcp"
+		clone.HeaderType = "http"
+		if host := opts["obfs-host"]; host != "" {
+			clone.Host = host
+		}
+		if clone.Path == "" {
+			clone.Path = "/"
+		}
+	case "v2ray-plugin":
+		if clone.Transport != "" && clone.Transport != "tcp" &&
+			clone.Transport != "ws" {
+			return p
+		}
+		clone.Transport = "ws"
+		if host := opts["host"]; host != "" {
+			clone.Host = host
+		}
+		if path := opts["path"]; path != "" {
+			clone.Path = path
+		}
+		if _, tls := opts["tls"]; tls {
+			clone.Security = SecurityTLS
+			if clone.SNI == "" {
+				clone.SNI = clone.Host
+			}
+		}
+	}
+	return &clone
+}
+
 func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 	if len(opts.ChainProfiles) >= 2 {
 		chain := opts.ChainProfiles
@@ -464,7 +606,7 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 			}
 			outbounds = append(outbounds, built...)
 		}
-		return outbounds
+		return appendDirectBlock(outbounds)
 	}
 	if len(opts.PolicyProfiles) >= 2 {
 		outbounds := make([]outbound, 0, len(opts.PolicyProfiles)+2)
@@ -478,10 +620,27 @@ func buildOutbounds(p *Profile, opts ConfigOptions) []outbound {
 	return buildProxyOutbound(p, opts, "proxy")
 }
 
+// appendDirectBlock guarantees the direct/block outbounds routing
+// rules and presets reference, exactly once.
+func appendDirectBlock(outbounds []outbound) []outbound {
+	have := map[string]bool{}
+	for _, o := range outbounds {
+		have[o.Tag] = true
+	}
+	if !have["direct"] {
+		outbounds = append(outbounds, outbound{Tag: "direct", Protocol: "freedom"})
+	}
+	if !have["block"] {
+		outbounds = append(outbounds, outbound{Tag: "block", Protocol: "blackhole"})
+	}
+	return outbounds
+}
+
 // buildProxyOutbound renders one profile's outbound under tag, plus
 // direct/block (and any ECH outbound) for the single-profile shape;
 // group members return just their own outbound (plus ECH).
 func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
+	p = effectiveProfile(p)
 	if p.Protocol == ProtocolCustom {
 		// The user's raw outbound, verbatim except the tag routing
 		// and delay tests address it by.
@@ -505,12 +664,17 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 	if p.TargetStrategy != "" && !strings.EqualFold(p.TargetStrategy, "AsIs") {
 		proxy.TargetStrategy = p.TargetStrategy
 	}
-	if p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP &&
-		p.Protocol != ProtocolWireGuard {
+	if p.Protocol != ProtocolWireGuard &&
+		(p.Protocol != ProtocolSocks && p.Protocol != ProtocolHTTP ||
+			p.Security == SecurityTLS || p.Security == SecurityReality ||
+			p.Transport != "" && p.Transport != "tcp") {
+		// SOCKS/HTTP normally dial plain TCP, but an explicit
+		// security/transport in the link is real stream settings
+		// and must not be silently dropped.
 		proxy.StreamSettings = buildStreamSettings(p)
 	} else if p.DialMode != "" || p.TCPUserTimeout > 0 || p.FinalMask != "" {
-		// Socks/http outbounds have no transport, but sockopt and
-		// finalmask still apply (Patt behaviour).
+		// Socks/http/wireguard outbounds have no transport, but
+		// sockopt and finalmask still apply (Patt behaviour).
 		proxy.StreamSettings = &streamSettings{}
 		applySockoptFinalMask(proxy.StreamSettings, p)
 	}
@@ -718,7 +882,7 @@ func outboundSettings(p *Profile) any {
 		return settings
 	case ProtocolSocks, ProtocolHTTP:
 		server := map[string]any{"address": p.Address, "port": p.Port}
-		if p.Username != "" {
+		if p.Username != "" || p.Password != "" {
 			server["users"] = []any{map[string]any{
 				"user": p.Username,
 				"pass": p.Password,
@@ -823,10 +987,12 @@ func buildStreamSettings(p *Profile) *streamSettings {
 
 	security := p.Security
 	if security == "" {
-		security = SecurityNone
+		if p.Protocol == ProtocolTrojan {
+			security = SecurityTLS
+		} else {
+			security = SecurityNone
+		}
 	}
-	// Trojan defaults to TLS in most panels when security is absent;
-	// share links normally state it explicitly, so only honour explicit.
 	ss.Security = string(security)
 	fingerprint := p.Fingerprint
 	if p.UnsafeFingerprint {

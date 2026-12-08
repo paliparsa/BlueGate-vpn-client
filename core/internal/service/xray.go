@@ -424,7 +424,7 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		return nil, err
 	}
 	sniffing := !cfg.Engine.NoSniffing
-	xcfg, err := xrayprofile.BuildConfig(profile, xrayengine.Options{
+	configOptions, err := xrayengine.Options{
 		Routing:            cfg.Engine.Routing,
 		Rules:              cfg.Engine.Rules,
 		RemoteDNS:          cfg.Engine.RemoteDNS,
@@ -451,7 +451,12 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		PolicyLinks:        cfg.Engine.PolicyLinks,
 		PolicyStrategy:     cfg.Engine.PolicyStrategy,
 		ChainLinks:         cfg.Engine.ChainLinks,
-	}.ConfigOptions(port))
+	}.ConfigOptions(port)
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	xcfg, err := xrayprofile.BuildConfig(profile, configOptions)
 	if err != nil {
 		_ = ln.Close()
 		return nil, err

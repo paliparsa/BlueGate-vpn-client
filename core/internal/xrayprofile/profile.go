@@ -10,6 +10,7 @@ package xrayprofile
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -149,6 +150,9 @@ type Profile struct {
 	// Extra preserves unrecognized share-link query parameters so a
 	// round-trip does not silently drop them.
 	Extra map[string]string `json:"extra,omitempty"`
+	// ExtraJSON preserves unrecognized VMess JSON fields with their
+	// original JSON types for the same reason.
+	ExtraJSON map[string]json.RawMessage `json:"extraJson,omitempty"`
 
 	// RawLink is the original share link the profile was parsed from.
 	RawLink string `json:"rawLink,omitempty"`
@@ -181,6 +185,9 @@ func (p *Profile) Validate() error {
 		if p.Method == "" || p.Password == "" {
 			return fmt.Errorf("xrayprofile: shadowsocks profile missing method or password")
 		}
+		if err := validateShadowsocksPlugin(p.Plugin); err != nil {
+			return err
+		}
 	case ProtocolSocks, ProtocolHTTP:
 		// Address/port checked above; auth is optional.
 	case ProtocolWireGuard:
@@ -204,6 +211,10 @@ func (p *Profile) Validate() error {
 	if p.Security == SecurityReality && p.PublicKey == "" {
 		return fmt.Errorf("xrayprofile: reality profile missing publicKey (pbk)")
 	}
+	if p.Protocol == ProtocolWireGuard &&
+		(p.Security == SecurityTLS || p.Security == SecurityReality) {
+		return fmt.Errorf("xrayprofile: wireguard does not support %s stream security", p.Security)
+	}
 	return nil
 }
 
@@ -219,7 +230,14 @@ func (p *Profile) defaults() {
 		p.Transport = "tcp"
 	}
 	if p.Security == "" {
-		p.Security = SecurityNone
+		// Trojan links conventionally omit security=tls; absent must
+		// not silently become plaintext. An explicit security=none
+		// remains available for a deliberately plain endpoint.
+		if p.Protocol == ProtocolTrojan {
+			p.Security = SecurityTLS
+		} else {
+			p.Security = SecurityNone
+		}
 	}
 	if p.Protocol == ProtocolVLESS && p.Encryption == "" {
 		p.Encryption = "none"

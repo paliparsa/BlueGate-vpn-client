@@ -172,7 +172,10 @@ func (o Options) ChainProfiles() ([]*xrayprofile.Profile, error) {
 }
 
 // ConfigOptions renders the settings into builder options on socksPort.
-func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
+// An invalid policy/chain member is an error: silently dropping the
+// group would send traffic through a single outbound the user did
+// not choose.
+func (o Options) ConfigOptions(socksPort int) (xrayprofile.ConfigOptions, error) {
 	opts := xrayprofile.ConfigOptions{
 		SocksPort:          socksPort,
 		Routing:            xrayprofile.RoutingMode(o.Routing),
@@ -202,13 +205,23 @@ func (o Options) ConfigOptions(socksPort int) xrayprofile.ConfigOptions {
 	opts.DNSParallel = o.DNSParallel
 	opts.DNSServeStale = o.DNSServeStale
 	opts.PolicyStrategy = o.PolicyStrategy
-	if profiles, err := o.PolicyProfiles(); err == nil {
-		opts.PolicyProfiles = profiles
+	if len(o.PolicyLinks) == 1 {
+		return opts, fmt.Errorf("policy group needs at least two profiles")
 	}
-	if profiles, err := o.ChainProfiles(); err == nil {
-		opts.ChainProfiles = profiles
+	if len(o.ChainLinks) == 1 {
+		return opts, fmt.Errorf("proxy chain needs at least two profiles")
 	}
-	return opts
+	profiles, err := o.PolicyProfiles()
+	if err != nil {
+		return opts, fmt.Errorf("policy group: %w", err)
+	}
+	opts.PolicyProfiles = profiles
+	profiles, err = o.ChainProfiles()
+	if err != nil {
+		return opts, fmt.Errorf("proxy chain: %w", err)
+	}
+	opts.ChainProfiles = profiles
+	return opts, nil
 }
 
 // StartLink parses a share link, builds the config (socks inbound on
@@ -225,7 +238,11 @@ func (e *Engine) StartLinkWithOptions(link string, options Options) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := xrayprofile.BuildConfig(p, options.ConfigOptions(SocksPort))
+	configOptions, err := options.ConfigOptions(SocksPort)
+	if err != nil {
+		return err
+	}
+	cfg, err := xrayprofile.BuildConfig(p, configOptions)
 	if err != nil {
 		return err
 	}
@@ -253,6 +270,16 @@ func (e *Engine) Running() bool {
 	return e.inst != nil
 }
 
+func statsTags() []string {
+	tags := []string{"proxy"}
+	for i := 0; i < 128; i++ {
+		tags = append(tags,
+			fmt.Sprintf("proxy-%d", i),
+			fmt.Sprintf("chain-%d", i))
+	}
+	return tags
+}
+
 // Stats returns the proxy outbound's total uplink/downlink bytes since
 // start (0,0 when not running or stats are off).
 func (e *Engine) Stats() (up, down int64) {
@@ -266,10 +293,7 @@ func (e *Engine) Stats() (up, down int64) {
 	if mgr == nil {
 		return 0, 0
 	}
-	tags := []string{"proxy", "chain-"}
-	for i := 0; i < 128; i++ {
-		tags = append(tags, fmt.Sprintf("proxy-%d", i))
-	}
+	tags := statsTags()
 	for _, tag := range tags {
 		if c := mgr.GetCounter("outbound>>>" + tag + ">>>traffic>>>uplink"); c != nil {
 			up += c.Value()

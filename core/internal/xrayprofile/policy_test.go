@@ -51,10 +51,8 @@ func TestBuildConfigPolicyGroup(t *testing.T) {
 	}); err == nil {
 		t.Fatal("bogus strategy accepted")
 	}
-	// One member is not a group: single proxy shape stays.
-	cfg := buildMap(t, a, ConfigOptions{PolicyProfiles: []*Profile{a}})
-	proxyOutbound(t, cfg)
-	if cfg["observatory"] != nil {
-		t.Fatal("single member got an observatory")
+	// One member is not a group and fails loudly (audit necessary 6).
+	if _, err := BuildConfig(a, ConfigOptions{PolicyProfiles: []*Profile{a}}); err == nil {
+		t.Fatal("one-member policy group accepted")
 	}
 }

@@ -474,17 +474,70 @@ ProfileFields _parseUrl(String raw, String scheme) {
   }
   f.credential = Uri.decodeComponent(userInfo);
   _applyQuery(f, uri.queryParameters);
+  if (scheme == 'trojan' &&
+      !uri.queryParameters.keys.any((k) => k.toLowerCase() == 'security')) {
+    // Absent security means TLS for Trojan, never plaintext.
+    f.security = 'tls';
+  }
   return f;
 }
 
+int _queryInt(String key, String value) {
+  final parsed = int.tryParse(value.trim());
+  if (parsed == null) throw FormatException(key);
+  return parsed;
+}
+
+int _aliasPriority(String key) => switch (key.toLowerCase()) {
+  'peer' ||
+  'fingerprint' ||
+  'xhttpextra' ||
+  'publickey' ||
+  'shortid' ||
+  'spiderx' ||
+  'mldsa65verify' ||
+  'kcpmtu' ||
+  'kcptti' ||
+  'key' ||
+  'cipher-suites' ||
+  'cs' ||
+  'insecure' ||
+  'echconfiglist' ||
+  'dm' ||
+  'tut' ||
+  'ts' ||
+  'bd' ||
+  'fm' ||
+  'cp' ||
+  'enablesessionresumption' ||
+  'esr' ||
+  'vpcbn' ||
+  'vcn' ||
+  'pinnedpeercertificatechainsha256' ||
+  'pcs' ||
+  'mode' => 0,
+  _ => 1,
+};
+
 void _applyQuery(ProfileFields f, Map<String, String> q) {
+  // Aliases first, canonical spellings last: a link carrying both
+  // resolves deterministically, matching the Go parser.
+  final entries = q.entries.toList()
+    ..sort((a, b) {
+      final byPriority = _aliasPriority(
+        a.key,
+      ).compareTo(_aliasPriority(b.key));
+      return byPriority != 0
+          ? byPriority
+          : a.key.toLowerCase().compareTo(b.key.toLowerCase());
+    });
   // Transport first: a bare mode= belongs to gRPC or XHTTP by it.
-  for (final e in q.entries) {
+  for (final e in entries) {
     if (e.key.toLowerCase() == 'type') {
       f.transport = _normalizeTransport(e.value);
     }
   }
-  for (final e in q.entries) {
+  for (final e in entries) {
     final v = e.value;
     switch (e.key.toLowerCase()) {
       case 'type':
@@ -546,12 +599,12 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
         if (f.seed.isEmpty) f.seed = v;
       case 'mtu' || 'kcpmtu':
         if (f.protocol == 'wireguard') {
-          f.wgMtu = int.tryParse(v) ?? 0;
+          f.wgMtu = _queryInt(e.key, v);
         } else {
-          f.kcpMtu = int.tryParse(v) ?? 0;
+          f.kcpMtu = _queryInt(e.key, v);
         }
       case 'tti' || 'kcptti':
-        f.kcpTti = int.tryParse(v) ?? 0;
+        f.kcpTti = _queryInt(e.key, v);
       case 'ciphersuites' || 'cipher-suites' || 'cs':
         f.cipherSuites = v;
       case 'allowinsecure' || 'insecure':
@@ -581,7 +634,7 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
       case 'dialmode' || 'dm':
         f.dialMode = v;
       case 'tcpusertimeout' || 'tut':
-        f.tcpUserTimeout = int.tryParse(v) ?? 0;
+        f.tcpUserTimeout = _queryInt(e.key, v);
       case 'targetstrategy' || 'ts':
         f.targetStrategy = v;
       case 'browserdialer' || 'bd':
@@ -638,13 +691,22 @@ ProfileFields _parseVmess(String raw) {
   }
   final map = decoded;
   String s(String k) => '${map[k] ?? ''}'.trim();
+  int n(String k) {
+    final value = map[k];
+    if (value == null || '$value'.trim().isEmpty) return 0;
+    final parsed = value is num
+        ? (value == value.truncate() ? value.toInt() : null)
+        : int.tryParse('$value'.trim());
+    if (parsed == null) throw FormatException(k);
+    return parsed;
+  }
   final f = ProfileFields(
     protocol: 'vmess',
     name: s('ps'),
     address: s('add'),
     port: int.tryParse(s('port')) ?? 0,
     credential: s('id'),
-    alterId: int.tryParse(s('aid')) ?? 0,
+    alterId: n('aid'),
     securityCipher: s('scy'),
     transport: _normalizeTransport(s('net')),
     headerType: s('type'),
@@ -655,8 +717,8 @@ ProfileFields _parseVmess(String raw) {
     mode: s('mode'),
     xhttpMode: s('xhttpMode'),
     seed: s('seed'),
-    kcpMtu: int.tryParse(s('kcpMtu')) ?? 0,
-    kcpTti: int.tryParse(s('kcpTti')) ?? 0,
+    kcpMtu: n('kcpMtu'),
+    kcpTti: n('kcpTti'),
     xhttpExtra: s('xhttpExtra'),
     xdriveService: s('xdriveService'),
     xdriveSecrets: s('xdriveSecrets'),
@@ -673,7 +735,7 @@ ProfileFields _parseVmess(String raw) {
     spiderX: s('spx'),
     mldsa65Verify: s('pqv'),
     dialMode: s('dialMode'),
-    tcpUserTimeout: int.tryParse(s('tcpUserTimeout')) ?? 0,
+    tcpUserTimeout: n('tcpUserTimeout'),
     targetStrategy: s('targetStrategy'),
     browserDialer: s('browserDialer'),
     finalMask: s('finalMask'),
@@ -1070,7 +1132,7 @@ String _buildWireguard(ProfileFields f) {
 
 String _buildProxy(ProfileFields f) {
   final user = f.username.trim();
-  final userInfo = user.isEmpty
+  final userInfo = user.isEmpty && f.credential.isEmpty
       ? null
       : '${Uri.encodeComponent(user)}:${Uri.encodeComponent(f.credential)}';
   final uri = Uri(

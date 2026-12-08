@@ -941,4 +941,36 @@ void main() {
       expect(find.text('TLS'), findsNothing);
     });
   });
+
+  group('audit package 3 parser (v1.49.0)', () {
+    test('trojan absent security is tls and aliases are deterministic', () {
+      final trojan = parseProfileFields(
+        'trojan://secret@a.example.com:443#A',
+      );
+      expect(trojan.security, 'tls');
+      final alias = parseProfileFields(
+        'vless://11111111-2222-3333-4444-555555555555@a.example.com:443'
+        '?security=tls&peer=alias.example&sni=canonical.example'
+        '&key=alias-seed&seed=canonical-seed&type=kcp#A',
+      );
+      expect(alias.sni, 'canonical.example');
+      expect(alias.seed, 'canonical-seed');
+    });
+
+    test('bad numeric fields and password-only socks', () {
+      expect(
+        () => parseProfileFields(
+          'vless://11111111-2222-3333-4444-555555555555@a.example.com:443'
+          '?type=kcp&mtu=nope#A',
+        ),
+        throwsFormatException,
+      );
+      final socks = parseProfileFields(
+        'socks://:onlypass@a.example.com:1080#A',
+      );
+      expect(socks.username, isEmpty);
+      expect(socks.credential, 'onlypass');
+      expect(buildProfileLink(socks), contains(':onlypass@'));
+    });
+  });
 }

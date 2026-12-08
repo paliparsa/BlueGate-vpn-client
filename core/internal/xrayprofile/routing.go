@@ -55,7 +55,7 @@ func ValidateRoutingRules(rules []RoutingRule) error {
 }
 
 func (r RoutingRule) validate() error {
-	switch r.Outbound {
+	switch strings.TrimSpace(r.Outbound) {
 	case "proxy", "direct", "block":
 	default:
 		return fmt.Errorf("outbound %q must be proxy, direct, or block", r.Outbound)
@@ -77,7 +77,7 @@ func (r RoutingRule) validate() error {
 	if err := validatePortSpec(r.Port); err != nil {
 		return err
 	}
-	switch strings.ToLower(strings.TrimSpace(r.Network)) {
+	switch strings.ReplaceAll(strings.ToLower(strings.TrimSpace(r.Network)), " ", "") {
 	case "", "tcp", "udp", "tcp,udp", "udp,tcp":
 	default:
 		return fmt.Errorf("network %q must be tcp, udp, or tcp,udp", r.Network)
@@ -162,20 +162,35 @@ func validatePortSpec(spec string) error {
 	return nil
 }
 
-// toConfigRule renders the rule as an Xray field rule.
-func (r RoutingRule) toConfigRule() routingRule {
-	protocol := make([]string, 0, len(r.Protocol))
-	for _, p := range r.Protocol {
-		protocol = append(protocol, strings.ToLower(strings.TrimSpace(p)))
+func trimmedList(values []string, lower bool) []string {
+	if len(values) == 0 {
+		return nil
 	}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if lower {
+			value = strings.ToLower(value)
+		}
+		if value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+// toConfigRule renders the rule as an Xray field rule. Every matcher
+// is trimmed the same way validation trims it, so a rule written
+// with spaces still matches instead of silently never firing.
+func (r RoutingRule) toConfigRule() routingRule {
 	return routingRule{
 		Type:        "field",
-		OutboundTag: r.Outbound,
-		Domain:      r.Domain,
-		IP:          r.IP,
-		Port:        strings.TrimSpace(r.Port),
-		Network:     strings.ToLower(strings.TrimSpace(r.Network)),
-		Protocol:    protocol,
-		Process:     r.Process,
+		OutboundTag: strings.TrimSpace(r.Outbound),
+		Domain:      trimmedList(r.Domain, false),
+		IP:          trimmedList(r.IP, false),
+		Port:        strings.ReplaceAll(strings.TrimSpace(r.Port), " ", ""),
+		Network:     strings.ReplaceAll(strings.ToLower(strings.TrimSpace(r.Network)), " ", ""),
+		Protocol:    trimmedList(r.Protocol, true),
+		Process:     trimmedList(r.Process, false),
 	}
 }
