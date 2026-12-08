@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -222,7 +223,7 @@ class _BlueGateAccountTab extends StatelessWidget {
                       ? (info?.planName.isNotEmpty == true
                             ? info!.planName
                             : l.licenseTitle)
-                      : l.loginTitle,
+                      : l.signIn,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -243,32 +244,16 @@ class _BlueGateAccountTab extends StatelessWidget {
                           if (info != null)
                             '${info.deviceCount}/${info.deviceCap}',
                         ].join(' · ')
-                      : l.loginHint,
+                      : l.lockedHint,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: BgSpacing.md),
                 if (!store.hasLicense)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () =>
-                            showTelegramLogin(context, core, store),
-                        icon: const Icon(Icons.send_rounded, size: 18),
-                        label: Text(l.loginTelegram),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          store.openBlueGateTabOnce = true;
-                          onOpenProfiles?.call();
-                        },
-                        icon: const Icon(Icons.key_rounded, size: 18),
-                        label: Text(l.licenseHaveCode),
-                      ),
-                    ],
+                  FilledButton(
+                    onPressed: () => showBlueGateSignIn(context, core, store),
+                    child: Text(l.signIn),
                   )
                 else ...[
                   LicenseSwitcher(core: core, store: store),

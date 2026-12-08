@@ -318,6 +318,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cancel => '取消';
 
   @override
+  String get back => 'Back';
+
+  @override
   String get tryAgain => '重试';
 
   @override
@@ -2595,6 +2598,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginTelegram => 'Sign in with Telegram';
 
   @override
+  String get loginLicenseCode => 'Sign in with License Code';
+
+  @override
   String get loginWaiting => 'Waiting for approval in the bot…';
 
   @override
@@ -2938,6 +2944,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get cancel => '取消';
+
+  @override
+  String get back => 'Back';
 
   @override
   String get tryAgain => '再試一次';
@@ -5217,6 +5226,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
+
+  @override
+  String get loginLicenseCode => 'Sign in with License Code';
 
   @override
   String get loginWaiting => 'Waiting for approval in the bot…';

@@ -739,16 +739,22 @@ void main() {
           configs: const [vless],
         );
 
-    testWidgets('no license: benefits, telegram sign-in, buy, code', (
+    testWidgets('no license: benefits, sign-in popup, buy', (
       tester,
     ) async {
       final store = XrayProfileStore()..openBlueGateTabOnce = true;
       final opened = await pumpProfiles(tester, store);
       expect(find.text('Configs update automatically'), findsOneWidget);
       expect(find.text('Works on up to 3 devices'), findsOneWidget);
-      expect(find.text('Sign in with Telegram'), findsOneWidget);
+      expect(find.text('Sign in'), findsWidgets);
       expect(find.text('Buy subscription'), findsOneWidget);
-      expect(find.text('I have a code'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sign in').first);
+      await tester.tap(find.text('Sign in').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with Telegram'), findsOneWidget);
+      expect(find.text('Sign in with License Code'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Buy subscription'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Buy subscription'));

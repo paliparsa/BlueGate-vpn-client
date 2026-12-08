@@ -521,113 +521,6 @@ class _ProfilesPageState extends State<ProfilesPage> {
     };
   }
 
-  Future<void> _activateLicense() async {
-    final l = AppLocalizations.of(context);
-    final controller = TextEditingController();
-    String? error;
-    var busy = false;
-    final done = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(BgRadius.lg),
-          ),
-          title: Row(
-            children: [
-              const BgIconTile(Icons.key_rounded),
-              const SizedBox(width: BgSpacing.md),
-              Expanded(child: Text(l.licenseActivate)),
-            ],
-          ),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.licenseHint),
-                const SizedBox(height: BgSpacing.md),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  inputFormatters: [_LicenseCodeFormatter()],
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: l.licenseCodeLabel,
-                    hintText: l.licenseCodeHint,
-                    errorText: error,
-                    suffixIcon: IconButton(
-                      tooltip: 'Paste',
-                      icon: const Icon(Icons.content_paste_rounded),
-                      onPressed: busy
-                          ? null
-                          : () async {
-                              final data = await Clipboard.getData(
-                                Clipboard.kTextPlain,
-                              );
-                              final text = data?.text?.trim() ?? '';
-                              if (text.isNotEmpty) {
-                                controller.text = formatLicenseCode(text);
-                              }
-                            },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: busy ? null : () => Navigator.pop(context, false),
-              child: Text(l.cancel),
-            ),
-            FilledButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      if (!isValidLicenseCode(controller.text)) {
-                        setState(() => error = l.licenseErrInvalid);
-                        return;
-                      }
-                      setState(() {
-                        busy = true;
-                        error = null;
-                      });
-                      try {
-                        await activateLicense(_core, _store, controller.text);
-                        if (context.mounted) Navigator.pop(context, true);
-                      } on LicenseException catch (e) {
-                        setState(() {
-                          busy = false;
-                          error = _licenseErrorText(e.kind);
-                        });
-                      }
-                    },
-              child: busy
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l.licenseActivate),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (done == true && mounted) {
-      _setTab(0);
-      showError(context, l.licenseActivated);
-    }
-  }
-
   Future<void> _refreshLicense() async {
     if (_licenseBusy) return;
     setState(() => _licenseBusy = true);
@@ -1124,25 +1017,19 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 runSpacing: BgSpacing.sm,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => showTelegramLogin(
+                  FilledButton(
+                    onPressed: () => showBlueGateSignIn(
                       context,
                       _core,
                       _store,
                       openExternal: widget.openExternal,
                     ),
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(l.loginTelegram),
+                    child: Text(l.signIn),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _openBot(blueGateBuyUrl),
                     icon: const Icon(Icons.shopping_bag_outlined, size: 18),
                     label: Text(l.licenseBuy),
-                  ),
-                  TextButton.icon(
-                    onPressed: _activateLicense,
-                    icon: const Icon(Icons.key_rounded, size: 18),
-                    label: Text(l.licenseHaveCode),
                   ),
                 ],
               ),
@@ -1606,12 +1493,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
                         children: [
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: _activateLicense,
-                              icon: const Icon(Icons.key_rounded, size: 20),
+                              onPressed: () => showBlueGateSignIn(
+                                context,
+                                _core,
+                                _store,
+                                openExternal: widget.openExternal,
+                              ),
+                              icon: const Icon(Icons.login_rounded, size: 20),
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  l.licenseActivate,
+                                  l.signIn,
                                   maxLines: 1,
                                   softWrap: false,
                                 ),
@@ -2601,21 +2493,6 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
               ],
             ),
-    );
-  }
-}
-
-/// Keeps the license code grouped BG-XXXX-... while typing or pasting.
-class _LicenseCodeFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final formatted = formatLicenseCode(newValue.text);
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

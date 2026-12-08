@@ -327,6 +327,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'إلغاء';
 
   @override
+  String get back => 'Back';
+
+  @override
   String get tryAgain => 'إعادة المحاولة';
 
   @override
@@ -2679,6 +2682,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
+
+  @override
+  String get loginLicenseCode => 'Sign in with License Code';
 
   @override
   String get loginWaiting => 'Waiting for approval in the bot…';

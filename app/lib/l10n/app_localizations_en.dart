@@ -326,6 +326,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
+  String get back => 'Back';
+
+  @override
   String get tryAgain => 'Try again';
 
   @override
@@ -2681,6 +2684,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginTelegram => 'Sign in with Telegram';
 
   @override
+  String get loginLicenseCode => 'Sign in with License Code';
+
+  @override
   String get loginWaiting => 'Waiting for approval in the bot…';
 
   @override
@@ -2701,8 +2707,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lockedTitle => 'Locked';
 
   @override
-  String get lockedHint =>
-      'This area needs an active license with access. Your data is kept.';
+  String get lockedHint => 'Sign in to use this feature.';
 
   @override
   String get licenseTrial => 'Free trial';

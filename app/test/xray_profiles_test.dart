@@ -233,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('My profiles'));
     await tester.pumpAndSettle();
-    expect(find.text('Locked'), findsWidgets);
+    expect(find.text('Sign in to use this feature.'), findsWidgets);
     expect(find.bySemanticsLabel('Add profile'), findsNothing);
     expect(find.text('My Server'), findsNothing);
   });
@@ -725,12 +725,13 @@ void main() {
       // BlueGate tab: prominent enter-license and test-configs.
       await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
-      expect(find.text('Activate license'), findsWidgets);
+      expect(find.text('Sign in'), findsWidgets);
       expect(find.text('Test all'), findsOneWidget);
-      await tester.tap(find.text('Activate license').first);
+      await tester.tap(find.text('Sign in').first);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byIcon(Icons.content_paste_rounded), findsOneWidget);
+      expect(find.text('Sign in with Telegram'), findsOneWidget);
+      expect(find.text('Sign in with License Code'), findsOneWidget);
     });
 
     testWidgets('desktop-size layout: groups, test-all on top', (tester) async {
@@ -1145,7 +1146,7 @@ void main() {
       await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
       final activate = find.ancestor(
-        of: find.text('Activate license'),
+        of: find.text('Sign in').first,
         matching: find.byType(FilledButton),
       );
       final testAll = find.ancestor(
@@ -1153,7 +1154,7 @@ void main() {
         matching: find.byType(OutlinedButton),
       );
       expect(tester.getSize(activate).height, tester.getSize(testAll).height);
-      final label = tester.widget<Text>(find.text('Activate license'));
+      final label = tester.widget<Text>(find.text('Sign in').first);
       expect(label.maxLines, 1);
       expect(label.softWrap, isFalse);
       expect(tester.takeException(), isNull);

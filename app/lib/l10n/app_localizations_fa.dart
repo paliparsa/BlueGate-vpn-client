@@ -326,6 +326,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get cancel => 'انصراف';
 
   @override
+  String get back => 'بازگشت';
+
+  @override
   String get tryAgain => 'تلاش دوباره';
 
   @override
@@ -2662,6 +2665,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get loginTelegram => 'ورود با تلگرام';
 
   @override
+  String get loginLicenseCode => 'ورود با کد لایسنس';
+
+  @override
   String get loginWaiting => 'منتظر تایید در ربات…';
 
   @override
@@ -2682,8 +2688,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get lockedTitle => 'قفل‌شده';
 
   @override
-  String get lockedHint =>
-      'این بخش به لایسنس فعال با دسترسی نیاز داره. داده‌هات حفظ می‌شن.';
+  String get lockedHint => 'برای استفاده از این امکان وارد شو.';
 
   @override
   String get licenseTrial => 'لایسنس آزمایشی';

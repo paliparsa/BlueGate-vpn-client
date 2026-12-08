@@ -639,6 +639,12 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
   /// No description provided for @tryAgain.
   ///
   /// In en, this message translates to:
@@ -4773,6 +4779,12 @@ abstract class AppLocalizations {
   /// **'Sign in with Telegram'**
   String get loginTelegram;
 
+  /// No description provided for @loginLicenseCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with License Code'**
+  String get loginLicenseCode;
+
   /// No description provided for @loginWaiting.
   ///
   /// In en, this message translates to:
@@ -4812,7 +4824,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockedHint.
   ///
   /// In en, this message translates to:
-  /// **'This area needs an active license with access. Your data is kept.'**
+  /// **'Sign in to use this feature.'**
   String get lockedHint;
 
   /// No description provided for @licenseTrial.

@@ -397,42 +397,16 @@ class _BlueGateShopBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(BgRadius.lg),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(BgSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(BgSpacing.md),
+          child: Row(
             children: [
-              Text(
-                l.loginTitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: BgSpacing.sm),
-              Text(
-                l.loginHint,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: BgSpacing.md),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => showTelegramLogin(context, core, profiles),
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(l.loginTelegram),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      profiles.openBlueGateTabOnce = true;
-                      onOpenProfiles?.call();
-                    },
-                    icon: const Icon(Icons.key_rounded, size: 18),
-                    label: Text(l.licenseHaveCode),
-                  ),
-                ],
+              const Icon(Icons.lock_rounded, size: 20),
+              const SizedBox(width: BgSpacing.sm),
+              Expanded(child: Text(l.lockedHint)),
+              const SizedBox(width: BgSpacing.sm),
+              FilledButton(
+                onPressed: () => showBlueGateSignIn(context, core, profiles),
+                child: Text(l.signIn),
               ),
             ],
           ),

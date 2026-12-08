@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/core_controller.dart';
@@ -44,66 +45,65 @@ class LockedCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(BgRadius.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(BgSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(BgSpacing.md),
+        child: Row(
           children: [
-            Row(
-              children: [
-                const BgIconTile(Icons.lock_rounded),
-                const SizedBox(width: BgSpacing.md),
-                Expanded(
-                  child: Text(
-                    l.lockedTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+            const Icon(Icons.lock_rounded, size: 20),
+            const SizedBox(width: BgSpacing.sm),
+            Expanded(child: Text(l.lockedHint)),
+            const SizedBox(width: BgSpacing.sm),
+            if (!store.hasLicense)
+              FilledButton(
+                onPressed: () => showBlueGateSignIn(
+                  context,
+                  core,
+                  store,
+                  openExternal: openExternal,
                 ),
-              ],
-            ),
-            const SizedBox(height: BgSpacing.md),
-            Text(
-              l.lockedHint,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+                child: Text(l.signIn),
+              )
+            else
+              OutlinedButton(
+                onPressed: () async {
+                  final opened = await (openExternal ?? openUrl)(
+                    blueGateBuyUrl,
+                  );
+                  if (!opened && context.mounted) {
+                    showError(context, l.licenseBotOpenFailed);
+                  }
+                },
+                child: Text(l.licenseRenew),
               ),
-            ),
-            const SizedBox(height: BgSpacing.md),
-            Wrap(
-              spacing: BgSpacing.sm,
-              runSpacing: BgSpacing.sm,
-              children: [
-                if (!store.hasLicense)
-                  FilledButton.icon(
-                    onPressed: () => showTelegramLogin(
-                      context,
-                      core,
-                      store,
-                      openExternal: openExternal,
-                    ),
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(l.loginTelegram),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final opened = await (openExternal ?? openUrl)(
-                      blueGateBuyUrl,
-                    );
-                    if (!opened && context.mounted) {
-                      showError(context, l.licenseBotOpenFailed);
-                    }
-                  },
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                  label: Text(store.hasLicense ? l.licenseRenew : l.licenseBuy),
-                ),
-              ],
-            ),
           ],
         ),
       ),
     );
   }
+}
+
+enum BlueGateSignInMode { choose, telegram, code }
+
+/// The one clean BlueGate sign-in popup: Telegram or license code.
+/// Waiting, rejection, expiry and errors stay inside this flow.
+Future<bool> showBlueGateSignIn(
+  BuildContext context,
+  CoreController core,
+  XrayProfileStore store, {
+  Future<bool> Function(String)? openExternal,
+  LicenseClient? client,
+  BlueGateSignInMode initialMode = BlueGateSignInMode.choose,
+}) async {
+  final done = await showDialog<bool>(
+    context: context,
+    builder: (_) => _TelegramLoginDialog(
+      core: core,
+      store: store,
+      openExternal: openExternal,
+      client: client,
+      initialMode: initialMode,
+    ),
+  );
+  return done == true;
 }
 
 /// Telegram sign-in: start a one-time login, open the bot, poll
@@ -114,19 +114,14 @@ Future<bool> showTelegramLogin(
   XrayProfileStore store, {
   Future<bool> Function(String)? openExternal,
   LicenseClient? client,
-}) async {
-  final done = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _TelegramLoginDialog(
-      core: core,
-      store: store,
-      openExternal: openExternal,
-      client: client,
-    ),
-  );
-  return done == true;
-}
+}) => showBlueGateSignIn(
+  context,
+  core,
+  store,
+  openExternal: openExternal,
+  client: client,
+  initialMode: BlueGateSignInMode.telegram,
+);
 
 class _TelegramLoginDialog extends StatefulWidget {
   const _TelegramLoginDialog({
@@ -134,12 +129,14 @@ class _TelegramLoginDialog extends StatefulWidget {
     required this.store,
     this.openExternal,
     this.client,
+    this.initialMode = BlueGateSignInMode.choose,
   });
 
   final CoreController core;
   final XrayProfileStore store;
   final Future<bool> Function(String)? openExternal;
   final LicenseClient? client;
+  final BlueGateSignInMode initialMode;
 
   @override
   State<_TelegramLoginDialog> createState() => _TelegramLoginDialogState();
@@ -149,12 +146,15 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
   String? _error;
   bool _waiting = false;
   bool _cancelled = false;
+  late BlueGateSignInMode _mode = widget.initialMode;
+  final _code = TextEditingController();
 
   LicenseClient get _client => widget.client ?? LicenseClient();
 
   @override
   void dispose() {
     _cancelled = true;
+    _code.dispose();
     super.dispose();
   }
 
@@ -168,6 +168,14 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
       LicenseErrorKind.deviceLimit => l.licenseErrDeviceLimit,
       LicenseErrorKind.network => l.licenseErrNetwork,
       LicenseErrorKind.rateLimited => l.licenseErrRate,
+      LicenseErrorKind.invalidCode => l.licenseErrInvalid,
+      LicenseErrorKind.revoked => l.licenseErrRevoked,
+      LicenseErrorKind.depleted => l.licenseErrDepleted,
+      LicenseErrorKind.disabled => l.licenseErrDisabled,
+      LicenseErrorKind.upstream => l.licenseErrUpstream,
+      LicenseErrorKind.busy => l.licenseErrBusy,
+      LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
+      LicenseErrorKind.server => l.licenseErrServer,
       _ => l.licenseErrUnknown,
     };
   }
@@ -241,6 +249,29 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
     }
   }
 
+  Future<void> _activateCode() async {
+    final l = AppLocalizations.of(context);
+    if (!isValidLicenseCode(_code.text)) {
+      setState(() => _error = l.licenseErrInvalid);
+      return;
+    }
+    setState(() {
+      _waiting = true;
+      _error = null;
+    });
+    try {
+      await activateLicense(widget.core, widget.store, _code.text);
+      if (mounted) Navigator.pop(context, true);
+    } on LicenseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _waiting = false;
+          _error = _errorText(e.kind);
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -259,20 +290,78 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l.loginHint),
-            if (_waiting) ...[
-              const SizedBox(height: BgSpacing.lg),
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+            if (_mode == BlueGateSignInMode.choose) ...[
+              FilledButton.icon(
+                onPressed: () =>
+                    setState(() => _mode = BlueGateSignInMode.telegram),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(l.loginTelegram),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              ),
+              const SizedBox(height: BgSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _mode = BlueGateSignInMode.code),
+                icon: const Icon(Icons.key_rounded, size: 18),
+                label: Text(l.loginLicenseCode),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+              ),
+            ] else if (_mode == BlueGateSignInMode.telegram) ...[
+              Text(l.loginHint),
+              if (_waiting) ...[
+                const SizedBox(height: BgSpacing.lg),
+                Row(
+                  children: [
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: BgSpacing.md),
+                    Expanded(child: Text(l.loginWaiting)),
+                  ],
+                ),
+              ],
+            ] else ...[
+              TextField(
+                controller: _code,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (v) {
+                  final f = formatLicenseCode(v);
+                  if (f != v) {
+                    _code.value = TextEditingValue(
+                      text: f,
+                      selection: TextSelection.collapsed(offset: f.length),
+                    );
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: l.licenseCodeLabel,
+                  hintText: l.licenseCodeHint,
+                  suffixIcon: IconButton(
+                    tooltip: 'Paste',
+                    icon: const Icon(Icons.content_paste_rounded),
+                    onPressed: _waiting
+                        ? null
+                        : () async {
+                            final data = await Clipboard.getData(
+                              Clipboard.kTextPlain,
+                            );
+                            final text = data?.text?.trim() ?? '';
+                            if (text.isNotEmpty) {
+                              _code.text = formatLicenseCode(text);
+                            }
+                          },
                   ),
-                  const SizedBox(width: BgSpacing.md),
-                  Expanded(child: Text(l.loginWaiting)),
-                ],
+                ),
               ),
             ],
             if (_error != null) ...[
@@ -283,6 +372,14 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
         ),
       ),
       actions: [
+        if (_mode != BlueGateSignInMode.choose && !_waiting)
+          TextButton(
+            onPressed: () => setState(() {
+              _mode = BlueGateSignInMode.choose;
+              _error = null;
+            }),
+            child: Text(l.back),
+          ),
         TextButton(
           onPressed: () {
             _cancelled = true;
@@ -290,11 +387,22 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
           },
           child: Text(l.cancel),
         ),
-        FilledButton.icon(
-          onPressed: _waiting ? null : _start,
-          icon: const Icon(Icons.send_rounded, size: 18),
-          label: Text(l.loginTelegram),
-        ),
+        if (_mode == BlueGateSignInMode.telegram)
+          FilledButton.icon(
+            onPressed: _waiting ? null : _start,
+            icon: const Icon(Icons.send_rounded, size: 18),
+            label: Text(l.loginTelegram),
+          ),
+        if (_mode == BlueGateSignInMode.code)
+          FilledButton(
+            onPressed: _waiting ? null : _activateCode,
+            child: _waiting
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l.signIn),
+          ),
       ],
     );
   }
