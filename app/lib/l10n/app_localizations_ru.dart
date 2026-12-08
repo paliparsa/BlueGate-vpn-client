@@ -28,7 +28,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stateConnecting => 'Подключение…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'Отключение…';
 
   @override
   String get stateWaiting => 'Ожидание';

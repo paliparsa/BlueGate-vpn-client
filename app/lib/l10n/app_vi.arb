@@ -6,6 +6,7 @@
   "navSettings": "Cài đặt",
   "stateConnected": "Đã kết nối",
   "stateConnecting": "Đang kết nối…",
+  "stateDisconnecting": "Đang ngắt kết nối…",
   "stateWaiting": "Đang chờ",
   "waitingForAccount": "Thêm một Firefox Account ở trang Tài khoản để kết nối.",
   "waitingForEnabledAccount": "Tất cả tài khoản đang tắt. Hãy bật một tài khoản ở trang Tài khoản.",

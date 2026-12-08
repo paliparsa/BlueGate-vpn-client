@@ -6,6 +6,7 @@
   "navSettings": "設定",
   "stateConnected": "已連線",
   "stateConnecting": "正在連線…",
+  "stateDisconnecting": "正在中斷連線…",
   "stateWaiting": "等待中",
   "waitingForAccount": "請在「帳號」頁面新增 Firefox Account 以連線。",
   "waitingForEnabledAccount": "所有帳號都已關閉。請在「帳號」頁面啟用一個。",

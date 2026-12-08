@@ -6,6 +6,7 @@
   "navSettings": "Beállítások",
   "stateConnected": "Csatlakozva",
   "stateConnecting": "Csatlakozás…",
+  "stateDisconnecting": "Leválasztás…",
   "stateWaiting": "Várakozás",
   "waitingForAccount": "A csatlakozáshoz adjon hozzá egy Firefox Accountot a Fiókok oldalon.",
   "waitingForEnabledAccount": "Minden fiók ki van kapcsolva. Kapcsoljon be egyet a Fiókok oldalon.",

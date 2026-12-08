@@ -6,6 +6,7 @@
   "navSettings": "Ayarlar",
   "stateConnected": "Bağlı",
   "stateConnecting": "Bağlanıyor…",
+  "stateDisconnecting": "Bağlantı kesiliyor…",
   "stateWaiting": "Beklemede",
   "waitingForAccount": "Bağlanmak için Hesaplar sayfasından bir Firefox Account ekleyin.",
   "waitingForEnabledAccount": "Tüm hesaplar kapalı. Hesaplar sayfasından birini açın.",

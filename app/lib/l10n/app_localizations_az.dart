@@ -28,7 +28,7 @@ class AppLocalizationsAz extends AppLocalizations {
   String get stateConnecting => 'Qoşulur…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'Bağlantı kəsilir…';
 
   @override
   String get stateWaiting => 'Gözləyir';

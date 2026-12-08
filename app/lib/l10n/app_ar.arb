@@ -6,6 +6,7 @@
   "navSettings": "الإعدادات",
   "stateConnected": "متصل",
   "stateConnecting": "جارٍ الاتصال…",
+  "stateDisconnecting": "جارٍ قطع الاتصال…",
   "stateWaiting": "في الانتظار",
   "waitingForAccount": "أضف Firefox Account من صفحة الحسابات للاتصال.",
   "waitingForEnabledAccount": "كل الحسابات متوقفة. شغّل أحدها من صفحة الحسابات.",

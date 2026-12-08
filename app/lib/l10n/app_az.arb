@@ -6,6 +6,7 @@
   "navSettings": "Ayarlar",
   "stateConnected": "Qoşulub",
   "stateConnecting": "Qoşulur…",
+  "stateDisconnecting": "Bağlantı kəsilir…",
   "stateWaiting": "Gözləyir",
   "waitingForAccount": "Qoşulmaq üçün Hesablar səhifəsində Firefox Account əlavə edin.",
   "waitingForEnabledAccount": "Bütün hesablar söndürülüb. Hesablar səhifəsində birini yandırın.",

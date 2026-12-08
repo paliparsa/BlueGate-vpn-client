@@ -6,6 +6,7 @@
   "navSettings": "Настройки",
   "stateConnected": "Подключено",
   "stateConnecting": "Подключение…",
+  "stateDisconnecting": "Отключение…",
   "stateWaiting": "Ожидание",
   "waitingForAccount": "Добавьте аккаунт Firefox на странице «Аккаунты», чтобы подключиться.",
   "waitingForEnabledAccount": "Все аккаунты выключены. Включите один на странице «Аккаунты».",

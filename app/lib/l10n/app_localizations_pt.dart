@@ -28,7 +28,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get stateConnecting => 'Conectando…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'Desconectando…';
 
   @override
   String get stateWaiting => 'Aguardando';

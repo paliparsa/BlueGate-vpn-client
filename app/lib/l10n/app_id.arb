@@ -6,6 +6,7 @@
   "navSettings": "Pengaturan",
   "stateConnected": "Terhubung",
   "stateConnecting": "Menghubungkan…",
+  "stateDisconnecting": "Memutuskan koneksi…",
   "stateWaiting": "Menunggu",
   "waitingForAccount": "Tambahkan Firefox Account di halaman Akun untuk terhubung.",
   "waitingForEnabledAccount": "Semua akun dinonaktifkan. Aktifkan salah satu di halaman Akun.",

@@ -28,7 +28,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get stateConnecting => 'Đang kết nối…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'Đang ngắt kết nối…';
 
   @override
   String get stateWaiting => 'Đang chờ';

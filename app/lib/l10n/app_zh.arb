@@ -6,6 +6,7 @@
   "navSettings": "设置",
   "stateConnected": "已连接",
   "stateConnecting": "正在连接…",
+  "stateDisconnecting": "正在断开连接…",
   "stateWaiting": "等待中",
   "waitingForAccount": "在“账户”页添加 Firefox 账户后即可连接。",
   "waitingForEnabledAccount": "所有账户都已关闭。请在“账户”页启用一个。",

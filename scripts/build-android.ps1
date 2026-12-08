@@ -20,8 +20,11 @@ $root = Split-Path -Parent $PSScriptRoot
 
 # The icons are base64 text in the repository (app\tool\icons); decode
 # them to the binary files before packaging (stdlib Python only).
-python "$root\app\tool\decode_icons.py"
-if ($LASTEXITCODE -ne 0) { python3 "$root\app\tool\decode_icons.py" }
+$python = Get-Command python3 -ErrorAction SilentlyContinue
+if (-not $python) { $python = Get-Command python -ErrorAction SilentlyContinue }
+if (-not $python) { throw 'Python is required to decode the app icons' }
+& $python.Source "$root\app\tool\decode_icons.py"
+if ($LASTEXITCODE -ne 0) { throw 'decode_icons.py failed' }
 
 $match = Select-String -Path "$root\app\pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+\.\d+)'
 if (-not $match) { throw 'No version in app\pubspec.yaml' }
@@ -147,8 +150,9 @@ try {
 } finally { Pop-Location }
 
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($apk in Get-ChildItem "$root\app\build\app\outputs\flutter-apk\app-*-release.apk") {
-    $name = $apk.Name -replace '^app-', "BlueGate-VPN-$version-" -replace '-release', ''
-    Copy-Item $apk.FullName (Join-Path $out $name) -Force
+foreach ($abi in 'arm64-v8a', 'armeabi-v7a', 'x86_64') {
+    $apk = "$root\app\build\app\outputs\flutter-apk\app-$abi-release.apk"
+    if (-not (Test-Path $apk)) { throw "Flutter did not produce $apk" }
+    Copy-Item $apk (Join-Path $out "BlueGate-VPN-$version-$abi.apk") -Force
 }
 Get-ChildItem $out | ForEach-Object { Write-Host ("Built {0} ({1:N1} MB)" -f $_.FullName, ($_.Length / 1MB)) }

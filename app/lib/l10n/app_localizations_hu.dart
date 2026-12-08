@@ -28,7 +28,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get stateConnecting => 'Csatlakozás…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'Leválasztás…';
 
   @override
   String get stateWaiting => 'Várakozás';

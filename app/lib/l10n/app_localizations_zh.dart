@@ -28,7 +28,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stateConnecting => '正在连接…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => '正在断开连接…';
 
   @override
   String get stateWaiting => '等待中';
@@ -2658,6 +2658,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get stateConnecting => '正在連線…';
+
+  @override
+  String get stateDisconnecting => '正在中斷連線…';
 
   @override
   String get stateWaiting => '等待中';

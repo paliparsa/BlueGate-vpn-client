@@ -11,7 +11,19 @@ plugins {
 // keyPassword.
 val releaseKey = Properties().apply {
     val file = rootProject.file("key.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+        // A present but incomplete key file is a broken release setup, not
+        // a reason to fall back to the debug key or fail later with a null.
+        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .filter { getProperty(it).isNullOrBlank() }
+        require(missing.isEmpty()) {
+            "android/key.properties is missing: ${missing.joinToString(", ")}"
+        }
+        require(file(getProperty("storeFile")).isFile) {
+            "android/key.properties storeFile does not exist: ${getProperty("storeFile")}"
+        }
+    }
 }
 
 android {
@@ -127,7 +139,7 @@ val decodeIcons = tasks.register<Exec>("decodeIcons") {
     workingDir = rootProject.projectDir.resolve("..")
     val python = listOf("python3", "python").firstOrNull { name ->
         try {
-            ProcessBuilder(name, "--version").start().waitFor() == 0
+            ProcessBuilder(name, "--version").inheritIO().start().waitFor() == 0
         } catch (e: Exception) {
             false
         }
@@ -139,4 +151,33 @@ val decodeIcons = tasks.register<Exec>("decodeIcons") {
         throw GradleException("Python is required to decode the app icons")
     }
 }
-tasks.named("preBuild") { dependsOn(decodeIcons) }
+// implementation(files(...)) silently ignores a missing core.aar, and a
+// missing libaether.so would silently ship an APK without WARP. Fail at
+// preBuild with the actual missing input instead of an unresolved Kotlin
+// symbol or a degraded release. BLUEGATE_ALLOW_NO_WARP=1 is the explicit
+// local opt-out the build scripts already use.
+val verifyAndroidNativeInputs = tasks.register("verifyAndroidNativeInputs") {
+    doLast {
+        val core = file("libs/core.aar")
+        if (!core.isFile || core.length() == 0L) {
+            throw GradleException(
+                "Missing app/android/app/libs/core.aar; build it with gomobile " +
+                    "(scripts/build-android.ps1 or the Android CI job) before Gradle."
+            )
+        }
+        if (System.getenv("BLUEGATE_ALLOW_NO_WARP") != "1") {
+            val missing = listOf("arm64-v8a", "armeabi-v7a", "x86_64").filter { abi ->
+                val engine = file("src/main/jniLibs/$abi/libaether.so")
+                !engine.isFile || engine.length() == 0L
+            }
+            if (missing.isNotEmpty()) {
+                throw GradleException(
+                    "Missing WARP engine libaether.so for: ${missing.joinToString(", ")}; " +
+                        "refusing a silently degraded APK " +
+                        "(set BLUEGATE_ALLOW_NO_WARP=1 to opt out)."
+                )
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(decodeIcons, verifyAndroidNativeInputs) }

@@ -28,7 +28,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stateConnecting => 'جارٍ الاتصال…';
 
   @override
-  String get stateDisconnecting => 'Disconnecting…';
+  String get stateDisconnecting => 'جارٍ قطع الاتصال…';
 
   @override
   String get stateWaiting => 'في الانتظار';

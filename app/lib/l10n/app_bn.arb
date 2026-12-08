@@ -6,6 +6,7 @@
   "navSettings": "সেটিংস",
   "stateConnected": "সংযুক্ত",
   "stateConnecting": "সংযোগ হচ্ছে…",
+  "stateDisconnecting": "সংযোগ বিচ্ছিন্ন হচ্ছে…",
   "stateWaiting": "অপেক্ষা করছে",
   "waitingForAccount": "সংযোগ করতে অ্যাকাউন্ট পাতায় একটি Firefox Account যোগ করুন।",
   "waitingForEnabledAccount": "সব অ্যাকাউন্ট বন্ধ আছে। অ্যাকাউন্ট পাতা থেকে একটি চালু করুন।",

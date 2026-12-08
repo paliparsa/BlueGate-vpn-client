@@ -6,6 +6,7 @@
   "navSettings": "Paramètres",
   "stateConnected": "Connecté",
   "stateConnecting": "Connexion…",
+  "stateDisconnecting": "Déconnexion…",
   "stateWaiting": "En attente",
   "waitingForAccount": "Ajoutez un Firefox Account sur la page Comptes pour vous connecter.",
   "waitingForEnabledAccount": "Tous les comptes sont désactivés. Activez-en un sur la page Comptes.",
