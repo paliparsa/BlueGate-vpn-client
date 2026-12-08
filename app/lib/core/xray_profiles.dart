@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'config_health.dart';
 import 'connection.dart';
 import 'license.dart';
 import 'profile_editor.dart';
@@ -250,7 +249,7 @@ List<XrayRoutingRule>? importRoutingRules(String text) {
 }
 
 /// How profile lists are ordered.
-enum ProfileSort { none, name, delay, speed }
+enum ProfileSort { none, name, delay }
 
 /// How a policy group picks its member (Patt-feature package 4):
 /// Xray's balancer strategies, probed by its observatory so a dead
@@ -1481,21 +1480,6 @@ class XrayProfileStore extends ChangeNotifier {
       subscriptionId != licenseSubscriptionId &&
       subscriptions.any((s) => s.id == subscriptionId && !s.enabled);
 
-  /// Restores a saved selection wholesale (Best config rolling
-  /// back after a failed connect, audit minor 1).
-  void restoreSelection({
-    required String? selectedId,
-    required String? groupId,
-    required String? chainId,
-    required bool licensePolicyEnabled,
-  }) {
-    this.selectedId = selectedId;
-    selectedGroupId = groupId;
-    selectedChainId = chainId;
-    this.licensePolicyEnabled = licensePolicyEnabled;
-    _changed();
-  }
-
   void _prunePolicyGroups() {
     final alive = profiles.map((p) => p.id).toSet();
     for (final group in policyGroups) {
@@ -1812,18 +1796,6 @@ class XrayProfileStore extends ChangeNotifier {
           final d = rank(a).compareTo(rank(b));
           return d != 0 ? d : byName(a, b);
         });
-      case ProfileSort.speed:
-        // Fastest measured download first; untested and broken
-        // last, by name among themselves.
-        int rank(XrayProfile p) {
-          final h = health[p.id];
-          return h == null || !h.ok ? -1 : h.downloadBps;
-        }
-
-        list.sort((a, b) {
-          final d = rank(b).compareTo(rank(a));
-          return d != 0 ? d : byName(a, b);
-        });
     }
     return list;
   }
@@ -2105,10 +2077,6 @@ class XrayProfileStore extends ChangeNotifier {
       _testingCounts[id] = count - 1;
     }
   }
-
-  /// Health-test results by profile id (package 5); session-only,
-  /// like delays.
-  final Map<String, ConfigHealth> health = {};
 
   /// Server countries for the home flag (package 4, v1.46.0),
   /// keyed by a hash of the server host so no license address is
@@ -2692,7 +2660,6 @@ class XrayProfileStore extends ChangeNotifier {
     profiles.removeWhere((p) => p.subscriptionId == id);
     subscriptions.removeWhere((s) => s.id == id);
     delays.removeWhere((k, _) => gone.contains(k));
-    health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2714,7 +2681,6 @@ class XrayProfileStore extends ChangeNotifier {
     _prunePolicyGroups();
     _testingCounts.removeWhere((k, _) => gone.contains(k));
     delays.removeWhere((k, _) => gone.contains(k));
-    health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2749,7 +2715,6 @@ class XrayProfileStore extends ChangeNotifier {
     _prunePolicyGroups();
     _testingCounts.remove(id);
     delays.remove(id);
-    health.remove(id);
     if (selectedId == id) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2775,7 +2740,6 @@ class XrayProfileStore extends ChangeNotifier {
       server: parsed.server,
     );
     delays.remove(id);
-    health.remove(id);
     _changed();
   }
 
@@ -2824,7 +2788,6 @@ class XrayProfileStore extends ChangeNotifier {
     profiles.removeWhere((p) => p.subscriptionId == id);
     _prunePolicyGroups();
     delays.removeWhere((k, _) => gone.contains(k));
-    health.removeWhere((k, _) => gone.contains(k));
     _testingCounts.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
@@ -2865,32 +2828,13 @@ class XrayProfileStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void noteHealth(String id, ConfigHealth result) {
-    health[id] = result;
-    _testingDone(id);
-    // The measured exit country is the server's country for the
-    // home flag; cache it (hashed key) so it survives restarts.
-    final code = validCountryCode(result.country);
-    final profile = profiles.where((p) => p.id == id).firstOrNull;
-    if (code != null && profile != null) {
-      final key = serverCountryKey(profile.server);
-      if (serverCountries[key] != code) {
-        serverCountries = {...serverCountries, key: code};
-        _changed();
-        return;
-      }
-    }
-    notifyListeners();
-  }
-
   /// The selected server's country for the home flag, or null
   /// when it is not known — the card then shows a globe, never a
   /// guessed flag. Remark flag first (shop configs carry one),
-  /// then a health test's exit country, then the cache.
+  /// then the cache.
   String? countryFor(XrayProfile? profile) {
     if (profile == null) return null;
     return countryFromFlagEmoji(profile.name) ??
-        validCountryCode(health[profile.id]?.country) ??
         serverCountries[serverCountryKey(profile.server)];
   }
 

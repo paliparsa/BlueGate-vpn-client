@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:bluegate_vpn/core/config_health.dart';
 import 'package:bluegate_vpn/core/server_country.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,15 +63,12 @@ void main() {
         isNull,
       );
       expect(
-        await lookupServerCountry(
-          '127.0.0.1',
-          fetchCountry: (_) async => 'NO',
-        ),
+        await lookupServerCountry('127.0.0.1', fetchCountry: (_) async => 'NO'),
         isNull,
       );
     });
 
-    test('store: remark, health cache, and no license lookup', () async {
+    test('store: remark, country cache, and no license lookup', () async {
       final store = XrayProfileStore();
       final license = profile(
         name: '🇳🇴 | bg_1_abc',
@@ -84,14 +80,11 @@ void main() {
       store.profiles = [personal];
       store.selectedId = personal.id;
       expect(store.countryFor(personal), isNull);
-      store.noteHealth(personal.id, const ConfigHealth(ok: true, country: 'DE'));
+      store.serverCountries = {serverCountryKey(personal.server): 'DE'};
       expect(store.countryFor(personal), 'DE');
       // Cached under the hash, persisted through settings.
       expect(store.settingsJson['server_countries'], isNotEmpty);
-      expect(
-        store.settingsJson.toString(),
-        isNot(contains('203.0.113.7')),
-      );
+      expect(store.settingsJson.toString(), isNot(contains('203.0.113.7')));
 
       // A license profile without a remark flag is never looked
       // up over the network: its address stays unshared.

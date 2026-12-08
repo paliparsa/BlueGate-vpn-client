@@ -9,7 +9,7 @@ import 'profile_editor.dart' show sha256Hex;
 /// 1. The flag emoji in the config's remark — shop configs carry
 ///    one (🇳🇴 …), so license configs get their flag with no
 ///    network call and no address leaving the device.
-/// 2. The exit country a health test measured, cached by the
+/// 2. The exit country measured earlier, cached by the
 ///    store under a hash of the server host.
 /// 3. For the user's own profiles only, resolving the host and
 ///    asking a GeoIP service about that IP. License server
@@ -91,16 +91,13 @@ Future<String?> lookupServerCountry(
 }
 
 Future<String?> _fetchCountry(String ip) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 5);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   try {
     final request = await client
         .getUrl(Uri.https('ipapi.co', '/$ip/country/'))
         .timeout(const Duration(seconds: 6));
     request.headers.set(HttpHeaders.userAgentHeader, 'BlueGate VPN');
-    final response = await request.close().timeout(
-      const Duration(seconds: 6),
-    );
+    final response = await request.close().timeout(const Duration(seconds: 6));
     if (response.statusCode != 200) return null;
     final body = await response
         .transform(utf8.decoder)

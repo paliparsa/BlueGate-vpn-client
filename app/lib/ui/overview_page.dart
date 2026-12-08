@@ -377,7 +377,7 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
       (info?.needsRenewal() ?? false);
   final cleaned = homeConfigName(profiles.selected?.name ?? '');
   // The server's country flag (package 4, v1.46.0): from the
-  // remark, a health test, or the cache; a personal profile with
+  // remark or the cache; a personal profile with
   // none of those is looked up once, off the build path. Unknown
   // stays a globe — never a guessed flag.
   final country = profiles.countryFor(profiles.selected);

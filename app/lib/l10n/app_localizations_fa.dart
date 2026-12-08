@@ -2596,12 +2596,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get licenseAutoTest => 'تست خودکار بعد از به‌روزرسانی';
 
   @override
-  String get bestConfig => 'بهترین کانفیگ';
-
-  @override
-  String get bestConfigNone => 'هیچ کانفیگی جواب نداد';
-
-  @override
   String get policyGroups => 'گروه‌های Policy';
 
   @override
@@ -2640,22 +2634,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get proxyChainNeedsTwo => 'حداقل دو پروفایل انتخاب کن.';
-
-  @override
-  String get healthTest => 'تست سلامت';
-
-  @override
-  String healthTestData(int count, int mb) {
-    return 'IP خروجی، سرعت دانلود/آپلود و UDP تعداد $count کانفیگ تست می‌شود. در مجموع تا حدود $mb مگابایت حجم مصرف می‌کند.';
-  }
-
-  @override
-  String healthDeleteBroken(int count) {
-    return '$count کانفیگ خراب حذف شود؟';
-  }
-
-  @override
-  String get profilesSortSpeed => 'سرعت';
 
   @override
   String get loginTitle => 'ورود به بلوگیت';

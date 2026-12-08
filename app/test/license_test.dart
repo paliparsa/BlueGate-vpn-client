@@ -272,50 +272,6 @@ void main() {
       expect(store.profiles.map((p) => p.link), [manual]);
     });
 
-    test('best config pings license configs and connects lowest', () async {
-      final store = XrayProfileStore();
-      store.applyLicense(result([vless, trojan]), selectFirst: true);
-      store.setLicensePolicy(enabled: true);
-      var connected = false;
-      final core = CoreController(
-        () async => throw const CoreUnavailable(CoreProblem.starting),
-      );
-      final best = await connectBestLicenseConfig(
-        core,
-        store,
-        measure: (p) async => p.link == trojan ? 30 : 90,
-        connect: () async => connected = true,
-      );
-      expect(best?.link, trojan);
-      expect(store.selected?.link, trojan);
-      expect(store.licensePolicyEnabled, isFalse);
-      expect(connected, isTrue);
-    });
-
-    test(
-      'best config failure restores selection and policy (minor 1)',
-      () async {
-        final store = XrayProfileStore();
-        store.applyLicense(result([vless, trojan]), selectFirst: true);
-        store.setLicensePolicy(enabled: true);
-        final core = CoreController(
-          () async => throw const CoreUnavailable(CoreProblem.starting),
-        );
-        await expectLater(
-          connectBestLicenseConfig(
-            core,
-            store,
-            measure: (p) async => p.link == trojan ? 30 : 90,
-            connect: () async => throw StateError('nope'),
-          ),
-          throwsStateError,
-        );
-        expect(store.selected?.link, vless);
-        expect(store.licensePolicyEnabled, isTrue);
-        expect(store.selectedGroupId, XrayProfileStore.licensePolicyGroupId);
-      },
-    );
-
     test('duplicate license configs keep unique ids (important 3)', () {
       final store = XrayProfileStore();
       store.applyLicense(result([vless, vless]), selectFirst: true);
@@ -949,7 +905,7 @@ void main() {
       expect(blueGateBuyUrl, '$kBlueGateBotUrl?start=buy');
     });
 
-    testWidgets('license card once: no unlimited, one test/best row', (
+    testWidgets('license card once: no unlimited, test all only', (
       tester,
     ) async {
       final store = XrayProfileStore();
@@ -966,7 +922,8 @@ void main() {
       expect(find.text('Pro'), findsOneWidget);
       expect(find.textContaining('Unlimited'), findsNothing);
       expect(find.text('Test all'), findsOneWidget);
-      expect(find.text('Best config'), findsOneWidget);
+      expect(find.text('Best config'), findsNothing);
+      expect(find.text('Health test'), findsNothing);
       expect(find.text('Sign in'), findsNothing);
     });
 

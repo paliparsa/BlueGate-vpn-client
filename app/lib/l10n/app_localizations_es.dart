@@ -2622,12 +2622,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get licenseAutoTest => 'Test automatically after refresh';
 
   @override
-  String get bestConfig => 'Best config';
-
-  @override
-  String get bestConfigNone => 'No config answered';
-
-  @override
   String get policyGroups => 'Policy groups';
 
   @override
@@ -2666,22 +2660,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proxyChainNeedsTwo => 'Pick at least two profiles.';
-
-  @override
-  String get healthTest => 'Health test';
-
-  @override
-  String healthTestData(int count, int mb) {
-    return 'Tests exit IP, download/upload speed and UDP for $count configs. Uses up to about $mb MB of data in total.';
-  }
-
-  @override
-  String healthDeleteBroken(int count) {
-    return 'Delete $count broken configs?';
-  }
-
-  @override
-  String get profilesSortSpeed => 'Speed';
 
   @override
   String get loginTitle => 'Sign in to BlueGate';

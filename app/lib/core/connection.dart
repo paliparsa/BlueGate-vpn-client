@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 /// The one connection state every surface reads (package 2,
 /// v1.44.0): the power button, the status capsule, config switches,
-/// Best config and the shortcuts all go through [connectionMachine]
+/// The shortcuts all go through [connectionMachine]
 /// instead of each guessing from a poll that may be stale.
 ///
 /// Before this, a tap while the engine was still settling read the

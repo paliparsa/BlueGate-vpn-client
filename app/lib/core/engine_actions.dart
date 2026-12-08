@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'android_core.dart';
-import 'config_health.dart';
 import 'connection.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
@@ -385,60 +384,6 @@ Future<void> testAllProfiles(CoreController core, XrayProfileStore store) {
   );
 }
 
-/// Pings every BlueGate license config, selects the lowest-ping
-/// one and connects it. Returns null when none answers.
-Future<XrayProfile?> connectBestLicenseConfig(
-  CoreController core,
-  XrayProfileStore store, {
-  Future<int> Function(XrayProfile)? measure,
-  Future<void> Function()? connect,
-}) async {
-  final profiles = store.profiles
-      .where((p) => p.subscriptionId == XrayProfileStore.licenseSubscriptionId)
-      .toList();
-  XrayProfile? best;
-  var bestMs = 1 << 62;
-  await pingProfilesBatch(
-    profiles,
-    measure ?? (profile) => profileDelay(core, profile),
-    onStart: (profile) => store.noteTesting(profile.id),
-    onResult: (profile, ms) {
-      store.noteDelay(profile.id, ms);
-      if (ms > 0 && ms < bestMs) {
-        best = profile;
-        bestMs = ms;
-      }
-    },
-  );
-  if (best == null) return null;
-  // Selection and policy move only for a connect that succeeds:
-  // a failure restores exactly what was selected before, instead
-  // of leaving the user on an unconnected config (audit minor 1).
-  final previous = (
-    selectedId: store.selectedId,
-    groupId: store.selectedGroupId,
-    chainId: store.selectedChainId,
-    policy: store.licensePolicyEnabled,
-    mode: store.mode,
-  );
-  store.setLicensePolicy(enabled: false);
-  store.select(best!.id);
-  store.setMode(EngineMode.xray);
-  try {
-    await (connect ?? () => setEngineOn(core, store, true, restart: true))();
-  } catch (_) {
-    store.restoreSelection(
-      selectedId: previous.selectedId,
-      groupId: previous.groupId,
-      chainId: previous.chainId,
-      licensePolicyEnabled: previous.policy,
-    );
-    store.setMode(previous.mode);
-    rethrow;
-  }
-  return best;
-}
-
 /// A profile's real delay in milliseconds; -1 when it cannot connect.
 Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   try {
@@ -451,19 +396,6 @@ Future<int> profileDelay(CoreController core, XrayProfile profile) async {
     return await delay.timeout(const Duration(seconds: 30));
   } on Exception {
     return -1;
-  }
-}
-
-/// A profile's health test; broken when it cannot connect.
-Future<ConfigHealth> profileHealth(
-  CoreController core,
-  XrayProfile profile,
-) async {
-  if (Platform.isAndroid) return XrayAndroid.health(profile.link);
-  try {
-    return await core.call((api) => api.xrayHealth(link: profile.link));
-  } on Exception {
-    return const ConfigHealth(ok: false);
   }
 }
 

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'config_health.dart';
 import 'models.dart';
 import 'relay_test.dart';
 
@@ -406,15 +405,6 @@ class CoreApi {
     };
   }
 
-  /// Runs the config health test (exit IP/country, speed, UDP)
-  /// through a throwaway Xray instance.
-  Future<ConfigHealth> xrayHealth({String link = ''}) async {
-    final reply = await _json('POST', '/api/engine/health', {
-      'link': link,
-    }, _slowest);
-    return ConfigHealth.fromJson(reply);
-  }
-
   /// Turns the proxy on or off; off closes its port and gives Windows its
   /// own proxy setting back. The API keeps running.
   Future<void> setPower(bool on) => _json('POST', '/api/power', {'on': on});
@@ -437,13 +427,11 @@ class CoreApi {
   /// Reports the resolved BlueGate entitlements to the core, whose
   /// web dashboard stays locked until a valid sign-in opens it
   /// (v1.57.0). Local token only, like every app call.
-  Future<void> reportEntitlements(
-    Map<String, bool> open,
-    int validUntil,
-  ) => _json('POST', '/api/entitlement', {
-    'open': open,
-    'valid_until': validUntil,
-  });
+  Future<void> reportEntitlements(Map<String, bool> open, int validUntil) =>
+      _json('POST', '/api/entitlement', {
+        'open': open,
+        'valid_until': validUntil,
+      });
 
   /// A sign-in link to the web dashboard: it opens signed in, once, within
   /// 15 minutes.

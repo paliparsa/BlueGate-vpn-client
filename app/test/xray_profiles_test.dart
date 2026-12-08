@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bluegate_vpn/core/config_health.dart';
 import 'package:bluegate_vpn/core/engine_actions.dart';
 import 'package:bluegate_vpn/core/license.dart';
 import 'package:bluegate_vpn/core/xray_profiles.dart';
@@ -377,52 +376,6 @@ void main() {
       ]);
     });
 
-    test('health results sort by speed, broken last, license safe', () {
-      final store = XrayProfileStore();
-      store.addLinks('$vless\n$trojan\n$ss');
-      final byName = {for (final p in store.profiles) p.name: p};
-      store.noteHealth(
-        byName['My Server']!.id,
-        const ConfigHealth(ok: true, downloadBps: 5000000, udpOk: true),
-      );
-      store.noteHealth(
-        byName['Trojan One']!.id,
-        const ConfigHealth(ok: true, downloadBps: 20000000),
-      );
-      store.noteHealth(byName['SS One']!.id, const ConfigHealth(ok: false));
-      store.setSort(ProfileSort.speed);
-      expect(store.sorted(store.profiles).map((p) => p.name), [
-        'Trojan One',
-        'My Server',
-        'SS One',
-      ]);
-      // Deleting broken personal configs never touches license ones.
-      store.profiles.add(
-        XrayProfile(
-          id: 'lic1',
-          name: 'License',
-          link: vless,
-          protocol: 'vless',
-          server: 'example.com:443',
-          subscriptionId: XrayProfileStore.licenseSubscriptionId,
-        ),
-      );
-      store.deleteProfiles({byName['SS One']!.id, 'lic1'});
-      expect(store.profiles.map((p) => p.name), contains('License'));
-      expect(store.profiles.map((p) => p.name), isNot(contains('SS One')));
-      // Wire format + rate formatting.
-      final parsed = ConfigHealth.fromJson({
-        'ok': true,
-        'ip': '203.0.113.7',
-        'country': 'NL',
-        'download_bps': 12400000,
-        'udp_ok': true,
-      });
-      expect(parsed.ip, '203.0.113.7');
-      expect(formatBps(parsed.downloadBps), '12.4 Mbps');
-      expect(formatBps(830000), '830 kbps');
-    });
-
     test('manual drag order and bulk delete', () {
       final store = XrayProfileStore();
       store.addLinks('$vless\n$trojan\n$ss');
@@ -606,8 +559,10 @@ void main() {
   group('audit package 2 lifecycle (v1.48.0)', () {
     test('duplicate links keep unique stable ids (important 3)', () async {
       final store = XrayProfileStore(
-        fetcher: (_) async =>
-            (body: '$vless\n$vless\n$trojan', headers: const <String, String>{}),
+        fetcher: (_) async => (
+          body: '$vless\n$vless\n$trojan',
+          headers: const <String, String>{},
+        ),
       );
       final sub = await store.addSubscription('S', 'https://example.com/s');
       final ids = store.profiles.map((p) => p.id).toList();

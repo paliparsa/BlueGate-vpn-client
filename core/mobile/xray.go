@@ -98,17 +98,6 @@ func XrayDelay(link string) (int64, error) {
 	return xrayengine.MeasureDelay(link, 12*time.Second)
 }
 
-// XrayHealth runs the config health test (exit IP/country,
-// download/upload speed, UDP) and returns it as JSON.
-func XrayHealth(link string) (string, error) {
-	health, err := xrayengine.MeasureHealth(link, 20*time.Second)
-	if err != nil {
-		return "", err
-	}
-	raw, err := json.Marshal(health)
-	return string(raw), err
-}
-
 // XrayTunConfig writes hev-socks5-tunnel's configuration pointing at the
 // Xray socks inbound instead of the Mozilla core's TUN listener, and
 // returns the file's path (the app runs the library with it, as TunConfig).

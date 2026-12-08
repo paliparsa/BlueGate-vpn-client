@@ -326,7 +326,6 @@ class BgConfigCard extends StatelessWidget {
     this.menu,
     this.checked,
     this.onLongPress,
-    this.healthLine,
   });
 
   final String name;
@@ -340,9 +339,6 @@ class BgConfigCard extends StatelessWidget {
   /// Non-null in multi-select mode: shows a checkbox disc.
   final bool? checked;
   final VoidCallback? onLongPress;
-
-  /// Health-test result line (speed/UDP/exit IP), when measured.
-  final String? healthLine;
 
   @override
   Widget build(BuildContext context) {
@@ -420,16 +416,6 @@ class BgConfigCard extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    if (healthLine != null)
-                      Text(
-                        healthLine!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                   ],
                 ),
               ),

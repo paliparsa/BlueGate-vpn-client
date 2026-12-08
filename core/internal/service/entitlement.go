@@ -79,7 +79,7 @@ func (d *Daemon) dashboardLocked() bool {
 func entitlementArea(method, path string) string {
 	switch {
 	case path == "/api/engine", path == "/api/engine/delay",
-		path == "/api/engine/health", path == "/api/system-proxy",
+		path == "/api/system-proxy",
 		path == "/api/delay", path == "/api/tun/programs",
 		path == "/api/app/exit", path == "/api/open-folder",
 		path == "/api/dashboard/set-login", path == "/api/session/link",

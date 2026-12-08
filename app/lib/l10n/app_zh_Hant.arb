@@ -835,8 +835,6 @@
   "licenseAutoRefresh": "BlueGate auto-refresh",
   "licenseAutoRefreshEveryOpen": "Every open",
   "licenseAutoTest": "Test automatically after refresh",
-  "bestConfig": "Best config",
-  "bestConfigNone": "No config answered",
   "policyGroups": "Policy groups",
   "policyGroupAdd": "New policy group",
   "policyGroupName": "Group name",
@@ -856,27 +854,6 @@
   "proxyChainName": "Chain name",
   "proxyChainHint": "Traffic goes through these in order; tap to add, arrows to reorder.",
   "proxyChainNeedsTwo": "Pick at least two profiles.",
-  "healthTest": "Health test",
-  "healthTestData": "Tests exit IP, download/upload speed and UDP for {count} configs. Uses up to about {mb} MB of data in total.",
-  "@healthTestData": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "mb": {
-        "type": "int"
-      }
-    }
-  },
-  "healthDeleteBroken": "Delete {count} broken configs?",
-  "@healthDeleteBroken": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "profilesSortSpeed": "Speed",
   "loginTitle": "Sign in to BlueGate",
   "loginHint": "Sign in with Telegram to activate your free trial, or enter a license code.",
   "loginTelegram": "Sign in with Telegram",

@@ -4659,18 +4659,6 @@ abstract class AppLocalizations {
   /// **'Test automatically after refresh'**
   String get licenseAutoTest;
 
-  /// No description provided for @bestConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'Best config'**
-  String get bestConfig;
-
-  /// No description provided for @bestConfigNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No config answered'**
-  String get bestConfigNone;
-
   /// No description provided for @policyGroups.
   ///
   /// In en, this message translates to:
@@ -4742,30 +4730,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick at least two profiles.'**
   String get proxyChainNeedsTwo;
-
-  /// No description provided for @healthTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Health test'**
-  String get healthTest;
-
-  /// No description provided for @healthTestData.
-  ///
-  /// In en, this message translates to:
-  /// **'Tests exit IP, download/upload speed and UDP for {count} configs. Uses up to about {mb} MB of data in total.'**
-  String healthTestData(int count, int mb);
-
-  /// No description provided for @healthDeleteBroken.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete {count} broken configs?'**
-  String healthDeleteBroken(int count);
-
-  /// No description provided for @profilesSortSpeed.
-  ///
-  /// In en, this message translates to:
-  /// **'Speed'**
-  String get profilesSortSpeed;
 
   /// No description provided for @loginTitle.
   ///

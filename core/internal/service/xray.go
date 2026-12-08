@@ -316,19 +316,6 @@ func (d *Daemon) XrayDelay(link string) (int64, error) {
 	return xrayengine.MeasureDelay(link, 12*time.Second)
 }
 
-// XrayHealth runs the config health test (exit IP/country,
-// download/upload speed, UDP) through a throwaway instance.
-func (d *Daemon) XrayHealth(link string) (xrayengine.Health, error) {
-	link = strings.TrimSpace(link)
-	if link == "" {
-		link = d.config().Engine.XrayLink
-	}
-	if link == "" {
-		return xrayengine.Health{}, errors.New("no Xray profile link is stored")
-	}
-	return xrayengine.MeasureHealth(link, 20*time.Second)
-}
-
 func (s *dashboardServer) handleEngine(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Mode               string                     `json:"mode"`
@@ -392,21 +379,6 @@ func (s *dashboardServer) handleEngineDelay(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"delay_ms": ms})
-}
-
-func (s *dashboardServer) handleEngineHealth(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Link string `json:"link"`
-	}
-	if !readJSON(w, r, &in) {
-		return
-	}
-	health, err := s.d.XrayHealth(in.Link)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, health)
 }
 
 // startXrayEngine builds the proxyEngine for Xray mode: the listener and
