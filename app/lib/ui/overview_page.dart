@@ -350,24 +350,156 @@ void _xrayPower(
   runShowingErrors(context, () => toggleEngine(core, profiles));
 }
 
+/// A config name as shown on home: shop remarks can carry a flag emoji,
+/// separators and a raw internal id (bg_123_abc); none of that belongs
+/// on the card. Empty after cleaning means the caller falls back.
+String homeConfigName(String raw) {
+  var name = raw
+      .replaceAll(RegExp(r'bg_[0-9]+_[0-9a-fA-F]+'), '')
+      .replaceAll(RegExp(r'[\u{1F1E6}-\u{1F1FF}]{2}', unicode: true), '')
+      .replaceAll(RegExp(r'^[\s|·\-–—:]+|[\s|·\-–—:]+$'), '')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .trim();
+  return name;
+}
+
 /// Where BlueGate traffic goes: the selected profile, under its engine.
 HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
   final info = profiles.licenseInfo;
   if (!profiles.hasLicense && profiles.selected == null) {
     return HomePlace('', l.licenseHomeTrial, l.licenseHomeTrialHint);
   }
+  // "Renew soon" only when it truly is: an active license inside the
+  // renewal window, not merely an inactive/stale state.
   final renewal =
       profiles.hasLicense &&
-      (!profiles.licenseActive || (info?.needsRenewal() ?? false));
+      profiles.licenseActive &&
+      (info?.needsRenewal() ?? false);
+  final cleaned = homeConfigName(profiles.selected?.name ?? '');
   return HomePlace(
     '',
-    profiles.selected?.name ?? l.navProfiles,
+    cleaned.isNotEmpty
+        ? cleaned
+        : (info?.planName.isNotEmpty == true
+              ? info!.planName
+              : l.engineBlueGate),
     [
       l.engineBlueGate,
       if (profiles.selected != null) profiles.selected!.displayServer,
       if (renewal) l.licenseHomeRenewHint,
     ].join(' · '),
   );
+}
+
+/// The BlueGate account card on home (package 3, v1.45.0): in BlueGate
+/// mode the second card speaks about the license/subscription, not the
+/// Mozilla account — "No active account" there while a license was
+/// active was simply wrong. Mozilla mode keeps [_HomeData].
+class _BlueGateAccountCard extends StatelessWidget {
+  const _BlueGateAccountCard({
+    required this.profiles,
+    required this.palette,
+    this.onTap,
+    this.compact = false,
+  });
+
+  final XrayProfileStore profiles;
+  final _HomePalette palette;
+  final VoidCallback? onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final p = palette;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: p.muted);
+    final info = profiles.licenseInfo;
+    Widget body;
+    if (!profiles.hasLicense || info == null) {
+      body = Row(
+        children: [
+          Icon(Icons.person_add_alt_rounded, color: p.muted),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              l.noActiveAccount,
+              style: theme.textTheme.titleMedium?.copyWith(color: p.text),
+            ),
+          ),
+        ],
+      );
+    } else {
+      final remaining = info.totalBytes > 0
+          ? (info.totalBytes - info.usedBytes).clamp(0, info.totalBytes)
+          : null;
+      final days = info.daysLeft();
+      body = Row(
+        children: [
+          Icon(
+            profiles.licenseActive
+                ? Icons.verified_user_rounded
+                : Icons.error_outline_rounded,
+            color: profiles.licenseActive ? p.connected : p.error,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  info.planName.isNotEmpty ? info.planName : l.engineBlueGate,
+                  style:
+                      (compact
+                              ? theme.textTheme.titleSmall
+                              : theme.textTheme.titleMedium)
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                          ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  [
+                    if (remaining != null)
+                      '${formatBytes(remaining)} ${l.dataLeftOf(formatBytes(info.totalBytes))}',
+                    if (days != null) l.licenseDaysLeft(days),
+                    if (!profiles.licenseActive && info.status.isNotEmpty)
+                      info.status,
+                  ].join(' · '),
+                  style: muted,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return _HomeCard(
+      palette: p,
+      onTap: onTap,
+      compact: compact,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: _homeCardContent(compact)),
+        child: Row(
+          children: [
+            Expanded(child: body),
+            if (onTap != null)
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                color: p.muted,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Sign-in banner (v1.37): without a license the app still opens
@@ -550,12 +682,19 @@ class _DesktopHome extends StatelessWidget {
             ? _openProfilesFor(profiles, onOpenProfiles)
             : onOpenServers,
       ),
-      _HomeData(
-        status: status,
-        palette: p,
-        onTap: onOpenAccounts,
-        compact: true,
-      ),
+      _xray
+          ? _BlueGateAccountCard(
+              profiles: profiles,
+              palette: p,
+              onTap: onOpenAccounts,
+              compact: true,
+            )
+          : _HomeData(
+              status: status,
+              palette: p,
+              onTap: onOpenAccounts,
+              compact: true,
+            ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1108,7 +1247,24 @@ class _PlaceCard extends StatelessWidget {
         constraints: BoxConstraints(minHeight: _homeCardContent(compact)),
         child: Row(
           children: [
-            CountryFlag(code: place.flag, width: compact ? 34 : 44),
+            if (place.flag.isEmpty)
+              Container(
+                width: compact ? 34 : 44,
+                height: (compact ? 34 : 44) * 3 / 4,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: p.cardBorder),
+                ),
+                child: Icon(
+                  Icons.public_rounded,
+                  size: compact ? 18 : 22,
+                  color: p.muted,
+                ),
+              )
+            else
+              CountryFlag(code: place.flag, width: compact ? 34 : 44),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -1973,12 +2129,19 @@ class _PhoneHome extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _HomeData(
-                      status: status,
-                      palette: p,
-                      onTap: onOpenAccounts,
-                      compact: true,
-                    ),
+                    child: xray
+                        ? _BlueGateAccountCard(
+                            profiles: profiles,
+                            palette: p,
+                            onTap: onOpenAccounts,
+                            compact: true,
+                          )
+                        : _HomeData(
+                            status: status,
+                            palette: p,
+                            onTap: onOpenAccounts,
+                            compact: true,
+                          ),
                   ),
                 ],
               ),
@@ -1992,7 +2155,13 @@ class _PhoneHome extends StatelessWidget {
                   : onOpenServers,
             ),
             const SizedBox(height: 12),
-            _HomeData(status: status, palette: p, onTap: onOpenAccounts),
+            xray
+                ? _BlueGateAccountCard(
+                    profiles: profiles,
+                    palette: p,
+                    onTap: onOpenAccounts,
+                  )
+                : _HomeData(status: status, palette: p, onTap: onOpenAccounts),
           ],
         ],
       ),
