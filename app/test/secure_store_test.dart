@@ -211,6 +211,9 @@ void main() {
 
   test('refresh backoff gates automatic refresh only', () async {
     final store = XrayProfileStore();
+    // Every-open refresh, so the 6-hour default interval does not
+    // gate the first call: this test is about the failure backoff.
+    store.licenseAutoRefreshHours = 0;
     store.applyLicense(result(), selectFirst: true);
     var calls = 0;
     final client = LicenseClient(
