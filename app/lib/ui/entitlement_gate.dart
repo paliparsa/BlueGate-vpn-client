@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -252,35 +253,37 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
                 .add(const Duration(minutes: 12))
                 .millisecondsSinceEpoch;
       var first = true;
+      var pollWait = Duration.zero;
+      final jitter = Random();
       while (!_cancelled && mounted) {
         if (!first) {
           _wake = Completer<void>();
-          await Future.any([
-            Future<void>.delayed(const Duration(seconds: 2)),
-            _wake!.future,
-          ]);
+          await Future.any([Future<void>.delayed(pollWait), _wake!.future]);
           _wake = null;
         }
         first = false;
+        // 3-5s between polls (plus any longer server-requested
+        // wait below): frequent enough to feel instant after
+        // approval, sparse enough not to fight the bot's lock.
+        pollWait = Duration(milliseconds: 3000 + jitter.nextInt(2000));
         if (_cancelled || !mounted) return;
         final AppLoginPoll poll;
         try {
           poll = await _client.pollAppLogin(start.code);
         } on LicenseException catch (e) {
-          const transient = {
-            LicenseErrorKind.network,
-            LicenseErrorKind.busy,
-            LicenseErrorKind.rateLimited,
-            LicenseErrorKind.upstream,
-            LicenseErrorKind.server,
-          };
-          if (transient.contains(e.kind) &&
+          if (e.isTransient &&
               DateTime.now().millisecondsSinceEpoch < deadline) {
+            if (e.retryAfter != null && e.retryAfter! > pollWait) {
+              pollWait = e.retryAfter!;
+            }
             continue;
           }
           rethrow;
         }
-        if (poll.isPending) {
+        if (poll.retryAfter != null && poll.retryAfter! > pollWait) {
+          pollWait = poll.retryAfter!;
+        }
+        if (poll.isPending || poll.isTransientFailure) {
           if (DateTime.now().millisecondsSinceEpoch > deadline) {
             setState(() {
               _waiting = false;

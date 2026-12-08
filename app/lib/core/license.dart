@@ -101,7 +101,7 @@ enum LicenseErrorKind {
     'disabled' => disabled,
     'device_limit' => deviceLimit,
     'rate_limited' => rateLimited,
-    'upstream_unavailable' => upstream,
+    'upstream_unavailable' || 'provider' || 'internal' => upstream,
     'busy' => busy,
     'unauthorized' => unauthorized,
     'trial_used' => trialUsed,
@@ -113,10 +113,22 @@ enum LicenseErrorKind {
 }
 
 class LicenseException implements Exception {
-  const LicenseException(this.kind, [this.status = 0]);
+  const LicenseException(this.kind, [this.status = 0, this.retryAfter]);
 
   final LicenseErrorKind kind;
   final int status;
+
+  /// Server-requested wait before retrying, when it sent one.
+  final Duration? retryAfter;
+
+  bool get isTransient => switch (kind) {
+    LicenseErrorKind.network ||
+    LicenseErrorKind.busy ||
+    LicenseErrorKind.rateLimited ||
+    LicenseErrorKind.upstream ||
+    LicenseErrorKind.server => true,
+    _ => false,
+  };
 
   @override
   String toString() => 'LicenseException(${kind.name}, $status)';
@@ -603,6 +615,7 @@ class AppLoginPoll {
     this.info,
     this.entitlements,
     this.licenses = const [],
+    this.retryAfter,
   });
 
   /// pending, approved, rejected, expired, failed, invalid_code.
@@ -613,8 +626,23 @@ class AppLoginPoll {
   final LicenseInfo? info;
   final EntitlementState? entitlements;
   final List<LicenseSummary> licenses;
+  final Duration? retryAfter;
 
   bool get isPending => status == 'pending';
+
+  /// A failed answer caused by a momentary shop/provider problem.
+  /// Older shop versions reported lock contention this way; it must
+  /// not end a login that may still be approved.
+  bool get isTransientFailure =>
+      status == 'failed' &&
+      switch (error) {
+        LicenseErrorKind.busy ||
+        LicenseErrorKind.rateLimited ||
+        LicenseErrorKind.upstream ||
+        LicenseErrorKind.server ||
+        LicenseErrorKind.network => true,
+        _ => false,
+      };
   bool get isApproved => status == 'approved' && token != null;
 }
 
@@ -664,12 +692,17 @@ Future<({int status, String body})> _httpsTransport(
 }
 
 class LicenseClient {
-  LicenseClient({LicenseTransport? transport, String? baseUrl})
-    : _transport = transport ?? _httpsTransport,
-      _base = baseUrl ?? kBlueGateShopBaseUrl;
+  LicenseClient({
+    LicenseTransport? transport,
+    String? baseUrl,
+    Future<void> Function(Duration)? delay,
+  }) : _transport = transport ?? _httpsTransport,
+       _base = baseUrl ?? kBlueGateShopBaseUrl,
+       _delay = delay ?? Future<void>.delayed;
 
   final LicenseTransport _transport;
   final String _base;
+  final Future<void> Function(Duration) _delay;
 
   Future<LicenseResult> activate({
     required String code,
@@ -699,27 +732,47 @@ class LicenseClient {
     return _result(j, deviceToken: token);
   }
 
-  /// Starts a Telegram app-login for this device.
+  /// Starts a Telegram app-login for this device. A momentary
+  /// network/shop failure is retried with backoff; a lost answer
+  /// only leaves an unused one-time code to expire.
   Future<AppLoginStart> startAppLogin({required String deviceId}) async {
-    final j = await _call(
-      'POST',
-      '/api/license/app-login',
-      body: {
-        'deviceId': deviceId,
-        'deviceName': await deviceName(),
-        'platform': Platform.operatingSystem,
-        'appVersion': appVersion,
-      },
-    );
-    final code = _strOrNull(j['code']);
-    if (code == null || code.isEmpty) {
-      throw const LicenseException(LicenseErrorKind.server);
+    final name = await deviceName();
+    for (var attempt = 1; ; attempt++) {
+      try {
+        final j = await _call(
+          'POST',
+          '/api/license/app-login',
+          body: {
+            'deviceId': deviceId,
+            'deviceName': name,
+            'platform': Platform.operatingSystem,
+            'appVersion': appVersion,
+          },
+        );
+        final code = _strOrNull(j['code']);
+        if (code == null || code.isEmpty) {
+          throw const LicenseException(LicenseErrorKind.server);
+        }
+        return AppLoginStart(
+          code: code,
+          deepLink: _strOrNull(j['deepLink']),
+          expiresAt: j['expiresAt'] is num
+              ? (j['expiresAt'] as num).toInt()
+              : 0,
+        );
+      } on LicenseException catch (e) {
+        if (!e.isTransient || attempt >= 4) rethrow;
+        await _delay(_retryWait(e.retryAfter, attempt));
+      }
     }
-    return AppLoginStart(
-      code: code,
-      deepLink: _strOrNull(j['deepLink']),
-      expiresAt: j['expiresAt'] is num ? (j['expiresAt'] as num).toInt() : 0,
-    );
+  }
+
+  static Duration _retryWait(Duration? requested, int attempt) {
+    final backoff = Duration(seconds: 1 << (attempt - 1));
+    final wait = requested != null && requested > backoff ? requested : backoff;
+    return wait > const Duration(seconds: 10)
+        ? const Duration(seconds: 10)
+        : wait;
   }
 
   /// Polls an app-login. Rejected/expired/failed answers are normal
@@ -758,6 +811,7 @@ class LicenseClient {
           : null,
       entitlements: EntitlementState.fromResponse(j),
       licenses: LicenseSummary.listFrom(j['licenses']),
+      retryAfter: _retryAfter(j),
     );
   }
 
@@ -832,6 +886,12 @@ class LicenseClient {
     return (status: answer.status, body: decoded);
   }
 
+  static Duration? _retryAfter(Map<String, Object?> j) {
+    final ms = j['retryAfterMs'];
+    if (ms is! num || ms <= 0) return null;
+    return Duration(milliseconds: ms.toInt());
+  }
+
   Future<Map<String, Object?>> _call(
     String method,
     String path, {
@@ -851,7 +911,7 @@ class LicenseClient {
           _ => LicenseErrorKind.unknown,
         };
       }
-      throw LicenseException(kind, answer.status);
+      throw LicenseException(kind, answer.status, _retryAfter(decoded));
     }
     return decoded;
   }

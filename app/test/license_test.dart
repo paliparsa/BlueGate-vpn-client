@@ -158,6 +158,8 @@ void main() {
         'rate_limited': LicenseErrorKind.rateLimited,
         'upstream_unavailable': LicenseErrorKind.upstream,
         'busy': LicenseErrorKind.busy,
+        'provider': LicenseErrorKind.upstream,
+        'internal': LicenseErrorKind.upstream,
         'unauthorized': LicenseErrorKind.unauthorized,
         'whatever': LicenseErrorKind.unknown,
       };
@@ -424,6 +426,34 @@ void main() {
       expect(store.hasLicense, isTrue);
     });
 
+    test('approved telegram login survives briefly invisible token', () async {
+      final store = XrayProfileStore();
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      var calls = 0;
+      final client = LicenseClient(
+        transport: (m, u, h, body) async {
+          calls++;
+          if (calls <= 2) {
+            return (
+              status: 401,
+              body: jsonEncode({'ok': false, 'error': 'unauthorized'}),
+            );
+          }
+          return (status: 200, body: jsonEncode(okBody()));
+        },
+      );
+      await completeTelegramLogin(
+        core,
+        store,
+        const AppLoginPoll(status: 'approved', token: 'tok-1'),
+        client: client,
+      );
+      expect(calls, 3);
+      expect(store.hasLicense, isTrue);
+    });
+
     test('refresh answering after sign-out does not resurrect it', () async {
       final store = XrayProfileStore();
       store.applyLicense(result([vless]), selectFirst: true);
@@ -643,6 +673,78 @@ void main() {
         expect(poll.status, status);
         expect(poll.error, isNotNull);
       }
+    });
+
+    test(
+      'poll busy/provider failures are transient, retryAfter kept',
+      () async {
+        for (final error in ['busy', 'provider', 'rate_limited']) {
+          final client = LicenseClient(
+            transport: (m, u, h, body) async => (
+              status: 200,
+              body: jsonEncode({
+                'ok': false,
+                'status': 'failed',
+                'error': error,
+                'retryAfterMs': 1500,
+              }),
+            ),
+          );
+          final poll = await client.pollAppLogin('code-1');
+          expect(poll.isTransientFailure, isTrue, reason: error);
+          expect(poll.retryAfter, const Duration(milliseconds: 1500));
+        }
+        final pending = LicenseClient(
+          transport: (m, u, h, body) async => (
+            status: 200,
+            body: jsonEncode({
+              'ok': true,
+              'status': 'pending',
+              'retryAfterMs': 1000,
+            }),
+          ),
+        );
+        final poll = await pending.pollAppLogin('code-1');
+        expect(poll.isPending, isTrue);
+        expect(poll.retryAfter, const Duration(seconds: 1));
+      },
+    );
+
+    test('starting telegram login retries transient failures', () async {
+      var calls = 0;
+      final waits = <Duration>[];
+      final client = LicenseClient(
+        delay: (d) async => waits.add(d),
+        transport: (m, u, h, body) async {
+          calls++;
+          if (calls == 1) {
+            return (
+              status: 429,
+              body: jsonEncode({
+                'ok': false,
+                'error': 'rate_limited',
+                'retryAfterMs': 3000,
+              }),
+            );
+          }
+          if (calls == 2) {
+            throw const LicenseException(LicenseErrorKind.network);
+          }
+          return (
+            status: 200,
+            body: jsonEncode({
+              'ok': true,
+              'code': 'code-2',
+              'deepLink': 'https://t.me/bluegateshop_bot?start=app_code-2',
+              'expiresAt': 1893456000000,
+            }),
+          );
+        },
+      );
+      final start = await client.startAppLogin(deviceId: 'd1');
+      expect(start.code, 'code-2');
+      expect(calls, 3);
+      expect(waits, [const Duration(seconds: 3), const Duration(seconds: 2)]);
     });
 
     test('store gates: none locked, legacy grace, offline expiry locks', () {

@@ -519,15 +519,13 @@ Future<void> completeTelegramLogin(
       break;
     } on LicenseException catch (e) {
       attempt++;
-      const transient = {
-        LicenseErrorKind.network,
-        LicenseErrorKind.busy,
-        LicenseErrorKind.rateLimited,
-        LicenseErrorKind.upstream,
-        LicenseErrorKind.server,
-      };
-      if (!transient.contains(e.kind) || attempt >= 4) rethrow;
-      await Future<void>.delayed(Duration(seconds: attempt));
+      // A just-issued token can briefly be invisible to the
+      // configs call (KV propagation), so unauthorized right
+      // after approval is retried too.
+      final transient =
+          e.isTransient || e.kind == LicenseErrorKind.unauthorized;
+      if (!transient || attempt >= 5) rethrow;
+      await Future<void>.delayed(Duration(milliseconds: 500 * attempt));
     }
   }
   final result = LicenseResult(
