@@ -109,6 +109,8 @@ func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
 		return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0 ||
 			len(cfg.Engine.ChainLinks) > 0, nil
 	}
+	plaintext := cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0 ||
+		len(cfg.Engine.ChainLinks) > 0
 	key, err := unwrapDataKey(dir, cfg.Engine.XrayKeyWrapped)
 	if err != nil {
 		return false, errors.New("stored Xray link key is unavailable")
@@ -154,8 +156,9 @@ func openXrayLink(dir string, cfg *Config) (migrate bool, err error) {
 		}
 		cfg.Engine.ChainLinks = strings.Split(plain, "\n")
 	}
-	return cfg.Engine.XrayLink != "" || len(cfg.Engine.PolicyLinks) > 0 ||
-		len(cfg.Engine.ChainLinks) > 0, nil
+	// Already sealed: no rewrite. Only a plaintext leftover beside
+	// the sealed fields needs migration.
+	return plaintext, nil
 }
 
 // dataKey returns the existing data key when wrapped still unwraps,

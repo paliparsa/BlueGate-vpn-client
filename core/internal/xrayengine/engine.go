@@ -11,6 +11,7 @@ package xrayengine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -88,21 +89,113 @@ func SetProtector(p Protector) error {
 // Engine is one running Xray instance. The zero value is ready; Start
 // replaces any instance already running.
 type Engine struct {
-	mu   sync.Mutex
-	inst *core.Instance
+	mu        sync.Mutex
+	inst      *core.Instance
+	config    []byte
+	connected atomic.Bool
+	gen       int
 }
 
 // Start runs Xray with a generated JSON config (xrayprofile.BuildConfig).
+// The new config is loaded and built before the running instance is
+// touched, so a bad profile switch does not kill a healthy connection;
+// if the new instance then fails to start, the previous config is
+// restarted.
 func (e *Engine) Start(configJSON []byte) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.stopLocked()
-	inst, err := core.StartInstance("json", configJSON)
+	cfg, err := core.LoadConfig("json", bytes.NewReader(configJSON))
 	if err != nil {
 		return err
 	}
+	inst, err := core.New(cfg)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	prevConfig := e.config
+	e.stopLocked()
+	if err := inst.Start(); err != nil {
+		_ = inst.Close()
+		if prevConfig != nil {
+			if prev, perr := core.StartInstance("json", prevConfig); perr == nil {
+				e.inst = prev
+				e.config = prevConfig
+				e.gen++
+				e.connected.Store(false)
+				go e.probeConnected(e.gen, prevConfig)
+			}
+		}
+		return err
+	}
 	e.inst = inst
+	e.config = append([]byte(nil), configJSON...)
+	e.gen++
+	e.connected.Store(false)
+	go e.probeConnected(e.gen, e.config)
 	return nil
+}
+
+// Connected reports whether a probe through the running instance has
+// actually carried traffic; merely running is not connected.
+func (e *Engine) Connected() bool { return e.connected.Load() && e.Running() }
+
+// probeConnected retries a real request through the socks inbound
+// until it succeeds or this generation is replaced/stopped.
+func (e *Engine) probeConnected(gen int, configJSON []byte) {
+	port := socksPortOf(configJSON)
+	if port <= 0 {
+		return
+	}
+	for {
+		e.mu.Lock()
+		current := e.gen == gen && e.inst != nil
+		e.mu.Unlock()
+		if !current {
+			return
+		}
+		if probeSocks(port, 8*time.Second) == nil {
+			e.mu.Lock()
+			if e.gen == gen && e.inst != nil {
+				e.connected.Store(true)
+			}
+			e.mu.Unlock()
+			return
+		}
+		time.Sleep(5 * time.Second)
+	}
+}
+
+func socksPortOf(configJSON []byte) int {
+	var cfg struct {
+		Inbounds []struct {
+			Port     int    `json:"port"`
+			Protocol string `json:"protocol"`
+		} `json:"inbounds"`
+	}
+	if json.Unmarshal(configJSON, &cfg) != nil {
+		return 0
+	}
+	for _, in := range cfg.Inbounds {
+		if in.Protocol == "socks" && in.Port > 0 {
+			return in.Port
+		}
+	}
+	if len(cfg.Inbounds) > 0 {
+		return cfg.Inbounds[0].Port
+	}
+	return 0
+}
+
+func probeSocks(port int, timeout time.Duration) error {
+	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, proxy.Direct)
+	if err != nil {
+		return err
+	}
+	transport := &http.Transport{DialContext: dialer.(proxy.ContextDialer).DialContext}
+	defer transport.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return delayProbe(ctx, &http.Client{Transport: transport, Timeout: timeout}, delayTestURL)
 }
 
 // Options are the user's Xray settings (package 6): the routing mode,
@@ -254,6 +347,8 @@ func (e *Engine) Stop() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.stopLocked()
+	e.config = nil
+	e.gen++
 }
 
 func (e *Engine) stopLocked() {
@@ -261,6 +356,7 @@ func (e *Engine) stopLocked() {
 		_ = e.inst.Close()
 		e.inst = nil
 	}
+	e.connected.Store(false)
 }
 
 // Running reports whether an instance is up.
@@ -333,19 +429,7 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	if err := tcpPrecheck(p); err != nil {
 		return -1, err
 	}
-	port, err := freePort()
-	if err != nil {
-		return -1, err
-	}
-	cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
-		SocksPort: port,
-		Routing:   xrayprofile.RoutingGlobal,
-		NoStats:   true,
-	})
-	if err != nil {
-		return -1, err
-	}
-	inst, err := core.StartInstance("json", cfg)
+	inst, port, err := startThrowaway(p)
 	if err != nil {
 		return -1, err
 	}
@@ -366,6 +450,36 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	return measureRealDelay(&http.Client{Transport: transport, Timeout: timeout}, delayTestURL, timeout)
 }
 
+// startThrowaway starts a throwaway instance on a free loopback port,
+// retrying with a fresh port when the chosen one is taken between
+// probing and binding (TOCTOU).
+func startThrowaway(p *xrayprofile.Profile) (*core.Instance, int, error) {
+	var lastErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		port, err := freePort()
+		if err != nil {
+			return nil, 0, err
+		}
+		cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
+			SocksPort: port,
+			Routing:   xrayprofile.RoutingGlobal,
+			NoStats:   true,
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		inst, err := core.StartInstance("json", cfg)
+		if err == nil {
+			return inst, port, nil
+		}
+		lastErr = err
+		if !strings.Contains(err.Error(), "address already in use") {
+			return nil, 0, err
+		}
+	}
+	return nil, 0, lastErr
+}
+
 // tcpPrecheck is PattNG's reachability gate before the real-delay test:
 // one direct TCP connect to the server with a 1s budget. WireGuard,
 // custom and h3-ALPN profiles skip it (no plain TCP endpoint to probe),
@@ -374,10 +488,23 @@ func tcpPrecheck(p *xrayprofile.Profile) error {
 	if p.Protocol == xrayprofile.ProtocolWireGuard || p.Protocol == xrayprofile.ProtocolCustom {
 		return nil
 	}
-	if len(p.ALPN) > 0 && strings.HasPrefix(p.ALPN[0], "h3") {
+	for _, alpn := range p.ALPN {
+		if strings.HasPrefix(alpn, "h3") {
+			return nil
+		}
+	}
+	// UDP transports have no TCP endpoint to probe; a TCP connect
+	// would fail a healthy profile.
+	switch strings.ToLower(p.Transport) {
+	case "kcp", "quic":
 		return nil
 	}
 	if p.Address == "" || p.Port <= 0 {
+		return nil
+	}
+	// A hostname would be resolved by the system resolver, leaking
+	// the server name to local DNS; only IP literals are prechecked.
+	if net.ParseIP(p.Address) == nil {
 		return nil
 	}
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(p.Address, strconv.Itoa(p.Port)), time.Second)

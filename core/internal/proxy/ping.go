@@ -75,8 +75,8 @@ func PingTargets(countries []serverlist.Country) []Candidate {
 type pingMeter func(ctx context.Context, target Candidate) (time.Duration, error)
 
 // pingSessionDialer opens a measurement session; tests replace it.
-var pingSessionDialer = func(proxyURL *url.URL, token string, timeout time.Duration) (proxySession, error) {
-	return dialH2ProxySession(proxyURL, token, timeout)
+var pingSessionDialer = func(ctx context.Context, proxyURL *url.URL, token string, timeout time.Duration) (proxySession, error) {
+	return dialH2ProxySessionContext(ctx, proxyURL, token, timeout)
 }
 
 // TunnelMeter measures through a fresh HTTP/2 session per location, using
@@ -89,7 +89,7 @@ func TunnelMeter(token string) pingMeter {
 		}
 		// Its spare addresses are tried when its own does not answer.
 		noteRecommended(proxyURL, target.IsRecommended())
-		session, err := pingSessionDialer(proxyURL, token, pingSessionTimeout)
+		session, err := pingSessionDialer(ctx, proxyURL, token, pingSessionTimeout)
 		if err != nil {
 			return 0, err
 		}
@@ -98,7 +98,7 @@ func TunnelMeter(token string) pingMeter {
 		var lastErr error
 		for attempt := 0; attempt < pingAttempts && ctx.Err() == nil; attempt++ {
 			start := time.Now()
-			conn, err := session.OpenTunnel(PingTarget)
+			conn, err := pingOpenTunnelContext(ctx, session, PingTarget)
 			elapsed := time.Since(start)
 			if err != nil {
 				lastErr = err
@@ -268,4 +268,25 @@ func FastestLocation(results []LocationPing) (LocationPing, bool) {
 		}
 	}
 	return LocationPing{}, false
+}
+
+// pingOpenTunnelContext opens a tunnel honouring ctx when the session
+// supports it; otherwise cancellation closes the session, which
+// unblocks the open.
+func pingOpenTunnelContext(ctx context.Context, session proxySession, authority string) (net.Conn, error) {
+	if s, ok := session.(interface {
+		OpenTunnelContext(context.Context, string) (net.Conn, error)
+	}); ok {
+		return s.OpenTunnelContext(ctx, authority)
+	}
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = session.Close()
+		case <-done:
+		}
+	}()
+	defer close(done)
+	return session.OpenTunnel(authority)
 }

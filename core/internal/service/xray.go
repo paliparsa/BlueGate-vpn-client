@@ -476,7 +476,6 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		xrayProfile:     profile,
 		selected:        proxy.Candidate{Addr: net.JoinHostPort(profile.Address, strconv.Itoa(profile.Port))},
 		selectionSource: "xray_profile",
-		connected:       true,
 	}
 	engine.idle.lastUsed = engine.startedAt
 	routed := proxy.NewRoutedOpener(&xrayUpstream{socksAddr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))})

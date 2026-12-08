@@ -88,6 +88,10 @@ func newH2ProxySession(proxyURL *url.URL, token string, timeout time.Duration) (
 // dialH2ProxySession establishes an HTTP/2 session without logging it; the
 // latency measurement opens one per location.
 func dialH2ProxySession(proxyURL *url.URL, token string, timeout time.Duration) (*h2ProxySession, error) {
+	return dialH2ProxySessionContext(context.Background(), proxyURL, token, timeout)
+}
+
+func dialH2ProxySessionContext(parent context.Context, proxyURL *url.URL, token string, timeout time.Duration) (*h2ProxySession, error) {
 	proxyHost := proxyURL.Host
 	if proxyURL.Port() == "" {
 		proxyHost = proxyURL.Hostname() + ":443"
@@ -95,9 +99,9 @@ func dialH2ProxySession(proxyURL *url.URL, token string, timeout time.Duration) 
 
 	// The timeout covers resolving, connecting, and the TLS handshake, as
 	// tls.DialWithDialer did.
-	dialCtx, cancelDial := context.Background(), context.CancelFunc(func() {})
+	dialCtx, cancelDial := parent, context.CancelFunc(func() {})
 	if timeout > 0 {
-		dialCtx, cancelDial = context.WithTimeout(context.Background(), timeout)
+		dialCtx, cancelDial = context.WithTimeout(parent, timeout)
 	}
 	defer cancelDial()
 	proxyTLS, raw, err := dialUpstreamTLS(dialCtx, proxyURL, proxyHost)
@@ -234,13 +238,17 @@ const saturatedOpenWait = 10 * time.Second
 var errSessionSaturated = errors.New("upstream session has no free stream")
 
 func (s *h2ProxySession) OpenTunnel(authority string) (net.Conn, error) {
+	return s.OpenTunnelContext(context.Background(), authority)
+}
+
+func (s *h2ProxySession) OpenTunnelContext(parent context.Context, authority string) (net.Conn, error) {
 	reqBody := newTunnelWriteBuffer(defaultTunnelWriteBufSize)
 	busy := s.saturated()
 	timeout := s.timeout
 	if busy && (timeout <= 0 || timeout > saturatedOpenWait) {
 		timeout = saturatedOpenWait
 	}
-	resp, cancel, err := roundTripWithOpenTimeout(timeout, func(ctx context.Context) (*http.Response, error) {
+	resp, cancel, err := roundTripWithOpenTimeoutContext(parent, timeout, func(ctx context.Context) (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodConnect, "http://"+authority, reqBody)
 		if err != nil {
 			return nil, err

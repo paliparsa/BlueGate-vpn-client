@@ -163,6 +163,10 @@ var Warn func(string)
 func (s *Store) List() ([]Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.listLocked()
+}
+
+func (s *Store) listLocked() ([]Account, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		return nil, err
@@ -282,12 +286,12 @@ func (s *Store) Add(email string, creds *fxa.SavedTokens, now time.Time) (acc Ac
 	if creds == nil || creds.RefreshToken == "" {
 		return Account{}, false, errors.New("a refresh token is required to store an account")
 	}
-	existing, err := s.List()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	existing, err := s.listLocked()
 	if err != nil {
 		return Account{}, false, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	email = strings.TrimSpace(email)
 	if email != "" {
 		for _, candidate := range existing {

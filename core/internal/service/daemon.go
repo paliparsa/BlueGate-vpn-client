@@ -431,7 +431,25 @@ func (d *Daemon) superviseEngine() {
 			// The public IP is found again once the new engine connects.
 			d.exit = nil
 			d.mu.Unlock()
-			d.setState(PhaseRunning, "Proxy running", time.Time{})
+			if engine.xray != nil && !engine.xray.Connected() {
+				// Xray is up but no probe has carried traffic yet:
+				// "Connecting", not connected, until it does.
+				d.setState(PhaseStarting, "Connecting", time.Time{})
+				go func() {
+					for engine.xray.Running() && !engine.xray.Connected() {
+						time.Sleep(500 * time.Millisecond)
+					}
+					if engine.xray.Connected() && d.currentEngine() == engine {
+						engine.connected = true
+						d.setState(PhaseRunning, "Proxy running", time.Time{})
+					}
+				}()
+			} else {
+				if engine.xray != nil {
+					engine.connected = true
+				}
+				d.setState(PhaseRunning, "Proxy running", time.Time{})
+			}
 			engineStopped := make(chan struct{})
 			go d.sleepWhenIdle(engine, engineStopped)
 			stopping := false

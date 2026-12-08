@@ -214,7 +214,11 @@ type roundTripResult struct {
 }
 
 func roundTripWithOpenTimeout(timeout time.Duration, do func(context.Context) (*http.Response, error)) (*http.Response, context.CancelFunc, error) {
-	ctx, cancel := context.WithCancel(context.Background())
+	return roundTripWithOpenTimeoutContext(context.Background(), timeout, do)
+}
+
+func roundTripWithOpenTimeoutContext(parent context.Context, timeout time.Duration, do func(context.Context) (*http.Response, error)) (*http.Response, context.CancelFunc, error) {
+	ctx, cancel := context.WithCancel(parent)
 	if timeout <= 0 {
 		resp, err := do(ctx)
 		if err != nil {
@@ -232,6 +236,15 @@ func roundTripWithOpenTimeout(timeout time.Duration, do func(context.Context) (*
 
 	timer := time.NewTimer(timeout)
 	select {
+	case <-parent.Done():
+		cancel()
+		go func() {
+			result := <-resultCh
+			if result.resp != nil && result.resp.Body != nil {
+				_ = result.resp.Body.Close()
+			}
+		}()
+		return nil, nil, parent.Err()
 	case result := <-resultCh:
 		if !timer.Stop() {
 			select {

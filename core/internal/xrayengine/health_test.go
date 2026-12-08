@@ -2,10 +2,10 @@ package xrayengine
 
 import (
 	"fmt"
-	"strings"
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,7 +18,7 @@ func TestProbeHealth(t *testing.T) {
 		io.WriteString(w, "ip=203.0.113.7\nloc=NL\n")
 	})
 	mux.HandleFunc("/down", func(w http.ResponseWriter, r *http.Request) {
-		w.Write(make([]byte, 200_000))
+		w.Write(make([]byte, HealthDownloadBytes))
 	})
 	mux.HandleFunc("/up", func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
@@ -78,7 +78,7 @@ func TestProbeHealth(t *testing.T) {
 	if !h.OK || h.IP != "203.0.113.7" || h.Country != "NL" {
 		t.Fatalf("health = %+v", h)
 	}
-	if h.DownloadBytes != 200_000 || h.DownloadBps <= 0 {
+	if h.DownloadBytes != HealthDownloadBytes || h.DownloadBps <= 0 {
 		t.Errorf("download = %d bytes %d bps", h.DownloadBytes, h.DownloadBps)
 	}
 	if h.UploadBytes != HealthUploadBytes || h.UploadBps <= 0 {

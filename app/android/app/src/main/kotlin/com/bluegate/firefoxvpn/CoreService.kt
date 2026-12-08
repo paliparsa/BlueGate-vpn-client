@@ -85,8 +85,13 @@ class CoreService : VpnService() {
                     turnOff(this@CoreService)
                     return
                 }
-                val code = if (offline) NO_NETWORK else XRAY_CONNECTED
-                connected = on && !offline
+                val probed = mobile.Mobile.xrayConnected()
+                val code = when {
+                    offline -> NO_NETWORK
+                    probed -> XRAY_CONNECTED
+                    else -> ""
+                }
+                connected = on && !offline && probed
                 ConnectWidget.updateAll(this@CoreService)
                 if (code != shownCountry || shownProxy.isNotEmpty() || shownSpeed.isNotEmpty()) {
                     shownCountry = code

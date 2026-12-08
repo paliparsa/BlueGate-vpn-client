@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -76,5 +77,29 @@ func TestStoredAutomaticRetryRequiresManualSignIn(t *testing.T) {
 	got, err := store.Get(acc.ID)
 	if err != nil || got.Status != StatusReauthRequired || got.ReasonCode != ReasonSignInRequired || !got.RetryAt.IsZero() {
 		t.Fatalf("expected a manual sign-in, got %s (%s), retry at %v, error %v", got.Status, got.ReasonCode, got.RetryAt, err)
+	}
+}
+
+// Concurrent adds of the same email create one account.
+func TestConcurrentAddSameEmail(t *testing.T) {
+	store, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, _ = store.Add("a@example.com", &fxa.SavedTokens{RefreshToken: "r"}, time.Now())
+		}()
+	}
+	wg.Wait()
+	list, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("accounts = %d, want 1", len(list))
 	}
 }

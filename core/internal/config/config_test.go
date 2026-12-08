@@ -654,3 +654,31 @@ func TestResetConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Loading an already-sealed config must not rewrite the file.
+func TestLoadSealedDoesNotRewrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	cfg := Default()
+	cfg.Engine.XrayLink = "vless://00000000-0000-0000-0000-000000000000@127.0.0.1:443#x"
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Engine.XrayLink != cfg.Engine.XrayLink {
+		t.Fatalf("link lost: %q", loaded.Engine.XrayLink)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("sealed load rewrote the file")
+	}
+}

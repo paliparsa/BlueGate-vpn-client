@@ -61,6 +61,10 @@ func StopXray() { xray.Stop() }
 // XrayRunning reports whether the engine is up.
 func XrayRunning() bool { return xray.Running() }
 
+// XrayConnected reports whether a probe through the engine has
+// actually carried traffic.
+func XrayConnected() bool { return xray.Connected() }
+
 // XrayStats is the proxy outbound's totals since start, "up,down" bytes;
 // "0,0" while stopped. Same shape as Speed for the app's parsers.
 func XrayStats() string {

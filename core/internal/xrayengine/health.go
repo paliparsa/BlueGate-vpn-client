@@ -2,6 +2,7 @@ package xrayengine
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xtls/xray-core/core"
 	"golang.org/x/net/proxy"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
@@ -62,19 +62,7 @@ func MeasureHealth(link string, timeout time.Duration) (Health, error) {
 	if err != nil {
 		return Health{}, err
 	}
-	port, err := freePort()
-	if err != nil {
-		return Health{}, err
-	}
-	cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
-		SocksPort: port,
-		Routing:   xrayprofile.RoutingGlobal,
-		NoStats:   true,
-	})
-	if err != nil {
-		return Health{}, err
-	}
-	inst, err := core.StartInstance("json", cfg)
+	inst, port, err := startThrowaway(p)
 	if err != nil {
 		return Health{}, err
 	}
@@ -90,6 +78,9 @@ func probeHealth(socksPort int, timeout time.Duration) Health {
 		h.Error = err.Error()
 		return h
 	}
+	// One overall budget for every probe, not one per probe.
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 	client := &http.Client{
 		Timeout:   timeout,
 		Transport: &http.Transport{DialContext: dialer.(proxy.ContextDialer).DialContext},
@@ -98,7 +89,7 @@ func probeHealth(socksPort int, timeout time.Duration) Health {
 
 	// Exit IP + country first: if this cannot get through, the
 	// profile is broken and the speed probes would only waste time.
-	ip, country, err := probeTrace(client)
+	ip, country, err := probeTrace(ctx, client)
 	if err != nil {
 		h.Error = err.Error()
 		return h
@@ -107,17 +98,17 @@ func probeHealth(socksPort int, timeout time.Duration) Health {
 	h.IP = ip
 	h.Country = country
 
-	if bps, n, err := probeDownload(client); err != nil {
+	if bps, n, err := probeDownload(ctx, client); err != nil {
 		errs = append(errs, "download: "+err.Error())
 	} else {
 		h.DownloadBps, h.DownloadBytes = bps, n
 	}
-	if bps, n, err := probeUpload(client); err != nil {
+	if bps, n, err := probeUpload(ctx, client); err != nil {
 		errs = append(errs, "upload: "+err.Error())
 	} else {
 		h.UploadBps, h.UploadBytes = bps, n
 	}
-	if ms, err := probeUDP(socksPort, timeout); err != nil {
+	if ms, err := probeUDP(socksPort, time.Until(deadlineOf(ctx, timeout))); err != nil {
 		errs = append(errs, "udp: "+err.Error())
 	} else {
 		h.UDPOK, h.UDPms = true, ms
@@ -126,8 +117,8 @@ func probeHealth(socksPort int, timeout time.Duration) Health {
 	return h
 }
 
-func probeTrace(client *http.Client) (ip, country string, err error) {
-	resp, err := client.Get(healthTraceURL)
+func probeTrace(ctx context.Context, client *http.Client) (ip, country string, err error) {
+	resp, err := getCtx(ctx, client, healthTraceURL)
 	if err != nil {
 		return "", "", err
 	}
@@ -157,9 +148,9 @@ func probeTrace(client *http.Client) (ip, country string, err error) {
 	return ip, country, nil
 }
 
-func probeDownload(client *http.Client) (bps, n int64, err error) {
+func probeDownload(ctx context.Context, client *http.Client) (bps, n int64, err error) {
 	start := time.Now()
-	resp, err := client.Get(healthDownloadURL)
+	resp, err := getCtx(ctx, client, healthDownloadURL)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -171,13 +162,21 @@ func probeDownload(client *http.Client) (bps, n int64, err error) {
 	if err != nil {
 		return 0, n, err
 	}
+	if n < HealthDownloadBytes {
+		return 0, n, fmt.Errorf("short download: %d of %d bytes", n, HealthDownloadBytes)
+	}
 	return bitsPerSecond(n, time.Since(start)), n, nil
 }
 
-func probeUpload(client *http.Client) (bps, n int64, err error) {
+func probeUpload(ctx context.Context, client *http.Client) (bps, n int64, err error) {
 	payload := make([]byte, HealthUploadBytes)
 	start := time.Now()
-	resp, err := client.Post(healthUploadURL, "application/octet-stream", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, healthUploadURL, bytes.NewReader(payload))
+	if err != nil {
+		return 0, 0, err
+	}
+	req.Header.Set("Content-Type", "application/octet-stream")
+	resp, err := client.Do(req)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -187,6 +186,21 @@ func probeUpload(client *http.Client) (bps, n int64, err error) {
 		return 0, 0, errors.New(resp.Status)
 	}
 	return bitsPerSecond(HealthUploadBytes, time.Since(start)), HealthUploadBytes, nil
+}
+
+func getCtx(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(req)
+}
+
+func deadlineOf(ctx context.Context, fallback time.Duration) time.Time {
+	if dl, ok := ctx.Deadline(); ok {
+		return dl
+	}
+	return time.Now().Add(fallback)
 }
 
 func bitsPerSecond(n int64, d time.Duration) int64 {
@@ -260,12 +274,26 @@ func probeUDP(socksPort int, timeout time.Duration) (int64, error) {
 	}
 	packet := socksUDPPacket(dest, dnsQuery())
 	start := time.Now()
-	if _, err := udp.Write(packet); err != nil {
-		return 0, err
-	}
-	n, err := udp.Read(buf)
-	if err != nil {
-		return 0, err
+	var n int
+	for attempt := 0; ; attempt++ {
+		if _, err := udp.Write(packet); err != nil {
+			return 0, err
+		}
+		// One lost packet must not fail UDP: retry within the
+		// overall deadline, each wait a third of what remains.
+		wait := time.Until(deadline) / time.Duration(3-attempt)
+		if wait <= 0 {
+			return 0, errors.New("udp probe timed out")
+		}
+		_ = udp.SetReadDeadline(time.Now().Add(wait))
+		var err error
+		n, err = udp.Read(buf)
+		if err == nil {
+			break
+		}
+		if attempt >= 2 {
+			return 0, err
+		}
 	}
 	payload, err := socksUDPPayload(buf[:n])
 	if err != nil {
