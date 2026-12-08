@@ -434,6 +434,17 @@ class CoreApi {
 
   Future<void> openFolder() => _json('POST', '/api/open-folder', const {});
 
+  /// Reports the resolved BlueGate entitlements to the core, whose
+  /// web dashboard stays locked until a valid sign-in opens it
+  /// (v1.57.0). Local token only, like every app call.
+  Future<void> reportEntitlements(
+    Map<String, bool> open,
+    int validUntil,
+  ) => _json('POST', '/api/entitlement', {
+    'open': open,
+    'valid_until': validUntil,
+  });
+
   /// A sign-in link to the web dashboard: it opens signed in, once, within
   /// 15 minutes.
   Future<Uri> loginLink() async {

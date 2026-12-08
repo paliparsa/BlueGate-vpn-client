@@ -143,6 +143,10 @@ func RunApp(paths service.DataPaths, verbose bool) error {
 		return err
 	}
 	d.RequireDashboard = true
+	// The web dashboard is not a way around the app's BlueGate
+	// sign-in: it starts locked and opens only for what the app
+	// reports (v1.57.0).
+	d.RequireEntitlement()
 	// The app starts with the proxy off, and so without the system proxy:
 	// it connects when the user presses the button (POST /api/power).
 	d.Off()

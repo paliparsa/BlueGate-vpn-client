@@ -59,6 +59,10 @@ async function api(method, path, body) {
     showLogin();
     throw new ApiError(401, "login required");
   }
+  if (response.status === 403 && data && data.locked) {
+    showLogin(false, true);
+    throw new ApiError(403, data.error || "locked");
+  }
   if (!response.ok) {
     throw new ApiError(response.status, (data && data.error) || response.statusText);
   }
@@ -395,7 +399,7 @@ async function checkSession() {
   const info = await api("GET", "/api/session");
   $("#logout").hidden = !info.login_required;
   if (!info.authenticated) {
-    showLogin(info.app_only);
+    showLogin(info.app_only, info.locked);
     return false;
   }
   $("#login-view").hidden = true;
@@ -442,12 +446,16 @@ function openSettingsSection(section, field) {
 }
 
 // appOnly: no password exists (the phone); only the app's sign-in link
-// opens the dashboard, so the form gives way to that hint.
-function showLogin(appOnly = false) {
+// opens the dashboard, so the form gives way to that hint. locked: the
+// app has no valid BlueGate sign-in, so the dashboard stays locked
+// however the browser got here (typed address, refresh, old cookie).
+function showLogin(appOnly = false, locked = false) {
   $("#app").hidden = true;
   $("#login-view").hidden = false;
-  for (const node of $("#login-form").querySelectorAll("input, button, label")) node.hidden = appOnly;
-  $("#login-error").textContent = appOnly ? "Open the web dashboard from the app (About, Web dashboard): it signs you in." : "";
+  for (const node of $("#login-form").querySelectorAll("input, button, label")) node.hidden = appOnly || locked;
+  $("#login-error").textContent = locked
+    ? "Locked. Sign in in the BlueGate app first, then open the web dashboard from the app."
+    : appOnly ? "Open the web dashboard from the app (About, Web dashboard): it signs you in." : "";
   stopPolling();
 }
 

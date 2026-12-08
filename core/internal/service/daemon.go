@@ -131,7 +131,12 @@ type Daemon struct {
 	// tokenOnly makes the API answer only the local token or a signed-in
 	// browser (RequireLocalToken).
 	tokenOnly atomic.Bool
-	routing   routingState
+	// entitlementGate locks the dashboard behind the app's reported
+	// BlueGate entitlements (RequireEntitlement, entitlement.go);
+	// entitlement is the app's last report, nil until it reports.
+	entitlementGate atomic.Bool
+	entitlement     atomic.Pointer[entitlementState]
+	routing         routingState
 	// wakeHook replaces wake in tests.
 	wakeHook func(*proxyEngine) error
 	// devicesOnce registers the accounts' devices after the first

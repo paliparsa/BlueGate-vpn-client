@@ -11,6 +11,7 @@ import 'core/core_controller.dart';
 import 'core/updates.dart';
 import 'core/core_process.dart';
 import 'core/engine_actions.dart';
+import 'core/entitlement_sync.dart';
 import 'core/ports.dart';
 import 'core/tun_service.dart';
 import 'core/xray_profiles.dart';
@@ -44,6 +45,9 @@ Future<void> main(List<String> args) async {
         ? TunService.besideCore(process.executable)
         : null,
   )..start();
+  // The web dashboard in the core stays locked until this reports a
+  // valid sign-in's entitlements (v1.57.0).
+  EntitlementSync(core, profiles).start();
   // Fresh license configs/entitlement on start, in the background.
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
@@ -113,6 +117,7 @@ Future<void> runAndroid() async {
     AndroidCore(dataDir).connect,
     turnOn: AndroidCore.setOn,
   )..start();
+  EntitlementSync(core, profiles).start();
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
   unawaited(autoUpdateSubscriptionsAndTest(core, profiles));

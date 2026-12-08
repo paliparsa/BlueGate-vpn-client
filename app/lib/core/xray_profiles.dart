@@ -2022,6 +2022,15 @@ class XrayProfileStore extends ChangeNotifier {
 
   bool get isTrial => entitlementState?.isTrial ?? false;
 
+  /// What the web dashboard may open right now, for the core's
+  /// entitlement gate (v1.57.0): every area's resolved state and
+  /// when it stops being trusted. No license reports all closed.
+  ({Map<String, bool> open, int validUntil}) get webEntitlements => (
+    open: {for (final e in Entitlement.values) e.name: can(e)},
+    validUntil:
+        entitlementState?.validUntil ?? legacyEntitlementGraceUntil ?? 0,
+  );
+
   /// Set by the home page when it sends the user to the BlueGate
   /// storefront/license tab; consumed by the profiles page on open.
   /// Transient: never persisted.

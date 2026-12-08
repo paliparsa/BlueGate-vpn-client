@@ -129,6 +129,9 @@ func Start(dataDir string, on bool) error {
 	runDir = paths.Dir
 	// Each Android user gets its own listener, protected by its local token.
 	d.UsePrivateDashboard()
+	// The web dashboard is not a way around the app's BlueGate
+	// sign-in: locked until the app reports entitlements (v1.57.0).
+	d.RequireEntitlement()
 	if !on {
 		d.Off()
 	}

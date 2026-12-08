@@ -693,6 +693,26 @@ void main() {
       store.markLicenseInactive(LicenseErrorKind.revoked);
       expect(store.can(Entitlement.connectBlueGate), isFalse);
     });
+
+    test('web dashboard report: locked without sign-in (v1.57.0)', () {
+      final store = XrayProfileStore();
+      // No sign-in: the core is told everything is closed.
+      expect(store.webEntitlements.open.values, everyElement(isFalse));
+      expect(store.webEntitlements.validUntil, 0);
+      final until = DateTime.now()
+          .add(const Duration(hours: 1))
+          .millisecondsSinceEpoch;
+      store.licenseToken = 'tok';
+      store.entitlementState = EntitlementState(
+        kind: 'paid',
+        status: 'active',
+        open: {Entitlement.connectBlueGate: true},
+        validUntil: until,
+      );
+      expect(store.webEntitlements.open['connectBlueGate'], isTrue);
+      expect(store.webEntitlements.open['backup'], isFalse);
+      expect(store.webEntitlements.validUntil, until);
+    });
   });
 
   group('legacy entitlement grace (audit finding 2)', () {

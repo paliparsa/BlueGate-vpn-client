@@ -222,6 +222,7 @@ func (s *dashboardServer) handler() http.Handler {
 	mux.HandleFunc("DELETE /api/session", s.handleLogout)
 	mux.HandleFunc("POST /api/session/link", s.handleLoginLink)
 	mux.HandleFunc("POST /api/dashboard/set-login", s.handleSetLogin)
+	mux.HandleFunc("POST /api/entitlement", s.handleEntitlement)
 	mux.HandleFunc("POST /api/open-folder", s.handleOpenFolder)
 
 	mux.HandleFunc("GET /api/status", s.handleStatus)
@@ -328,6 +329,20 @@ func (s *dashboardServer) guard(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "login required")
 			return
 		}
+		// The BlueGate entitlement gate: a browser session, however it
+		// was obtained and whatever address or path it used, reaches
+		// only what the app's sign-in opened. The app itself (local
+		// token) is never gated; it is what reports the entitlements.
+		if s.d.entitlementGate.Load() && !local && strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/session" {
+			area := entitlementArea(r.Method, r.URL.Path)
+			if area == "local" || !s.d.entitlementOpen(area) {
+				writeJSON(w, http.StatusForbidden, map[string]any{
+					"error":  "locked: sign in in the BlueGate app to use the web dashboard",
+					"locked": true,
+				})
+				return
+			}
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -335,11 +350,16 @@ func (s *dashboardServer) guard(next http.Handler) http.Handler {
 func (s *dashboardServer) handleSessionInfo(w http.ResponseWriter, r *http.Request) {
 	cfg := s.d.config()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
+	locked := s.d.dashboardLocked()
 	writeJSON(w, http.StatusOK, map[string]bool{
 		"login_required": required,
-		"authenticated":  !required || s.validSession(r),
+		"authenticated":  (!required || s.validSession(r)) && !locked,
 		// Only the app's sign-in link opens it: there is no password.
 		"app_only": s.d.tokenOnly.Load() && cfg.Dashboard.Username == "",
+		// Locked behind the app's BlueGate sign-in (v1.57.0): the
+		// page shows the locked notice instead of the dashboard,
+		// whatever cookie or address brought the browser here.
+		"locked": locked,
 	})
 }
 
@@ -352,6 +372,12 @@ func (s *dashboardServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := s.d.config()
+	if s.d.dashboardLocked() {
+		// The dashboard password is not a way around the app's
+		// BlueGate sign-in.
+		writeError(w, http.StatusForbidden, "locked: sign in in the BlueGate app to use the web dashboard")
+		return
+	}
 	if cfg.Dashboard.Username == "" {
 		if s.d.tokenOnly.Load() {
 			// No login to check: only the app's sign-in link opens it.
