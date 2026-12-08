@@ -494,13 +494,25 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun startXray(link: String, options: String, result: Result) {
-        inBackground(result) {
-            try {
+        worker.execute {
+            val error = try {
                 mobile.Mobile.validateXrayLink(link)
-                main.post { CoreService.turnOnXray(this, link, options) }
                 null
             } catch (e: Exception) {
                 e.message ?: e.javaClass.simpleName
+            }
+            if (error != null) {
+                main.post { result.success(error) }
+                return@execute
+            }
+            main.post {
+                // Answer only once the service has actually started the
+                // engine and tunnel (or failed): posting the start and
+                // reporting success at once hid FGS/Keystore failures and
+                // could crash the app after Dart was told it worked.
+                CoreService.turnOnXray(this, link, options) { startError ->
+                    main.post { result.success(startError) }
+                }
             }
         }
     }

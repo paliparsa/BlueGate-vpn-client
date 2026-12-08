@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto Backup (Android 6 to 11): everything, so a new phone keeps the
-     accounts and the settings, except what the core makes again: logs,
-     routing lists, caches, per-run files, and downloaded updates. -->
+<!-- Auto Backup (Android 6 to 11): settings only. Accounts, profiles,
+     the license and sealed links stay out: their Keystore keys do not
+     travel with a backup, so restoring them would silently lose them,
+     and credentials must not sit in a cloud backup. -->
 <full-backup-content>
     <exclude domain="file" path="core/logs/" />
     <exclude domain="file" path="core/routing/" />
@@ -10,4 +11,12 @@
     <exclude domain="file" path="core/local-api.token" />
     <exclude domain="file" path="core/tun2socks.yml" />
     <exclude domain="file" path="core/update/" />
+    <exclude domain="sharedpref" path="vpn.xml" />
+    <exclude domain="file" path="core/accounts/" />
+    <exclude domain="file" path="core/config.json" />
+    <exclude domain="file" path="core/xray-profiles.json" />
+    <exclude domain="file" path="core/xray-link.key" />
+    <exclude domain="file" path="core/xray-license.key" />
+    <exclude domain="file" path="core/dashboard.key" />
+    <exclude domain="file" path="core/tun2socks-xray.yml" />
 </full-backup-content>

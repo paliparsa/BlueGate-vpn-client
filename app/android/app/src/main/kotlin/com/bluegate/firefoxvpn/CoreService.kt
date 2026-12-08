@@ -164,18 +164,45 @@ class CoreService : VpnService() {
                 // This VPN's own network is no underlying one.
                 val caps = getSystemService(ConnectivityManager::class.java).getNetworkCapabilities(network)
                 if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) return
+                // A captive portal is a network, but not internet access:
+                // only a validated network counts as online.
+                val validated = caps?.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
                 // A "no network" report from an earlier run of the VPN is
                 // taken back too, or the core would wait for a network.
                 val changed = (current != null && current != network) || (current == null && lost) || reportedDown
                 current = network
                 lost = false
                 setUnderlyingNetworks(arrayOf(network))
-                if (changed) {
+                if (validated && changed) {
                     mobile.Mobile.networkChanged(true)
                     reportedDown = false
+                } else if (!validated && !reportedDown) {
+                    mobile.Mobile.networkChanged(false)
+                    reportedDown = true
                 }
-                if (offline) {
-                    offline = false
+                if (offline == validated) {
+                    offline = !validated
+                    refreshNotification()
+                }
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                caps: NetworkCapabilities,
+            ) {
+                if (network != current) return
+                val validated = caps.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (validated && reportedDown) {
+                    mobile.Mobile.networkChanged(true)
+                    reportedDown = false
+                } else if (!validated && !reportedDown) {
+                    mobile.Mobile.networkChanged(false)
+                    reportedDown = true
+                }
+                if (offline == validated) {
+                    offline = !validated
                     refreshNotification()
                 }
             }
@@ -222,6 +249,7 @@ class CoreService : VpnService() {
             val caps = connectivity.getNetworkCapabilities(network)
             caps != null &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
                 !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         }
 
@@ -260,29 +288,67 @@ class CoreService : VpnService() {
             }
             return START_STICKY
         }
-        startInForeground()
-        if (engineMode(this) == ENGINE_XRAY) {
+        try {
+            startInForeground()
+        } catch (e: Throwable) {
+            // Foreground-service restrictions must reach the caller as a
+            // start error, not crash the process.
+            Log.e(TAG, "the VPN service could not go foreground", e)
+            completeXrayStart(e.message ?: e.javaClass.simpleName)
+            on = false
+            connected = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.hasExtra(EXTRA_XRAY_LINK) == true || engineMode(this) == ENGINE_XRAY) {
             // The Xray engine instead of the Mozilla daemon: protect its
             // outbound sockets, start it for the stored profile link, and
             // run the tunnel to its socks inbound.
-            val link = xrayLink(this)
+            val sealedLink = intent?.getStringExtra(EXTRA_XRAY_LINK)
+            val options = intent?.getStringExtra(EXTRA_XRAY_OPTIONS) ?: xrayOptions(this)
+            val link = if (sealedLink != null) unsealXrayLink(sealedLink) else xrayLink(this)
+            var startError: String? = null
             val started = try {
+                // The daemon carries the user's tun.mtu setting; starting
+                // it (proxy off) makes Xray honor that MTU too instead of
+                // always using the fixed default.
+                startCore(this, on = false)?.let { throw IllegalStateException(it) }
+                if (mobile.Mobile.running()) mobile.Mobile.setOn(false)
                 mobile.Mobile.setXrayProtector(object : mobile.XrayProtector {
                     override fun protect(fd: Long): Boolean = this@CoreService.protect(fd.toInt())
                 })
-                if (link.isEmpty()) false else {
-                    mobile.Mobile.startXrayWithOptions(link, xrayOptions(this))
+                if (link.isEmpty()) {
+                    startError = "the stored Xray profile is unavailable"
+                    false
+                } else {
+                    mobile.Mobile.startXrayWithOptions(link, options)
                     true
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "the Xray engine did not start", e)
-                Toast.makeText(this, e.message ?: e.toString(), Toast.LENGTH_LONG).show()
+                startError = e.message ?: e.javaClass.simpleName
+                Toast.makeText(this, startError, Toast.LENGTH_LONG).show()
                 false
             }
             if (!started || !startTunnel(xray = true)) {
+                if (startError == null) startError = "the VPN tunnel did not start"
+                completeXrayStart(startError)
                 turnOff(this)
                 return START_NOT_STICKY
             }
+            // Persist only after the engine and tunnel are actually up:
+            // a failed start must not leave engine=xray behind.
+            prefs(this).edit()
+                .putString(ENGINE, ENGINE_XRAY)
+                .putString(
+                    XRAY_LINK,
+                    sealedLink
+                        ?: prefs(this).getString(XRAY_LINK, null)
+                            ?.takeIf { it.startsWith("enc:v1:") }
+                        ?: sealXrayLink(link),
+                )
+                .putString(XRAY_OPTIONS, options)
+                .apply()
             on = true
             offline = reportedDown
             QuickTile.refresh(this)
@@ -290,6 +356,7 @@ class CoreService : VpnService() {
             main.removeCallbacks(watchCountry)
             main.post(watchCountry)
             watchNetwork()
+            completeXrayStart(null)
             return START_STICKY
         }
         // Started by turnOn, or again by the system after it ended the
@@ -369,9 +436,10 @@ class CoreService : VpnService() {
             return false
         }
         return try {
-            // tun.mtu when the user set one, else the app's own. The Xray
-            // engine has no daemon settings, so it keeps the app's MTU.
-            val mtu = if (xray) MTU else mobile.Mobile.tunMTU().takeIf { it > 0 } ?: MTU
+            // tun.mtu when the user set one, else the app's own, for
+            // both engines (the Xray branch starts the daemon first so
+            // the setting is readable).
+            val mtu = mobile.Mobile.tunMTU().takeIf { it > 0 } ?: MTU
             val config = if (xray) {
                 mobile.Mobile.xrayTunConfig(dataDir(this).absolutePath, mtu)
             } else {
@@ -387,7 +455,7 @@ class CoreService : VpnService() {
                 .addDnsServer("172.19.0.2")
                 .addAddress("fdfe:dcba:9876::1", 126)
                 .addRoute("::", 0)
-            applyApps(builder)
+            if (!applyApps(builder)) return false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
             val tun = builder.establish() ?: return false
             if (!Tun2Socks.start(config, tun)) {
@@ -408,10 +476,10 @@ class CoreService : VpnService() {
      * ones (Proxy selected apps), or all but this app and the chosen ones
      * (Bypass selected apps). Apps no longer installed are skipped.
      */
-    private fun applyApps(builder: Builder) {
+    private fun applyApps(builder: Builder): Boolean {
         if (!routingEnabled(this)) {
             builder.addDisallowedApplication(packageName)
-            return
+            return true
         }
         fun each(packages: Set<String>, add: (String) -> Unit) {
             for (pkg in packages) {
@@ -422,20 +490,30 @@ class CoreService : VpnService() {
                 }
             }
         }
-        // Only the chosen apps that are still installed: with none, the
-        // allow list would be empty, and Android would send every app, this
-        // one included, into the VPN (a loop). Then it is as if none were
-        // chosen. The Builder keeps what was added, so the count decides.
+        // Only the chosen apps that are still installed. With none, fail
+        // closed: falling back to the bypass list would send apps the
+        // user expected inside the VPN straight out (a traffic leak),
+        // and an empty allow list would loop this app into itself.
         if (appMode(this) == MODE_INCLUDE) {
             var added = 0
             each(appSet(this, ONLY) - packageName) {
                 builder.addAllowedApplication(it)
                 added++
             }
-            if (added > 0) return
+            if (added == 0) {
+                Log.e(TAG, "include mode has no installed chosen app; not starting the VPN")
+                Toast.makeText(
+                    this,
+                    "No chosen app is installed for the VPN",
+                    Toast.LENGTH_LONG,
+                ).show()
+                return false
+            }
+            return true
         }
         builder.addDisallowedApplication(packageName)
         each(appSet(this, BYPASS) - packageName) { builder.addDisallowedApplication(it) }
+        return true
     }
 
     /** When the VPN interface last came up. */
@@ -581,18 +659,21 @@ class CoreService : VpnService() {
                     .putString(XRAY_LINK, sealXrayLink(stored)).apply()
                 return stored
             }
-            return try {
-                val bytes = Base64.decode(
-                    stored.removePrefix("enc:v1:"), Base64.NO_WRAP)
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(
-                    Cipher.DECRYPT_MODE, xrayLinkKey(),
-                    GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
-                String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)),
-                    Charsets.UTF_8)
-            } catch (e: Exception) {
-                ""
-            }
+            return unsealXrayLink(stored)
+        }
+
+        /** Opens a sealed link; "" when the Keystore key is gone. */
+        fun unsealXrayLink(stored: String): String = try {
+            val bytes = Base64.decode(
+                stored.removePrefix("enc:v1:"), Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE, xrayLinkKey(),
+                GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+            String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)),
+                Charsets.UTF_8)
+        } catch (e: Exception) {
+            ""
         }
 
         private fun xrayLinkKey(): SecretKey {
@@ -634,24 +715,79 @@ class CoreService : VpnService() {
          * the service reconnects it) with the whole phone through the VPN.
          * The user must have given the VPN permission first, as [turnOn].
          */
-        fun turnOnXray(context: Context, link: String, options: String = "") {
-            prefs(context).edit()
-                .putString(ENGINE, ENGINE_XRAY)
-                .putString(XRAY_LINK, sealXrayLink(link))
-                .putString(XRAY_OPTIONS, options)
-                .apply()
+        fun turnOnXray(
+            context: Context,
+            link: String,
+            options: String = "",
+            onResult: ((String?) -> Unit)? = null,
+        ) {
+            // Seal first (Keystore can fail) and hand the sealed link to
+            // the service in the intent: prefs are written by the service
+            // only after the engine and tunnel are up, so a foreground-
+            // service refusal leaves the previous state untouched.
+            val sealed = try {
+                sealXrayLink(link)
+            } catch (e: Throwable) {
+                onResult?.invoke(e.message ?: e.javaClass.simpleName)
+                return
+            }
             // The Mozilla proxy must not hold the tunnel at the same time.
             if (mobile.Mobile.running()) mobile.Mobile.setOn(false)
             val intent = Intent(context, CoreService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+                .putExtra(EXTRA_XRAY_LINK, sealed)
+                .putExtra(EXTRA_XRAY_OPTIONS, options)
+            val superseded = synchronized(this) {
+                val previous = pendingXrayStart
+                pendingXrayStart = onResult
+                previous
+            }
+            superseded?.invoke("superseded")
+            if (onResult != null) {
+                // Never leave the caller hanging if the service does not
+                // report back.
+                Handler(Looper.getMainLooper()).postDelayed({
+                    val timedOut = synchronized(this) {
+                        if (pendingXrayStart === onResult) {
+                            pendingXrayStart = null
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (timedOut) onResult("the VPN service did not start")
+                }, XRAY_START_TIMEOUT_MS)
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Throwable) {
+                completeXrayStart(e.message ?: e.javaClass.simpleName)
+                return
             }
             on = true
             connected = false
             QuickTile.refresh(context)
             ConnectWidget.updateAll(context)
+        }
+
+        private const val XRAY_START_TIMEOUT_MS = 20_000L
+        private const val EXTRA_XRAY_LINK = "xray_link_sealed"
+        private const val EXTRA_XRAY_OPTIONS = "xray_options_extra"
+
+        /** The caller waiting for the Xray start result, if any. */
+        private var pendingXrayStart: ((String?) -> Unit)? = null
+
+        /** Reports the Xray start outcome to its caller exactly once. */
+        fun completeXrayStart(error: String?) {
+            val callback = synchronized(this) {
+                val pending = pendingXrayStart
+                pendingXrayStart = null
+                pending
+            }
+            callback?.invoke(error)
         }
 
         private const val SHOW_SPEED = "show_speed"
@@ -882,6 +1018,7 @@ class CoreService : VpnService() {
 
         /** Turns the VPN and the proxy off; the core keeps its API. */
         fun turnOff(context: Context) {
+            completeXrayStart("the VPN was turned off")
             stopTunnel()
             mobile.Mobile.stopXray()
             if (mobile.Mobile.running()) mobile.Mobile.setOn(false)
