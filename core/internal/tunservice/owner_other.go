@@ -1,4 +1,4 @@
-//go:build !windows && !linux
+//go:build !windows && !linux && !darwin
 
 package tunservice
 
@@ -7,8 +7,8 @@ import (
 	"net/netip"
 )
 
-// ownerPath finds no program here (macOS): no program skips the VPN, and
-// no refused UDP names one.
+// ownerPath finds no program here: no program skips the VPN, and no
+// refused UDP names one.
 func ownerPath(bool, netip.AddrPort) (string, error) {
 	return "", errors.ErrUnsupported
 }

@@ -43,7 +43,8 @@ type TunStatus struct {
 	// turns the TUN mode on).
 	Installed bool `json:"installed"`
 	// ProgramsSupported: programs can skip the VPN here (tun.programs; the
-	// TUN service finds each connection's program on Windows and Linux).
+	// TUN service finds each connection's program on Windows, Linux, and
+	// macOS).
 	ProgramsSupported bool `json:"programs_supported"`
 	// RefusedUDP is the last program whose UDP that looks like a call or a
 	// game the running TUN refused (Mozilla does not carry its port), while
@@ -54,7 +55,7 @@ type TunStatus struct {
 }
 
 // tunProgramsSupported: TunStatus.ProgramsSupported.
-var tunProgramsSupported = runtime.GOOS == "windows" || runtime.GOOS == "linux"
+var tunProgramsSupported = runtime.GOOS == "windows" || runtime.GOOS == "linux" || runtime.GOOS == "darwin"
 
 // RunningProgram is a program running on this computer: its executable's
 // file name, which tun.programs takes, and its path, which tells two of the

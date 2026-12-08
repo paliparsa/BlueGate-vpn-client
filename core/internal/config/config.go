@@ -148,7 +148,7 @@ const (
 // Tun is the TUN mode's own settings (system_proxy.mode "tun").
 type Tun struct {
 	// Programs skip the VPN while the TUN runs: the TUN service sends their
-	// traffic directly, outside it (Windows and Linux).
+	// traffic directly, outside it (Windows, Linux, and macOS).
 	Programs []TunProgram `json:"programs"`
 	// QUIC carries apps' QUIC (UDP to port 443) through the VPN (the phone's
 	// too); by default it is refused, and apps fall back to TCP.

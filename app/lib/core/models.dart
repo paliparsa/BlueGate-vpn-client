@@ -380,8 +380,8 @@ class TunState {
   /// The TUN service is installed; the app installs it before the mode.
   final bool installed;
 
-  /// Programs can skip the VPN here (the core's tun.programs: Windows and
-  /// Linux).
+  /// Programs can skip the VPN here (the core's tun.programs: Windows,
+  /// Linux, and macOS).
   final bool programsSupported;
 
   /// The file name of the last program whose UDP (a call or a game) the

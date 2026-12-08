@@ -147,10 +147,17 @@ func TestEndToEnd(t *testing.T) {
 			t.Errorf("a call through the TUN gave %q, want refused", out)
 		}
 		_, _ = receive(2 * time.Second)
-		if want := filepath.Base(python); !slices.Contains(refused, want) {
-			t.Errorf("the service told of %v, want %s", refused, want)
+		// The service names the executable that ran: python3.15 on Linux
+		// and a Homebrew python, Python for a framework build on macOS.
+		names := []string{filepath.Base(python), "Python", "python3"}
+		if !slices.ContainsFunc(refused, func(name string) bool { return slices.Contains(names, name) }) {
+			t.Errorf("the service told of %v, want one of %v", refused, names)
 		}
-		ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "curl"}, {Name: filepath.Base(python), UDPOnly: true}}}, tunapi.TypeProgramsSet)
+		programs := []tunapi.Program{{Name: "curl"}}
+		for _, name := range names {
+			programs = append(programs, tunapi.Program{Name: name, UDPOnly: true})
+		}
+		ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: programs}, tunapi.TypeProgramsSet)
 		if out := sh(t, "python3 "+script); out == "refused" {
 			t.Errorf("a call of a program whose UDP skips the VPN was refused")
 		} else {

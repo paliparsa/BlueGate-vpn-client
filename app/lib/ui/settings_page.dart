@@ -442,7 +442,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// The TUN settings have something to show: the programs that skip the
-  /// VPN (Windows and Linux).
+  /// VPN (Windows, Linux, and macOS).
   bool get _hasTunSection {
     final status = _core.status;
     return (status?.tunSupported ?? false) &&
