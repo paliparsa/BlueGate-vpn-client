@@ -95,7 +95,37 @@ class _DelayApi implements CoreApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A core that accepts power but never changes state.
+class _StuckPowerApi implements CoreApi {
+  @override
+  Future<CoreStatus> status() async => CoreStatus.fromJson({
+    'state': {'phase': 'off', 'message': 'Proxy off'},
+  });
+
+  @override
+  Future<void> setPower(bool on) async {}
+
+  @override
+  Future<AccountList> accounts() async => AccountList.fromJson({});
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  test('setOn never reports unconfirmed success (important 10)', () async {
+    final core = CoreController(
+      () async => _StuckPowerApi(),
+      pollInterval: const Duration(hours: 1),
+    );
+    await core.refresh();
+    await expectLater(core.setOn(true), throwsA(isA<CoreApiException>()));
+    core.dispose();
+  });
+
   group('the delay is measured again', () {
     Future<int> measured(
       _DelayApi api, {

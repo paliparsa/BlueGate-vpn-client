@@ -2238,7 +2238,10 @@ class _HomeDelay extends StatefulWidget {
 }
 
 class _HomeDelayState extends State<_HomeDelay> {
-  bool _testing = false;
+  // Tied to the profile they were measured on: switching config
+  // never shows the previous config's number (audit minor 3).
+  String? _testingId;
+  String? _xrayMsId;
   int? _xrayMs;
 
   CoreController get core => widget.core;
@@ -2247,13 +2250,14 @@ class _HomeDelayState extends State<_HomeDelay> {
 
   Future<void> _testXray() async {
     final profile = widget.profiles.selected;
-    if (profile == null || _testing) return;
-    setState(() => _testing = true);
+    if (profile == null || _testingId != null) return;
+    setState(() => _testingId = profile.id);
     final ms = await profileDelay(core, profile);
-    if (!mounted) return;
     widget.profiles.noteDelay(profile.id, ms);
+    if (!mounted) return;
     setState(() {
-      _testing = false;
+      _testingId = null;
+      _xrayMsId = profile.id;
       _xrayMs = ms;
     });
   }
@@ -2263,12 +2267,18 @@ class _HomeDelayState extends State<_HomeDelay> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final test = core.lastTest;
-    final testing = _xray ? _testing : core.testing;
+    final selectedId = widget.profiles.selected?.id;
+    final testing = _xray
+        ? _testingId == selectedId && selectedId != null
+        : core.testing;
+    final shownMs = _xrayMsId == selectedId
+        ? _xrayMs
+        : widget.profiles.delays[selectedId];
     // The core settles a figure taken during the apps' rush before it
     // reports one (proxy.settledResponseMS), so what arrives here is
     // already the figure that holds and is shown as it is.
     final (text, color) = _xray
-        ? switch (_xrayMs) {
+        ? switch (shownMs) {
             null => (l.testConnection, palette.muted),
             final ms when ms < 0 => (l.testFailed, palette.error),
             final ms => (l.milliseconds(ms), delayColor(ms)),

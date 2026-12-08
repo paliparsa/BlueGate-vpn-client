@@ -105,20 +105,60 @@ class _ProfilesPageState extends State<ProfilesPage> {
   Future<void> _ping(XrayProfile profile) async {
     _store.noteTesting(profile.id);
     final ms = await profileDelay(_core, profile);
-    if (mounted) _store.noteDelay(profile.id, ms);
+    // The store outlives the page: always clear the testing mark,
+    // even when the user left mid-test (audit important 4).
+    _store.noteDelay(profile.id, ms);
+  }
+
+  /// Clears the running test-all's own testing marks on Stop.
+  void Function()? _cancelPingAll;
+
+  /// Deletes, then moves a live connection off whatever was
+  /// deleted (audit necessary 2): the engine never keeps running
+  /// a removed config while the UI shows another one.
+  Future<void> _deleteAndReapply(void Function() delete) async {
+    final before = selectionSignature(_store);
+    delete();
+    if (!mounted) return;
+    await runShowingErrors(
+      context,
+      () => reapplyIfSelectionChanged(_core, _store, before),
+    );
   }
 
   Future<void> _pingAll(List<XrayProfile> profiles) async {
     if (_testingAll) return;
     final run = ++_pingRun;
     setState(() => _testingAll = true);
-    await pingProfilesBatch(
-      profiles,
-      (profile) => profileDelay(_core, profile),
-      cancelled: () => !mounted || run != _pingRun,
-      onStart: (profile) => _store.noteTesting(profile.id),
-      onResult: (profile, ms) => _store.noteDelay(profile.id, ms),
-    );
+    // This run's started marks, cleared exactly once when it is
+    // stopped or its results are dropped — never another test's
+    // marks, and never left spinning (audit important 4).
+    final started = <String>{};
+    var cleared = false;
+    void clearStarted() {
+      if (cleared) return;
+      cleared = true;
+      for (final id in started) {
+        _store.clearTesting(id);
+      }
+    }
+
+    _cancelPingAll = clearStarted;
+    try {
+      await pingProfilesBatch(
+        profiles,
+        (profile) => profileDelay(_core, profile),
+        cancelled: () => !mounted || run != _pingRun,
+        onStart: (profile) {
+          started.add(profile.id);
+          _store.noteTesting(profile.id);
+        },
+        onResult: (profile, ms) => _store.noteDelay(profile.id, ms),
+        onDrop: (_) => clearStarted(),
+      );
+    } finally {
+      if (_cancelPingAll == clearStarted) _cancelPingAll = null;
+    }
     if (mounted && run == _pingRun) setState(() => _testingAll = false);
   }
 
@@ -142,10 +182,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   void _stopPingAll() {
     _pingRun++;
-    // Profiles still marked testing never got a result.
-    for (final id in [..._store.testing]) {
-      _store.noteDelay(id, _store.delays[id] ?? -1);
-    }
+    // Only this test-all's marks clear; a single ping or health
+    // test running beside it keeps its own (audit important 4).
+    _cancelPingAll?.call();
     setState(() => _testingAll = false);
   }
 
@@ -192,7 +231,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
         .toList();
     if (broken.isNotEmpty &&
         await _confirm(l.healthDeleteBroken(broken.length))) {
-      _store.deleteProfiles({for (final p in broken) p.id});
+      await _deleteAndReapply(
+        () => _store.deleteProfiles({for (final p in broken) p.id}),
+      );
     }
   }
 
@@ -206,6 +247,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Future<void> _choose(XrayProfile profile) async {
+    if (_store.isSubscriptionDisabled(profile.subscriptionId)) {
+      showError(context, AppLocalizations.of(context).subscriptionDisabled);
+      return;
+    }
     _store.select(profile.id);
     if (_store.mode == EngineMode.xray) {
       await runShowingErrors(
@@ -240,7 +285,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
     if (result == null || !mounted) return;
     if (result.deleted) {
-      _store.deleteProfile(profile.id);
+      await _deleteAndReapply(() => _store.deleteProfile(profile.id));
       return;
     }
     final link = result.link!;
@@ -398,7 +443,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
       return;
     }
     try {
+      final before = selectionSignature(_store);
       final result = await _store.importText(text);
+      if (!mounted) return;
+      await runShowingErrors(
+        context,
+        () => reapplyIfSelectionChanged(_core, _store, before),
+      );
       if (!mounted) return;
       showError(
         context,
@@ -423,12 +474,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
     _ => '$e',
   };
 
-  Future<void> _update(XraySubscription sub) async {
+  Future<void> _update(
+    XraySubscription sub, {
+    bool quiet = false,
+    String? beforeSignature,
+  }) async {
     if (!_updating.add(sub.id)) return;
     setState(() {});
     try {
+      final before = beforeSignature ?? selectionSignature(_store);
       final result = await _store.updateSubscription(sub.id);
-      if (mounted) {
+      if (mounted && !quiet) {
         showError(
           context,
           AppLocalizations.of(context).profilesAdded(result.added),
@@ -441,10 +497,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
           ),
         );
       }
-      if (_store.mode == EngineMode.xray && mounted) {
+      // Only a changed live config restarts the connection; an
+      // unrelated subscription update leaves it alone
+      // (audit important 2).
+      if (mounted) {
         await runShowingErrors(
           context,
-          () => applySelectedProfile(_core, _store),
+          () => reapplyIfSelectionChanged(_core, _store, before),
         );
       }
     } on Exception catch (e) {
@@ -1374,7 +1433,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                                   if (await _confirm(
                                     l.profilesDeleteSelected,
                                   )) {
-                                    _store.deleteProfiles({..._checked});
+                                    await _deleteAndReapply(
+                                      () =>
+                                          _store.deleteProfiles({..._checked}),
+                                    );
+                                    if (!mounted) return;
                                     setState(() {
                                       _checked.clear();
                                       _selecting = false;
@@ -1638,7 +1701,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
                       ),
                     IconButton(
                       tooltip: l.deleteProfile,
-                      onPressed: () => _store.deletePolicyGroup(group.id),
+                      onPressed: () => _deleteAndReapply(
+                        () => _store.deletePolicyGroup(group.id),
+                      ),
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
                   ],
@@ -1696,7 +1761,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     ),
                     IconButton(
                       tooltip: l.deleteProfile,
-                      onPressed: () => _store.deleteProxyChain(chain.id),
+                      onPressed: () => _deleteAndReapply(
+                        () => _store.deleteProxyChain(chain.id),
+                      ),
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
                   ],
@@ -2043,6 +2110,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
 
   Future<void> _subscriptionSettings(XraySubscription sub) async {
     final l = AppLocalizations.of(context);
+    final beforeSettings = selectionSignature(_store);
     final first = _store.profiles
         .where((p) => p.subscriptionId == sub.id)
         .firstOrNull;
@@ -2081,8 +2149,29 @@ class _ProfilesPageState extends State<ProfilesPage> {
       ),
     );
     if (saved == true && mounted) {
-      unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
       showError(context, l.subscriptionSettings);
+      final fresh = _store.subscriptions
+          .where((s) => s.id == sub.id)
+          .firstOrNull;
+      if (fresh == null) return;
+      final before = beforeSettings;
+      if (fresh.filterRegex != sub.filterRegex ||
+          fresh.overrideAddress != sub.overrideAddress ||
+          fresh.overridePort != sub.overridePort) {
+        // Filter/override apply now, not at the next manual
+        // update (audit minor 5).
+        await _update(fresh, quiet: true, beforeSignature: before);
+      } else {
+        // Enabling/disabling moves the selection in the store;
+        // a live connection follows it at once.
+        await runShowingErrors(
+          context,
+          () => reapplyIfSelectionChanged(_core, _store, before),
+        );
+        if (mounted) {
+          unawaited(autoUpdateSubscriptionsAndTest(_core, _store));
+        }
+      }
     }
   }
 
@@ -2110,7 +2199,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
           tooltip: l.deleteSubscription,
           onPressed: () async {
             if (await _confirm(l.deleteSubscription)) {
-              _store.deleteSubscription(sub.id);
+              await _deleteAndReapply(() => _store.deleteSubscription(sub.id));
             }
           },
           icon: const Icon(Icons.delete_outline_rounded),
@@ -2345,7 +2434,9 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   destructive: true,
                   onTap: () async {
                     if (await _confirm(l.deleteProfile)) {
-                      _store.deleteProfile(profile.id);
+                      await _deleteAndReapply(
+                        () => _store.deleteProfile(profile.id),
+                      );
                     }
                   },
                 ),

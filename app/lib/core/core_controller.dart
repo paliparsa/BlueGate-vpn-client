@@ -248,13 +248,28 @@ class CoreController extends ChangeNotifier {
     try {
       await (turnOn ?? _require().setPower)(on);
       final api = _require();
+      var settled = false;
       for (var i = 0; i < 20; i++) {
         final next = await api.status();
         status = next;
         if (next.proxyOn == on || (on && next.connectFailure.isNotEmpty)) {
+          settled = true;
           break;
         }
         await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+      // Never report success the core did not confirm: a proxy
+      // that stayed in the old state is a clear failure for the
+      // tap that asked (audit important 10).
+      if (!settled) {
+        throw CoreApiException(
+          0,
+          on
+              ? 'Connection failed: the proxy did not turn on. '
+                    'Please try again.'
+              : 'Disconnect failed: the proxy did not turn off. '
+                    'Please try again.',
+        );
       }
     } finally {
       switchingProxy = false;

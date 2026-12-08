@@ -1325,7 +1325,8 @@ class XrayProfileStore extends ChangeNotifier {
     final members = [
       for (final id in group.profileIds)
         if (byId[id] != null &&
-            byId[id]!.subscriptionId != licenseSubscriptionId)
+            byId[id]!.subscriptionId != licenseSubscriptionId &&
+            !isSubscriptionDisabled(byId[id]!.subscriptionId))
           byId[id]!,
     ];
     return members.length >= 2
@@ -1342,7 +1343,8 @@ class XrayProfileStore extends ChangeNotifier {
     final members = [
       for (final id in chain.profileIds)
         if (byId[id] != null &&
-            byId[id]!.subscriptionId != licenseSubscriptionId)
+            byId[id]!.subscriptionId != licenseSubscriptionId &&
+            !isSubscriptionDisabled(byId[id]!.subscriptionId))
           byId[id]!,
     ];
     return members.length >= 2 ? members : null;
@@ -1456,6 +1458,29 @@ class XrayProfileStore extends ChangeNotifier {
     } else if (selectedGroupId == licensePolicyGroupId) {
       selectedGroupId = null;
     }
+    _changed();
+  }
+
+  /// Whether [subscriptionId] is a personal subscription the user
+  /// disabled: its profiles stay listed but cannot connect, alone
+  /// or as group/chain members (audit minor 5).
+  bool isSubscriptionDisabled(String? subscriptionId) =>
+      subscriptionId != null &&
+      subscriptionId != licenseSubscriptionId &&
+      subscriptions.any((s) => s.id == subscriptionId && !s.enabled);
+
+  /// Restores a saved selection wholesale (Best config rolling
+  /// back after a failed connect, audit minor 1).
+  void restoreSelection({
+    required String? selectedId,
+    required String? groupId,
+    required String? chainId,
+    required bool licensePolicyEnabled,
+  }) {
+    this.selectedId = selectedId;
+    selectedGroupId = groupId;
+    selectedChainId = chainId;
+    this.licensePolicyEnabled = licensePolicyEnabled;
     _changed();
   }
 
@@ -1877,6 +1902,20 @@ class XrayProfileStore extends ChangeNotifier {
       overrideAddress: overrideAddress?.trim(),
       overridePort: overridePort,
     );
+    // Disabling the subscription the selection sits in moves the
+    // selection to the first still-connectable profile, so the
+    // next connect (or a live re-apply) never lands on a disabled
+    // config (audit minor 5).
+    if (enabled == false && selected?.subscriptionId == id) {
+      final next = profiles
+          .where((p) => !isSubscriptionDisabled(p.subscriptionId))
+          .firstOrNull;
+      if (next != null) {
+        selectedId = next.id;
+        selectedGroupId = null;
+        selectedChainId = null;
+      }
+    }
     _changed();
   }
 
@@ -2026,7 +2065,22 @@ class XrayProfileStore extends ChangeNotifier {
 
   /// Measured delays by profile id, in milliseconds; -1 did not answer.
   final Map<String, int> delays = {};
-  final Set<String> testing = {};
+
+  /// Profiles with a test in flight, counted: a single ping and a
+  /// test-all can overlap on one profile, and one finishing (or
+  /// being stopped) must not clear the other's mark (important 4).
+  final Map<String, int> _testingCounts = {};
+  Set<String> get testing => _testingCounts.keys.toSet();
+
+  void _testingDone(String id) {
+    final count = _testingCounts[id];
+    if (count == null) return;
+    if (count <= 1) {
+      _testingCounts.remove(id);
+    } else {
+      _testingCounts[id] = count - 1;
+    }
+  }
 
   /// Health-test results by profile id (package 5); session-only,
   /// like delays.
@@ -2427,16 +2481,22 @@ class XrayProfileStore extends ChangeNotifier {
       throw const FormatException('subscription has no profiles');
     }
     final selectedLink = selected?.link;
-    final keptIds = {
-      for (final p in profiles)
-        if (p.subscriptionId == id) p.link: p.id,
-    };
+    // Duplicate links each keep their own id, consumed in order:
+    // one shared id made selection, ping and delete hit every
+    // copy at once (audit important 3).
+    final keptIds = <String, List<String>>{};
+    for (final p in profiles) {
+      if (p.subscriptionId == id) {
+        keptIds.putIfAbsent(p.link, () => []).add(p.id);
+      }
+    }
     profiles.removeWhere((p) => p.subscriptionId == id);
     for (final link in links) {
       final parsed = parseProfileLink(link);
+      final kept = keptIds[link];
       profiles.add(
         XrayProfile(
-          id: keptIds[link] ?? _newId(),
+          id: (kept != null && kept.isNotEmpty) ? kept.removeAt(0) : _newId(),
           name: parsed.name,
           link: link,
           protocol: parsed.protocol,
@@ -2492,18 +2552,21 @@ class XrayProfileStore extends ChangeNotifier {
     _noteSuccessfulRefresh();
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     const id = licenseSubscriptionId;
-    final keptIds = {
-      for (final p in profiles)
-        if (p.subscriptionId == id) p.link: p.id,
-    };
+    final keptIds = <String, List<String>>{};
+    for (final p in profiles) {
+      if (p.subscriptionId == id) {
+        keptIds.putIfAbsent(p.link, () => []).add(p.id);
+      }
+    }
     profiles.removeWhere((p) => p.subscriptionId == id);
     final brought = <XrayProfile>[];
     for (final link in result.configs) {
       try {
         final parsed = parseProfileLink(link);
+        final kept = keptIds[link];
         brought.add(
           XrayProfile(
-            id: keptIds[link] ?? _newId(),
+            id: (kept != null && kept.isNotEmpty) ? kept.removeAt(0) : _newId(),
             name: parsed.name,
             link: link,
             protocol: parsed.protocol,
@@ -2615,6 +2678,7 @@ class XrayProfileStore extends ChangeNotifier {
     if (gone.isEmpty) return;
     profiles.removeWhere((p) => gone.contains(p.id));
     _prunePolicyGroups();
+    _testingCounts.removeWhere((k, _) => gone.contains(k));
     delays.removeWhere((k, _) => gone.contains(k));
     health.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
@@ -2649,6 +2713,7 @@ class XrayProfileStore extends ChangeNotifier {
     }
     profiles.removeWhere((p) => p.id == id);
     _prunePolicyGroups();
+    _testingCounts.remove(id);
     delays.remove(id);
     health.remove(id);
     if (selectedId == id) {
@@ -2723,8 +2788,10 @@ class XrayProfileStore extends ChangeNotifier {
         .map((p) => p.id)
         .toSet();
     profiles.removeWhere((p) => p.subscriptionId == id);
+    _prunePolicyGroups();
     delays.removeWhere((k, _) => gone.contains(k));
     health.removeWhere((k, _) => gone.contains(k));
+    _testingCounts.removeWhere((k, _) => gone.contains(k));
     if (gone.contains(selectedId)) {
       selectedId = profiles.isEmpty ? null : profiles.first.id;
     }
@@ -2752,13 +2819,21 @@ class XrayProfileStore extends ChangeNotifier {
 
   void noteDelay(String id, int ms) {
     delays[id] = ms;
-    testing.remove(id);
+    _testingDone(id);
+    notifyListeners();
+  }
+
+  /// Clears one in-flight test mark without recording a result:
+  /// a stopped/cancelled test-all leaves no profile spinning
+  /// forever and does not overwrite a known delay (important 4).
+  void clearTesting(String id) {
+    _testingDone(id);
     notifyListeners();
   }
 
   void noteHealth(String id, ConfigHealth result) {
     health[id] = result;
-    testing.remove(id);
+    _testingDone(id);
     // The measured exit country is the server's country for the
     // home flag; cache it (hashed key) so it survives restarts.
     final code = validCountryCode(result.country);
@@ -2802,7 +2877,7 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   void noteTesting(String id) {
-    testing.add(id);
+    _testingCounts[id] = (_testingCounts[id] ?? 0) + 1;
     notifyListeners();
   }
 

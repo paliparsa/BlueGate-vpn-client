@@ -554,17 +554,32 @@ void main() {
     test('a throwing measure reports -1 and the batch continues', () async {
       final results = <String, int>{};
       final profiles = [for (var i = 0; i < 5; i++) profile('p$i', 'link-$i')];
-      await pingProfilesBatch(
-        profiles,
-        (p) async {
-          if (p.id == 'p2') throw Exception('boom');
-          return 10;
-        },
-        onResult: (p, ms) => results[p.id] = ms,
-      );
+      await pingProfilesBatch(profiles, (p) async {
+        if (p.id == 'p2') throw Exception('boom');
+        return 10;
+      }, onResult: (p, ms) => results[p.id] = ms);
       expect(results.length, 5);
       expect(results['p2'], -1);
       expect(pingAllConcurrency, 8);
+    });
+
+    test('cancel reports dropped tests so marks clear (important 4)', () async {
+      var cancelled = false;
+      final dropped = <String>[];
+      final profiles = [for (var i = 0; i < 6; i++) profile('p$i', 'link-$i')];
+      await pingProfilesBatch(
+        profiles,
+        (p) async {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          cancelled = true;
+          return 1;
+        },
+        concurrency: 2,
+        cancelled: () => cancelled,
+        onResult: (p, ms) => fail('dropped result reported'),
+        onDrop: (p) => dropped.add(p.id),
+      );
+      expect(dropped, ['p0', 'p1']);
     });
 
     test('cancel stops new tests and drops late results', () async {
@@ -585,6 +600,69 @@ void main() {
       );
       expect(measures, 2);
       expect(results, isEmpty);
+    });
+  });
+
+  group('audit package 2 lifecycle (v1.48.0)', () {
+    test('duplicate links keep unique stable ids (important 3)', () async {
+      final store = XrayProfileStore(
+        fetcher: (_) async =>
+            (body: '$vless\n$vless\n$trojan', headers: const <String, String>{}),
+      );
+      final sub = await store.addSubscription('S', 'https://example.com/s');
+      final ids = store.profiles.map((p) => p.id).toList();
+      expect(ids.toSet().length, 3);
+      await store.updateSubscription(sub.id);
+      expect(store.profiles.map((p) => p.id), ids);
+      // Deleting one copy leaves the other.
+      store.deleteProfile(ids.first);
+      expect(store.profiles.length, 2);
+      expect(store.profiles.first.id, ids[1]);
+    });
+
+    test('testing marks are counted per overlap (important 4)', () {
+      final store = XrayProfileStore();
+      store.noteTesting('a');
+      store.noteTesting('a');
+      store.clearTesting('a');
+      expect(store.testing, {'a'});
+      store.noteDelay('a', 42);
+      expect(store.testing, isEmpty);
+      expect(store.delays['a'], 42);
+    });
+
+    test('disabling a subscription moves selection off it (minor 5)', () async {
+      final store = XrayProfileStore(
+        fetcher: (_) async => (body: vless, headers: const <String, String>{}),
+      );
+      openAllEntitlements(store);
+      store.addLinks(trojan);
+      final sub = await store.addSubscription('S', 'https://example.com/s');
+      final subProfile = store.profiles.firstWhere(
+        (p) => p.subscriptionId == sub.id,
+      );
+      store.select(subProfile.id);
+      store.updateSubscriptionSettings(sub.id, enabled: false);
+      expect(store.selected?.link, trojan);
+      expect(store.isSubscriptionDisabled(sub.id), isTrue);
+      expect(() => checkConnectGate(store, EngineMode.xray), returnsNormally);
+      store.select(subProfile.id);
+      expect(
+        () => checkConnectGate(store, EngineMode.xray),
+        throwsA(isA<CoreApiException>()),
+      );
+    });
+
+    test('selection signature tracks delete and group changes', () async {
+      final store = XrayProfileStore();
+      store.addLinks('$vless\n$trojan');
+      final first = store.profiles.first;
+      store.select(first.id);
+      final before = selectionSignature(store);
+      store.deleteProfile(store.profiles.last.id);
+      expect(selectionSignature(store), before);
+      store.deleteProfile(first.id);
+      expect(selectionSignature(store), isNot(before));
     });
   });
 

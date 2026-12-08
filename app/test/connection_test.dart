@@ -1,6 +1,10 @@
 import 'dart:async';
 
-import 'package:bluegate_vpn/core/connection.dart';
+import 'package:bluegate_vpn/core/core_api.dart';
+import 'package:bluegate_vpn/core/core_controller.dart';
+import 'package:bluegate_vpn/core/engine_actions.dart';
+import 'package:bluegate_vpn/core/models.dart';
+import 'package:bluegate_vpn/core/xray_profiles.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -88,6 +92,24 @@ void main() {
       expect(machine.phase, ConnectionPhase.connected);
     });
 
+    test('desktop connecting phase is bounded (minor 4)', () async {
+      final api = _EngineDownApi();
+      final core = CoreController(
+        () async => api,
+        pollInterval: const Duration(hours: 1),
+      );
+      await core.refresh();
+      final store = XrayProfileStore();
+      final t0 = DateTime(2026, 1, 1);
+      expect(connectionPhase(core, store, now: t0), ConnectionPhase.connecting);
+      expect(
+        connectionPhase(core, store, now: t0.add(const Duration(seconds: 16))),
+        ConnectionPhase.disconnected,
+      );
+      core.dispose();
+      connectionMachine.resetForTest();
+    });
+
     test('restart while connected goes through connecting', () async {
       final machine = ConnectionMachine();
       machine.observe(true);
@@ -97,4 +119,22 @@ void main() {
       expect(phases, [ConnectionPhase.connecting, ConnectionPhase.connected]);
     });
   });
+}
+
+/// Proxy on, Xray engine never running.
+class _EngineDownApi implements CoreApi {
+  @override
+  Future<CoreStatus> status() async => CoreStatus.fromJson({
+    'state': {'phase': 'running', 'message': 'Proxy running'},
+    'engine': {'mode': 'xray', 'running': false},
+  });
+
+  @override
+  Future<AccountList> accounts() async => AccountList.fromJson({});
+
+  @override
+  void close() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -28,7 +28,13 @@ bool engineOn(CoreController core, XrayProfileStore store) {
 /// operation settles the machine owns it; when idle, the observed
 /// engine state reconciles it (reopening the app, returning from
 /// the background, a connection started outside this tap).
-ConnectionPhase connectionPhase(CoreController core, XrayProfileStore store) {
+DateTime? _desktopConnectingSince;
+
+ConnectionPhase connectionPhase(
+  CoreController core,
+  XrayProfileStore store, {
+  DateTime? now,
+}) {
   if (connectionMachine.busy) return connectionMachine.phase;
   final on = engineOn(core, store);
   if (on &&
@@ -36,8 +42,20 @@ ConnectionPhase connectionPhase(CoreController core, XrayProfileStore store) {
       !Platform.isAndroid &&
       !(core.status?.engine.running ?? false)) {
     // Desktop core accepted the power-on but Xray is not up yet.
+    // Bounded: an engine that never comes up must not leave the
+    // phase "connecting" forever (audit minor 4); after the bound
+    // it settles disconnected and a tap can try again. If the
+    // engine does come up later, the running branch below
+    // reconciles back to connected.
+    final at = now ?? DateTime.now();
+    _desktopConnectingSince ??= at;
+    if (at.difference(_desktopConnectingSince!) > const Duration(seconds: 15)) {
+      connectionMachine.observe(false);
+      return ConnectionPhase.disconnected;
+    }
     return ConnectionPhase.connecting;
   }
+  _desktopConnectingSince = null;
   connectionMachine.observe(on);
   return connectionMachine.phase;
 }
@@ -107,6 +125,9 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
     return;
   }
   final selected = store.selected;
+  if (store.isSubscriptionDisabled(selected?.subscriptionId)) {
+    throw const CoreApiException(0, 'This subscription is disabled.');
+  }
   final gate =
       selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId
       ? Entitlement.connectBlueGate
@@ -321,6 +342,38 @@ Future<void> applyXraySettings(
   await setEngineOn(core, store, true, restart: true, key: 'restart:settings');
 }
 
+/// What a live BlueGate connection is actually running: the
+/// selected link plus the active group/chain members. Compared
+/// before/after a delete or subscription update so the engine is
+/// re-applied exactly when what it runs changed — never left on a
+/// deleted config, never restarted for an unrelated change
+/// (audit necessary 2, important 2).
+String selectionSignature(XrayProfileStore store) => [
+  store.selected?.link ?? '',
+  if (store.activeChain != null)
+    for (final p in store.activeChain!) 'chain:${p.link}',
+  if (store.activeChain == null && store.activePolicyGroup != null)
+    for (final p in store.activePolicyGroup!.members) 'group:${p.link}',
+].join('\n');
+
+/// Re-applies (or stops) a live connection when [before] no
+/// longer matches what is selected now.
+Future<void> reapplyIfSelectionChanged(
+  CoreController core,
+  XrayProfileStore store,
+  String before,
+) async {
+  if (store.mode != EngineMode.xray) return;
+  connectionPhase(core, store);
+  if (!connectionMachine.desiredOn) return;
+  if (selectionSignature(store) == before) return;
+  if (store.selected == null) {
+    await setEngineOn(core, store, false);
+    return;
+  }
+  await applySelectedProfile(core, store);
+}
+
 /// Tests every profile's delay (the Test all shortcut): results
 /// land on the cards through the store, like the profiles page.
 Future<void> testAllProfiles(CoreController core, XrayProfileStore store) {
@@ -358,10 +411,31 @@ Future<XrayProfile?> connectBestLicenseConfig(
     },
   );
   if (best == null) return null;
+  // Selection and policy move only for a connect that succeeds:
+  // a failure restores exactly what was selected before, instead
+  // of leaving the user on an unconnected config (audit minor 1).
+  final previous = (
+    selectedId: store.selectedId,
+    groupId: store.selectedGroupId,
+    chainId: store.selectedChainId,
+    policy: store.licensePolicyEnabled,
+    mode: store.mode,
+  );
   store.setLicensePolicy(enabled: false);
   store.select(best!.id);
   store.setMode(EngineMode.xray);
-  await (connect ?? () => setEngineOn(core, store, true, restart: true))();
+  try {
+    await (connect ?? () => setEngineOn(core, store, true, restart: true))();
+  } catch (_) {
+    store.restoreSelection(
+      selectedId: previous.selectedId,
+      groupId: previous.groupId,
+      chainId: previous.chainId,
+      licensePolicyEnabled: previous.policy,
+    );
+    store.setMode(previous.mode);
+    rethrow;
+  }
   return best;
 }
 
@@ -404,7 +478,8 @@ const pingAllConcurrency = 8;
 /// the result lands on every profile holding the link, as soon as
 /// it is known. [cancelled] is checked before each new test starts:
 /// once true, no further tests start (ones already running finish
-/// but their results are dropped).
+/// but their results are dropped, reported through [onDrop] so
+/// their "testing" marks are cleared, audit important 4).
 Future<void> pingProfilesBatch(
   List<XrayProfile> profiles,
   Future<int> Function(XrayProfile) measure, {
@@ -412,6 +487,7 @@ Future<void> pingProfilesBatch(
   bool Function()? cancelled,
   required void Function(XrayProfile profile, int ms) onResult,
   void Function(XrayProfile profile)? onStart,
+  void Function(XrayProfile profile)? onDrop,
 }) async {
   final byLink = <String, List<XrayProfile>>{};
   for (final profile in profiles) {
@@ -431,7 +507,12 @@ Future<void> pingProfilesBatch(
       } on Exception {
         ms = -1;
       }
-      if (cancelled?.call() ?? false) return;
+      if (cancelled?.call() ?? false) {
+        for (final profile in group) {
+          onDrop?.call(profile);
+        }
+        return;
+      }
       for (final profile in group) {
         onResult(profile, ms);
       }
@@ -654,7 +735,13 @@ Future<void> autoUpdateSubscriptionsAndTest(
   CoreController core,
   XrayProfileStore store,
 ) async {
+  final before = selectionSignature(store);
   final updated = await store.autoUpdateSubscriptions();
+  // A due update that changed the live config re-applies it; an
+  // unrelated one leaves the connection alone (important 2).
+  if (updated.isNotEmpty) {
+    await reapplyIfSelectionChanged(core, store, before);
+  }
   for (final sub in updated) {
     if (!sub.autoTest) continue;
     await pingProfilesBatch(

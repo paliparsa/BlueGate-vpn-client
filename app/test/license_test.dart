@@ -292,6 +292,39 @@ void main() {
       expect(connected, isTrue);
     });
 
+    test(
+      'best config failure restores selection and policy (minor 1)',
+      () async {
+        final store = XrayProfileStore();
+        store.applyLicense(result([vless, trojan]), selectFirst: true);
+        store.setLicensePolicy(enabled: true);
+        final core = CoreController(
+          () async => throw const CoreUnavailable(CoreProblem.starting),
+        );
+        await expectLater(
+          connectBestLicenseConfig(
+            core,
+            store,
+            measure: (p) async => p.link == trojan ? 30 : 90,
+            connect: () async => throw StateError('nope'),
+          ),
+          throwsStateError,
+        );
+        expect(store.selected?.link, vless);
+        expect(store.licensePolicyEnabled, isTrue);
+        expect(store.selectedGroupId, XrayProfileStore.licensePolicyGroupId);
+      },
+    );
+
+    test('duplicate license configs keep unique ids (important 3)', () {
+      final store = XrayProfileStore();
+      store.applyLicense(result([vless, vless]), selectFirst: true);
+      final ids = store.profiles.map((p) => p.id).toList();
+      expect(ids.toSet().length, 2);
+      store.applyLicense(result([vless, vless], token: null));
+      expect(store.profiles.map((p) => p.id), ids);
+    });
+
     test('device id, token, and info persist', () async {
       final dir = await Directory.systemTemp.createTemp('bg-license');
       addTearDown(() => dir.delete(recursive: true));
