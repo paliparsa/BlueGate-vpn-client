@@ -1592,7 +1592,12 @@ class _PhoneHome extends StatelessWidget {
     final mismatch = xray ? null : exitMismatchText(l, status);
     final top = MediaQuery.paddingOf(context).top;
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, top + 14, side, 20),
+      padding: EdgeInsets.fromLTRB(
+        side,
+        top + 14,
+        side,
+        MediaQuery.viewPaddingOf(context).bottom + 32,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

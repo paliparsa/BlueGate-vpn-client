@@ -576,7 +576,28 @@ Future<void> completeTelegramLogin(
   if (token == null) {
     throw const LicenseException(LicenseErrorKind.server);
   }
-  final fetched = await (client ?? LicenseClient()).configs(token);
+  // The approved poll is one-time: a transient failure fetching
+  // configs (returning from Telegram, network still settling)
+  // must not lose the sign-in, so retry before giving up.
+  LicenseResult fetched;
+  var attempt = 0;
+  while (true) {
+    try {
+      fetched = await (client ?? LicenseClient()).configs(token);
+      break;
+    } on LicenseException catch (e) {
+      attempt++;
+      const transient = {
+        LicenseErrorKind.network,
+        LicenseErrorKind.busy,
+        LicenseErrorKind.rateLimited,
+        LicenseErrorKind.upstream,
+        LicenseErrorKind.server,
+      };
+      if (!transient.contains(e.kind) || attempt >= 4) rethrow;
+      await Future<void>.delayed(Duration(seconds: attempt));
+    }
+  }
   final result = LicenseResult(
     token: token,
     info: fetched.info,
@@ -591,39 +612,82 @@ Future<void> completeTelegramLogin(
 }
 
 /// Switches this device to another active license on the account:
-/// new token, its configs, its entitlements.
+/// new token, its configs, its entitlements. One switch at a time;
+/// a failure leaves the previous license in place (package 2).
+bool _switchingLicense = false;
+bool get switchingLicense => _switchingLicense;
+
 Future<void> switchLicenseTo(
   CoreController core,
   XrayProfileStore store,
   String licenseId, {
   LicenseClient? client,
 }) async {
+  if (_switchingLicense) return;
   final token = store.licenseToken;
   if (token == null) {
     throw const LicenseException(LicenseErrorKind.unauthorized);
   }
-  final c = client ?? LicenseClient();
-  final switched = await c.switchLicense(
-    token,
-    licenseId: licenseId,
-    deviceId: store.ensureDeviceId(),
-  );
-  final result = await c.configs(switched.token!);
-  final wasOn = engineOn(core, store);
-  store.applyLicense(
-    LicenseResult(
-      token: switched.token,
-      info: result.info,
-      configs: result.configs,
-      entitlements: result.entitlements ?? switched.entitlements,
-      licenses: result.licenses.isNotEmpty
-          ? result.licenses
-          : switched.licenses,
-    ),
-    selectFirst: true,
-  );
-  await store.flushSaves();
-  if (wasOn) await applySelectedProfile(core, store);
+  _switchingLicense = true;
+  // Snapshot for rollback if applying the new license fails midway.
+  final oldProfiles = List.of(store.profiles);
+  final oldSubs = List.of(store.subscriptions);
+  final oldSelected = store.selectedId;
+  final oldGroup = store.selectedGroupId;
+  final oldChain = store.selectedChainId;
+  final oldInfo = store.licenseInfo;
+  final oldActive = store.licenseActive;
+  final oldError = store.licenseError;
+  final oldEntitlements = store.entitlementState;
+  final oldLicenses = store.licenses;
+  try {
+    final c = client ?? LicenseClient();
+    final switched = await c
+        .switchLicense(
+          token,
+          licenseId: licenseId,
+          deviceId: store.ensureDeviceId(),
+        )
+        .timeout(const Duration(seconds: 30));
+    final result = await c
+        .configs(switched.token!)
+        .timeout(const Duration(seconds: 30));
+    final wasOn = engineOn(core, store);
+    store.applyLicense(
+      LicenseResult(
+        token: switched.token,
+        info: result.info,
+        configs: result.configs,
+        entitlements: result.entitlements ?? switched.entitlements,
+        licenses: result.licenses.isNotEmpty
+            ? result.licenses
+            : switched.licenses,
+      ),
+      selectFirst: true,
+    );
+    await store.flushSaves();
+    if (wasOn) await applySelectedProfile(core, store);
+  } catch (_) {
+    store.profiles
+      ..clear()
+      ..addAll(oldProfiles);
+    store.subscriptions
+      ..clear()
+      ..addAll(oldSubs);
+    store.selectedId = oldSelected;
+    store.selectedGroupId = oldGroup;
+    store.selectedChainId = oldChain;
+    store.licenseToken = token;
+    store.licenseInfo = oldInfo;
+    store.licenseActive = oldActive;
+    store.licenseError = oldError;
+    store.entitlementState = oldEntitlements;
+    store.licenses = oldLicenses;
+    store.noteRestored();
+    rethrow;
+  } finally {
+    _switchingLicense = false;
+  }
 }
 
 /// Refreshes the license configs from the shop (app start, manual

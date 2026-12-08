@@ -443,6 +443,31 @@ void main() {
       expect(store.mode, EngineMode.mozilla);
     });
 
+    test('approved telegram login survives a transient config fetch', () async {
+      final store = XrayProfileStore();
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      var calls = 0;
+      final client = LicenseClient(
+        transport: (m, u, h, body) async {
+          calls++;
+          if (calls == 1) {
+            throw const LicenseException(LicenseErrorKind.network);
+          }
+          return (status: 200, body: jsonEncode(okBody()));
+        },
+      );
+      await completeTelegramLogin(
+        core,
+        store,
+        const AppLoginPoll(status: 'approved', token: 'tok-1'),
+        client: client,
+      );
+      expect(calls, 2);
+      expect(store.hasLicense, isTrue);
+    });
+
     test('refresh answering after sign-out does not resurrect it', () async {
       final store = XrayProfileStore();
       store.applyLicense(result([vless]), selectFirst: true);

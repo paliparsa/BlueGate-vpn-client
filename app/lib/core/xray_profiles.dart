@@ -1994,6 +1994,9 @@ class XrayProfileStore extends ChangeNotifier {
 
   bool get hasLicense => licenseToken != null;
 
+  /// Re-notifies after an external rollback restored fields directly.
+  void noteRestored() => _changed();
+
   /// Whether [e] is open right now. No license at all locks every
   /// gated area; a signed state locks past its offline window
   /// until refreshed; a legacy token without entitlements is

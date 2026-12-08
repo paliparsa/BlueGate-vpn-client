@@ -163,7 +163,8 @@ class _TelegramLoginDialog extends StatefulWidget {
   State<_TelegramLoginDialog> createState() => _TelegramLoginDialogState();
 }
 
-class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
+class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
+    with WidgetsBindingObserver {
   String? _error;
   bool _waiting = false;
   bool _cancelled = false;
@@ -172,9 +173,32 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
 
   LicenseClient get _client => widget.client ?? LicenseClient();
 
+  /// Wakes the poll loop at once when the app returns from
+  /// Telegram instead of waiting out a suspended timer.
+  Completer<void>? _wake;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final wake = _wake;
+      _wake = null;
+      if (wake != null && !wake.isCompleted) wake.complete();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cancelled = true;
+    final wake = _wake;
+    _wake = null;
+    if (wake != null && !wake.isCompleted) wake.complete();
     _code.dispose();
     super.dispose();
   }
@@ -217,27 +241,55 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
       }
       final opened = await (widget.openExternal ?? openUrl)(link);
       if (!opened && mounted) showError(context, l.licenseBotOpenFailed);
-      // Poll until the bot decides or the code expires (10 min on
-      // the shop; the deadline here is the shop's own expiry).
+      // Poll until the bot decides. Returning from Telegram
+      // wakes the loop immediately; transient failures keep
+      // polling, and expiry is checked only after a poll, so an
+      // approval made while the app was in the background is
+      // still collected on return.
+      final deadline = start.expiresAt > 0
+          ? start.expiresAt + const Duration(minutes: 2).inMilliseconds
+          : DateTime.now()
+                .add(const Duration(minutes: 12))
+                .millisecondsSinceEpoch;
+      var first = true;
       while (!_cancelled && mounted) {
-        await Future<void>.delayed(const Duration(seconds: 2));
-        if (_cancelled || !mounted) return;
-        if (start.expiresAt > 0 &&
-            DateTime.now().millisecondsSinceEpoch > start.expiresAt) {
-          setState(() {
-            _waiting = false;
-            _error = l.loginExpired;
-          });
-          return;
+        if (!first) {
+          _wake = Completer<void>();
+          await Future.any([
+            Future<void>.delayed(const Duration(seconds: 2)),
+            _wake!.future,
+          ]);
+          _wake = null;
         }
+        first = false;
+        if (_cancelled || !mounted) return;
         final AppLoginPoll poll;
         try {
           poll = await _client.pollAppLogin(start.code);
         } on LicenseException catch (e) {
-          if (e.kind == LicenseErrorKind.network) continue;
+          const transient = {
+            LicenseErrorKind.network,
+            LicenseErrorKind.busy,
+            LicenseErrorKind.rateLimited,
+            LicenseErrorKind.upstream,
+            LicenseErrorKind.server,
+          };
+          if (transient.contains(e.kind) &&
+              DateTime.now().millisecondsSinceEpoch < deadline) {
+            continue;
+          }
           rethrow;
         }
-        if (poll.isPending) continue;
+        if (poll.isPending) {
+          if (DateTime.now().millisecondsSinceEpoch > deadline) {
+            setState(() {
+              _waiting = false;
+              _error = l.loginExpired;
+            });
+            return;
+          }
+          continue;
+        }
         if (poll.isApproved) {
           await completeTelegramLogin(
             widget.core,
@@ -451,7 +503,7 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
 /// The account's active licenses with remaining time and volume;
 /// tapping another one switches this device to it. Shown only when
 /// there is more than one.
-class LicenseSwitcher extends StatelessWidget {
+class LicenseSwitcher extends StatefulWidget {
   const LicenseSwitcher({
     super.key,
     required this.core,
@@ -467,7 +519,17 @@ class LicenseSwitcher extends StatelessWidget {
   final bool hideCurrent;
 
   @override
+  State<LicenseSwitcher> createState() => _LicenseSwitcherState();
+}
+
+class _LicenseSwitcherState extends State<LicenseSwitcher> {
+  String? _switchingId;
+
+  @override
   Widget build(BuildContext context) {
+    final core = widget.core;
+    final store = widget.store;
+    final hideCurrent = widget.hideCurrent;
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -521,18 +583,32 @@ class LicenseSwitcher extends StatelessWidget {
                     '${s.deviceCount}/${s.deviceCap}',
                   ].join(' · '),
                 ),
-                trailing: s.current
+                trailing: _switchingId == s.id
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : s.current
                     ? BgStatusCapsule(
                         label: l.licenseCurrent,
                         kind: BgStatusKind.connected,
                       )
                     : const Icon(Icons.chevron_right_rounded),
-                onTap: s.current
+                onTap: s.current || _switchingId != null
                     ? null
-                    : () => runShowingErrors(
-                        context,
-                        () => switchLicenseTo(core, store, s.id),
-                      ),
+                    : () async {
+                        setState(() => _switchingId = s.id);
+                        try {
+                          await runShowingErrors(
+                            context,
+                            () => switchLicenseTo(core, store, s.id),
+                          );
+                        } finally {
+                          if (mounted) {
+                            setState(() => _switchingId = null);
+                          }
+                        }
+                      },
               ),
             ),
           ),
