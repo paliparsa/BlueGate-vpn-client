@@ -34,11 +34,21 @@ type systemProxySync struct {
 	// retake is the last system_proxy_retake seen; retakeSeen once one was.
 	retake     uint64
 	retakeSeen bool
+	// pending are restores that failed and are retried on every update,
+	// so a transient failure never leaves the system pointed at a dead
+	// port for good; pendingClear likewise retries clearing.
+	pending      []string
+	pendingClear bool
+	ensured      time.Time // when ensure last ran
 }
 
 // takenCheck is how often watch looks whether another program replaced
 // this program's setting.
 const takenCheck = 5 * time.Second
+
+// ensureCheck is how often a platform that needs it (macOS, where a new
+// network service appears without this program's setting) re-checks.
+const ensureCheck = 30 * time.Second
 
 // update carries out the mode for st (nil when the service is not
 // reachable).
@@ -49,21 +59,26 @@ func (s *systemProxySync) update(st *service.TrayStatus) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ours, want := wantedSystemProxy(st)
+	s.retryPending(want)
 
 	// Remove this program's setting that is no longer wanted: what this
 	// copy set, and what an earlier copy may have left behind for this
 	// address (only when it is not wanted now, or the current setting
-	// would be undone on every refresh).
+	// would be undone on every refresh). A failed restore is kept and
+	// retried, not forgotten.
 	if s.applied != "" && s.applied != want {
 		if err := restoreSystemProxy(s.applied); err != nil {
-			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
+			logx.Warn("restoring the system proxy setting failed, will retry err=%s", logx.Err(err))
+			s.queuePending(s.applied)
 		} else if want == "" {
 			logx.Info("system proxy setting restored")
 		}
+		s.applied = ""
 	}
-	if ours != "" && ours != want {
+	if ours != "" && ours != want && ours != s.applied {
 		if err := restoreSystemProxy(ours); err != nil {
-			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
+			logx.Warn("restoring the system proxy setting failed, will retry err=%s", logx.Err(err))
+			s.queuePending(ours)
 		}
 	}
 	if st != nil && st.SystemProxy != s.mode {
@@ -71,7 +86,8 @@ func (s *systemProxySync) update(st *service.TrayStatus) {
 		// action, not something every start of the program does.
 		if s.mode != "" && st.SystemProxy == config.SystemProxyClear {
 			if err := clearSystemProxy(); err != nil {
-				logx.Warn("clearing the system proxy setting failed err=%s", logx.Err(err))
+				logx.Warn("clearing the system proxy setting failed, will retry err=%s", logx.Err(err))
+				s.pendingClear = true
 			} else {
 				logx.Info("system proxy cleared")
 			}
@@ -84,10 +100,55 @@ func (s *systemProxySync) update(st *service.TrayStatus) {
 			want = ""
 		} else {
 			logx.Info("system proxy set to the local proxy address=%s", want)
+			s.ensured = time.Now()
+		}
+		s.applied = want
+	} else if want != "" && time.Since(s.ensured) >= ensureCheck {
+		// A network service created since the setting was applied (macOS)
+		// has none of it; ensure adds it there without touching a setting
+		// the user changed meanwhile. A no-op elsewhere.
+		s.ensured = time.Now()
+		if err := ensureSystemProxy(want); err != nil {
+			logx.Warn("ensuring the system proxy setting failed err=%s", logx.Err(err))
 		}
 	}
-	s.applied = want
 	s.watch(st)
+}
+
+// queuePending remembers a failed restore for retry.
+func (s *systemProxySync) queuePending(server string) {
+	for _, p := range s.pending {
+		if p == server {
+			return
+		}
+	}
+	s.pending = append(s.pending, server)
+}
+
+// retryPending retries failed restores and a failed clear, except a
+// restore of the address wanted now (it is this program's setting again).
+func (s *systemProxySync) retryPending(want string) {
+	if len(s.pending) > 0 {
+		kept := s.pending[:0]
+		for _, server := range s.pending {
+			if server == want {
+				continue
+			}
+			if err := restoreSystemProxy(server); err != nil {
+				logx.Warn("restoring the system proxy setting failed, will retry err=%s", logx.Err(err))
+				kept = append(kept, server)
+			}
+		}
+		s.pending = kept
+	}
+	if s.pendingClear && want == "" {
+		if err := clearSystemProxy(); err != nil {
+			logx.Warn("clearing the system proxy setting failed, will retry err=%s", logx.Err(err))
+		} else {
+			s.pendingClear = false
+			logx.Info("system proxy cleared")
+		}
+	}
 }
 
 // watch looks, every takenCheck, whether another program replaced this
@@ -172,7 +233,8 @@ func (s *systemProxySync) handOver(st *service.TrayStatus) {
 	// copy's; it goes.
 	if _, want := wantedSystemProxy(st); s.applied != "" && s.applied != want {
 		if err := restoreSystemProxy(s.applied); err != nil {
-			logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
+			logx.Warn("restoring the system proxy setting failed, will retry err=%s", logx.Err(err))
+			s.queuePending(s.applied)
 		}
 	}
 	s.applied = ""
@@ -191,13 +253,18 @@ func (s *systemProxySync) active() bool {
 func (s *systemProxySync) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.applied == "" {
-		return
+	if s.applied != "" {
+		if err := restoreSystemProxy(s.applied); err != nil {
+			// Kept as applied (and queued) so a later update retries
+			// instead of forgetting the system still points at us.
+			logx.Warn("restoring the system proxy setting failed, will retry err=%s", logx.Err(err))
+			s.queuePending(s.applied)
+			return
+		}
+		s.applied = ""
 	}
-	if err := restoreSystemProxy(s.applied); err != nil {
-		logx.Warn("restoring the system proxy setting failed err=%s", logx.Err(err))
-	}
-	s.applied = ""
+	// Pending restores get one last try on the way out.
+	s.retryPending("")
 	s.setTaken(nil)
 }
 

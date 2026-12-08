@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <glib/gstdio.h>
 
+#include <cerrno>
 #include <cstring>
 #include <initializer_list>
 #include <set>
@@ -276,8 +277,8 @@ static void notify(DesktopBridge* self, const gchar* title, const gchar* body) {
 }
 
 // The XDG autostart entry that starts the app at sign-in.
-static void set_autostart(DesktopBridge* self, bool enabled,
-                          const gchar* command) {
+static gboolean set_autostart(DesktopBridge* self, bool enabled,
+                              const gchar* command) {
   g_autofree gchar* dir =
       g_build_filename(g_get_user_config_dir(), "autostart", nullptr);
   g_autofree gchar* path = g_build_filename(dir, kAutostartFile, nullptr);
@@ -286,10 +287,12 @@ static void set_autostart(DesktopBridge* self, bool enabled,
       g_build_filename(dir, "firefox-vpn-client.desktop", nullptr);
   g_unlink(legacy);
   if (!enabled || command[0] == '\0') {
-    g_unlink(path);
-    return;
+    if (enabled) return FALSE;
+    return g_unlink(path) == 0 || errno == ENOENT;
   }
-  g_mkdir_with_parents(dir, 0700);
+  if (g_mkdir_with_parents(dir, 0700) != 0 && errno != EEXIST) {
+    return FALSE;
+  }
   g_autofree gchar* entry = g_strdup_printf(
       "[Desktop Entry]\n"
       "Type=Application\n"
@@ -299,7 +302,7 @@ static void set_autostart(DesktopBridge* self, bool enabled,
       "Terminal=false\n"
       "X-GNOME-Autostart-enabled=true\n",
       command, self->app_icon.c_str());
-  g_file_set_contents(path, entry, -1, nullptr);
+  return g_file_set_contents(path, entry, -1, nullptr);
 }
 
 // The program the user picks in the system's open dialog (the desktop's
@@ -335,8 +338,13 @@ static void method_call_cb(FlMethodChannel*, FlMethodCall* call,
   } else if (strcmp(name, "notify") == 0) {
     notify(self, string_arg(args, "title"), string_arg(args, "body"));
   } else if (strcmp(name, "setAutostart") == 0) {
-    set_autostart(self, bool_arg(args, "enabled", false),
-                  string_arg(args, "command"));
+    if (!set_autostart(self, bool_arg(args, "enabled", false),
+                       string_arg(args, "command"))) {
+      fl_method_call_respond_error(call, "autostart_failed",
+                                   "autostart entry could not be updated",
+                                   nullptr, nullptr);
+      return;
+    }
   } else if (strcmp(name, "show") == 0) {
     show_window(self);
   } else if (strcmp(name, "hide") == 0) {

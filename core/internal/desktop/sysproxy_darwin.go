@@ -34,6 +34,8 @@ func setSystemProxy(server string) error { return macNetworkSetup.set(server) }
 
 func restoreSystemProxy(server string) error { return macNetworkSetup.restore(server) }
 
+func ensureSystemProxy(server string) error { return macNetworkSetup.ensure(server) }
+
 func clearSystemProxy() error { return macNetworkSetup.clear() }
 
 // systemProxyTaken: another program's setting is not looked for on macOS,

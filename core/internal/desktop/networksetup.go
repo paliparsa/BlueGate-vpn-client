@@ -49,8 +49,15 @@ type macServiceProxy struct {
 	AutoEnabled bool                `json:"auto_enabled"`
 }
 
-// services lists the enabled network services.
-func (n networkSetup) services() ([]string, error) {
+// services lists the enabled network services; allServices lists every
+// service, disabled ones too: one disabled while this program's setting
+// was on it must still have it removed, or turning it back on later
+// revives a stale proxy.
+func (n networkSetup) services() ([]string, error) { return n.listServices(false) }
+
+func (n networkSetup) allServices() ([]string, error) { return n.listServices(true) }
+
+func (n networkSetup) listServices(all bool) ([]string, error) {
 	out, err := n.run("-listallnetworkservices")
 	if err != nil {
 		return nil, err
@@ -60,13 +67,19 @@ func (n networkSetup) services() ([]string, error) {
 		line = strings.TrimSpace(line)
 		// The first line explains the asterisk, which marks a disabled
 		// service.
-		if line == "" || strings.HasPrefix(line, "*") || (i == 0 && strings.Contains(line, "asterisk")) {
+		if line == "" || (i == 0 && strings.Contains(line, "asterisk")) {
 			continue
+		}
+		if strings.HasPrefix(line, "*") {
+			if !all {
+				continue
+			}
+			line = strings.TrimPrefix(line, "*")
 		}
 		names = append(names, line)
 	}
 	if len(names) == 0 {
-		return nil, errors.New("no enabled network service")
+		return nil, errors.New("no network service")
 	}
 	return names, nil
 }
@@ -170,7 +183,12 @@ func (p macServiceProxy) isOurs(server string) bool {
 	if err != nil {
 		return false
 	}
-	return p.Proxies["webproxy"] == want.Proxies["webproxy"]
+	// The whole setting: a user who changed one proxy, the bypass list or
+	// turned a PAC on meanwhile made it theirs; restore must not erase
+	// that. A PAC URL left in place but off is not a change: write only
+	// turns it off, so it is still there while our setting is.
+	p.AutoURL, want.AutoURL = "", ""
+	return p.equal(want)
 }
 
 func (p macServiceProxy) equal(q macServiceProxy) bool {
@@ -221,18 +239,23 @@ func (n networkSetup) set(server string) error {
 }
 
 func (n networkSetup) restore(server string) error {
-	services, err := n.services()
+	services, err := n.allServices()
 	if err != nil {
 		return err
 	}
 	backup := n.loadBackup()
+	seen := map[string]bool{}
+	var errs []error
 	for _, s := range services {
+		seen[s] = true
 		current, err := n.read(s)
 		if err != nil {
-			return err
+			errs = append(errs, err)
+			continue
 		}
 		// A proxy the user chose meanwhile stays.
 		if !current.isOurs(server) {
+			delete(backup, s)
 			continue
 		}
 		previous, ok := backup[s]
@@ -245,16 +268,73 @@ func (n networkSetup) restore(server string) error {
 			previous.AutoEnabled = false
 		}
 		if err := n.write(s, previous); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		delete(backup, s)
+	}
+	// Backup entries for services that no longer exist (or failed above)
+	// are kept, not deleted: if the service comes back, its stale setting
+	// can still be restored instead of being forgotten.
+	for s := range backup {
+		if seen[s] && len(errs) == 0 {
+			delete(backup, s)
+		}
+	}
+	if len(backup) == 0 {
+		n.deleteBackup()
+	} else if err := n.saveBackup(backup); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// ensure applies this program's setting to enabled services that appeared
+// after set (a new Wi-Fi or VPN service has no proxy and would go direct),
+// without touching a service already in the backup: one the user changed
+// meanwhile stays theirs.
+func (n networkSetup) ensure(server string) error {
+	next, err := ours(server)
+	if err != nil {
+		return err
+	}
+	services, err := n.services()
+	if err != nil {
+		return err
+	}
+	backup := n.loadBackup()
+	var fresh []string
+	for _, s := range services {
+		if _, known := backup[s]; known {
+			continue
+		}
+		current, err := n.read(s)
+		if err != nil {
+			return err
+		}
+		if current.equal(next) {
+			continue
+		}
+		backup[s] = current
+		fresh = append(fresh, s)
+	}
+	if len(fresh) == 0 {
+		return nil
+	}
+	if err := n.saveBackup(backup); err != nil {
+		return err
+	}
+	for _, s := range fresh {
+		if err := n.write(s, next); err != nil {
 			return err
 		}
 	}
-	n.deleteBackup()
 	return nil
 }
 
 // clear turns every proxy of every service off, whoever set it.
 func (n networkSetup) clear() error {
-	services, err := n.services()
+	services, err := n.allServices()
 	if err != nil {
 		return err
 	}

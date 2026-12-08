@@ -61,7 +61,7 @@ class DesktopBridge {
   void ShowWindowNow();
   bool OpenUrl(const std::wstring& url);
   std::wstring PickProgram(const std::wstring& title, const std::wstring& label);
-  static void SetAutostart(bool enabled, const std::wstring& command);
+  static bool SetAutostart(bool enabled, const std::wstring& command);
 
   HWND window_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

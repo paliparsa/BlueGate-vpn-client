@@ -5,7 +5,6 @@ package config
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"os/exec"
@@ -34,16 +33,15 @@ func secretTool(args []string, stdin string) (string, error) {
 }
 
 func wrapDataKey(dir string, key []byte) (string, error) {
-	idBytes := make([]byte, 18)
-	if _, err := rand.Read(idBytes); err == nil {
-		id := base64.RawURLEncoding.EncodeToString(idBytes)
-		_, err := secretTool([]string{
-			"store", "--label=BlueGate VPN Xray link key",
-			"service", "bluegate-vpn-xray", "account", id,
-		}, base64.StdEncoding.EncodeToString(key))
-		if err == nil {
-			return "secret-service:" + id, nil
-		}
+	// One fixed account, overwritten on every wrap: a fresh random account
+	// per wrap leaked an orphaned Secret Service item each time.
+	const id = "xray-link-key"
+	_, err := secretTool([]string{
+		"store", "--label=BlueGate VPN Xray link key",
+		"service", "bluegate-vpn-xray", "account", id,
+	}, base64.StdEncoding.EncodeToString(key))
+	if err == nil {
+		return "secret-service:" + id, nil
 	}
 	return wrapDataKeyFile(dir, key)
 }

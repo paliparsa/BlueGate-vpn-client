@@ -144,8 +144,10 @@ func (m macDNS) restore() error {
 	if err != nil {
 		return err
 	}
+	seen := map[string]bool{}
 	var errs []error
 	for _, s := range services {
+		seen[s] = true
 		current, err := m.get(s)
 		if err != nil {
 			errs = append(errs, err)
@@ -153,14 +155,29 @@ func (m macDNS) restore() error {
 		}
 		// A setting the user chose meanwhile stays.
 		if !m.ours(current) {
+			delete(backup, s)
 			continue
 		}
 		if err := m.set(s, backup[s]); err != nil {
 			errs = append(errs, err)
+			continue
 		}
+		delete(backup, s)
 	}
 	if len(errs) > 0 {
+		// Keep what could not be restored for the next attempt.
+		_ = m.saveBackup(backup)
 		return errors.Join(errs...)
+	}
+	// Entries for services that no longer exist are kept: if one comes
+	// back with the TUN's DNS still on it, it can still be set back.
+	for s := range backup {
+		if seen[s] {
+			delete(backup, s)
+		}
+	}
+	if len(backup) > 0 {
+		return m.saveBackup(backup)
 	}
 	if err := os.Remove(m.backup); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

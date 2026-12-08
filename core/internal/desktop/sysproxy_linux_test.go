@@ -107,3 +107,45 @@ func TestSystemProxyClear(t *testing.T) {
 		t.Fatalf("mode = %s", store[proxySchema+" mode"])
 	}
 }
+
+func TestSystemProxyKDEAndSupportRecheck(t *testing.T) {
+	store := map[string]string{"ProxyType": "0", "httpProxy": "", "httpsProxy": "", "socksProxy": "", "NoProxyFor": "localhost", "Proxy Config Script": ""}
+	oldK, oldB := kdeConfig, backupPath
+	kdeConfig = func(write bool, key, value string) (string, error) {
+		if write {
+			store[key] = value
+			return "", nil
+		}
+		return store[key], nil
+	}
+	backup := filepath.Join(t.TempDir(), "previous-proxy.json")
+	backupPath = func() (string, error) { return backup, nil }
+	t.Setenv("XDG_CURRENT_DESKTOP", "KDE")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/tmp/bus")
+	supportMu.Lock()
+	supportBackend, supportChecked = "", supportChecked.Add(-supportTTL*2)
+	supportMu.Unlock()
+	t.Cleanup(func() {
+		kdeConfig, backupPath = oldK, oldB
+		supportMu.Lock()
+		supportBackend, supportChecked = "", supportChecked.Add(-supportTTL*2)
+		supportMu.Unlock()
+	})
+	if !systemProxySupported() || proxyBackend() != "kde" {
+		t.Fatal("KDE session not supported")
+	}
+	if err := setSystemProxy("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	if store["ProxyType"] != "1" || store["httpProxy"] != "http://127.0.0.1:10810" || store["socksProxy"] != "socks://127.0.0.1:10810" {
+		t.Fatalf("KDE setting = %v", store)
+	}
+	// A user tweak to one part makes it theirs: restore leaves it.
+	store["NoProxyFor"] = "example.com"
+	if err := restoreSystemProxy("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	if store["ProxyType"] != "1" || store["NoProxyFor"] != "example.com" {
+		t.Fatalf("user KDE change erased: %v", store)
+	}
+}

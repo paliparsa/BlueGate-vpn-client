@@ -111,10 +111,16 @@ class DesktopIntegration {
     // --show is what opens the window; without it the app waits in the
     // tray, as an entry written by an older version does.
     final show = settings.autostartShowsWindow ? ' --show' : '';
-    _bridge.setAutostart(
-      enabled: settings.autostart,
-      command: '"${Platform.resolvedExecutable}" --autostart$show',
-    );
+    _bridge
+        .setAutostart(
+          enabled: settings.autostart,
+          command: '"${Platform.resolvedExecutable}" --autostart$show',
+        )
+        .catchError((Object _) {
+          // Not applied: forget it so the next settings change retries
+          // instead of the runner's failure being taken as success.
+          if (_autostartApplied == wanted) _autostartApplied = null;
+        });
   }
 
   AppLocalizations get _l =>

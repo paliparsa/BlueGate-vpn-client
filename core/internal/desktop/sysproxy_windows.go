@@ -80,7 +80,11 @@ func writeProxySetting(k registry.Key, p proxySetting) error {
 // isOurs reports whether p is the setting this program makes for the
 // proxy at server.
 func (p proxySetting) isOurs(server string) bool {
-	return server != "" && p.enabled && p.server == server
+	// The whole setting this program makes: a user who changed the bypass
+	// list or added a setup script meanwhile made it theirs, and restore
+	// must not erase that change.
+	return server != "" && p.enabled && p.server == server &&
+		p.override == systemProxyBypass && p.script == ""
 }
 
 // setSystemProxy points the user's proxy at server, keeping the previous
@@ -131,7 +135,7 @@ func restoreSystemProxy(server string) error {
 		previous = readProxySetting(backup)
 		backup.Close()
 	}
-	if previous.isOurs(server) {
+	if previous.isOurs(server) || previous.server == server {
 		previous = proxySetting{}
 	}
 	if err := writeProxySetting(k, previous); err != nil {
@@ -166,6 +170,8 @@ func systemProxyTaken(server string) (bool, string) {
 
 // clearSystemProxy turns the user's system proxy off: no proxy server and
 // no setup script, whoever set them (v2rayN's "Clear system proxy").
+func ensureSystemProxy(string) error { return nil }
+
 func clearSystemProxy() error {
 	k, err := registry.OpenKey(registry.CURRENT_USER, internetSettingsKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {

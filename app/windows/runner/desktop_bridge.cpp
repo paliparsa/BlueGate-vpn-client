@@ -159,9 +159,12 @@ void DesktopBridge::HandleCall(
       result->Error("bad_args", "setAutostart expects a map");
       return;
     }
-    SetAutostart(Field<bool>(*args, "enabled").value_or(false),
-                 Wide(Field<std::string>(*args, "command").value_or("")));
-    result->Success();
+    if (SetAutostart(Field<bool>(*args, "enabled").value_or(false),
+                     Wide(Field<std::string>(*args, "command").value_or("")))) {
+      result->Success();
+    } else {
+      result->Error("autostart_failed", "Run entry could not be updated");
+    }
   } else if (name == "openUrl") {
     const auto* url = std::get_if<std::string>(call.arguments());
     if (!url) {
@@ -395,23 +398,31 @@ void DesktopBridge::ShowMenu() {
 }
 
 // The Run value that starts the app at sign-in, under the current user.
-void DesktopBridge::SetAutostart(bool enabled, const std::wstring& command) {
+bool DesktopBridge::SetAutostart(bool enabled, const std::wstring& command) {
   HKEY key;
   if (RegOpenKeyExW(HKEY_CURRENT_USER,
                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
                     KEY_SET_VALUE, &key) != ERROR_SUCCESS) {
-    return;
+    return false;
   }
   // The value's name before 1.0.9.
   RegDeleteValueW(key, L"Firefox VPN");
+  LONG status;
   if (enabled && !command.empty()) {
-    RegSetValueExW(key, L"BlueGate VPN", 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(command.c_str()),
-                   static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+    status = RegSetValueExW(
+        key, L"BlueGate VPN", 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(command.c_str()),
+        static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+  } else if (enabled) {
+    status = ERROR_INVALID_PARAMETER;
   } else {
-    RegDeleteValueW(key, L"BlueGate VPN");
+    status = RegDeleteValueW(key, L"BlueGate VPN");
+    if (status == ERROR_FILE_NOT_FOUND) {
+      status = ERROR_SUCCESS;
+    }
   }
   RegCloseKey(key);
+  return status == ERROR_SUCCESS;
 }
 
 // Opens url in the default browser, as Explorer does, without starting a

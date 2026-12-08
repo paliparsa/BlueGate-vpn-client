@@ -162,3 +162,44 @@ func TestNetworkSetupClear(t *testing.T) {
 		t.Fatal("clearing removed the user's server")
 	}
 }
+
+func TestNetworkSetupRestoreDisabledAndEnsureNew(t *testing.T) {
+	f, n := newFakeNetworkSetup(t)
+	if err := n.set("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	// The disabled service somehow carries our setting (disabled while it
+	// was on): restore must still remove it.
+	ours, _ := ours("127.0.0.1:10810")
+	*f.state["Bluetooth PAN"] = ours
+	// Ethernet becomes a fresh service with no setting and no backup.
+	backup := n.loadBackup()
+	delete(backup, "Ethernet")
+	if err := n.saveBackup(backup); err != nil {
+		t.Fatal(err)
+	}
+	for kind := range f.state["Ethernet"].Proxies {
+		f.state["Ethernet"].Proxies[kind] = macProxy{}
+	}
+	f.state["Ethernet"].Bypass = nil
+	if err := n.ensure("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.state["Ethernet"].Proxies["webproxy"]; got != (macProxy{Enabled: true, Server: "127.0.0.1", Port: 10810}) {
+		t.Fatalf("new service not ensured: %+v", got)
+	}
+	// A user tweak on Wi-Fi makes it theirs.
+	f.state["Wi-Fi"].Bypass = []string{"*.corp"}
+	if err := n.restore("127.0.0.1:10810"); err != nil {
+		t.Fatal(err)
+	}
+	if f.state["Bluetooth PAN"].Proxies["webproxy"].Enabled {
+		t.Fatal("disabled service kept the stale proxy")
+	}
+	if got := f.state["Wi-Fi"].Proxies["webproxy"]; got.Server != "127.0.0.1" {
+		t.Fatalf("user change erased: %+v", got)
+	}
+	if f.state["Ethernet"].Proxies["webproxy"].Enabled {
+		t.Fatal("ensured service not restored")
+	}
+}

@@ -90,7 +90,9 @@ class _LinuxKeyWrapper implements LicenseKeyWrapper {
 
   @override
   Future<String> wrap(Uint8List key) async {
-    final id = _randomId();
+    // One fixed account, overwritten on every wrap: a fresh random account
+    // per wrap leaked an orphaned Secret Service item each time.
+    const id = 'license-key';
     try {
       final r = await _secretTool([
         'store',
@@ -160,13 +162,6 @@ class _FileKeyWrapper implements LicenseKeyWrapper {
     if (bytes.length != 32) throw StateError('bad data key');
     return Uint8List.fromList(bytes);
   }
-}
-
-String _randomId() {
-  final random = Random.secure();
-  return base64Url
-      .encode(List.generate(18, (_) => random.nextInt(256)))
-      .replaceAll('=', '');
 }
 
 /// A sealed license section as stored in xray-profiles.json.

@@ -86,6 +86,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const std::wstring key = InstanceKey(command_line_arguments);
   HANDLE instance_mutex =
       ::CreateMutexW(nullptr, TRUE, (L"Local\\VPNClient-" + key).c_str());
+  if (!instance_mutex) {
+    // Without the mutex a second copy would run beside the first.
+    ::CoUninitialize();
+    return EXIT_FAILURE;
+  }
   if (::GetLastError() == ERROR_ALREADY_EXISTS) {
     // Ask the running copy to show its window, and let it take the focus.
     ::AllowSetForegroundWindow(ASFW_ANY);

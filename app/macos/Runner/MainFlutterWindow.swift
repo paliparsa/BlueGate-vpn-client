@@ -89,7 +89,10 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
     case "notify":
       notify(title: args["title"] as? String ?? "", body: args["body"] as? String ?? "")
     case "setAutostart":
-      setAutostart(args["enabled"] as? Bool ?? false)
+      if !setAutostart(args["enabled"] as? Bool ?? false) {
+        result(FlutterError(code: "autostart_failed", message: "LaunchAgent could not be updated", details: nil))
+        return
+      }
     case "show":
       show()
     case "hide":
@@ -149,19 +152,26 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
     return true
   }
 
-  // License data key in the login Keychain (package 7): each key is
-  // stored under a random account; the wrapped value is that account.
+  // License data key in the login Keychain (package 7): one fixed
+  // account, updated on every wrap — a fresh random account per wrap
+  // leaked an orphaned Keychain item each time.
   private func wrapLicenseKey(_ keyB64: String) -> String? {
     guard let key = Data(base64Encoded: keyB64) else { return nil }
-    let account = UUID().uuidString
+    let account = "license-key"
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: "com.bluegate.firefoxvpn.license",
       kSecAttrAccount as String: account,
+    ]
+    let attrs: [String: Any] = [
       kSecValueData as String: key,
       kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
     ]
-    guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { return nil }
+    var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(query.merging(attrs) { _, new in new } as CFDictionary, nil)
+    }
+    guard status == errSecSuccess else { return nil }
     return "keychain:\(account)"
   }
 
@@ -281,12 +291,19 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
 
   // The LaunchAgent that starts this copy of the app at sign-in, in the
   // menu bar.
-  private func setAutostart(_ enabled: Bool) {
+  private func setAutostart(_ enabled: Bool) -> Bool {
     let url = FileManager.default.homeDirectoryForCurrentUser
       .appendingPathComponent("Library/LaunchAgents/\(DesktopBridge.label).plist")
     guard enabled, let executable = Bundle.main.executablePath else {
-      try? FileManager.default.removeItem(at: url)
-      return
+      if enabled { return false }
+      do {
+        try FileManager.default.removeItem(at: url)
+      } catch let error as NSError where error.code == NSFileNoSuchFileError {
+        return true
+      } catch {
+        return false
+      }
+      return true
     }
     let agent: [String: Any] = [
       "Label": DesktopBridge.label,
@@ -294,12 +311,15 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
       "RunAtLoad": true,
       "ProcessType": "Interactive",
     ]
-    try? FileManager.default.createDirectory(
-      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if let data = try? PropertyListSerialization.data(
-      fromPropertyList: agent, format: .xml, options: 0)
-    {
-      try? data.write(to: url)
+    do {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      let data = try PropertyListSerialization.data(
+        fromPropertyList: agent, format: .xml, options: 0)
+      try data.write(to: url, options: .atomic)
+      return true
+    } catch {
+      return false
     }
   }
 }
