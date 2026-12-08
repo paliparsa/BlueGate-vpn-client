@@ -901,6 +901,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
                             info.planName.isNotEmpty
                         ? info.planName
                         : l.licenseTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1137,7 +1139,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ? null
                 : () => _pingAll(profiles),
             icon: const Icon(Icons.speed_rounded, size: 18),
-            label: Text(l.testAllProfiles, maxLines: 1),
+            label: Text(
+              l.testAllProfiles,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         const SizedBox(width: BgSpacing.sm),
@@ -1152,7 +1158,11 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.bolt_rounded, size: 18),
-            label: Text(l.bestConfig, maxLines: 1),
+            label: Text(
+              l.bestConfig,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         const SizedBox(width: BgSpacing.sm),

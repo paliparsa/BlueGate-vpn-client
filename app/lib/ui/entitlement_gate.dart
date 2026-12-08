@@ -46,35 +46,56 @@ class LockedCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(BgSpacing.md),
-        child: Row(
-          children: [
-            const Icon(Icons.lock_rounded, size: 20),
-            const SizedBox(width: BgSpacing.sm),
-            Expanded(child: Text(l.lockedHint)),
-            const SizedBox(width: BgSpacing.sm),
-            if (!store.hasLicense)
-              FilledButton(
-                onPressed: () => showBlueGateSignIn(
-                  context,
-                  core,
-                  store,
-                  openExternal: openExternal,
-                ),
-                child: Text(l.signIn),
-              )
-            else
-              OutlinedButton(
-                onPressed: () async {
-                  final opened = await (openExternal ?? openUrl)(
-                    blueGateBuyUrl,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final button = !store.hasLicense
+                ? FilledButton(
+                    onPressed: () => showBlueGateSignIn(
+                      context,
+                      core,
+                      store,
+                      openExternal: openExternal,
+                    ),
+                    child: Text(l.signIn),
+                  )
+                : OutlinedButton(
+                    onPressed: () async {
+                      final opened = await (openExternal ?? openUrl)(
+                        blueGateBuyUrl,
+                      );
+                      if (!opened && context.mounted) {
+                        showError(context, l.licenseBotOpenFailed);
+                      }
+                    },
+                    child: Text(l.licenseRenew),
                   );
-                  if (!opened && context.mounted) {
-                    showError(context, l.licenseBotOpenFailed);
-                  }
-                },
-                child: Text(l.licenseRenew),
-              ),
-          ],
+            final hint = Row(
+              children: [
+                const Icon(Icons.lock_rounded, size: 20),
+                const SizedBox(width: BgSpacing.sm),
+                Expanded(child: Text(l.lockedHint)),
+              ],
+            );
+            // Narrow phones: button under the hint, full width,
+            // instead of squeezing both into one row.
+            if (constraints.maxWidth < 340) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  hint,
+                  const SizedBox(height: BgSpacing.sm),
+                  button,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: hint),
+                const SizedBox(width: BgSpacing.sm),
+                button,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -281,7 +302,11 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
       ),
       title: Row(
         children: [
-          const BgIconTile(Icons.send_rounded),
+          BgIconTile(
+            _mode == BlueGateSignInMode.code
+                ? Icons.key_rounded
+                : Icons.send_rounded,
+          ),
           const SizedBox(width: BgSpacing.md),
           Expanded(child: Text(l.loginTitle)),
         ],
@@ -347,7 +372,7 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
                   labelText: l.licenseCodeLabel,
                   hintText: l.licenseCodeHint,
                   suffixIcon: IconButton(
-                    tooltip: 'Paste',
+                    tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
                     icon: const Icon(Icons.content_paste_rounded),
                     onPressed: _waiting
                         ? null

@@ -210,6 +210,9 @@ class _BlueGateAccountTab extends StatelessWidget {
         final info = store.licenseInfo;
         return DecoratedBox(
           decoration: BoxDecoration(
+            color: theme.colorScheme.brightness == Brightness.dark
+                ? BgColors.darkCard
+                : BgColors.white,
             border: Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(BgRadius.lg),
           ),
@@ -256,8 +259,8 @@ class _BlueGateAccountTab extends StatelessWidget {
                 else ...[
                   LicenseSwitcher(core: core, store: store),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: BgSpacing.sm,
+                    runSpacing: BgSpacing.sm,
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => runShowingErrors(

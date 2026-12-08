@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/app.dart';
 import 'package:bluegate_vpn/ui/profiles_page.dart';
+import 'package:bluegate_vpn/ui/entitlement_gate.dart';
 import 'package:bluegate_vpn/core/core_controller.dart';
 import 'package:bluegate_vpn/core/core_api.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1162,6 +1163,34 @@ void main() {
       await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
       expect(find.text('Sign in'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('locked card and sign-in popup fit a narrow fa phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final store = XrayProfileStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fa'),
+          localizationsDelegates: VpnApp.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LockedCard(core: core, store: store),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      // Only the two sign-in choices, no overflow.
+      expect(find.byType(FilledButton), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

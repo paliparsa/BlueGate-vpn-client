@@ -387,31 +387,9 @@ class _BlueGateShopBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (profiles.hasLicense) return const SizedBox.shrink();
-    final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: theme.colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(BgRadius.lg),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(BgSpacing.md),
-          child: Row(
-            children: [
-              const Icon(Icons.lock_rounded, size: 20),
-              const SizedBox(width: BgSpacing.sm),
-              Expanded(child: Text(l.lockedHint)),
-              const SizedBox(width: BgSpacing.sm),
-              FilledButton(
-                onPressed: () => showBlueGateSignIn(context, core, profiles),
-                child: Text(l.signIn),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: LockedCard(core: core, store: profiles),
     );
   }
 }
