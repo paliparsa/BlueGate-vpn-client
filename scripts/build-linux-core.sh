@@ -11,7 +11,14 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The icons are base64 text in the repository (app/tool/icons); decode
 # them to the binary files before packaging (stdlib Python only).
-python3 "$root/app/tool/decode_icons.py" || python "$root/app/tool/decode_icons.py"
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$root/app/tool/decode_icons.py"
+elif command -v python >/dev/null 2>&1; then
+  python "$root/app/tool/decode_icons.py"
+else
+  echo "Python is required to decode the app icons" >&2
+  exit 1
+fi
 
 version="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' "$root/app/pubspec.yaml")"
 [ -n "$version" ] || { echo "no version in app/pubspec.yaml" >&2; exit 1; }
@@ -35,6 +42,8 @@ core_tags=''
 [ -z "$local_tags" ] || core_tags="-tags $local_tags"
 
 mkdir -p "$root/dist"
+stage=''
+trap 'rm -rf "$stage"' EXIT
 for arch in amd64 arm64 armv7; do
   name="bluegate-vpn-core-linux-$arch"
   stage="$(mktemp -d)"
@@ -42,9 +51,23 @@ for arch in amd64 arm64 armv7; do
   (cd "$root/core" && CGO_ENABLED=0 GOOS=linux GOARCH="${arch/armv7/arm}" GOARM=7 go build -trimpath \
     $core_tags -ldflags "$core_goflags" \
     -o "$stage/$name/bluegate-vpn-core" ./cmd/bluegate-vpn-core)
+  chmod 0755 "$stage/$name" "$stage/$name/bluegate-vpn-core"
   install -m 0755 "$root/core/scripts/install-systemd.sh" "$stage/$name/install-systemd.sh"
   install -m 0644 "$root/LICENSE" "$stage/$name/LICENSE"
   tar -czf "$root/dist/$name.tar.gz" -C "$stage" --owner=0 --group=0 "$name"
+  # The release job and install.sh expect exactly this layout.
+  contents="$(tar -tzf "$root/dist/$name.tar.gz")"
+  for entry in "$name/bluegate-vpn-core" "$name/install-systemd.sh" "$name/LICENSE"; do
+    case "
+$contents
+" in
+      *"
+$entry
+"*) ;;
+      *) echo "dist/$name.tar.gz is missing $entry" >&2; exit 1 ;;
+    esac
+  done
   rm -rf "$stage"
+  stage=''
   echo "Built dist/$name.tar.gz ($version)"
 done

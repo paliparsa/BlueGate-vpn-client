@@ -26,7 +26,14 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The icons are base64 text in the repository (app/tool/icons); decode
 # them to the binary files before packaging (stdlib Python only).
-python3 "$root/app/tool/decode_icons.py" || python "$root/app/tool/decode_icons.py"
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$root/app/tool/decode_icons.py"
+elif command -v python >/dev/null 2>&1; then
+  python "$root/app/tool/decode_icons.py"
+else
+  echo "Python is required to decode the app icons" >&2
+  exit 1
+fi
 
 version="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' "$root/app/pubspec.yaml")"
 [ -n "$version" ] || { echo "no version in app/pubspec.yaml" >&2; exit 1; }
@@ -66,10 +73,12 @@ core_tags=''
 
 (cd "$root/app" && flutter pub get --enforce-lockfile && flutter build linux --release --no-pub --dart-define=APP_VERSION="$version")
 
+bundle="$root/app/build/linux/$flutter_arch/release/bundle"
+[ -x "$bundle/bluegate-vpn" ] || { echo "Flutter bundle missing or not executable: $bundle/bluegate-vpn" >&2; exit 1; }
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 app="$stage/bluegate-vpn"
-cp -r "$root/app/build/linux/$flutter_arch/release/bundle" "$app"
+cp -r "$bundle" "$app"
 if [ -n "${CORE:-}" ]; then
   install -D -m 0755 "$CORE" "$app/core/bluegate-vpn-core"
 else
@@ -94,6 +103,14 @@ install -m 0644 "$root/LICENSE" "$app/LICENSE"
 # (core/internal/update/legacy_linux.go).
 ln -s bluegate-vpn "$app/firefox-vpn"
 ln -s bluegate-vpn-core "$app/core/firefox-vpn-core"
+chmod 0755 "$app" "$app/core" "$app/bluegate-vpn" "$app/core/bluegate-vpn-core" "$app/core/bluegate-vpn-tun"
+for entry in bluegate-vpn core/bluegate-vpn-core core/bluegate-vpn-tun; do
+  [ -x "$app/$entry" ] || { echo "packaged file missing or not executable: $entry" >&2; exit 1; }
+done
+[ -L "$app/firefox-vpn" ] && [ -L "$app/core/firefox-vpn-core" ] || { echo "legacy symlinks missing" >&2; exit 1; }
+if [ "${BLUEGATE_ALLOW_NO_WARP:-}" != 1 ]; then
+  [ -x "$app/core/aether" ] || { echo "packaged WARP engine missing or not executable" >&2; exit 1; }
+fi
 
 mkdir -p "$root/dist"
 out="$root/dist/BlueGate-VPN-$version-Linux-$arch.tar.gz"

@@ -6,6 +6,7 @@ and scripts/build-* hooks call it before packaging, because the
 repository carries the icons as text. Safe to run repeatedly.
 """
 import base64
+import binascii
 import os
 import sys
 
@@ -23,7 +24,15 @@ def main():
             mirror = os.path.join(folder, name)
             target = os.path.join(ROOT, os.path.relpath(mirror, MIRRORS)[:-4])
             with open(mirror) as f:
-                data = base64.b64decode(f.read(), validate=True)
+                # The mirrors are line-wrapped; whitespace is formatting,
+                # not data. Strip only that, then validate strictly so a
+                # genuinely corrupt mirror still fails the build.
+                encoded = ''.join(f.read().split())
+            try:
+                data = base64.b64decode(encoded, validate=True)
+            except binascii.Error as e:
+                print('%s: invalid base64: %s' % (mirror, e), file=sys.stderr)
+                return 1
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target, 'wb') as f:
                 f.write(data)
