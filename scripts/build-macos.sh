@@ -27,7 +27,14 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The icons are base64 text in the repository (app/tool/icons); decode
 # them to the binary files before packaging (stdlib Python only).
-python3 "$root/app/tool/decode_icons.py" || python "$root/app/tool/decode_icons.py"
+if command -v python3 >/dev/null 2>&1; then
+  python3 "$root/app/tool/decode_icons.py"
+elif command -v python >/dev/null 2>&1; then
+  python "$root/app/tool/decode_icons.py"
+else
+  echo "Python is required to decode the app icons" >&2
+  exit 1
+fi
 
 version="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' "$root/app/pubspec.yaml")"
 [ -n "$version" ] || { echo "no version in app/pubspec.yaml" >&2; exit 1; }
@@ -64,7 +71,14 @@ core_tags=''
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 app="$stage/BlueGate VPN.app"
+[ -x "$root/app/build/macos/Build/Products/Release/BlueGate VPN.app/Contents/MacOS/BlueGate VPN" ] || {
+  echo "Flutter macOS release bundle is missing its executable" >&2
+  exit 1
+}
 cp -R "$root/app/build/macos/Build/Products/Release/BlueGate VPN.app" "$app"
+# The bundle is shipped for Apple silicon and Intel alike; a
+# single-architecture Flutter build must not pass as universal.
+lipo "$app/Contents/MacOS/BlueGate VPN" -verify_arch arm64 x86_64
 
 # The core and the TUN service for both processors, one file each.
 for arch in arm64 amd64; do
@@ -77,6 +91,9 @@ core="$app/Contents/MacOS/bluegate-vpn-core"
 tun="$app/Contents/MacOS/bluegate-vpn-tun"
 lipo -create -output "$core" "$stage/core-arm64" "$stage/core-amd64"
 lipo -create -output "$tun" "$stage/tun-arm64" "$stage/tun-amd64"
+chmod 0755 "$core" "$tun"
+lipo "$core" -verify_arch arm64 x86_64
+lipo "$tun" -verify_arch arm64 x86_64
 
 # The WARP engine (core/internal/warp) beside the core, for both processors
 # in one file, when this checkout has it: third_party/aether/macos-<arch>/
@@ -86,8 +103,9 @@ engine="$app/Contents/MacOS/aether"
 if [ -f "$root/third_party/aether/macos-arm64/aether" ] && [ -f "$root/third_party/aether/macos-amd64/aether" ]; then
   lipo -create -output "$engine" "$root/third_party/aether/macos-arm64/aether" "$root/third_party/aether/macos-amd64/aether"
   chmod 0755 "$engine"
+  lipo "$engine" -verify_arch arm64 x86_64
 else
-  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No WARP engine; continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No WARP engine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
+  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No complete WARP engine (need macos-arm64 and macos-amd64); continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No complete WARP engine (need macos-arm64 and macos-amd64); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
 fi
 
 # Links under the app's and the core's names before 1.0.9, which the update
@@ -119,6 +137,32 @@ codesign --verify --deep --strict "$app"
 mkdir -p "$root/dist"
 archive="$root/dist/BlueGate-VPN-$version-macOS.tar.gz"
 COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$archive" -C "$stage" "BlueGate VPN.app"
+# The update tar must carry the whole bundle: the app, both helpers,
+# the WARP engine (unless explicitly opted out) and the legacy links.
+listing="$(tar -tzf "$archive")"
+for entry in \
+  "BlueGate VPN.app/Contents/MacOS/BlueGate VPN" \
+  "BlueGate VPN.app/Contents/MacOS/bluegate-vpn-core" \
+  "BlueGate VPN.app/Contents/MacOS/bluegate-vpn-tun" \
+  "BlueGate VPN.app/Contents/MacOS/Firefox VPN" \
+  "BlueGate VPN.app/Contents/MacOS/firefox-vpn-core"; do
+  printf '%s\n' "$listing" | grep -qxF "$entry" || {
+    echo "macOS tar is missing $entry" >&2
+    exit 1
+  }
+done
+if [ -f "$engine" ]; then
+  printf '%s\n' "$listing" | grep -qxF "BlueGate VPN.app/Contents/MacOS/aether" || {
+    echo "macOS tar is missing the WARP engine" >&2
+    exit 1
+  }
+fi
+if [ -n "$public" ]; then
+  printf '%s\n' "$listing" | grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-tun.sig" || {
+    echo "macOS tar is missing bluegate-vpn-tun.sig" >&2
+    exit 1
+  }
+fi
 
 dmg="$stage/dmg"
 mkdir "$dmg"
@@ -127,4 +171,5 @@ ln -s /Applications "$dmg/Applications"
 out="$root/dist/BlueGate-VPN-$version-macOS.dmg"
 rm -f "$out"
 hdiutil create -volname "BlueGate VPN" -srcfolder "$dmg" -ov -format UDZO "$out" >/dev/null
+[ -s "$out" ] && [ -s "$archive" ] || { echo "macOS DMG or tar was not created" >&2; exit 1; }
 echo "Built $out ($(du -h "$out" | cut -f1)) and $archive ($(du -h "$archive" | cut -f1))"
