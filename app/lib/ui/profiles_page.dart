@@ -853,75 +853,31 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
-  /// The BlueGate license card: a storefront without a license, or
-  /// the full subscription card once activated.
+  /// The one BlueGate subscription card: plan, status, remaining
+  /// time/data and devices once — nothing repeated elsewhere on
+  /// the tab. Config actions live with the config list below.
   Widget _licenseCard() {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final info = _store.licenseInfo;
     final dark = scheme.brightness == Brightness.dark;
-    // Stat tiles never ellipsize: key numbers (remaining data,
-    // expiry date, devices) wrap in full, even on narrow phones.
-    Widget statTile(IconData icon, String value, String label) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          border: Border.all(color: scheme.outlineVariant),
-          borderRadius: BorderRadius.circular(BgRadius.md),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(BgSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-              const SizedBox(height: BgSpacing.sm),
-              Text(
-                value,
-                softWrap: true,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                label,
-                softWrap: true,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
 
-    Widget banner(IconData icon, String text) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: BgColors.statusRed),
-          borderRadius: BorderRadius.circular(BgRadius.md),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(BgSpacing.md),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: BgColors.statusRed),
-              const SizedBox(width: BgSpacing.sm),
-              Expanded(
-                child: Text(
-                  text,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+    Widget stat(IconData icon, String value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: scheme.onSurfaceVariant),
+        const SizedBox(width: BgSpacing.xs),
+        Flexible(
+          child: Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-      );
-    }
+      ],
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -940,12 +896,23 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 const SizedBox(width: BgSpacing.md),
                 Expanded(
                   child: Text(
-                    l.licenseTitle,
+                    _store.hasLicense &&
+                            info != null &&
+                            info.planName.isNotEmpty
+                        ? info.planName
+                        : l.licenseTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                if (_store.isTrial) ...[
+                  BgStatusCapsule(
+                    label: l.licenseTrial,
+                    kind: BgStatusKind.busy,
+                  ),
+                  const SizedBox(width: BgSpacing.sm),
+                ],
                 if (_store.hasLicense)
                   BgStatusCapsule(
                     label: _store.licenseActive
@@ -966,65 +933,19 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
               ),
               const SizedBox(height: BgSpacing.md),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final benefits = [
-                    (Icons.sync_rounded, l.licenseBenefitAuto),
-                    (Icons.data_usage_rounded, l.licenseBenefitQuota),
-                    (Icons.touch_app_rounded, l.licenseBenefitOneTap),
-                    (Icons.devices_rounded, l.licenseBenefitDevices),
-                  ];
-                  final twoCol = constraints.maxWidth >= 520;
-                  final tileWidth = twoCol
-                      ? (constraints.maxWidth - BgSpacing.sm) / 2
-                      : constraints.maxWidth;
-                  return Wrap(
-                    spacing: BgSpacing.sm,
-                    runSpacing: BgSpacing.sm,
-                    children: [
-                      for (final (icon, text) in benefits)
-                        SizedBox(
-                          width: tileWidth,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerLow,
-                              border: Border.all(color: scheme.outlineVariant),
-                              borderRadius: BorderRadius.circular(BgRadius.md),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(BgSpacing.md),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    icon,
-                                    size: 20,
-                                    color: BgColors.statusGreen,
-                                  ),
-                                  const SizedBox(width: BgSpacing.sm),
-                                  Expanded(child: Text(text)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: BgSpacing.lg),
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  FilledButton(
+                  FilledButton.icon(
                     onPressed: () => showBlueGateSignIn(
                       context,
                       _core,
                       _store,
                       openExternal: widget.openExternal,
                     ),
-                    child: Text(l.signIn),
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(l.signIn),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _openBot(blueGateBuyUrl),
@@ -1034,87 +955,30 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ],
               ),
             ] else if (info != null) ...[
-              if (_store.isTrial) ...[
-                BgStatusCapsule(label: l.licenseTrial, kind: BgStatusKind.busy),
-                const SizedBox(height: BgSpacing.sm),
-              ],
-              if (info.planName.isNotEmpty)
-                Text(
-                  info.planName,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              const SizedBox(height: BgSpacing.md),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final dataTile = statTile(
-                    Icons.data_usage_rounded,
-                    info.remainingBytes == null
-                        ? l.licenseUnlimited
-                        : l.licenseRemaining(formatBytes(info.remainingBytes!)),
-                    info.totalBytes > 0
-                        ? l.licenseQuota(
-                            formatBytes(info.usedBytes),
-                            formatBytes(info.totalBytes),
-                          )
-                        : '',
-                  );
-                  final expiryTile = statTile(
+              Wrap(
+                spacing: BgSpacing.lg,
+                runSpacing: BgSpacing.sm,
+                children: [
+                  if (info.remainingBytes != null)
+                    stat(
+                      Icons.data_usage_rounded,
+                      l.licenseRemaining(formatBytes(info.remainingBytes!)),
+                    ),
+                  stat(
                     Icons.schedule_rounded,
                     info.daysLeft() == null
                         ? l.licenseNoExpiry
-                        : l.licenseDaysLeft(info.daysLeft()!),
-                    info.expiryTime == 0
-                        ? l.licenseNoExpiry
-                        : l.licenseExpiry(
-                            formatDate(
-                              l,
-                              DateTime.fromMillisecondsSinceEpoch(
-                                info.expiryTime,
-                              ),
-                            ),
-                          ),
-                  );
-                  final devicesTile = statTile(
+                        : '${l.licenseDaysLeft(info.daysLeft()!)} · '
+                              '${formatDate(l, DateTime.fromMillisecondsSinceEpoch(info.expiryTime))}',
+                  ),
+                  stat(
                     Icons.devices_rounded,
-                    '${info.deviceCount}/${info.deviceCap}',
                     l.licenseDevices(info.deviceCount, info.deviceCap),
-                  );
-                  if (constraints.maxWidth < 520) {
-                    // Narrow phone: remaining data prominent on its
-                    // own row, expiry and devices share the next;
-                    // nothing truncates.
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        dataTile,
-                        const SizedBox(height: BgSpacing.sm),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: expiryTile),
-                            const SizedBox(width: BgSpacing.sm),
-                            Expanded(child: devicesTile),
-                          ],
-                        ),
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: dataTile),
-                      const SizedBox(width: BgSpacing.sm),
-                      Expanded(child: expiryTile),
-                      const SizedBox(width: BgSpacing.sm),
-                      Expanded(child: devicesTile),
-                    ],
-                  );
-                },
+                  ),
+                ],
               ),
-              const SizedBox(height: BgSpacing.md),
               if (info.quotaFraction != null) ...[
+                const SizedBox(height: BgSpacing.md),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(BgRadius.pill),
                   child: LinearProgressIndicator(
@@ -1135,27 +999,39 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   ),
                 ),
               ],
-              if (!_store.licenseActive) ...[
+              if (!_store.licenseActive || info.needsRenewal()) ...[
                 const SizedBox(height: BgSpacing.md),
-                banner(
-                  Icons.error_outline_rounded,
-                  info.expired()
-                      ? l.licenseExpiredTitle
-                      : (_store.licenseError != null
-                            ? _licenseErrorText(_store.licenseError!)
-                            : l.licenseInactive),
-                ),
-              ] else if (info.needsRenewal()) ...[
-                const SizedBox(height: BgSpacing.md),
-                banner(
-                  Icons.schedule_rounded,
-                  info.quotaAlmostUsed && !info.expiringSoon()
-                      ? l.licenseQuotaAlmost
-                      : l.licenseRenewSoon,
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: BgColors.statusRed,
+                    ),
+                    const SizedBox(width: BgSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        !_store.licenseActive
+                            ? (info.expired()
+                                  ? l.licenseExpiredTitle
+                                  : (_store.licenseError != null
+                                        ? _licenseErrorText(
+                                            _store.licenseError!,
+                                          )
+                                        : l.licenseInactive))
+                            : (info.quotaAlmostUsed && !info.expiringSoon()
+                                  ? l.licenseQuotaAlmost
+                                  : l.licenseRenewSoon),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               const SizedBox(height: BgSpacing.md),
-              LicenseSwitcher(core: _core, store: _store),
+              LicenseSwitcher(core: _core, store: _store, hideCurrent: true),
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
@@ -1185,75 +1061,109 @@ class _ProfilesPageState extends State<ProfilesPage> {
                   ),
                 ],
               ),
-              if (_store.licenseLastRefreshAt != null) ...[
-                const SizedBox(height: BgSpacing.sm),
-                Text(
-                  l.subscriptionUpdated(
-                    _store.licenseLastRefreshAt!
-                        .toIso8601String()
-                        .substring(0, 16)
-                        .replaceAll('T', ' '),
-                  ),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: BgSpacing.sm),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(
+                  l.licenseAutoRefresh,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ],
-              const SizedBox(height: BgSpacing.md),
-              Wrap(
-                spacing: BgSpacing.sm,
-                runSpacing: BgSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
+                subtitle: _store.licenseLastRefreshAt == null
+                    ? null
+                    : Text(
+                        l.subscriptionUpdated(
+                          _store.licenseLastRefreshAt!
+                              .toIso8601String()
+                              .substring(0, 16)
+                              .replaceAll('T', ' '),
+                        ),
+                      ),
                 children: [
-                  Text(
-                    l.licenseAutoRefresh,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: BgSpacing.sm,
+                      runSpacing: BgSpacing.sm,
+                      children: [
+                        for (final (hours, label) in [
+                          (0, l.licenseAutoRefreshEveryOpen),
+                          (1, l.subscriptionAutoUpdateHours(1)),
+                          (6, l.subscriptionAutoUpdateHours(6)),
+                          (12, l.subscriptionAutoUpdateHours(12)),
+                          (24, l.subscriptionAutoUpdateHours(24)),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _store.licenseAutoRefreshHours == hours,
+                            onSelected: _store.licenseAutoRefreshHours == hours
+                                ? null
+                                : (_) =>
+                                      _store.setLicenseAutoRefreshHours(hours),
+                          ),
+                      ],
                     ),
                   ),
-                  for (final (hours, label) in [
-                    (0, l.licenseAutoRefreshEveryOpen),
-                    (1, l.subscriptionAutoUpdateHours(1)),
-                    (6, l.subscriptionAutoUpdateHours(6)),
-                    (12, l.subscriptionAutoUpdateHours(12)),
-                    (24, l.subscriptionAutoUpdateHours(24)),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _store.licenseAutoRefreshHours == hours,
-                      onSelected: _store.licenseAutoRefreshHours == hours
-                          ? null
-                          : (_) => _store.setLicenseAutoRefreshHours(hours),
-                    ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(child: Text(l.licenseAutoTest)),
-                  Switch(
-                    value: _store.licenseAutoTest,
-                    onChanged: _store.setLicenseAutoTest,
+                  Row(
+                    children: [
+                      Expanded(child: Text(l.licenseAutoTest)),
+                      Switch(
+                        value: _store.licenseAutoTest,
+                        onChanged: _store.setLicenseAutoTest,
+                      ),
+                    ],
                   ),
                 ],
-              ),
-              const SizedBox(height: BgSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _bestBusy || _testingAll ? null : _bestConfig,
-                  icon: _bestBusy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.speed_rounded, size: 18),
-                  label: Text(l.bestConfig),
-                ),
               ),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  /// Config actions for the BlueGate list, in one row: test all,
+  /// best config, health test. Nothing here repeats in the card.
+  Widget _licenseConfigActions(List<XrayProfile> profiles) {
+    final l = AppLocalizations.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: profiles.isEmpty || _testingAll
+                ? null
+                : () => _pingAll(profiles),
+            icon: const Icon(Icons.speed_rounded, size: 18),
+            label: Text(l.testAllProfiles, maxLines: 1),
+          ),
+        ),
+        const SizedBox(width: BgSpacing.sm),
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: profiles.isEmpty || _bestBusy || _testingAll
+                ? null
+                : _bestConfig,
+            icon: _bestBusy
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.bolt_rounded, size: 18),
+            label: Text(l.bestConfig, maxLines: 1),
+          ),
+        ),
+        const SizedBox(width: BgSpacing.sm),
+        IconButton.outlined(
+          tooltip: l.healthTest,
+          onPressed: profiles.isEmpty || _healthTesting
+              ? null
+              : () => _healthTestAll(profiles),
+          icon: const Icon(Icons.monitor_heart_outlined, size: 18),
+        ),
+      ],
     );
   }
 
@@ -1360,9 +1270,10 @@ class _ProfilesPageState extends State<ProfilesPage> {
                     onSort: (i) => _store.setSort(ProfileSort.values[i]),
                     addLabel: l.addProfile,
                     addActions: const [],
+                    showTest: _tab == 1,
                     onAdd: _tab == 0 || !personalOpen ? null : _showAddSheet,
                   ),
-                  if (testTargets.isNotEmpty) ...[
+                  if (_tab == 1 && testTargets.isNotEmpty) ...[
                     const SizedBox(height: BgSpacing.sm),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -1487,69 +1398,15 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 ),
                 children: [
                   if (_tab == 0) ...[
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () => showBlueGateSignIn(
-                                context,
-                                _core,
-                                _store,
-                                openExternal: widget.openExternal,
-                              ),
-                              icon: const Icon(Icons.login_rounded, size: 20),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  l.signIn,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                ),
-                              ),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(52),
-                                textStyle: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: BgSpacing.sm),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: licenseProfiles.isEmpty || _testingAll
-                                  ? null
-                                  : () => _pingAll(licenseProfiles),
-                              icon: const Icon(Icons.speed_rounded, size: 20),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  l.testAllProfiles,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(52),
-                                textStyle: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: BgSpacing.md),
-                    if (licenseAll.length >= 2) ...[
-                      _licensePolicyCard(licenseAll.length),
-                      const SizedBox(height: BgSpacing.md),
-                    ],
                     _licenseCard(),
+                    if (licenseAll.isNotEmpty) ...[
+                      const SizedBox(height: BgSpacing.md),
+                      _licenseConfigActions(licenseProfiles),
+                      if (licenseAll.length >= 2) ...[
+                        const SizedBox(height: BgSpacing.sm),
+                        _licensePolicyCard(licenseAll.length),
+                      ],
+                    ],
                     if (licenseProfiles.isNotEmpty) ...[
                       BgSectionHeader(l.engineBlueGate),
                       _group(licenseProfiles),
@@ -1660,62 +1517,51 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
-  /// BlueGate auto failover: every license config as one policy
-  /// group. Configs stay masked and non-editable; only the
+  /// BlueGate auto failover as one slim row under the config
+  /// actions. Configs stay masked and non-editable; only the
   /// strategy and the toggle are the user's.
   Widget _licensePolicyCard(int count) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dark ? BgColors.darkCard : BgColors.white,
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(BgRadius.lg),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(BgSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.swap_horiz_rounded, size: 22),
-                const SizedBox(width: BgSpacing.sm),
-                Expanded(
-                  child: Text(
-                    '${l.policyAutoFailover} · ${l.policyMembers(count)}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+            const Icon(Icons.swap_horiz_rounded, size: 20),
+            const SizedBox(width: BgSpacing.sm),
+            Expanded(
+              child: Text(
+                '${l.policyAutoFailover} · ${l.policyMembers(count)}',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-                Switch(
-                  value: _store.licensePolicyEnabled,
-                  onChanged: (value) async {
-                    _store.setLicensePolicy(enabled: value);
-                    await _applyPolicySelection();
-                  },
-                ),
-              ],
-            ),
-            Text(
-              l.policyAutoFailoverHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
               ),
             ),
-            if (_store.licensePolicyEnabled) ...[
-              const SizedBox(height: BgSpacing.md),
-              _strategyChips(_store.licensePolicyStrategy, (strategy) async {
-                _store.setLicensePolicy(strategy: strategy);
+            Switch(
+              value: _store.licensePolicyEnabled,
+              onChanged: (value) async {
+                _store.setLicensePolicy(enabled: value);
                 await _applyPolicySelection();
-              }),
-            ],
+              },
+            ),
           ],
         ),
-      ),
+        if (_store.licensePolicyEnabled) ...[
+          Text(
+            l.policyAutoFailoverHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: BgSpacing.sm),
+          _strategyChips(_store.licensePolicyStrategy, (strategy) async {
+            _store.setLicensePolicy(strategy: strategy);
+            await _applyPolicySelection();
+          }),
+        ],
+      ],
     );
   }
 

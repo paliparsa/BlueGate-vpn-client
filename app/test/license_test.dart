@@ -44,9 +44,10 @@ Map<String, Object?> okBody({
 void main() {
   test('appVersion default matches pubspec (never 0.0.0)', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    final v = RegExp(r'^version:\s*(\d+\.\d+\.\d+)', multiLine: true)
-        .firstMatch(pubspec)!
-        .group(1);
+    final v = RegExp(
+      r'^version:\s*(\d+\.\d+\.\d+)',
+      multiLine: true,
+    ).firstMatch(pubspec)!.group(1);
     expect(appVersion, v);
   });
 
@@ -371,7 +372,8 @@ void main() {
     await tester.pumpAndSettle();
     // BlueGate tab first when a license exists: card + license config,
     // manual profile not mixed in, no overflow/copy menu on the row.
-    expect(find.text('BlueGate license'), findsOneWidget);
+    expect(find.text('Pro 100GB'), findsOneWidget);
+    expect(find.textContaining('Unlimited'), findsNothing);
     // The card grew (auto-refresh controls): scroll the config in.
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
@@ -445,8 +447,7 @@ void main() {
           e.name: e.name != 'backup' || backup,
       },
       // Real v2 signature for device token 'tok-9' (backup closed).
-      'entitlementToken':
-          'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.agexVtrplwlQ2tS_KY-G35rat6xR1ADPRRQebGpPaTA',
+      'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.agexVtrplwlQ2tS_KY-G35rat6xR1ADPRRQebGpPaTA',
       'entitlementValidUntil': 1893456000000,
       'licenses': [
         {
@@ -723,30 +724,30 @@ void main() {
       return opened;
     }
 
-    LicenseResult result({required int expiryTime, int used = 0}) =>
-        LicenseResult(
-          token: 'tok-1',
-          info: LicenseInfo(
-            planName: 'Pro',
-            status: 'active',
-            expiryTime: expiryTime,
-            usedBytes: used,
-            totalBytes: 100,
-            deviceCount: 1,
-            deviceCap: 3,
-            configsUpdatedAt: 1,
-          ),
-          configs: const [vless],
-        );
+    LicenseResult result({
+      required int expiryTime,
+      int used = 0,
+      int total = 100,
+    }) => LicenseResult(
+      token: 'tok-1',
+      info: LicenseInfo(
+        planName: 'Pro',
+        status: 'active',
+        expiryTime: expiryTime,
+        usedBytes: used,
+        totalBytes: total,
+        deviceCount: 1,
+        deviceCap: 3,
+        configsUpdatedAt: 1,
+      ),
+      configs: const [vless],
+    );
 
-    testWidgets('no license: benefits, sign-in popup, buy', (
-      tester,
-    ) async {
+    testWidgets('no license: one sign-in, popup, buy', (tester) async {
       final store = XrayProfileStore()..openBlueGateTabOnce = true;
       final opened = await pumpProfiles(tester, store);
-      expect(find.text('Configs update automatically'), findsOneWidget);
-      expect(find.text('Works on up to 3 devices'), findsOneWidget);
-      expect(find.text('Sign in'), findsWidgets);
+      expect(find.text('Configs update automatically'), findsNothing);
+      expect(find.text('Sign in'), findsOneWidget);
       expect(find.text('Buy subscription'), findsOneWidget);
       await tester.ensureVisible(find.text('Sign in').first);
       await tester.tap(find.text('Sign in').first);
@@ -762,6 +763,27 @@ void main() {
       expect(opened, [blueGateBuyUrl]);
       expect(blueGateTrialUrl, '$kBlueGateBotUrl?start=trial');
       expect(blueGateBuyUrl, '$kBlueGateBotUrl?start=buy');
+    });
+
+    testWidgets('license card once: no unlimited, one test/best row', (
+      tester,
+    ) async {
+      final store = XrayProfileStore();
+      store.applyLicense(
+        result(
+          expiryTime: DateTime.now()
+              .add(const Duration(days: 30))
+              .millisecondsSinceEpoch,
+          total: 0,
+        ),
+        selectFirst: true,
+      );
+      await pumpProfiles(tester, store);
+      expect(find.text('Pro'), findsOneWidget);
+      expect(find.textContaining('Unlimited'), findsNothing);
+      expect(find.text('Test all'), findsOneWidget);
+      expect(find.text('Best config'), findsOneWidget);
+      expect(find.text('Sign in'), findsNothing);
     });
 
     testWidgets('expiring soon: renewal banner and renew button', (
@@ -783,8 +805,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('2 days left'), findsOneWidget);
-      expect(find.text('1/3'), findsOneWidget);
+      expect(find.textContaining('2 days left'), findsOneWidget);
+      expect(find.text('1 of 3 devices'), findsOneWidget);
       await tester.ensureVisible(find.text('Renew'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Renew'));
@@ -808,7 +830,7 @@ void main() {
       final opened = await pumpProfiles(tester, store);
       expect(find.text('Subscription expired'), findsOneWidget);
       expect(find.text('Buy subscription'), findsOneWidget);
-      expect(find.text('0 days left'), findsOneWidget);
+      expect(find.textContaining('0 days left'), findsOneWidget);
       expect(find.byType(BgProfileMenu), findsNothing);
       await tester.ensureVisible(find.text('Buy subscription'));
       await tester.pumpAndSettle();
@@ -837,42 +859,85 @@ void main() {
       expect(ok.signatureValid, isTrue);
       expect(ok.allows(Entitlement.personalProfiles, DateTime(2025)), isTrue);
       final tampered = stored()..['valid_until'] = 1993456000000;
-      final bad = EntitlementState.fromJson(tampered, deviceToken: deviceToken)!;
+      final bad = EntitlementState.fromJson(
+        tampered,
+        deviceToken: deviceToken,
+      )!;
       expect(bad.signatureValid, isFalse);
       expect(bad.allows(Entitlement.personalProfiles, DateTime(2025)), isFalse);
-      final wrongKey = EntitlementState.fromJson(stored(), deviceToken: 'other')!;
+      final wrongKey = EntitlementState.fromJson(
+        stored(),
+        deviceToken: 'other',
+      )!;
       expect(wrongKey.signatureValid, isFalse);
     });
 
     test('rolled-back clock cannot extend past high-water mark', () {
-      final state = EntitlementState.fromJson(stored(), deviceToken: deviceToken)!
-          .observedAt(DateTime.fromMillisecondsSinceEpoch(1893456000001));
+      final state = EntitlementState.fromJson(
+        stored(),
+        deviceToken: deviceToken,
+      )!.observedAt(DateTime.fromMillisecondsSinceEpoch(1893456000001));
       // Wall clock rolled back years: still locked by lastSeenAt.
-      expect(state.allows(Entitlement.personalProfiles, DateTime(2024)), isFalse);
+      expect(
+        state.allows(Entitlement.personalProfiles, DateTime(2024)),
+        isFalse,
+      );
     });
 
-    test('entitlement refresh due after 15 minutes regardless of config interval', () {
-      final store = XrayProfileStore()
-        ..licenseToken = deviceToken
-        ..licenseAutoRefreshHours = 24
-        ..entitlementState = EntitlementState.fromJson(
-          stored(),
-          deviceToken: deviceToken,
+    test(
+      'entitlement refresh due after 15 minutes regardless of config interval',
+      () {
+        final store = XrayProfileStore()
+          ..licenseToken = deviceToken
+          ..licenseAutoRefreshHours = 24
+          ..entitlementState = EntitlementState.fromJson(
+            stored(),
+            deviceToken: deviceToken,
+          );
+        final received = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+        expect(
+          store.entitlementRefreshDue(
+            received.add(const Duration(minutes: 14)),
+          ),
+          isFalse,
         );
-      final received = DateTime.fromMillisecondsSinceEpoch(1700000000000);
-      expect(store.entitlementRefreshDue(received.add(const Duration(minutes: 14))), isFalse);
-      expect(store.entitlementRefreshDue(received.add(const Duration(minutes: 16))), isTrue);
-      // Config refresh still waits for its own interval once a
-      // config refresh timestamp exists.
-      store.subscriptions.add(XraySubscription(id: XrayProfileStore.licenseSubscriptionId, name: 'BlueGate', url: '', updatedAt: received, managed: true));
-      expect(store.licenseRefreshDue(received.add(const Duration(minutes: 16))), isFalse);
-    });
+        expect(
+          store.entitlementRefreshDue(
+            received.add(const Duration(minutes: 16)),
+          ),
+          isTrue,
+        );
+        // Config refresh still waits for its own interval once a
+        // config refresh timestamp exists.
+        store.subscriptions.add(
+          XraySubscription(
+            id: XrayProfileStore.licenseSubscriptionId,
+            name: 'BlueGate',
+            url: '',
+            updatedAt: received,
+            managed: true,
+          ),
+        );
+        expect(
+          store.licenseRefreshDue(received.add(const Duration(minutes: 16))),
+          isFalse,
+        );
+      },
+    );
 
     test('license summary keeps usage completeness', () {
       final s = LicenseSummary.fromJson({
-        'id': 'x', 'kind': 'paid', 'planName': 'P', 'expiryTime': 1,
-        'usedBytes': 5, 'totalBytes': 10, 'deviceCount': 1, 'deviceCap': 3,
-        'current': true, 'usageComplete': false, 'usageUncertain': true,
+        'id': 'x',
+        'kind': 'paid',
+        'planName': 'P',
+        'expiryTime': 1,
+        'usedBytes': 5,
+        'totalBytes': 10,
+        'deviceCount': 1,
+        'deviceCap': 3,
+        'current': true,
+        'usageComplete': false,
+        'usageUncertain': true,
       })!;
       expect(s.usageComplete, isFalse);
       expect(s.usageUncertain, isTrue);

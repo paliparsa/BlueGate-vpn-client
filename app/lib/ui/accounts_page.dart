@@ -238,9 +238,7 @@ class _BlueGateAccountTab extends StatelessWidget {
                           if (info?.remainingBytes != null)
                             l.licenseRemaining(
                               formatBytes(info!.remainingBytes!),
-                            )
-                          else if (info != null)
-                            l.licenseUnlimited,
+                            ),
                           if (info != null)
                             '${info.deviceCount}/${info.deviceCap}',
                         ].join(' · ')

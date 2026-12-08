@@ -547,6 +547,7 @@ class BgProfilesToolbar extends StatelessWidget {
     required this.addLabel,
     required this.addActions,
     this.onAdd,
+    this.showTest = true,
   });
 
   final String searchHint;
@@ -571,6 +572,9 @@ class BgProfilesToolbar extends StatelessWidget {
   /// instead of the [addActions] popup menu.
   final VoidCallback? onAdd;
 
+  /// False when the page shows its own test-all action (BlueGate tab).
+  final bool showTest;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -585,12 +589,14 @@ class BgProfilesToolbar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: BgSpacing.sm),
-        BgProfileIconButton(
-          icon: testing ? Icons.stop_rounded : Icons.speed_rounded,
-          tooltip: testing ? stopLabel : testLabel,
-          onPressed: testing ? onStop : onTestAll,
-        ),
+        if (showTest) ...[
+          const SizedBox(width: BgSpacing.sm),
+          BgProfileIconButton(
+            icon: testing ? Icons.stop_rounded : Icons.speed_rounded,
+            tooltip: testing ? stopLabel : testLabel,
+            onPressed: testing ? onStop : onTestAll,
+          ),
+        ],
         const SizedBox(width: BgSpacing.sm),
         PopupMenuButton<int>(
           tooltip: sortLabel,

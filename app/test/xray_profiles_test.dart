@@ -716,8 +716,8 @@ void main() {
       expect(find.text('My Server'), findsOneWidget);
     });
 
-    testWidgets('profiles page has no Mozilla switch; big license '
-        'and test buttons on BlueGate tab', (tester) async {
+    testWidgets('profiles page has no Mozilla switch; one sign-in '
+        'on BlueGate tab', (tester) async {
       final store = XrayProfileStore()..addLinks(vless);
       await pumpProfiles(tester, store);
       await tester.pumpAndSettle();
@@ -725,8 +725,8 @@ void main() {
       // BlueGate tab: prominent enter-license and test-configs.
       await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
-      expect(find.text('Sign in'), findsWidgets);
-      expect(find.text('Test all'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Test all'), findsNothing);
       await tester.tap(find.text('Sign in').first);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -1122,7 +1122,7 @@ void main() {
       expect(store.profiles.first.displayServer, contains('***'));
     });
 
-    testWidgets('activate/test buttons equal height, one line, narrow', (
+    testWidgets('BlueGate tab narrow: one sign-in, no overflow', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(360, 800);
@@ -1145,18 +1145,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('BlueGate').first);
       await tester.pumpAndSettle();
-      final activate = find.ancestor(
-        of: find.text('Sign in').first,
-        matching: find.byType(FilledButton),
-      );
-      final testAll = find.ancestor(
-        of: find.text('Test all'),
-        matching: find.byType(OutlinedButton),
-      );
-      expect(tester.getSize(activate).height, tester.getSize(testAll).height);
-      final label = tester.widget<Text>(find.text('Sign in').first);
-      expect(label.maxLines, 1);
-      expect(label.softWrap, isFalse);
+      expect(find.text('Sign in'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

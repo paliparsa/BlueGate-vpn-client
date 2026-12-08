@@ -412,17 +412,31 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog> {
 /// tapping another one switches this device to it. Shown only when
 /// there is more than one.
 class LicenseSwitcher extends StatelessWidget {
-  const LicenseSwitcher({super.key, required this.core, required this.store});
+  const LicenseSwitcher({
+    super.key,
+    required this.core,
+    required this.store,
+    this.hideCurrent = false,
+  });
 
   final CoreController core;
   final XrayProfileStore store;
+
+  /// True where the current license is already shown above
+  /// (BlueGate profiles card): only the other licenses list.
+  final bool hideCurrent;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    if (store.licenses.length < 2) return const SizedBox.shrink();
+    final shown = hideCurrent
+        ? store.licenses.where((s) => !s.current).toList()
+        : store.licenses;
+    if (shown.isEmpty || (!hideCurrent && shown.length < 2)) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -433,7 +447,7 @@ class LicenseSwitcher extends StatelessWidget {
           ),
         ),
         const SizedBox(height: BgSpacing.sm),
-        for (final s in store.licenses)
+        for (final s in shown)
           Padding(
             padding: const EdgeInsets.only(bottom: BgSpacing.sm),
             child: DecoratedBox(
@@ -463,9 +477,7 @@ class LicenseSwitcher extends StatelessWidget {
                     if (s.remainingBytes != null)
                       l.licenseRemaining(
                         '${s.usageUncertain ? '≈' : ''}${formatBytes(s.remainingBytes!)}',
-                      )
-                    else
-                      l.licenseUnlimited,
+                      ),
                     '${s.deviceCount}/${s.deviceCap}',
                   ].join(' · '),
                 ),
