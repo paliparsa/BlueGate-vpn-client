@@ -9,6 +9,7 @@ import 'connection.dart';
 import 'license.dart';
 import 'profile_editor.dart';
 import 'secure_store.dart';
+import 'server_country.dart';
 import 'xray_android.dart';
 
 /// Which connection engine the home power button drives: Mozilla's
@@ -1592,6 +1593,7 @@ class XrayProfileStore extends ChangeNotifier {
     'selected_chain_id': selectedChainId,
     'license_policy_enabled': licensePolicyEnabled,
     'license_policy_strategy': licensePolicyStrategy.wire,
+    'server_countries': serverCountries,
   };
 
   void setRouting(XrayRouting value) {
@@ -2030,6 +2032,12 @@ class XrayProfileStore extends ChangeNotifier {
   /// like delays.
   final Map<String, ConfigHealth> health = {};
 
+  /// Server countries for the home flag (package 4, v1.46.0),
+  /// keyed by a hash of the server host so no license address is
+  /// written to the readable settings. Persisted in settings.
+  Map<String, String> serverCountries = {};
+  final Set<String> _countryAttempts = {};
+
   /// Android's engine state, polled while BlueGate mode is chosen (the
   /// core status there still speaks for Mozilla).
   bool xrayOn = false;
@@ -2156,6 +2164,16 @@ class XrayProfileStore extends ChangeNotifier {
     licensePolicyStrategy = PolicyStrategy.fromWire(
       settings['license_policy_strategy'],
     );
+    final countries = settings['server_countries'];
+    serverCountries = countries is Map
+        ? {
+            for (final e in countries.entries)
+              if (e.key is String &&
+                  RegExp(r'^[0-9a-f]{64}$').hasMatch(e.key as String) &&
+                  validCountryCode(e.value as String?) != null)
+                e.key as String: validCountryCode(e.value as String?)!,
+          }
+        : {};
   }
 
   static Future<XrayProfileStore> load(
@@ -2741,7 +2759,46 @@ class XrayProfileStore extends ChangeNotifier {
   void noteHealth(String id, ConfigHealth result) {
     health[id] = result;
     testing.remove(id);
+    // The measured exit country is the server's country for the
+    // home flag; cache it (hashed key) so it survives restarts.
+    final code = validCountryCode(result.country);
+    final profile = profiles.where((p) => p.id == id).firstOrNull;
+    if (code != null && profile != null) {
+      final key = serverCountryKey(profile.server);
+      if (serverCountries[key] != code) {
+        serverCountries = {...serverCountries, key: code};
+        _changed();
+        return;
+      }
+    }
     notifyListeners();
+  }
+
+  /// The selected server's country for the home flag, or null
+  /// when it is not known — the card then shows a globe, never a
+  /// guessed flag. Remark flag first (shop configs carry one),
+  /// then a health test's exit country, then the cache.
+  String? countryFor(XrayProfile? profile) {
+    if (profile == null) return null;
+    return countryFromFlagEmoji(profile.name) ??
+        validCountryCode(health[profile.id]?.country) ??
+        serverCountries[serverCountryKey(profile.server)];
+  }
+
+  /// Fills the country cache for the selected profile when it is
+  /// still unknown. Only the user's own profiles are looked up
+  /// over the network; a license server's address is never sent
+  /// to a GeoIP service. One attempt per server per run.
+  Future<void> ensureCountryForSelected() async {
+    final profile = selected;
+    if (profile == null || countryFor(profile) != null) return;
+    if (profile.subscriptionId == licenseSubscriptionId) return;
+    final key = serverCountryKey(profile.server);
+    if (!_countryAttempts.add(key)) return;
+    final code = await lookupServerCountry(serverHostOf(profile.server));
+    if (code == null) return;
+    serverCountries = {...serverCountries, key: code};
+    _changed();
   }
 
   void noteTesting(String id) {
@@ -2888,7 +2945,8 @@ class XrayProfileStore extends ChangeNotifier {
       ..remove('license_policy_enabled')
       ..remove('license_policy_strategy')
       ..remove('selected_group_id')
-      ..remove('selected_chain_id');
+      ..remove('selected_chain_id')
+      ..remove('server_countries');
     return const JsonEncoder.withIndent('  ').convert({
       'kind': ProfileBackup.kind,
       'version': 1,

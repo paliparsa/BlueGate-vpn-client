@@ -376,13 +376,25 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
       profiles.licenseActive &&
       (info?.needsRenewal() ?? false);
   final cleaned = homeConfigName(profiles.selected?.name ?? '');
+  // The server's country flag (package 4, v1.46.0): from the
+  // remark, a health test, or the cache; a personal profile with
+  // none of those is looked up once, off the build path. Unknown
+  // stays a globe — never a guessed flag.
+  final country = profiles.countryFor(profiles.selected);
+  if (country == null && profiles.selected != null) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => profiles.ensureCountryForSelected(),
+    );
+  }
   return HomePlace(
-    '',
+    country ?? '',
     cleaned.isNotEmpty
         ? cleaned
-        : (info?.planName.isNotEmpty == true
-              ? info!.planName
-              : l.engineBlueGate),
+        : (country != null
+              ? countryName(l, country)
+              : (info?.planName.isNotEmpty == true
+                    ? info!.planName
+                    : l.engineBlueGate)),
     [
       l.engineBlueGate,
       if (profiles.selected != null) profiles.selected!.displayServer,
