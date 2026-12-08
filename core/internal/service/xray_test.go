@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -196,5 +197,21 @@ func TestSwitchingXrayProfileStopsOldEngine(t *testing.T) {
 	}
 	if d.config().Engine.XrayLink != linkB {
 		t.Fatal("core does not hold the newly selected link")
+	}
+}
+
+// An unspecified relay address is replaced by the control connection's
+// peer; a real one is left alone.
+func TestNormalizeRelay(t *testing.T) {
+	remote := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 10808}
+	for in, want := range map[string]string{
+		"0.0.0.0:5000":       "127.0.0.1:5000",
+		"[::]:5000":          "127.0.0.1:5000",
+		"10.0.0.2:5000":      "10.0.0.2:5000",
+		"relay.example:5000": "relay.example:5000",
+	} {
+		if got := normalizeRelay(in, remote); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
 	}
 }

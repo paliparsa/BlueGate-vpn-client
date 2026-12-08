@@ -574,6 +574,7 @@ func (u *xrayUpstream) OpenUDP(authority, _ string) (proxy.UDPTunnel, error) {
 	if err != nil {
 		return fail(err)
 	}
+	relay = normalizeRelay(relay, ctrl.RemoteAddr())
 	_ = ctrl.SetDeadline(time.Time{})
 	udp, err := net.Dial("udp", relay)
 	if err != nil {
@@ -597,6 +598,25 @@ func readFull(conn net.Conn, buf []byte) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// normalizeRelay replaces an unspecified relay address (0.0.0.0 or ::,
+// which Xray answers) with the address the control connection went to,
+// as the health test already did; dialing 0.0.0.0 itself does not reach
+// the relay on every system.
+func normalizeRelay(relay string, remote net.Addr) string {
+	host, port, err := net.SplitHostPort(relay)
+	if err != nil {
+		return relay
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsUnspecified() {
+		return relay
+	}
+	if tcp, ok := remote.(*net.TCPAddr); ok && tcp.IP != nil {
+		return net.JoinHostPort(tcp.IP.String(), port)
+	}
+	return relay
 }
 
 // readSocksAddr reads a socks5 address (after its type byte) and returns

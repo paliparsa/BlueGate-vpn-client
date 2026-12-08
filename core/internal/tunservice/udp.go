@@ -61,7 +61,10 @@ type udpRelay struct {
 	vpnBack      map[string]netip.AddrPort
 	assoc        *tun.UDPAssociation
 	assocRetryAt time.Time
-	closed       bool
+	// assocMu makes opening the association single-flight: packets are
+	// handled concurrently, and only one asks the core.
+	assocMu sync.Mutex
+	closed  bool
 }
 
 // relayUDP carries a flow takeUDP took until it ends.
@@ -79,17 +82,35 @@ func (s *session) relay(source netip.AddrPort, f packetFlow) {
 	defer r.close()
 	f.Accept()
 	b := make([]byte, 65535)
+	// Packets are handled off the read loop, bounded: resolving a name
+	// or opening the association can take seconds, and one slow packet
+	// must not hold every later packet of the flow behind it. Past the
+	// bound, packets drop, as UDP may.
+	sem := make(chan struct{}, 32)
 	for {
 		n, dst, err := f.Read(b)
 		if err != nil {
 			return
 		}
-		switch s.udpRoute(source, dst) {
-		case udpDirect:
-			r.sendDirect(dst, b[:n])
-		case udpThroughVPN:
-			r.sendVPN(dst, b[:n])
+		verdict := s.udpRoute(source, dst)
+		if verdict == udpRefused {
+			continue
 		}
+		select {
+		case sem <- struct{}{}:
+		default:
+			continue
+		}
+		p := append([]byte(nil), b[:n]...)
+		go func() {
+			defer func() { <-sem }()
+			switch verdict {
+			case udpDirect:
+				r.sendDirect(dst, p)
+			case udpThroughVPN:
+				r.sendVPN(dst, p)
+			}
+		}()
 	}
 }
 
@@ -132,6 +153,8 @@ func (r *udpRelay) sendVPN(dst netip.AddrPort, p []byte) {
 // association is the flow's association with the core, opened when first
 // needed and again after the core closed it.
 func (r *udpRelay) association() *tun.UDPAssociation {
+	r.assocMu.Lock()
+	defer r.assocMu.Unlock()
 	r.mu.Lock()
 	if r.assoc != nil || r.closed || time.Now().Before(r.assocRetryAt) {
 		a := r.assoc
@@ -195,7 +218,10 @@ func (r *udpRelay) resolve(dst netip.AddrPort) (netip.AddrPort, bool) {
 	if !tun.IsFake(addr) {
 		return netip.AddrPortFrom(addr, dst.Port()), true
 	}
-	if peer, ok := r.names[addr]; ok {
+	r.mu.Lock()
+	peer, ok := r.names[addr]
+	r.mu.Unlock()
+	if ok {
 		return netip.AddrPortFrom(peer, dst.Port()), true
 	}
 	name, ok := r.sess.dns.Name(addr)
@@ -210,14 +236,16 @@ func (r *udpRelay) resolve(dst netip.AddrPort) (netip.AddrPort, bool) {
 		return netip.AddrPort{}, false
 	}
 	// IPv4 first: the app sent from IPv4, to a fake IPv4 address.
-	peer := addrs[0].Unmap()
+	peer = addrs[0].Unmap()
 	for _, a := range addrs {
 		if a.Unmap().Is4() {
 			peer = a.Unmap()
 			break
 		}
 	}
+	r.mu.Lock()
 	r.names[addr] = peer
+	r.mu.Unlock()
 	return netip.AddrPortFrom(peer, dst.Port()), true
 }
 
@@ -254,8 +282,8 @@ func (r *udpRelay) readBack(conn *net.UDPConn) {
 		to, ok := r.back[from]
 		r.mu.Unlock()
 		if !ok {
-			// A peer the app never sent to (a call's other end): as it is.
-			to = from
+			// A peer the app never sent to: not injected into the flow.
+			continue
 		}
 		_ = r.flow.Write(b[:n], to)
 	}

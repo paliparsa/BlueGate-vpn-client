@@ -1,10 +1,13 @@
 package tun
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/netip"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -65,10 +68,149 @@ func TestFakeDNSGivesEachNameAnAddressAndRemembersIt(t *testing.T) {
 	}
 }
 
-func TestFakeDNSAnswersAAAAWithNothing(t *testing.T) {
-	m, a := answers(t, wholeRange(), "example.com.", dnsmessage.TypeAAAA)
-	if m.Header.RCode != dnsmessage.RCodeSuccess || len(m.Answers) != 0 || len(a) != 0 {
-		t.Fatalf("AAAA: %+v", m)
+// AAAA gets a fake IPv6 address standing for the name, like A, so an
+// IPv6 connection goes by name through the proxy.
+func TestFakeDNSAnswersAAAAWithAFakeAddress(t *testing.T) {
+	f := wholeRange()
+	b, err := f.Answer(query(t, "example.com.", dnsmessage.TypeAAAA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m dnsmessage.Message
+	if err := m.Unpack(b); err != nil || len(m.Answers) != 1 {
+		t.Fatalf("AAAA: %+v %v", m, err)
+	}
+	r, ok := m.Answers[0].Body.(*dnsmessage.AAAAResource)
+	if !ok {
+		t.Fatalf("AAAA body %T", m.Answers[0].Body)
+	}
+	addr := netip.AddrFrom16(r.AAAA)
+	if !IsFake(addr) {
+		t.Fatalf("%s is not in the fake IPv6 range", addr)
+	}
+	target, ok := f.Target(netip.AddrPortFrom(addr, 443))
+	if !ok || target != "example.com:443" {
+		t.Fatalf("target %q %v", target, ok)
+	}
+}
+
+// Other types go to the forwarder and get its real answer; a forwarder
+// failure is SERVFAIL, not an empty NODATA.
+func TestFakeDNSForwardsOtherTypes(t *testing.T) {
+	f := wholeRange()
+	var asked []byte
+	f.SetForward(func(q []byte) ([]byte, error) {
+		asked = q
+		var m dnsmessage.Message
+		if err := m.Unpack(q); err != nil {
+			return nil, err
+		}
+		m.Header.Response = true
+		m.Answers = []dnsmessage.Resource{{
+			Header: dnsmessage.ResourceHeader{
+				Name: m.Questions[0].Name, Type: dnsmessage.TypeTXT,
+				Class: dnsmessage.ClassINET, TTL: 60,
+			},
+			Body: &dnsmessage.TXTResource{TXT: []string{"hello"}},
+		}}
+		return m.Pack()
+	})
+	b, err := f.Answer(query(t, "example.com.", dnsmessage.TypeTXT))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) == 0 {
+		t.Fatal("the query was not forwarded")
+	}
+	var m dnsmessage.Message
+	if err := m.Unpack(b); err != nil || len(m.Answers) != 1 {
+		t.Fatalf("TXT: %+v %v", m, err)
+	}
+	// A and AAAA stay local.
+	asked = nil
+	answers(t, f, "example.com.", dnsmessage.TypeA)
+	if asked != nil {
+		t.Fatal("an A query was forwarded")
+	}
+	f.SetForward(func([]byte) ([]byte, error) { return nil, errors.New("down") })
+	b, err = f.Answer(query(t, "example.com.", dnsmessage.TypeMX))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Unpack(b); err != nil || m.Header.RCode != dnsmessage.RCodeServerFailure {
+		t.Fatalf("MX failure: %+v %v", m.Header, err)
+	}
+}
+
+// A forwarded reply larger than the query allows is truncated with TC;
+// EDNS raises the limit and is answered.
+func TestFakeDNSTruncatesToTheAllowedSize(t *testing.T) {
+	f := wholeRange()
+	f.SetForward(func(q []byte) ([]byte, error) {
+		var m dnsmessage.Message
+		if err := m.Unpack(q); err != nil {
+			return nil, err
+		}
+		m.Header.Response = true
+		for i := range 40 {
+			m.Answers = append(m.Answers, dnsmessage.Resource{
+				Header: dnsmessage.ResourceHeader{
+					Name: m.Questions[0].Name, Type: dnsmessage.TypeTXT,
+					Class: dnsmessage.ClassINET, TTL: 60,
+				},
+				Body: &dnsmessage.TXTResource{TXT: []string{fmt.Sprintf("record-%d-padding-padding", i)}},
+			})
+		}
+		return m.Pack()
+	})
+	b, err := f.Answer(query(t, "example.com.", dnsmessage.TypeTXT))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > 512 {
+		t.Fatalf("reply is %d bytes without EDNS", len(b))
+	}
+	var m dnsmessage.Message
+	if err := m.Unpack(b); err != nil || !m.Header.Truncated {
+		t.Fatalf("not truncated: %+v %v", m.Header, err)
+	}
+	// With EDNS allowing 4096 the whole answer fits.
+	q := dnsmessage.Message{
+		Header:    dnsmessage.Header{ID: 7, RecursionDesired: true},
+		Questions: []dnsmessage.Question{{Name: dnsmessage.MustNewName("example.com."), Type: dnsmessage.TypeTXT, Class: dnsmessage.ClassINET}},
+		Additionals: []dnsmessage.Resource{{
+			Header: dnsmessage.ResourceHeader{Name: dnsmessage.MustNewName("."), Type: dnsmessage.TypeOPT, Class: 4096},
+			Body:   &dnsmessage.OPTResource{},
+		}},
+	}
+	qb, err := q.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err = f.Answer(qb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Unpack(b); err != nil || m.Header.Truncated || len(m.Answers) != 40 {
+		t.Fatalf("EDNS reply: %d answers truncated=%v %v", len(m.Answers), m.Header.Truncated, err)
+	}
+}
+
+// Remembered names expire when idle and are capped, oldest first out.
+func TestFakeDNSBoundsWhatItRemembers(t *testing.T) {
+	f := wholeRange()
+	now := time.Now()
+	f.now = func() time.Time { return now }
+	_, a := answers(t, f, "old.test.", dnsmessage.TypeA)
+	now = now.Add(fakeEntryIdle + time.Minute)
+	for i := range maxFakeEntries {
+		f.addrFor(fmt.Sprintf("n%d.test", i))
+	}
+	if len(f.byAddr) > maxFakeEntries {
+		t.Fatalf("%d entries remembered", len(f.byAddr))
+	}
+	if _, ok := f.Name(a[0]); ok {
+		t.Fatal("the idle entry was not expired")
 	}
 }
 

@@ -103,6 +103,7 @@ func newSession(s *Server, owner *tunapi.Conn, client string, protocol int, m tu
 		ctx:      ctx,
 		cancel:   cancel,
 	}
+	sess.dns.SetForward(sess.forwardDNS)
 	sess.setPrograms(m.Programs)
 	sess.setUDPPorts(m.UDPPorts)
 	cfg := tunstack.Config{
@@ -142,6 +143,35 @@ func newSession(s *Server, owner *tunapi.Conn, client string, protocol int, m tu
 }
 
 func (s *session) iface() (string, uint32, uint64) { return s.name, s.index, s.luid }
+
+// forwardDNS asks a public resolver, through the core, for the record
+// types FakeDNS cannot answer itself (MX, TXT, SRV, HTTPS, ...), so
+// they get real answers inside the VPN instead of an empty NODATA and
+// the query never leaves through the physical network's DNS.
+func (s *session) forwardDNS(query []byte) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
+	defer cancel()
+	conn, err := s.dial(ctx, "1.1.1.1:53")
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	frame := make([]byte, 2, 2+len(query))
+	frame[0], frame[1] = byte(len(query)>>8), byte(len(query))
+	if _, err := conn.Write(append(frame, query...)); err != nil {
+		return nil, err
+	}
+	var size [2]byte
+	if _, err := io.ReadFull(conn, size[:]); err != nil {
+		return nil, err
+	}
+	resp := make([]byte, int(size[0])<<8|int(size[1]))
+	if _, err := io.ReadFull(conn, resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
 
 // route starts the stack and the routes, then the DNS filters, and
 // watches the adapter.

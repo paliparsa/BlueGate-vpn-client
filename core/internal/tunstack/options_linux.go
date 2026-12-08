@@ -2,9 +2,11 @@ package tunstack
 
 import (
 	"errors"
+	"net/netip"
 
 	"github.com/sagernet/netlink"
 	tun "github.com/sagernet/sing-tun"
+	"golang.org/x/sys/unix"
 )
 
 // The routing table and the rules' first priority of the TUN's routes on
@@ -31,7 +33,9 @@ func platformOptions(o *tun.Options, cfg Config) {
 
 // CleanupStale removes the rules a TUN left when its process ended without
 // closing it (the device and its routes go with the process; the rules
-// stay, and with IPv6 blocked they would keep blocking it).
+// stay, and with IPv6 blocked they would keep blocking it). Only rules
+// shaped like the ones sing-tun makes for this TUN are removed: another
+// program's or the user's rule in the same priority range stays.
 func CleanupStale() error {
 	rules, err := netlink.RuleList(netlink.FAMILY_ALL)
 	if err != nil {
@@ -39,15 +43,40 @@ func CleanupStale() error {
 	}
 	var errs []error
 	for _, r := range rules {
-		if r.Priority < ruleIndex || r.Priority > ruleIndex+10 {
+		if !isStaleRule(r) {
 			continue
 		}
-		del := netlink.NewRule()
-		del.Family = r.Family
-		del.Priority = r.Priority
-		if err := netlink.RuleDel(del); err != nil {
+		// The whole rule, so a different rule at the same priority is
+		// not the one deleted.
+		del := r
+		if err := netlink.RuleDel(&del); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// isStaleRule reports whether r is one of this TUN's rules: in its
+// priority range and either into its table, the DNS rule into the main
+// table, a goto past the range from the adapter or loopback, or the
+// selectorless unreachable rule that blocks the missing family.
+func isStaleRule(r netlink.Rule) bool {
+	if r.Priority < ruleIndex || r.Priority > ruleIndex+10 {
+		return false
+	}
+	switch {
+	case r.Table == routeTable:
+		return true
+	case r.Invert && r.Table == unix.RT_TABLE_MAIN && r.SuppressPrefixlen == 0 &&
+		r.Dport != nil && r.Dport.Start == 53 && r.Dport.End == 53:
+		return true
+	case r.Goto == ruleIndex+10 && (r.IifName == "bluegate-vpn" || r.IifName == "lo" ||
+		r.Src == netip.PrefixFrom(netip.IPv6Unspecified(), 1) ||
+		r.Src == netip.PrefixFrom(netip.AddrFrom16([16]byte{0: 128}), 1)):
+		return true
+	case r.Type == unix.FR_ACT_UNREACHABLE && !r.Src.IsValid() && !r.Dst.IsValid() &&
+		r.IifName == "" && r.OifName == "" && !r.MarkSet && r.Dport == nil && r.Sport == nil:
+		return true
+	}
+	return false
 }

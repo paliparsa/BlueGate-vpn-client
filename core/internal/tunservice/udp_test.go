@@ -325,3 +325,45 @@ func TestAFailedAssociationWaits(t *testing.T) {
 		t.Fatal("the relay did not end")
 	}
 }
+
+// A direct reply from a peer the app never sent to is not injected into
+// the flow; one from a known peer is, from the address the app sent to.
+func TestDirectUDPReplyFromAnUnknownPeerIsDropped(t *testing.T) {
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	f := newFakePacketFlow()
+	r := &udpRelay{flow: f, back: map[netip.AddrPort]netip.AddrPort{}}
+	go r.readBack(conn)
+	peer, err := net.DialUDP("udp", nil, conn.LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	if _, err := peer.Write([]byte("unsolicited")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-f.out:
+		t.Fatalf("injected: %+v", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+	from := netip.MustParseAddrPort(peer.LocalAddr().String())
+	sentTo := netip.MustParseAddrPort("198.18.0.9:3478")
+	r.mu.Lock()
+	r.back[from] = sentTo
+	r.mu.Unlock()
+	if _, err := peer.Write([]byte("reply")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-f.out:
+		if got.data != "reply" || got.addr != sentTo {
+			t.Fatalf("got %+v", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no reply")
+	}
+}
