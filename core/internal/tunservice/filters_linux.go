@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os/exec"
 	"strings"
 	"sync"
@@ -35,8 +36,9 @@ const (
 type linuxDNS struct {
 	// run runs resolvectl; tests replace it. A missing resolvectl is
 	// reported as errNoResolvectl.
-	run     func(args ...string) (string, error)
-	servers []string
+	run             func(args ...string) (string, error)
+	interfaceExists func(name string) bool
+	servers         []string
 }
 
 var errNoResolvectl = errors.New("resolvectl is not available")
@@ -58,6 +60,10 @@ func systemLinuxDNS(blockIPv6 bool) linuxDNS {
 				return text, fmt.Errorf("resolvectl %s: %s", args[0], text)
 			}
 			return text, err
+		},
+		interfaceExists: func(name string) bool {
+			_, err := net.InterfaceByName(name)
+			return err == nil
 		},
 		servers: servers,
 	}
@@ -112,8 +118,20 @@ func (d linuxDNS) apply() error {
 }
 
 func (d linuxDNS) revert() error {
+	// Closing the TUN removes its adapter before filters are restored, and
+	// systemd-resolved drops the link's per-link settings with it. A missing
+	// adapter is therefore already the desired cleaned-up state.
+	if d.interfaceExists != nil && !d.interfaceExists(AdapterName) {
+		return nil
+	}
 	_, err := d.run("revert", AdapterName)
 	if errors.Is(err, errNoResolvectl) {
+		return nil
+	}
+	// Cover the narrow race where the adapter disappears between the check
+	// above and resolvectl running; other resolvectl failures still surface.
+	if err != nil && strings.Contains(err.Error(),
+		`Failed to resolve interface "`+AdapterName+`": No such device`) {
 		return nil
 	}
 	return err

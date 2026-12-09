@@ -12,7 +12,7 @@ import (
 const listsPrograms = true
 
 // listProcesses is the executable of each process whose path this user may
-// read (kern.procargs2, through tunapi.ProcessPath); another user's is
+// read (proc_pidpath, through tunapi.ProcessPath); another user's is
 // left out.
 func listProcesses() ([]string, error) {
 	out, err := exec.Command("/bin/ps", "-axo", "pid=").Output()
