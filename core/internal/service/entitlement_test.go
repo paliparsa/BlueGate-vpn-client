@@ -137,7 +137,9 @@ func TestEntitlementGate(t *testing.T) {
 			t.Fatal("consumer core not locked by default")
 		}
 		d2.SetOn(true)
-		if !d2.isOff() {
+		d2.Connect()
+		d2.AutoConnect()
+		if !d2.isOff() || d2.ConnectPending() || d2.autoConnecting() {
 			t.Fatal("consumer core powered on without entitlement")
 		}
 		d2.setEntitlements(map[string]bool{"connectBlueGate": true},

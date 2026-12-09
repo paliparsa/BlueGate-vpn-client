@@ -46,6 +46,10 @@ var autoConnectProbe = func(d *Daemon) bool {
 // computer; with the system proxy set, the system proxy waits for a passed
 // connection test (see above).
 func (d *Daemon) AutoConnect() {
+	if d.entitlementGate.Load() && !d.entitlementOpen("connect") {
+		logx.Warn("auto-connect refused: no valid entitlement")
+		return
+	}
 	cfg := d.config()
 	// The TUN, which takes every app's traffic, waits like the system
 	// proxy.
