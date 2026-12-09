@@ -157,6 +157,16 @@ class MainActivity : FlutterActivity() {
                 }
                 "startCore" -> result.success(CoreService.startCore(this, on = false))
                 "dashboardAddress" -> result.success(mobile.Mobile.dashboardAddress())
+                "reportEntitlementGate" -> {
+                    CoreService.reportEntitlementGate(
+                        this,
+                        call.argument<Boolean>("mozillaAllowed") == true,
+                        call.argument<Boolean>("xrayAllowed") == true,
+                        (call.argument<Number>("validUntil")?.toLong() ?: 0L),
+                        call.argument<Boolean>("clearXrayLink") == true,
+                    )
+                    result.success(null)
+                }
                 "setOn" -> {
                     if (call.argument<Boolean>("on") != true) {
                         CoreService.turnOff(this)
@@ -511,7 +521,10 @@ class MainActivity : FlutterActivity() {
 
     private fun turnOn(result: Result) {
         try {
-            CoreService.turnOn(this)
+            if (!CoreService.turnOn(this)) {
+                result.error("entitlement_locked", "entitlement_locked", null)
+                return
+            }
             result.success(null)
         } catch (e: Exception) {
             result.error("start_failed", e.message, null)

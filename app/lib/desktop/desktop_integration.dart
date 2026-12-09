@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
 import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
+import '../core/xray_profiles.dart';
 import '../core/updates.dart';
 import '../core/core_process.dart';
 import '../core/models.dart';
@@ -23,6 +25,7 @@ import 'desktop_bridge.dart';
 class DesktopIntegration {
   DesktopIntegration({
     required this.core,
+    required this.profiles,
     required this.settings,
     required this.process,
     required this.navigatorKey,
@@ -33,6 +36,7 @@ class DesktopIntegration {
   }) : _hidden = startHidden;
 
   final CoreController core;
+  final XrayProfileStore profiles;
   final AppSettings settings;
   final CoreProcess process;
   final GlobalKey<NavigatorState> navigatorKey;
@@ -174,8 +178,28 @@ class DesktopIntegration {
     final status = core.status;
     if (!core.connected || status == null) return;
     _autoConnectDone = true;
-    if (status.state.phase != Phase.off || status.totalAccounts == 0) return;
-    core.autoConnect().catchError((_) {});
+    if (status.state.phase != Phase.off) return;
+    // Refresh first: a license deleted while the computer was off
+    // must not auto-connect Mozilla or Xray from stored state.
+    unawaited(
+      () async {
+        await refreshEntitlements(profiles, force: true);
+        try {
+          checkConnectGate(profiles, profiles.mode);
+        } on Object {
+          return;
+        }
+        if (profiles.mode == EngineMode.mozilla &&
+            (core.status?.totalAccounts ?? 0) == 0) {
+          return;
+        }
+        if (profiles.mode == EngineMode.xray) {
+          await setEngineOn(core, profiles, true);
+        } else {
+          await core.autoConnect();
+        }
+      }().catchError((_) {}),
+    );
   }
 
   void _notifyChanges() {
@@ -320,16 +344,28 @@ class DesktopIntegration {
     await _bridge.hide();
   }
 
+  bool _trayConnectAllowed() {
+    try {
+      checkConnectGate(profiles, profiles.mode);
+      return true;
+    } on Object {
+      unawaited(show());
+      return false;
+    }
+  }
+
   void _onMenu(int id) {
     switch (id) {
       case _open:
         show();
       case _set:
-        core.setSystemProxy('set').catchError((_) {});
+        if (_trayConnectAllowed()) {
+          core.setSystemProxy('set').catchError((_) {});
+        }
       case _clear:
         core.setSystemProxy('clear').catchError((_) {});
       case _tun:
-        _chooseTun();
+        if (_trayConnectAllowed()) _chooseTun();
       case _quit:
         quit();
     }

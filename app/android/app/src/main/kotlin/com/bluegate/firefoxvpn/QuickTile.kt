@@ -26,7 +26,7 @@ class QuickTile : TileService() {
             openApp()
         } else {
             try {
-                CoreService.turnOn(this)
+                if (!CoreService.turnOnStored(this)) openApp()
             } catch (e: Exception) {
                 // Android refused to start the service from here: the app
                 // opens, and its button turns it on.

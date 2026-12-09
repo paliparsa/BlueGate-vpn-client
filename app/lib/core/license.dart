@@ -103,7 +103,11 @@ enum LicenseErrorKind {
     'rate_limited' => rateLimited,
     'upstream_unavailable' || 'provider' || 'internal' => upstream,
     'busy' => busy,
-    'unauthorized' => unauthorized,
+    'unauthorized' ||
+    'deleted' ||
+    'not_found' ||
+    'license_deleted' ||
+    'license_not_found' => unauthorized,
     'trial_used' => trialUsed,
     'trial_disabled' => trialDisabled,
     'blocked' => blocked,
@@ -907,7 +911,12 @@ class LicenseClient {
         // No reason given: the status still tells the story.
         kind = switch (answer.status) {
           429 => LicenseErrorKind.rateLimited,
-          404 || >= 500 => LicenseErrorKind.server,
+          401 ||
+          403 ||
+          404 ||
+          410 when token != null => LicenseErrorKind.unauthorized,
+          404 => LicenseErrorKind.server,
+          >= 500 => LicenseErrorKind.server,
           _ => LicenseErrorKind.unknown,
         };
       }

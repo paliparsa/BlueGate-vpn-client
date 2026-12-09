@@ -287,6 +287,10 @@ class CoreService : VpnService() {
         }
         if (intent?.action == ACTION_RECONNECT) {
             // New settings: the apps left out of the VPN, or the mode.
+            if (on && !entitlementAllowed(this, engineMode(this))) {
+                turnOff(this)
+                return START_NOT_STICKY
+            }
             if (on) {
                 if (engineMode(this) == ENGINE_XRAY) {
                     if (!startTunnel(xray = true)) turnOff(this)
@@ -308,6 +312,12 @@ class CoreService : VpnService() {
             on = false
             connected = false
             stopSelf()
+            return START_NOT_STICKY
+        }
+        if ((intent?.hasExtra(EXTRA_XRAY_LINK) == true || engineMode(this) == ENGINE_XRAY) &&
+            !entitlementAllowed(this, ENGINE_XRAY)) {
+            completeXrayStart("entitlement_locked")
+            turnOff(this)
             return START_NOT_STICKY
         }
         if (intent?.hasExtra(EXTRA_XRAY_LINK) == true || engineMode(this) == ENGINE_XRAY) {
@@ -368,6 +378,10 @@ class CoreService : VpnService() {
             watchNetwork()
             completeXrayStart(null)
             return START_STICKY
+        }
+        if (!entitlementAllowed(this, ENGINE_MOZILLA)) {
+            turnOff(this)
+            return START_NOT_STICKY
         }
         // Started by turnOn, or again by the system after it ended the
         // process: either way the VPN is on.
@@ -651,6 +665,57 @@ class CoreService : VpnService() {
 
         /** The Xray engine with a stored profile link (docs/xray-engine.md). */
         const val ENGINE_XRAY = "xray"
+        private const val GATE_MOZILLA = "entitlement_mozilla"
+        private const val GATE_XRAY = "entitlement_xray"
+        private const val GATE_VALID_UNTIL = "entitlement_valid_until"
+
+        /** Native reconnect gate reported by Dart's signed entitlement state. */
+        fun reportEntitlementGate(
+            context: Context,
+            mozillaAllowed: Boolean,
+            xrayAllowed: Boolean,
+            validUntil: Long,
+            clearXrayLink: Boolean,
+        ) {
+            val edit = prefs(context).edit()
+                .putBoolean(GATE_MOZILLA, mozillaAllowed)
+                .putBoolean(GATE_XRAY, xrayAllowed)
+                .putLong(GATE_VALID_UNTIL, validUntil)
+            if (clearXrayLink) {
+                edit.remove(XRAY_LINK).remove(XRAY_OPTIONS)
+                    .putString(ENGINE, ENGINE_MOZILLA)
+            }
+            edit.apply()
+            if (clearXrayLink && on) turnOff(context)
+            QuickTile.refresh(context)
+            ConnectWidget.updateAll(context)
+        }
+
+        fun entitlementAllowed(context: Context, engine: String): Boolean {
+            val p = prefs(context)
+            if (p.getLong(GATE_VALID_UNTIL, 0) <= System.currentTimeMillis()) return false
+            return p.getBoolean(if (engine == ENGINE_XRAY) GATE_XRAY else GATE_MOZILLA, false)
+        }
+
+        /** Tile/widget reconnect the stored engine, never force Mozilla. */
+        fun turnOnStored(context: Context): Boolean {
+            val engine = engineMode(context)
+            if (!entitlementAllowed(context, engine)) return false
+            if (engine == ENGINE_XRAY) {
+                val intent = Intent(context, CoreService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                on = true
+                connected = false
+                QuickTile.refresh(context)
+                ConnectWidget.updateAll(context)
+                return true
+            }
+            return turnOn(context)
+        }
 
         fun engineMode(context: Context): String =
             prefs(context).getString(ENGINE, ENGINE_MOZILLA) ?: ENGINE_MOZILLA
@@ -731,6 +796,10 @@ class CoreService : VpnService() {
             options: String = "",
             onResult: ((String?) -> Unit)? = null,
         ) {
+            if (!entitlementAllowed(context, ENGINE_XRAY)) {
+                onResult?.invoke("entitlement_locked")
+                return
+            }
             // Seal first (Keystore can fail) and hand the sealed link to
             // the service in the intent: prefs are written by the service
             // only after the engine and tunnel are up, so a foreground-
@@ -1002,7 +1071,8 @@ class CoreService : VpnService() {
          * not let the service start now (from the background on Android 12
          * and later).
          */
-        fun turnOn(context: Context) {
+        fun turnOn(context: Context): Boolean {
+            if (!entitlementAllowed(context, ENGINE_MOZILLA)) return false
             prefs(context).edit().putString(ENGINE, ENGINE_MOZILLA).apply()
             mobile.Mobile.stopXray()
             val intent = Intent(context, CoreService::class.java)
@@ -1018,6 +1088,7 @@ class CoreService : VpnService() {
             connected = false
             QuickTile.refresh(context)
             ConnectWidget.updateAll(context)
+            return true
         }
 
         /** Ends the VPN's tunnel and its device, and the core's side of it. */

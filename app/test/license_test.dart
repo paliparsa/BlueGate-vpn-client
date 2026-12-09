@@ -161,7 +161,9 @@ void main() {
         'provider': LicenseErrorKind.upstream,
         'internal': LicenseErrorKind.upstream,
         'unauthorized': LicenseErrorKind.unauthorized,
-        'whatever': LicenseErrorKind.unknown,
+        'deleted': LicenseErrorKind.unauthorized,
+        'not_found': LicenseErrorKind.unauthorized,
+        'whatever': LicenseErrorKind.unauthorized, // token + 403
       };
       for (final entry in cases.entries) {
         final client = LicenseClient(
@@ -363,6 +365,12 @@ void main() {
         () => checkConnectGate(store, EngineMode.mozilla),
         throwsA(isA<EntitlementLockedException>()),
       );
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      // Desktop status is absent, so the actual engine reads as
+      // Mozilla and enforcement must not let it stay connected.
+      expect(currentConnectionAllowed(core, store), isFalse);
     });
 
     test('activation with no usable config is not a sign-in', () async {

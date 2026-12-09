@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'dart:io';
+
+import 'android_core.dart';
 import 'core_controller.dart';
+import 'license.dart';
 import 'xray_profiles.dart';
 
 /// Keeps the core's web-dashboard entitlement gate in step with the
@@ -17,6 +21,7 @@ class EntitlementSync {
   final XrayProfileStore store;
 
   String? _sent;
+  String? _sentNative;
   Object? _sentTo;
   bool _sending = false;
 
@@ -30,6 +35,25 @@ class EntitlementSync {
     final api = core.api;
     if (api == null || _sending) return;
     final report = store.webEntitlements;
+    if (Platform.isAndroid) {
+      final mozillaAllowed = store.can(Entitlement.addAccount);
+      final xrayAllowed =
+          store.can(Entitlement.connectBlueGate) ||
+          store.can(Entitlement.connectPersonal);
+      final clear = !store.hasLicense || !store.licenseActive;
+      final native = '$mozillaAllowed:$xrayAllowed:${report.validUntil}:$clear';
+      if (native != _sentNative) {
+        _sentNative = native;
+        unawaited(
+          AndroidCore.reportEntitlementGate(
+            mozillaAllowed: mozillaAllowed,
+            xrayAllowed: xrayAllowed,
+            validUntil: report.validUntil,
+            clearXrayLink: clear,
+          ).catchError((_) {}),
+        );
+      }
+    }
     final signature = '${report.validUntil}:${report.open}';
     if (signature == _sent && identical(api, _sentTo)) return;
     _sending = true;

@@ -226,6 +226,23 @@ class AndroidCore {
   /// Whether the notification shows the speed (CoreService.kt reads it).
   static final showSpeed = ValueNotifier<bool>(false);
 
+  /// Reports the native reconnect gate used by tile/widget/service
+  /// restart when Dart is not running. [clearXrayLink] removes the
+  /// retained profile after license loss/sign-out.
+  static Future<void> reportEntitlementGate({
+    required bool mozillaAllowed,
+    required bool xrayAllowed,
+    required int validUntil,
+    required bool clearXrayLink,
+  }) async {
+    await _channel.invokeMethod<void>('reportEntitlementGate', {
+      'mozillaAllowed': mozillaAllowed,
+      'xrayAllowed': xrayAllowed,
+      'validUntil': validUntil,
+      'clearXrayLink': clearXrayLink,
+    });
+  }
+
   static Future<void> setShowSpeed(bool on) async {
     await _channel.invokeMethod<void>('setShowSpeed', {'on': on});
     showSpeed.value = on;

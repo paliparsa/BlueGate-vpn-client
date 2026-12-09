@@ -167,6 +167,143 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
   }
 }
 
+/// Whether the connection that is actually running may stay up.
+/// Desktop status names the applied engine; Android's Xray state is
+/// separate from the Mozilla core status.
+bool currentConnectionAllowed(CoreController core, XrayProfileStore store) {
+  try {
+    final mode = Platform.isAndroid
+        ? (store.xrayOn ? EngineMode.xray : EngineMode.mozilla)
+        : ((core.status?.engine.isXray ?? false)
+              ? EngineMode.xray
+              : EngineMode.mozilla);
+    checkConnectGate(store, mode);
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
+bool _connectionRunning(CoreController core, XrayProfileStore store) =>
+    store.xrayOn ||
+    (core.status?.proxyOn ?? false) ||
+    (core.status?.systemProxySet ?? false) ||
+    (core.status?.tunMode ?? false);
+
+/// Security package 1: entitlement loss is an enforcement event, not
+/// just a locked card. Stop whichever engine is running, remove the
+/// system proxy/TUN selection, and clear a retained license link.
+/// Personal data and Mozilla accounts are preserved, but neither
+/// engine may keep carrying traffic without its gate.
+Future<bool> enforceEntitlements(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  if (currentConnectionAllowed(core, store)) return false;
+  final running = _connectionRunning(core, store);
+  final clearLicenseLink =
+      !store.can(Entitlement.connectBlueGate) &&
+      (store.selected?.subscriptionId ==
+              XrayProfileStore.licenseSubscriptionId ||
+          !store.licenseActive ||
+          !store.hasLicense);
+  if (!running && !clearLicenseLink) return false;
+  if (Platform.isAndroid) {
+    await XrayAndroid.stop();
+    try {
+      await core.setOn(false);
+    } on Object {
+      // Xray stop already ended the Android VPN service; a Mozilla
+      // core that is not answering cannot be left as a success path
+      // because the native gate is closed by EntitlementSync.
+    }
+  } else {
+    try {
+      await core.setOn(false);
+    } on Object {
+      // Keep clearing the retained link below; the watcher retries
+      // while status still reports a running connection.
+    }
+    try {
+      await core.setSystemProxy('clear');
+    } on Object {
+      // Best effort; watcher retries while running.
+    }
+    if (clearLicenseLink) {
+      try {
+        await core.call((api) => api.setEngine('xray', link: '-'));
+      } on Object {
+      // Best effort; watcher retries while running.
+    }
+    }
+  }
+  await core.refresh();
+  return true;
+}
+
+/// Watches entitlement and connection state for the app's lifetime,
+/// including tray/background. A timer at the signed validity end
+/// forces a shop refresh and then enforcement, so expiry does not
+/// wait for a page open or the six-hour config refresh.
+class EntitlementEnforcer {
+  EntitlementEnforcer(this.core, this.store);
+
+  final CoreController core;
+  final XrayProfileStore store;
+  Timer? _expiry;
+  int _scheduledFor = 0;
+  bool _running = false;
+  DateTime? _lastAttempt;
+
+  void start() {
+    core.addListener(_check);
+    store.addListener(_check);
+    _check();
+  }
+
+  void _check() {
+    _scheduleExpiry();
+    if (_running || currentConnectionAllowed(core, store)) return;
+    if (!_connectionRunning(core, store) &&
+        store.can(Entitlement.connectBlueGate)) {
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastAttempt != null &&
+        now.difference(_lastAttempt!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastAttempt = now;
+    _running = true;
+    unawaited(
+      enforceEntitlements(core, store).catchError((_) => false).whenComplete(
+        () {
+          _running = false;
+          if (_connectionRunning(core, store) &&
+              !currentConnectionAllowed(core, store)) {
+            Timer(const Duration(seconds: 5), _check);
+          }
+        },
+      ),
+    );
+  }
+
+  void _scheduleExpiry() {
+    final until = store.webEntitlements.validUntil;
+    if (until == _scheduledFor) return;
+    _scheduledFor = until;
+    _expiry?.cancel();
+    if (until <= 0) return;
+    final wait = DateTime.fromMillisecondsSinceEpoch(until)
+        .difference(DateTime.now());
+    _expiry = Timer(wait.isNegative ? Duration.zero : wait, () async {
+      await refreshEntitlements(store, force: true);
+      _scheduledFor = 0;
+      _check();
+    });
+  }
+}
+
 Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
@@ -771,15 +908,17 @@ Future<void> refreshEntitlements(
   XrayProfileStore store, {
   LicenseClient? client,
   DateTime? now,
+  bool force = false,
 }) async {
   final token = store.licenseToken;
   if (token == null) return;
   final at = now ?? DateTime.now();
-  if (store.licenseRefreshNotBefore != null &&
+  if (!force &&
+      store.licenseRefreshNotBefore != null &&
       at.isBefore(store.licenseRefreshNotBefore!)) {
     return;
   }
-  if (!store.entitlementRefreshDue(at)) return;
+  if (!force && !store.entitlementRefreshDue(at)) return;
   try {
     final result = await (client ?? LicenseClient()).entitlements(token);
     if (store.licenseToken != token) return;
@@ -808,6 +947,7 @@ bool _autoUpdateRunning = false;
 /// off settings are honoured by those same checks.
 Timer startAutoRefreshTimer(CoreController core, XrayProfileStore store) {
   return Timer.periodic(const Duration(minutes: 15), (_) {
+    unawaited(refreshEntitlements(store));
     unawaited(refreshLicense(core, store));
     unawaited(autoUpdateSubscriptionsAndTest(core, store));
   });
@@ -860,10 +1000,24 @@ Future<void> deactivateLicense(
   LicenseClient? client,
 }) async {
   final token = store.licenseToken;
-  final onLicenseProfile =
-      store.selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId;
-  if (onLicenseProfile && engineOn(core, store)) {
-    await setEngineOn(core, store, false);
+  // Signing out closes every gate: Mozilla and personal Xray stop
+  // too, not only a live license-profile connection.
+  if (_connectionRunning(core, store)) {
+    if (Platform.isAndroid) {
+      await XrayAndroid.stop();
+    }
+    try {
+      await core.setOn(false);
+    } on Object {
+      // Best effort; watcher retries while running.
+    }
+    if (!Platform.isAndroid) {
+      try {
+        await core.setSystemProxy('clear');
+      } on Object {
+      // Best effort; watcher retries while running.
+    }
+    }
   }
   if (token != null) {
     try {
@@ -874,5 +1028,6 @@ Future<void> deactivateLicense(
     }
   }
   store.clearLicense();
+  await enforceEntitlements(core, store);
   await store.flushSaves();
 }

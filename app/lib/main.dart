@@ -48,6 +48,7 @@ Future<void> main(List<String> args) async {
   // The web dashboard in the core stays locked until this reports a
   // valid sign-in's entitlements (v1.57.0).
   EntitlementSync(core, profiles).start();
+  EntitlementEnforcer(core, profiles).start();
   // Fresh license configs/entitlement on start, in the background.
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
@@ -73,6 +74,7 @@ Future<void> main(List<String> args) async {
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     DesktopIntegration(
       core: core,
+      profiles: profiles,
       settings: settings,
       process: process,
       navigatorKey: navigatorKey,
@@ -122,6 +124,7 @@ Future<void> runAndroid() async {
     turnOn: AndroidCore.setOn,
   )..start();
   EntitlementSync(core, profiles).start();
+  EntitlementEnforcer(core, profiles).start();
   unawaited(refreshLicense(core, profiles));
   unawaited(refreshEntitlements(profiles));
   unawaited(autoUpdateSubscriptionsAndTest(core, profiles));

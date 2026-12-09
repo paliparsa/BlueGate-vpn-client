@@ -40,7 +40,7 @@ class ConnectWidget : AppWidgetProvider() {
                 openApp(context)
             } else {
                 try {
-                    CoreService.turnOn(context)
+                    if (!CoreService.turnOnStored(context)) openApp(context)
                 } catch (e: Exception) {
                     // Android refused to start the service from here: the app
                     // opens, and its button turns it on.
