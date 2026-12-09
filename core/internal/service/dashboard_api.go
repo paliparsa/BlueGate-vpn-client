@@ -502,15 +502,114 @@ func (s *dashboardServer) handleTunPrograms(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string][]RunningProgram{"programs": programs})
 }
 
+// secretSetMarker stands in for a saved secret in the browser settings
+// view. Sending it back means "keep the saved value"; it is never stored.
+const secretSetMarker = "__bluegate_secret_set__"
+
+// settingsForClient is the settings DTO. Engine credentials and wrapped
+// keys never leave the core, even to the app: they are set through
+// POST /api/engine and are not read back. A browser session additionally
+// never receives proxy/upstream passwords or a personal relay URL (which
+// may carry a secret in its query); the app's local token does, because
+// its settings page edits exactly those fields.
+func settingsForClient(cfg config.Config, local bool) config.Config {
+	cfg.Dashboard.PasswordHash = ""
+	cfg.Accounts.Order = nil
+	cfg.Engine.XrayLink = ""
+	cfg.Engine.XrayLinkEncrypted = ""
+	cfg.Engine.XrayKeyWrapped = ""
+	cfg.Engine.PolicyLinks = nil
+	cfg.Engine.PolicyLinksEncrypted = ""
+	cfg.Engine.ChainLinks = nil
+	cfg.Engine.ChainLinksEncrypted = ""
+	if !local {
+		if cfg.Proxy.Password != "" {
+			cfg.Proxy.Password = secretSetMarker
+		}
+		if cfg.Network.UpstreamProxyPassword != "" {
+			cfg.Network.UpstreamProxyPassword = secretSetMarker
+		}
+		if cfg.Network.APIRelay != "" {
+			cfg.Network.APIRelay = secretSetMarker
+		}
+		// TUN bypass paths are chosen in the app, not the web panel.
+		cfg.Tun.Programs = nil
+	}
+	return cfg
+}
+
+// mergeBrowserSettings applies only the fields the web panel edits onto
+// prev. A browser session cannot replace the whole config: engine links,
+// system-proxy/TUN choices, the Guardian token destination, ECH/edge
+// internals and account order always keep their stored values. In the
+// consumer app core (entitlement gate on) the dashboard's own listen
+// address and login are also app-only; a standalone/server dashboard
+// keeps managing its own login from the browser as before.
+func mergeBrowserSettings(prev, in config.Config, consumer bool) config.Config {
+	out := prev
+	// Proxy / location / connection behaviour shown in the panel.
+	out.Proxy.Listen = in.Proxy.Listen
+	out.Proxy.Username = in.Proxy.Username
+	out.Proxy.Password = in.Proxy.Password
+	if in.Proxy.Password == secretSetMarker {
+		out.Proxy.Password = prev.Proxy.Password
+	}
+	out.Proxy.Country = in.Proxy.Country
+	out.Proxy.Server = in.Proxy.Server
+	out.Proxy.Transport = in.Proxy.Transport
+	out.Proxy.IPVersion = in.Proxy.IPVersion
+	out.Proxy.UpstreamConnections = in.Proxy.UpstreamConnections
+	out.Proxy.MaxConnections = in.Proxy.MaxConnections
+	out.Proxy.IdleSleep = in.Proxy.IdleSleep
+	out.Accounts.SwitchThresholdPercent = in.Accounts.SwitchThresholdPercent
+	if !consumer {
+		out.Dashboard.Listen = in.Dashboard.Listen
+		out.Dashboard.Username = in.Dashboard.Username
+	}
+	// Network fields the panel edits. GuardianEndpoint, APIRelayECH,
+	// APIRelayECHConfig and Edge stay as stored.
+	out.Network.APIRelayEnabled = in.Network.APIRelayEnabled
+	out.Network.SharedRelayEnabled = in.Network.SharedRelayEnabled
+	out.Network.APIRelay = in.Network.APIRelay
+	if in.Network.APIRelay == secretSetMarker {
+		out.Network.APIRelay = prev.Network.APIRelay
+	}
+	out.Network.HelloSplit = in.Network.HelloSplit
+	out.Network.WarpEnabled = in.Network.WarpEnabled
+	out.Network.WarpOnly = in.Network.WarpOnly
+	out.Network.WarpAlways = in.Network.WarpAlways
+	out.Network.UpstreamProxyEnabled = in.Network.UpstreamProxyEnabled
+	out.Network.UpstreamProxyType = in.Network.UpstreamProxyType
+	out.Network.UpstreamProxy = in.Network.UpstreamProxy
+	out.Network.UpstreamProxyUsername = in.Network.UpstreamProxyUsername
+	out.Network.UpstreamProxyPassword = in.Network.UpstreamProxyPassword
+	if in.Network.UpstreamProxyPassword == secretSetMarker {
+		out.Network.UpstreamProxyPassword = prev.Network.UpstreamProxyPassword
+	}
+	out.DNS = in.DNS
+	out.Routing = in.Routing
+	out.Logging = in.Logging
+	return out
+}
+
 func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	cfg := s.d.config()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
-	cfg.Dashboard.PasswordHash = ""
-	// The profile link carries credentials; it is set through
-	// POST /api/engine and never read back.
-	cfg.Engine.XrayLink = ""
-	cfg.Accounts.Order = nil
-	writeJSON(w, http.StatusOK, settingsView{Config: cfg, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
+	local := s.d.hasLocalToken(r)
+	view := settingsView{Config: settingsForClient(cfg, local), LoginRequired: required}
+	if local {
+		view.DataDir = s.d.paths.Dir
+		view.ProgramDir = config.ProgramDir()
+	} else {
+		// The web panel shows the folders; a limited browser session
+		// still gets them only in the standalone/server dashboard,
+		// not behind the consumer entitlement gate.
+		if !s.d.entitlementGate.Load() {
+			view.DataDir = s.d.paths.Dir
+			view.ProgramDir = config.ProgramDir()
+		}
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
@@ -521,14 +620,26 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 	if !readJSON(w, r, &in) {
 		return
 	}
-	change, err := s.d.updateSettings(in.Config, in.DashboardPassword)
+	next := in.Config
+	password := in.DashboardPassword
+	if !s.d.hasLocalToken(r) {
+		consumer := s.d.entitlementGate.Load()
+		next = mergeBrowserSettings(s.d.config(), in.Config, consumer)
+		if consumer {
+			// Changing the dashboard login is app-only in the
+			// consumer core; a browser session cannot lock the
+			// owner out or open the panel to the LAN.
+			password = nil
+		}
+	}
+	change, err := s.d.updateSettings(next, password)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard})
 	if change.restartDashboard {
-		listen := in.Config.Dashboard.Listen
+		listen := next.Dashboard.Listen
 		go func() {
 			time.Sleep(500 * time.Millisecond)
 			s.moveTo(listen)

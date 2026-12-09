@@ -1195,6 +1195,19 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	if next.Engine.XrayLink == "" {
 		next.Engine.XrayLink = prev.Engine.XrayLink
 	}
+	// The settings view never carries engine credentials either. Empty
+	// means "unchanged" here; POST /api/engine is the only way to replace
+	// or clear policy/chain members.
+	if len(next.Engine.PolicyLinks) == 0 {
+		next.Engine.PolicyLinks = prev.Engine.PolicyLinks
+	}
+	if len(next.Engine.ChainLinks) == 0 {
+		next.Engine.ChainLinks = prev.Engine.ChainLinks
+	}
+	next.Engine.XrayLinkEncrypted = prev.Engine.XrayLinkEncrypted
+	next.Engine.PolicyLinksEncrypted = prev.Engine.PolicyLinksEncrypted
+	next.Engine.ChainLinksEncrypted = prev.Engine.ChainLinksEncrypted
+	next.Engine.XrayKeyWrapped = prev.Engine.XrayKeyWrapped
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
 	// Another region: its preset rules replace the old region's in the

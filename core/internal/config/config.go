@@ -643,6 +643,13 @@ func Load(path string) (cfg Config, created bool, err error) {
 		rewrite = true
 	}
 	cfg.Network.UpstreamProxy = CleanUpstreamProxy(cfg.Network.UpstreamProxy)
+	// The Guardian endpoint receives the Mozilla account token. It is not
+	// a user setting: a tampered or legacy value is reset to Mozilla's
+	// official endpoint instead of becoming a token destination.
+	if cfg.Network.GuardianEndpoint != guardian.DefaultEndpoint {
+		cfg.Network.GuardianEndpoint = guardian.DefaultEndpoint
+		rewrite = true
+	}
 	if cfg.Accounts.Order == nil {
 		cfg.Accounts.Order = []AccountRef{}
 	}
@@ -953,6 +960,9 @@ func (c Config) Validate() error {
 	}
 	if err := resolver.Validate(c.DNS.Servers); err != nil {
 		return fmt.Errorf("dns.servers: %w", err)
+	}
+	if c.Network.GuardianEndpoint != guardian.DefaultEndpoint {
+		return errors.New("network.guardian_endpoint is fixed to Mozilla's official endpoint")
 	}
 	if err := ValidateRelay(c.Network.APIRelay); err != nil {
 		return fmt.Errorf("network.api_relay: %w", err)

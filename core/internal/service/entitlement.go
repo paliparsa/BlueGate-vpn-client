@@ -95,7 +95,7 @@ func entitlementArea(method, path string) string {
 		return "addAccount"
 	case strings.HasPrefix(path, "/api/accounts/") && method != http.MethodGet:
 		return "addAccount"
-	case path == "/api/settings" && method != http.MethodGet,
+	case path == "/api/settings",
 		path == "/api/settings/reset", path == "/api/routing/update",
 		path == "/api/routing/test", path == "/api/dns/test",
 		path == "/api/relay/test", path == "/api/upstream-proxy/test":

@@ -1782,6 +1782,19 @@ async function loadSettings() {
     }
   }
   form.dashboard_password.value = "";
+  // Saved secrets are never sent to the browser: the core sends a marker
+  // instead. Show a blank field; leaving it blank keeps the saved value,
+  // typing replaces it, and clearing the username/address removes it.
+  for (const name of ["proxy.password", "network.upstream_proxy_password", "network.api_relay"]) {
+    const input = form.querySelector(`[name="${name}"]`);
+    if (input && input.value === "__bluegate_secret_set__") {
+      input.value = "";
+      input.dataset.secretSet = "1";
+      input.placeholder = "Saved — leave blank to keep";
+    } else if (input) {
+      delete input.dataset.secretSet;
+    }
+  }
   hideSecrets(form);
   fillListen("proxy", settings.config.proxy.listen);
   fillListen("dash", settings.config.dashboard.listen);
@@ -1861,6 +1874,12 @@ function collectSettings() {
     if (INT_FIELDS.includes(input.name)) value = parseInt(value, 10) || 0;
     if (FLOAT_FIELDS.includes(input.name)) value = parseFloat(value) || 0;
     setPath(config, input.name, value);
+  }
+  for (const name of ["proxy.password", "network.upstream_proxy_password", "network.api_relay"]) {
+    const input = form.querySelector(`[name="${name}"]`);
+    if (input && input.dataset.secretSet && !input.value.trim()) {
+      setPath(config, name, "__bluegate_secret_set__");
+    }
   }
   config.proxy.listen = listenFromForm("proxy");
   config.dashboard.listen = listenFromForm("dash");

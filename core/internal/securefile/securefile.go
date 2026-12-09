@@ -10,8 +10,8 @@ import (
 )
 
 // WritePrivate replaces path with data through a temporary file in the same
-// directory, readable and writable only by the owner (0600 on POSIX; Windows
-// keeps the default ACL of the user's profile directory). The data reaches
+// directory, readable and writable only by the owner (0600 on POSIX; an
+// explicit owner/SYSTEM/Administrators DACL on Windows). The data reaches
 // the disk before the rename (and the rename before it returns, on POSIX),
 // so a crash or a power cut leaves either the old file or the new one, never
 // an empty one. The old file is never deleted first: when Windows refuses
@@ -26,6 +26,10 @@ func WritePrivate(path string, data []byte) error {
 	defer os.Remove(tmpPath)
 
 	if err := tmp.Chmod(0600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := protectPath(tmpPath, false); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -45,7 +49,10 @@ func WritePrivate(path string, data []byte) error {
 		return err
 	}
 	syncDir(dir)
-	return os.Chmod(path, 0600)
+	if err := os.Chmod(path, 0600); err != nil {
+		return err
+	}
+	return protectPath(path, false)
 }
 
 // renameAttempts and renameFirstWait bound the retries of a refused rename.
@@ -91,7 +98,10 @@ func EnsurePrivateDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.Chmod(dir, 0o700)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	return protectPath(dir, true)
 }
 
 // RemoveStale removes the temporary files a write left in dir when the
