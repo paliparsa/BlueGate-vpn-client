@@ -223,26 +223,26 @@ func TestResetLoginScreen(t *testing.T) {
 		ui.handleKey('\r')
 	}
 	typeLine("me")
-	for _, r := range "secret" {
+	for _, r := range "secret123456" {
 		ui.handleKey(r)
 	}
 	ui.mu.Lock()
 	prompt := ui.promptLine()
 	ui.mu.Unlock()
-	if strings.Contains(prompt, "secret") || !strings.Contains(prompt, "••••••") {
+	if strings.Contains(prompt, "secret") || !strings.Contains(prompt, "••••••••••••") {
 		t.Fatalf("the password must be hidden: %q", prompt)
 	}
 	ui.handleKey('\r')
 	text = waitLogin(t, ui)
-	if len(backend.sets) != 2 || backend.sets[1] != "me secret" || !strings.Contains(text, "me") || strings.Contains(text, "secret") {
+	if len(backend.sets) != 2 || backend.sets[1] != "me secret123456" || !strings.Contains(text, "me") || strings.Contains(text, "secret") {
 		t.Fatalf("own (sets %q):\n%s", backend.sets, text)
 	}
 	ui.submit("0")
 	ui.submit(strconv.Itoa(index))
 	ui.submit("2")
 	typeLine("you")
-	typeLine("short")
-	if len(backend.sets) != 2 || !strings.Contains(ui.message, "at least 6") {
+	typeLine("short123456")
+	if len(backend.sets) != 2 || !strings.Contains(ui.message, "at least 12") {
 		t.Fatalf("a short password: sets %q, message %q", backend.sets, ui.message)
 	}
 }

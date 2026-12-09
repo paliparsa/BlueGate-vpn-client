@@ -24,6 +24,7 @@ func TestLoginLink(t *testing.T) {
 	handler := srv.handler()
 	get := func(path string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		if cookie != nil {
 			req.AddCookie(cookie)
@@ -34,6 +35,7 @@ func TestLoginLink(t *testing.T) {
 	}
 	makeLink := func(token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/session/link", strings.NewReader("{}"))
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
@@ -131,6 +133,7 @@ func TestTokenOnlyAPI(t *testing.T) {
 			body = strings.NewReader("")
 		}
 		req := httptest.NewRequest(method, path, body)
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		if method != http.MethodGet {
 			req.Header.Set("Content-Type", "application/json")

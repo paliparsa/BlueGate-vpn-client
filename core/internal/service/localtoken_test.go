@@ -124,6 +124,7 @@ func TestAppExitNeedsLocalTokenAndHost(t *testing.T) {
 	handler := newDashboardServer(d).handler()
 	send := func(token string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/app/exit", strings.NewReader("{}"))
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
@@ -168,6 +169,7 @@ func TestSetDashboardLogin(t *testing.T) {
 	c := newDashboardClient(t, d)
 	set := func(token, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/dashboard/set-login", strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
@@ -196,14 +198,14 @@ func TestSetDashboardLogin(t *testing.T) {
 	}
 
 	// The user's own; a short password is refused.
-	if rec := set(d.localToken, `{"username":"me","password":"short"}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("a five-character password: %d %s", rec.Code, rec.Body.String())
+	if rec := set(d.localToken, `{"username":"me","password":"short123456"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("an eleven-character password: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = set(d.localToken, `{"username":"me","password":"secret12"}`)
-	if login := decodeBody[map[string]string](t, rec); rec.Code != http.StatusOK || login["username"] != "me" || login["password"] != "secret12" {
+	rec = set(d.localToken, `{"username":"me","password":"secret123456"}`)
+	if login := decodeBody[map[string]string](t, rec); rec.Code != http.StatusOK || login["username"] != "me" || login["password"] != "secret123456" {
 		t.Fatalf("own login: %d %+v", rec.Code, login)
 	}
-	if rec := c.do(http.MethodPost, "/api/session", map[string]string{"username": "me", "password": "secret12"}); rec.Code != http.StatusOK {
+	if rec := c.do(http.MethodPost, "/api/session", map[string]string{"username": "me", "password": "secret123456"}); rec.Code != http.StatusOK {
 		t.Fatalf("the own login must work: %d", rec.Code)
 	}
 }

@@ -751,6 +751,7 @@ func TestSignInProxyOnlyForTheApp(t *testing.T) {
 	handler := newDashboardServer(d).handler()
 	call := func(method, token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/api/signin/browser/proxy", strings.NewReader(`{"port":0}`))
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = "127.0.0.1:10820"
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
