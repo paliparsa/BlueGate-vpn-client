@@ -78,7 +78,10 @@ func SetProtector(p Protector) error {
 			}
 			return nil
 		}
-		if err := internet.RegisterDialerController(ctl); err != nil {
+		if err := internet.RegisterDialerController(ctl); err != nil && !egressDialerInstalled {
+			// With the desktop egress dialer installed, registration
+			// reports an error but the controller is still listed and
+			// both dial paths run it.
 			protectErr = err
 			return
 		}
@@ -118,6 +121,7 @@ var (
 // if the new instance then fails to start, the previous config is
 // restarted.
 func (e *Engine) Start(configJSON []byte) error {
+	ensureEgressDialer()
 	cfg, err := core.LoadConfig("json", bytes.NewReader(configJSON))
 	if err != nil {
 		return err
@@ -391,6 +395,20 @@ func (e *Engine) StartLinkWithOptions(link string, options Options) error {
 	return e.Start(cfg)
 }
 
+// Restart replaces the running instance with a fresh one on the
+// same config, dropping pooled connections (the TUN starting, or a
+// network change: connections opened before it are not bound outside
+// the TUN / belong to the old network). No-op when not running.
+func (e *Engine) Restart() error {
+	e.mu.Lock()
+	cfg := e.config
+	e.mu.Unlock()
+	if cfg == nil {
+		return nil
+	}
+	return e.Start(cfg)
+}
+
 // Stop shuts the instance down; safe when not running.
 func (e *Engine) Stop() {
 	e.mu.Lock()
@@ -519,6 +537,7 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 // retrying with a fresh port when the chosen one is taken between
 // probing and binding (TOCTOU).
 func startThrowaway(p *xrayprofile.Profile) (*core.Instance, int, error) {
+	ensureEgressDialer()
 	var lastErr error
 	for attempt := 0; attempt < 5; attempt++ {
 		port, err := freePort()

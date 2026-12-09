@@ -91,7 +91,11 @@ func (d *Daemon) applyRouting(cfg config.Routing) {
 			logx.Warn("routing is on but everything goes through the proxy until its lists load err=%s", problem)
 		} else {
 			router = built
-			logx.Info("routing on: matching destinations go directly, the rest through Mozilla lists=%q", built.Summary)
+			engineName := "Mozilla"
+			if xrayMode(d.config()) {
+				engineName = "Xray"
+			}
+			logx.Info("routing on: matching destinations go directly, the rest through %s lists=%q", engineName, built.Summary)
 		}
 	}
 	d.routing.mu.Lock()

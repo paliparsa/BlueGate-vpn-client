@@ -5,7 +5,10 @@ package tunservice
 import (
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
+	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -16,6 +19,7 @@ import (
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/egress"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayengine"
 )
 
 // TestInstalledServiceEndToEnd runs the TUN through the real installed
@@ -81,6 +85,12 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 	// dials will use, printed before any traffic so a loop failure
 	// shows the physical/TUN interfaces and the DNS server list.
 	t.Logf("egress diagnostic snapshot after route: %s", egress.DiagnosticSnapshot())
+
+	// Real Xray under the TUN: fresh outbound dials (by name and by
+	// address) must leave through the physical network, never come
+	// back into the TUN to the stand-in. This is the v1.65.5 loop:
+	// Xray's sockets were not bound outside the TUN.
+	xrayFreshDials(t, seen)
 
 	random := make([]byte, 4)
 	_, _ = rand.Read(random)
@@ -181,5 +191,66 @@ func dumpNetwork(t *testing.T) {
 	for _, cmd := range cmds {
 		out, err := exec.Command(cmd[0], cmd[1:]...).CombinedOutput()
 		t.Logf("network diagnostic %v (err=%v):\n%s", cmd, err, out)
+	}
+}
+
+// xrayFreshDials starts a real Xray (freedom outbound) and makes
+// several fresh connections through its socks inbound after the TUN
+// routes are up, asserting none of them re-enter the TUN.
+func xrayFreshDials(t *testing.T, seen *targets) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	cfg := fmt.Sprintf(`{"log":{"loglevel":"warning"},"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"socks","settings":{"udp":true}}],"outbounds":[{"protocol":"freedom","tag":"proxy"}]}`, port)
+	engine := &xrayengine.Engine{}
+	if err := engine.Start([]byte(cfg)); err != nil {
+		t.Fatalf("starting Xray: %v", err)
+	}
+	defer engine.Stop()
+	dial := func(host string, targetPort int) {
+		t.Helper()
+		c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", fmt.Sprint(port)), 10*time.Second)
+		if err != nil {
+			t.Fatalf("dialing Xray socks: %v", err)
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(20 * time.Second))
+		if _, err := c.Write([]byte{5, 1, 0}); err != nil {
+			t.Fatal(err)
+		}
+		reply := make([]byte, 2)
+		if _, err := io.ReadFull(c, reply); err != nil {
+			t.Fatal(err)
+		}
+		req := []byte{5, 1, 0, 3, byte(len(host))}
+		req = append(req, host...)
+		var pb [2]byte
+		binary.BigEndian.PutUint16(pb[:], uint16(targetPort))
+		req = append(req, pb[:]...)
+		if _, err := c.Write(req); err != nil {
+			t.Fatal(err)
+		}
+		head := make([]byte, 4)
+		if _, err := io.ReadFull(c, head); err != nil {
+			t.Fatalf("Xray dial to %s:%d: %v", host, targetPort, err)
+		}
+		if head[1] != 0 {
+			t.Fatalf("Xray dial to %s:%d refused with code %d", host, targetPort, head[1])
+		}
+	}
+	for i := 0; i < 3; i++ {
+		dial("www.gstatic.com", 443)
+	}
+	dial("1.1.1.1", 443)
+	time.Sleep(time.Second)
+	if n := seen.count("www.gstatic.com:443"); n != 0 {
+		t.Errorf("the stand-in saw %d Xray connections to www.gstatic.com:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
+	}
+	if n := seen.count("1.1.1.1:443"); n != 0 {
+		t.Errorf("the stand-in saw %d Xray connections to 1.1.1.1:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
 	}
 }

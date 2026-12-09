@@ -696,9 +696,27 @@ func (d *Daemon) networkChange(up bool) {
 		return
 	}
 	if xrayMode(d.config()) {
-		// Xray dials per connection on the new network by itself.
-		if d.currentEngine() == nil {
+		engine := d.currentEngine()
+		if engine == nil {
 			d.RequestRestart()
+			return
+		}
+		if engine.xray != nil {
+			// Pooled Xray connections belong to the old network (and,
+			// under TUN, to its physical interface); restart once the
+			// change settles, unless a newer change supersedes it.
+			go func() {
+				select {
+				case <-d.stop:
+					return
+				case <-time.After(time.Second):
+				}
+				if d.networkChanges.Load() == change && d.currentEngine() == engine {
+					if err := engine.xray.Restart(); err != nil {
+						logx.Debug("restarting Xray on the new network failed err=%s", logx.Err(err))
+					}
+				}
+			}()
 		}
 		return
 	}

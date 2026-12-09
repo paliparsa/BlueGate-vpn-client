@@ -309,6 +309,14 @@ func (d *Daemon) ReconnectUpstream() {
 	if engine == nil {
 		return
 	}
+	if engine.xray != nil {
+		// Xray's pooled connections were opened before the TUN and
+		// are not bound outside it; a fresh instance dials bound.
+		if err := engine.xray.Restart(); err != nil {
+			logx.Debug("restarting Xray for the TUN failed err=%s", logx.Err(err))
+		}
+		return
+	}
 	controller := engine.currentController()
 	if controller == nil {
 		return
