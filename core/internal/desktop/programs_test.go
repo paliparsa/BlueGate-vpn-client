@@ -26,9 +26,13 @@ func TestTheRunningProgramsAreListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(programs, func(p service.RunningProgram) bool {
-		return strings.EqualFold(p.Name, filepath.Base(self)) && strings.EqualFold(p.Path, self)
+		return strings.EqualFold(p.Name, filepath.Base(self)) && tunapi.SameProgramPath(p.Path, self)
 	}) {
-		t.Fatalf("this test (%s) is not among %d programs", self, len(programs))
+		paths := make([]string, len(programs))
+		for i, p := range programs {
+			paths[i] = p.Path
+		}
+		t.Fatalf("this test (%s) is not among %d programs: %s", self, len(programs), strings.Join(paths, ", "))
 	}
 	seen := map[string]bool{}
 	for i, p := range programs {
