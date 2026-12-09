@@ -128,6 +128,9 @@ func runCommand(opts commandOptions) error {
 	if opts.app && opts.plain {
 		return errors.New("-plain applies to the terminal; -app logs to the log file only")
 	}
+	if !service.StandaloneCore && !opts.app && !opts.update && !opts.status {
+		return errors.New("this core belongs to the BlueGate VPN app; open the app to connect")
+	}
 	paths, err := service.ResolveDataPaths(opts.dataDir)
 	if err != nil {
 		return err

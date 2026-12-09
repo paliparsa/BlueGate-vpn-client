@@ -124,9 +124,31 @@ func TestEntitlementGate(t *testing.T) {
 	if !d.dashboardLocked() {
 		t.Fatal("expired report still open")
 	}
-	// Without the gate (standalone core) nothing changes.
+	// The consumer build is gated by default (security C3): a fresh
+	// daemon is locked, off, and refuses power-on until the app
+	// reports a valid entitlement. The server build is exempt.
 	d2 := newTestDaemon(t)
-	if d2.dashboardLocked() || !d2.entitlementOpen("backup") {
-		t.Fatal("standalone core gated")
+	if StandaloneCore {
+		if d2.dashboardLocked() || !d2.entitlementOpen("backup") {
+			t.Fatal("server core gated")
+		}
+	} else {
+		if !d2.dashboardLocked() || d2.entitlementOpen("backup") || !d2.isOff() {
+			t.Fatal("consumer core not locked by default")
+		}
+		d2.SetOn(true)
+		if !d2.isOff() {
+			t.Fatal("consumer core powered on without entitlement")
+		}
+		d2.setEntitlements(map[string]bool{"connectBlueGate": true},
+			time.Now().Add(time.Hour).UnixMilli())
+		d2.SetOn(true)
+		if d2.isOff() {
+			t.Fatal("consumer core stayed off with entitlement")
+		}
+		d2.setEntitlements(map[string]bool{}, 0)
+		if !d2.isOff() {
+			t.Fatal("closing entitlement did not stop the proxy")
+		}
 	}
 }

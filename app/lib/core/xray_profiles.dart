@@ -1931,50 +1931,6 @@ class XrayProfileStore extends ChangeNotifier {
   /// token means a pre-entitlement (legacy) install.
   EntitlementState? entitlementState;
 
-  /// Bounded migration grace for a legacy token with no
-  /// entitlement state (audit finding 2): milliseconds since
-  /// epoch when the grace ends. Stamped once, on the first run
-  /// of a version that knows about it, and persisted inside the
-  /// sealed license, so restarts never extend it. Past it every
-  /// gated area locks until a refresh succeeds; the token and
-  /// all data stay put. A successful refresh that still carries
-  /// no entitlements (an old shop) starts one fresh bounded
-  /// grace instead of reopening forever.
-  static const legacyEntitlementGrace = Duration(hours: 72);
-  int? legacyEntitlementGraceUntil;
-
-  /// Stamps the legacy grace deadline when a token has no
-  /// entitlement state and no deadline yet. Returns whether it
-  /// stamped, so the caller can persist it at once. An existing
-  /// (even expired) deadline is never extended here: only a
-  /// successful refresh may start a fresh one.
-  bool _stampLegacyGraceIfNeeded([DateTime? now]) {
-    if (!hasLicense ||
-        entitlementState != null ||
-        licenseError?.isEntitlement == true ||
-        legacyEntitlementGraceUntil != null) {
-      return false;
-    }
-    legacyEntitlementGraceUntil = (now ?? DateTime.now())
-        .add(legacyEntitlementGrace)
-        .millisecondsSinceEpoch;
-    return true;
-  }
-
-  /// A successful shop answer: real entitlements replace the
-  /// grace; no entitlements (old shop) starts one fresh bounded
-  /// grace from now, restoring a grace-expired install without
-  /// reopening it forever.
-  void _noteSuccessfulRefresh() {
-    if (entitlementState != null) {
-      legacyEntitlementGraceUntil = null;
-    } else if (hasLicense) {
-      legacyEntitlementGraceUntil = DateTime.now()
-          .add(legacyEntitlementGrace)
-          .millisecondsSinceEpoch;
-    }
-  }
-
   /// Every active license on the account, for switching.
   List<LicenseSummary> licenses = const [];
 
@@ -1985,9 +1941,8 @@ class XrayProfileStore extends ChangeNotifier {
 
   /// Whether [e] is open right now. No license at all locks every
   /// gated area; a signed state locks past its offline window
-  /// until refreshed; a legacy token without entitlements is
-  /// open only inside its bounded migration grace, then locks
-  /// until a refresh succeeds. Data is never deleted by a lock.
+  /// until refreshed; a token without signed entitlements
+  /// stays locked until a refresh supplies them. Data is never deleted by a lock.
   bool can(Entitlement e, [DateTime? now]) {
     final state = entitlementState;
     if (state != null) {
@@ -2001,12 +1956,7 @@ class XrayProfileStore extends ChangeNotifier {
       }
       return state.allows(e, now);
     }
-    if (!hasLicense || licenseError?.isEntitlement == true) {
-      return false;
-    }
-    final until = legacyEntitlementGraceUntil;
-    return until != null &&
-        until > (now ?? DateTime.now()).millisecondsSinceEpoch;
+    return false;
   }
 
   bool get isTrial => entitlementState?.isTrial ?? false;
@@ -2017,7 +1967,7 @@ class XrayProfileStore extends ChangeNotifier {
   ({Map<String, bool> open, int validUntil}) get webEntitlements => (
     open: {for (final e in Entitlement.values) e.name: can(e)},
     validUntil:
-        entitlementState?.validUntil ?? legacyEntitlementGraceUntil ?? 0,
+        entitlementState?.validUntil ?? 0,
   );
 
   /// Set by the home page when it sends the user to the BlueGate
@@ -2044,10 +1994,6 @@ class XrayProfileStore extends ChangeNotifier {
       license['entitlements'],
       deviceToken: licenseToken,
     );
-    final grace = license['legacy_grace_until'];
-    legacyEntitlementGraceUntil = grace is num && grace > 0
-        ? grace.toInt()
-        : null;
     licenses = LicenseSummary.listFrom(license['licenses']);
     final sealedProfiles = license['profiles'];
     if (sealedProfiles is List<Object?>) {
@@ -2306,21 +2252,19 @@ class XrayProfileStore extends ChangeNotifier {
             store.licenseError = LicenseErrorKind.unknown;
           }
         } else if (j['license'] is Map<String, Object?>) {
-          // Pre-package-7 plaintext: read it, then rewrite sealed.
-          store._readLicense(j['license'] as Map<String, Object?>);
-          migratePlaintext = store._hasLicenseState;
+          // Plaintext license data is attacker-editable: never trust
+          // its token, profiles, or entitlements. Keep only the
+          // device id and erase the plaintext section on save; the
+          // user signs in again to get a sealed license.
+          final legacy = j['license'] as Map<String, Object?>;
+          store.deviceId ??= _strOrNull(legacy['device_id']);
+          migratePlaintext = true;
         }
       }
     } on FileSystemException {
       // First run: empty.
     } on FormatException {
       // A broken file: empty, rewritten on the next change.
-    }
-    if (store._stampLegacyGraceIfNeeded()) {
-      // First run of this version on a legacy install: the
-      // migration deadline must hit disk now, not on some later
-      // change, or every restart would restart the grace.
-      migratePlaintext = true;
     }
     if (store.deviceId == null) {
       // First run, or an older file whose id lived only inside the
@@ -2578,7 +2522,6 @@ class XrayProfileStore extends ChangeNotifier {
     if (result.entitlements != null) {
       entitlementState = result.entitlements;
     }
-    _noteSuccessfulRefresh();
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     const id = licenseSubscriptionId;
     final keptIds = <String, List<String>>{};
@@ -2644,7 +2587,6 @@ class XrayProfileStore extends ChangeNotifier {
       licenseActive = result.entitlements!.isActive;
       if (licenseActive) licenseError = null;
     }
-    _noteSuccessfulRefresh();
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     licenseInfo = result.info;
     _changed();
@@ -2656,7 +2598,6 @@ class XrayProfileStore extends ChangeNotifier {
   void markLicenseInactive(LicenseErrorKind kind) {
     licenseActive = false;
     licenseError = kind;
-    legacyEntitlementGraceUntil = null;
     entitlementState =
         entitlementState?.closed(kind.name) ??
         EntitlementState(
@@ -2677,7 +2618,6 @@ class XrayProfileStore extends ChangeNotifier {
     licenseActive = false;
     licenseError = null;
     entitlementState = null;
-    legacyEntitlementGraceUntil = null;
     licenses = const [];
     const id = licenseSubscriptionId;
     final gone = profiles
@@ -2985,7 +2925,6 @@ class XrayProfileStore extends ChangeNotifier {
             'active': licenseActive,
             'error': licenseError?.name,
             'entitlements': entitlementState?.toJson(),
-            'legacy_grace_until': legacyEntitlementGraceUntil,
             'licenses': [for (final s in licenses) s.toJson()],
             'profiles': [
               for (final p in profiles)

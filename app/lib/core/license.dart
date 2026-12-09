@@ -244,8 +244,8 @@ class LicenseResult {
   final List<String> configs;
 
   /// Resolved app access from the shop (v1.63+); null from an older
-  /// shop answer, which the store treats as legacy: one bounded
-  /// migration grace, then locked until a refresh succeeds.
+  /// shop answer, which leaves every gate locked until a refresh
+  /// supplies signed entitlements.
   final EntitlementState? entitlements;
 
   /// Every active license on the account, for switching.

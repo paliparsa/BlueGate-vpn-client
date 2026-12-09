@@ -498,7 +498,7 @@ void main() {
   ) async {
     final store = XrayProfileStore()..addLinks(manual);
     store.applyLicense(
-      const LicenseResult(
+      LicenseResult(
         token: 'tok-1',
         info: LicenseInfo(
           planName: 'Pro 100GB',
@@ -511,6 +511,14 @@ void main() {
           configsUpdatedAt: 1,
         ),
         configs: [vless],
+        entitlements: EntitlementState(
+          kind: 'paid',
+          status: 'active',
+          open: {for (final e in Entitlement.values) e: true},
+          validUntil: DateTime.now()
+              .add(const Duration(days: 1))
+              .millisecondsSinceEpoch,
+        ),
       ),
       selectFirst: true,
     );
@@ -755,21 +763,14 @@ void main() {
       expect(waits, [const Duration(seconds: 3), const Duration(seconds: 2)]);
     });
 
-    test('store gates: none locked, legacy grace, offline expiry locks', () {
+    test('store gates: none and unsigned token locked, offline expiry locks', () {
       final store = XrayProfileStore();
       expect(store.can(Entitlement.personalProfiles), isFalse);
       // A legacy token with no entitlement state and no stamped
       // grace deadline is locked, never open forever (finding 2).
       store.licenseToken = 'legacy';
-      expect(store.can(Entitlement.personalProfiles), isFalse);
-      store.legacyEntitlementGraceUntil = DateTime.now()
-          .add(const Duration(hours: 1))
-          .millisecondsSinceEpoch;
-      expect(store.can(Entitlement.personalProfiles), isTrue);
-      // Past the deadline every gate locks until a refresh succeeds.
-      final past = DateTime.now().add(const Duration(hours: 2));
       for (final e in Entitlement.values) {
-        expect(store.can(e, past), isFalse, reason: e.name);
+        expect(store.can(e), isFalse, reason: e.name);
       }
       expect(store.hasLicense, isTrue); // data/token preserved
       store.entitlementState = EntitlementState(
@@ -806,7 +807,7 @@ void main() {
     });
   });
 
-  group('legacy entitlement grace (audit finding 2)', () {
+  group('unsigned legacy license stays locked (security C4)', () {
     LicenseResult legacyResult() => LicenseResult(
       token: 'tok-legacy',
       info: LicenseInfo(
@@ -822,11 +823,9 @@ void main() {
       configs: const [vless],
     );
 
-    test('first load stamps a bounded deadline and persists it', () async {
+    test('plaintext license on disk is never trusted', () async {
       final dir = await Directory.systemTemp.createTemp('bg-legacy');
       addTearDown(() => dir.delete(recursive: true));
-      // Pre-entitlement install on disk: plaintext legacy license,
-      // token but no entitlements and no grace deadline.
       File('${dir.path}/xray-profiles.json').writeAsStringSync(
         jsonEncode({
           'version': 2,
@@ -842,71 +841,33 @@ void main() {
           ],
           'license': {
             'device_id': 'bg-device-legacy',
-            'token': 'tok-legacy',
+            'token': 'forged',
             'active': true,
+            'legacy_grace_until':
+                DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
           },
         }),
       );
-      final before = DateTime.now();
       final store = await XrayProfileStore.load(dir.path);
-      final until = store.legacyEntitlementGraceUntil;
-      expect(until, isNotNull);
-      final deadline = DateTime.fromMillisecondsSinceEpoch(until!);
-      expect(
-        deadline.difference(before),
-        greaterThan(const Duration(hours: 71)),
-      );
-      expect(
-        deadline.difference(before),
-        lessThanOrEqualTo(
-          XrayProfileStore.legacyEntitlementGrace + const Duration(minutes: 1),
-        ),
-      );
-      expect(store.can(Entitlement.personalProfiles), isTrue);
-      expect(
-        store.can(
-          Entitlement.personalProfiles,
-          deadline.add(const Duration(seconds: 1)),
-        ),
-        isFalse,
-      );
-
-      // Reloading (a restart) keeps the same deadline: the grace
-      // is persisted in the sealed license, never re-stamped.
-      final again = await XrayProfileStore.load(dir.path);
-      expect(again.legacyEntitlementGraceUntil, until);
-      expect(again.licenseToken, 'tok-legacy');
-      expect(again.profiles.map((p) => p.link), contains(manual));
-    });
-
-    test('expired grace locks; successful refresh restores', () {
-      final store = XrayProfileStore()..addLinks(manual);
-      store.applyLicense(legacyResult(), selectFirst: true);
-      // A successful answer without entitlements starts one
-      // bounded grace, not an endless open state.
-      expect(store.legacyEntitlementGraceUntil, isNotNull);
-      expect(store.can(Entitlement.personalProfiles), isTrue);
-
-      store.legacyEntitlementGraceUntil = DateTime.now()
-          .subtract(const Duration(minutes: 1))
-          .millisecondsSinceEpoch;
+      expect(store.hasLicense, isFalse);
+      expect(store.deviceId, 'bg-device-legacy');
       for (final e in Entitlement.values) {
         expect(store.can(e), isFalse, reason: e.name);
       }
-      // Locking preserves token and personal data.
-      expect(store.hasLicense, isTrue);
       expect(store.profiles.map((p) => p.link), contains(manual));
+      final saved = File('${dir.path}/xray-profiles.json').readAsStringSync();
+      expect(saved, isNot(contains('forged')));
+      expect(saved, isNot(contains('legacy_grace_until')));
+    });
 
-      // Successful refresh (still no entitlements from an old
-      // shop) restores access with a fresh bounded deadline.
+    test('refresh without entitlements does not unlock', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.applyLicense(legacyResult(), selectFirst: true);
       store.applyLicense(legacyResult());
-      expect(store.can(Entitlement.personalProfiles), isTrue);
-      expect(
-        store.legacyEntitlementGraceUntil,
-        greaterThan(DateTime.now().millisecondsSinceEpoch),
-      );
-
-      // Successful refresh with real entitlements replaces grace.
+      for (final e in Entitlement.values) {
+        expect(store.can(e), isFalse, reason: e.name);
+      }
+      expect(store.hasLicense, isTrue);
       store.applyEntitlements(
         LicenseResult(
           info: legacyResult().info,
@@ -921,26 +882,7 @@ void main() {
           ),
         ),
       );
-      expect(store.legacyEntitlementGraceUntil, isNull);
       expect(store.can(Entitlement.personalProfiles), isTrue);
-    });
-
-    test('revoke and explicit logout are unchanged by grace', () {
-      final store = XrayProfileStore()..addLinks(manual);
-      store.applyLicense(legacyResult(), selectFirst: true);
-      expect(store.can(Entitlement.connectBlueGate), isTrue);
-      store.markLicenseInactive(LicenseErrorKind.revoked);
-      expect(store.legacyEntitlementGraceUntil, isNull);
-      expect(store.can(Entitlement.connectBlueGate), isFalse);
-      expect(store.profiles.map((p) => p.link), contains(manual));
-
-      final out = XrayProfileStore()..addLinks(manual);
-      out.applyLicense(legacyResult(), selectFirst: true);
-      out.clearLicense();
-      expect(out.hasLicense, isFalse);
-      expect(out.legacyEntitlementGraceUntil, isNull);
-      expect(out.can(Entitlement.personalProfiles), isFalse);
-      expect(out.profiles.map((p) => p.link), [manual]);
     });
   });
 

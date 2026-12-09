@@ -37,10 +37,14 @@ func (d *Daemon) RequireEntitlement() {
 // setEntitlements records the app's report.
 func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 	d.entitlement.Store(&entitlementState{open: open, validUntil: validUntil})
+	if d.entitlementGate.Load() && !d.entitlementOpen("connect") && !d.isOff() {
+		// License deleted/revoked/expired: stop carrying traffic.
+		d.setOn(false)
+	}
 }
 
 // entitlementOpen reports whether area is open right now. Without the
-// gate everything is open (standalone cores); with it, only what the
+// gate everything is open (server build); with it, only what the
 // app reported, inside its validity window.
 func (d *Daemon) entitlementOpen(area string) bool {
 	if !d.entitlementGate.Load() {

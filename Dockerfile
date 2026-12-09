@@ -48,7 +48,7 @@ RUN set -eu \
     && export CGO_ENABLED=0 GOOS="${TARGETOS:-linux}" GOARCH="$goarch" \
     && if [ -n "$goarm" ]; then export GOARM="$goarm"; fi \
     && flags="-s -w -X github.com/paliparsa/BlueGate-vpn-client/core/internal/version.Current=${version}" \
-    && go build -trimpath -ldflags "$flags" -o /out/bluegate-vpn-core ./cmd/bluegate-vpn-core
+    && go build -trimpath -tags bluegate_server -ldflags "$flags" -o /out/bluegate-vpn-core ./cmd/bluegate-vpn-core
 
 FROM scratch AS prebuilt
 ARG TARGETARCH

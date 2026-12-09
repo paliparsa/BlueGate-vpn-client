@@ -38,8 +38,8 @@ fi
 core_goflags="$goflags$local_ldflags"
 # Used unquoted below on purpose: tags are comma-separated and never contain
 # spaces, so this is one argument pair or nothing at all.
-core_tags=''
-[ -z "$local_tags" ] || core_tags="-tags $local_tags"
+core_tags='-tags bluegate_server'
+[ -z "$local_tags" ] || core_tags="-tags bluegate_server,$local_tags"
 
 mkdir -p "$root/dist"
 stage=''

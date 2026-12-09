@@ -105,7 +105,7 @@ build_binary() {
     die "no source tree to build from; to update, run: sudo $NAME update"
   command -v go >/dev/null 2>&1 || die "Go is not installed; install Go or pass BINARY=path/to/bluegate-vpn-core"
   log "building from $(repo_root)"
-  (cd "$(repo_root)" && CGO_ENABLED=0 go build -trimpath -o "$out" ./cmd/bluegate-vpn-core)
+  (cd "$(repo_root)" && CGO_ENABLED=0 go build -trimpath -tags bluegate_server -o "$out" ./cmd/bluegate-vpn-core)
 }
 
 ensure_user() {

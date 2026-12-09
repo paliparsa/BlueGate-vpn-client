@@ -323,6 +323,12 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		engineIdentity:   engineIdentity(cfg.Engine),
 		state:            engineState{Phase: PhaseStarting, Message: "Starting", Since: time.Now()},
 	}
+	if !StandaloneCore {
+		// Consumer core: locked and off until the app reports a
+		// valid entitlement (security C3).
+		d.off = true
+		d.RequireEntitlement()
+	}
 	d.signins = newSignInRegistry(d)
 	d.loadSavedLocations()
 	loadEdges(paths.Edges)
@@ -597,6 +603,10 @@ func (d *Daemon) SetOn(on bool) {
 }
 
 func (d *Daemon) setOn(on bool) {
+	if on && d.entitlementGate.Load() && !d.entitlementOpen("connect") {
+		logx.Warn("proxy power-on refused: no valid entitlement")
+		on = false
+	}
 	d.mu.Lock()
 	changed := d.off == on
 	d.off = !on
