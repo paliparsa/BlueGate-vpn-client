@@ -197,6 +197,15 @@ func (d *Daemon) TunWanted() bool {
 	return d.TunSupported && cfg.SystemProxy.Mode == config.SystemProxyTun && !d.off && d.autoConnect == nil
 }
 
+// EngineGeneration is the desired engine generation; a TUN session
+// started for an older one restarts so its flows cannot stay on the
+// previous config.
+func (d *Daemon) EngineGeneration() uint64 {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.engineGeneration
+}
+
 // SetTunStatus records the TUN's state; the process running the session
 // reports it.
 func (d *Daemon) SetTunStatus(s TunStatus) {

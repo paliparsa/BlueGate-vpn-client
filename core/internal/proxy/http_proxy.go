@@ -134,6 +134,11 @@ func (s *SOCKSServer) openTarget(client net.Conn, target, clientAddr, inbound st
 		if s.Transport != nil {
 			transport = s.Transport()
 		}
+		if s.isClosed() {
+			_ = conn.Close()
+			s.Conns.failed(tracked, target, errUDPEngineStopped)
+			return nil, errUDPEngineStopped
+		}
 		return s.Conns.opened(tracked, conn, transport), nil
 	}
 	s.Conns.failed(tracked, target, err)

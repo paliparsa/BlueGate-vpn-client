@@ -65,6 +65,9 @@ func XrayRunning() bool { return xray.Running() }
 // actually carried traffic.
 func XrayConnected() bool { return xray.Connected() }
 
+// XrayProbeError is why the probe gave up, "" while it runs or passed.
+func XrayProbeError() string { return xray.ProbeError() }
+
 // XrayStats is the proxy outbound's totals since start, "up,down" bytes;
 // "0,0" while stopped. Same shape as Speed for the app's parsers.
 func XrayStats() string {

@@ -218,6 +218,10 @@ type Daemon struct {
 	// systemProxyTaken is another program's setting in place of this
 	// program's system proxy, nil while this program's is in place.
 	systemProxyTaken atomic.Pointer[SystemProxyTaken]
+	// systemProxyApplied is reported by the process applying the mode:
+	// the setting really is this program's now. Mode "set" alone used
+	// to read as applied while the probe had not passed yet.
+	systemProxyApplied atomic.Bool
 
 	mu  sync.Mutex
 	cfg config.Config
@@ -456,12 +460,19 @@ func (d *Daemon) superviseEngine() {
 				// "Connecting", not connected, until it does.
 				d.setState(PhaseStarting, "Connecting", time.Time{})
 				go func() {
-					for engine.xray.Running() && !engine.xray.Connected() {
+					for engine.xray.Running() && !engine.xray.Connected() && engine.xray.ProbeError() == "" {
 						time.Sleep(500 * time.Millisecond)
 					}
-					if engine.xray.Connected() && d.currentEngine() == engine {
+					if d.currentEngine() != engine {
+						return
+					}
+					if engine.xray.Connected() {
 						engine.connected = true
 						d.setState(PhaseRunning, "Proxy running", time.Time{})
+					} else if msg := engine.xray.ProbeError(); msg != "" {
+						// The probe budget ran out: a clear error, not
+						// "connecting" forever with no system proxy.
+						d.setState(PhaseError, "Connection failed: "+msg, time.Time{})
 					}
 				}()
 			} else {

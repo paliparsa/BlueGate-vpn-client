@@ -54,10 +54,11 @@ type udpAssociation struct {
 	clientKey  string
 	inbound    string
 
-	mu     sync.Mutex
-	peer   netip.AddrPort
-	flows  map[string]*udpFlow
-	closed bool
+	mu        sync.Mutex
+	peer      netip.AddrPort
+	flows     map[string]*udpFlow
+	closed    bool
+	closeOnce sync.Once
 }
 
 // serveUDPAssociate serves a client's UDP ASSOCIATE until its TCP connection
@@ -93,6 +94,11 @@ func (s *SOCKSServer) serveUDPAssociate(client io.Reader, conn net.Conn, clientA
 		inbound:    s.inbound("socks5"),
 		flows:      map[string]*udpFlow{},
 	}
+	if !s.registerCloser(a) {
+		a.close()
+		return
+	}
+	defer s.unregisterCloser(a)
 	defer a.close()
 	go func() {
 		// The association lasts as long as this connection.
@@ -201,16 +207,23 @@ func (a *udpAssociation) closeIdle() {
 }
 
 func (a *udpAssociation) close() {
-	a.mu.Lock()
-	a.closed = true
-	flows := a.flows
-	a.flows = map[string]*udpFlow{}
-	a.mu.Unlock()
-	for _, f := range flows {
-		f.close()
-	}
-	logx.Debug("SOCKS5 UDP association ended client=%s", a.clientAddr)
+	a.closeOnce.Do(func() {
+		a.mu.Lock()
+		a.closed = true
+		flows := a.flows
+		a.flows = map[string]*udpFlow{}
+		a.mu.Unlock()
+		_ = a.sock.Close()
+		_ = a.conn.Close()
+		for _, f := range flows {
+			f.close()
+		}
+		logx.Debug("SOCKS5 UDP association ended client=%s", a.clientAddr)
+	})
 }
+
+// Close is close, for the server's CloseAll.
+func (a *udpAssociation) Close() error { a.close(); return nil }
 
 // udpFlow is a client's packets to one destination.
 type udpFlow struct {

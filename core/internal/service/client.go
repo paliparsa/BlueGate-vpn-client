@@ -58,6 +58,15 @@ type TrayStatus struct {
 	// SystemProxyRetake rises when the user asks to set the system proxy
 	// again after another program replaced it.
 	SystemProxyRetake uint64 `json:"system_proxy_retake"`
+	// SystemProxyApplied mirrors the status field of the same name.
+	SystemProxyApplied bool `json:"system_proxy_applied"`
+	// Engine carries the probe state the system proxy waits for.
+	Engine struct {
+		Mode       string `json:"mode"`
+		Running    bool   `json:"running"`
+		ProbeOK    bool   `json:"probe_ok"`
+		ProbeError string `json:"probe_error"`
+	} `json:"engine"`
 	// AutoConnecting: the system proxy waits for auto-connect's test.
 	AutoConnecting bool `json:"auto_connecting"`
 	// OpenFolderRequest rises when the dashboard asks to open the data
@@ -68,6 +77,12 @@ type TrayStatus struct {
 // SetSystemProxy sets the system_proxy.mode setting.
 func (c *Client) SetSystemProxy(ctx context.Context, mode string) error {
 	return c.Do(ctx, http.MethodPost, "/api/system-proxy", map[string]string{"mode": mode}, nil)
+}
+
+// ReportSystemProxyApplied tells the service whether the setting this
+// process applied really is in place.
+func (c *Client) ReportSystemProxyApplied(ctx context.Context, applied bool) error {
+	return c.Do(ctx, http.MethodPost, "/api/system-proxy/applied", map[string]bool{"applied": applied}, nil)
 }
 
 // DashboardURL returns the loopback URL of the dashboard configured in the

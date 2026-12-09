@@ -279,3 +279,33 @@ func TestNormalizeRelay(t *testing.T) {
 		}
 	}
 }
+
+// Rapid A-B-A switches settle on the last selection; earlier engines
+// are stopped, so their connections cannot stay on an old exit.
+func TestRapidSwitchSettlesOnLast(t *testing.T) {
+	d, _ := runLazyDaemon(t)
+	const linkB = "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ@127.0.0.1:2#Second%20Profile"
+	var last XrayView
+	var engines []*proxyEngine
+	for _, link := range []string{testXrayLink, linkB, testXrayLink, linkB} {
+		view, err := d.SetEngine(config.EngineXray, link, EngineOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last = view
+		if e := d.currentEngine(); e != nil {
+			engines = append(engines, e)
+		}
+	}
+	waitForCondition(t, 10*time.Second, func() bool {
+		status, err := d.StatusView()
+		return err == nil && status.Engine.AppliedIdentity == last.DesiredIdentity &&
+			status.Engine.Profile == "Second Profile" && status.Engine.Running
+	})
+	current := d.currentEngine()
+	for _, e := range engines {
+		if e != current && e.xray != nil && e.xray.Running() {
+			t.Fatal("an earlier engine still runs after rapid switches")
+		}
+	}
+}

@@ -81,6 +81,13 @@ func RunTray(paths service.DataPaths, verbose bool) error {
 	}
 	defer release()
 	app := &trayApp{paths: paths, verbose: verbose, client: service.NewClient(paths)}
+	app.sysproxy.reportApplied = func(applied bool) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), statusPollTimeout)
+			defer cancel()
+			_ = app.client.ReportSystemProxyApplied(ctx, applied)
+		}()
+	}
 	app.iconOK = trayIcon(iconRunning)
 	app.iconWait = trayIcon(iconWaiting)
 	app.iconErr = trayIcon(iconError)

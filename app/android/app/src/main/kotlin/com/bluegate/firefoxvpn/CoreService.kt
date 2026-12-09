@@ -85,6 +85,11 @@ class CoreService : VpnService() {
                     turnOff(this@CoreService)
                     return
                 }
+                if (mobile.Mobile.xrayProbeError().isNotEmpty()) {
+                    Log.e(TAG, "the Xray probe failed; turning the VPN off")
+                    turnOff(this@CoreService)
+                    return
+                }
                 val probed = mobile.Mobile.xrayConnected()
                 val code = when {
                     offline -> NO_NETWORK

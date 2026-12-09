@@ -46,6 +46,18 @@ class XrayAndroid {
     return await _channel.invokeMethod<bool>('xrayRunning') ?? false;
   }
 
+  /// Whether a probe through the engine has carried traffic.
+  static Future<bool> connected() async {
+    if (!supported) return false;
+    return await _channel.invokeMethod<bool>('xrayConnected') ?? false;
+  }
+
+  /// Why the probe gave up; "" while it runs or after it passed.
+  static Future<String> probeError() async {
+    if (!supported) return '';
+    return await _channel.invokeMethod<String>('xrayProbeError') ?? '';
+  }
+
   /// Proxy totals since start as (up, down) bytes.
   static Future<(int, int)> stats() async {
     if (!supported) return (0, 0);

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -69,6 +71,12 @@ type RoutedOpener struct {
 	// closed: the engine stopped, and its clients' UDP associations must end,
 	// so that they ask the next engine.
 	closed atomic.Bool
+	// mu guards open: every TCP/UDP/DNS/direct connection this engine
+	// opened, so Close force-closes them instead of leaving browser
+	// CONNECT tunnels, mux streams, UDP flows, and direct connections
+	// on the previous exit after a switch.
+	mu   sync.Mutex
+	open map[io.Closer]struct{}
 	// udpAllPorts: the upstream carries UDP to every port (the Xray
 	// engine), not only Mozilla's ports.
 	udpAllPorts atomic.Bool
@@ -194,10 +202,63 @@ func (o *RoutedOpener) Lookup(ctx context.Context, host string) ([]netip.Addr, e
 	return o.lookup(ctx, host)
 }
 
-// Close stops measuring the speed, and new UDP tunnels.
+// Close stops measuring the speed and new tunnels, and force-closes
+// every connection this engine still owns.
 func (o *RoutedOpener) Close() {
+	o.mu.Lock()
 	o.closed.Store(true)
+	open := make([]io.Closer, 0, len(o.open))
+	for c := range o.open {
+		open = append(open, c)
+	}
+	o.open = nil
+	o.mu.Unlock()
+	for _, c := range open {
+		_ = c.Close()
+	}
 	o.meter.close()
+}
+
+func (o *RoutedOpener) track(c io.Closer) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed.Load() {
+		return false
+	}
+	if o.open == nil {
+		o.open = map[io.Closer]struct{}{}
+	}
+	o.open[c] = struct{}{}
+	return true
+}
+
+func (o *RoutedOpener) untrack(c io.Closer) {
+	o.mu.Lock()
+	delete(o.open, c)
+	o.mu.Unlock()
+}
+
+// trackConn registers conn; when the engine already stopped, conn is
+// closed and an error returned, so a dial finishing during a switch
+// cannot resurrect the old exit.
+func (o *RoutedOpener) trackConn(conn net.Conn) (net.Conn, error) {
+	var wrapped net.Conn
+	wrapped = wrapOwnedConn(conn, func() { o.untrack(wrapped) })
+	if !o.track(wrapped) {
+		_ = conn.Close()
+		return nil, errUDPEngineStopped
+	}
+	return wrapped, nil
+}
+
+func (o *RoutedOpener) trackUDP(tunnel UDPTunnel) (UDPTunnel, error) {
+	var wrapped UDPTunnel
+	wrapped = &ownedUDPTunnel{UDPTunnel: tunnel, onClose: func() { o.untrack(wrapped) }}
+	if !o.track(wrapped) {
+		_ = tunnel.Close()
+		return nil, errUDPEngineStopped
+	}
+	return wrapped, nil
 }
 
 // Traffic returns the bytes and speed so far.
@@ -303,7 +364,11 @@ func (o *RoutedOpener) openPush(authority, clientKey string) (conn net.Conn, ok 
 	}
 	o.direct.Add(1)
 	logx.Debug("Google's push server directly target=%s", logx.Target(authority))
-	return countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect), true
+	tracked, err := o.trackConn(countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect))
+	if err != nil {
+		return nil, false
+	}
+	return tracked, true
 }
 
 // OpenTunnelForClient keeps the client affinity of the upstream pool.
@@ -328,7 +393,7 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 			if err != nil {
 				return nil, err
 			}
-			return countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect), nil
+			return o.trackConn(countRouted(conn, &o.meter.directUp, &o.meter.directDown, RouteDirect))
 		case routing.Block:
 			o.blocked.Add(1)
 			logx.Debug("route blocked target=%s", logx.Target(authority))
@@ -343,7 +408,7 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 				conn, err := (*dial)(ctx, "tcp", authority)
 				if err == nil {
 					logx.Debug("route WARP target=%s", logx.Target(authority))
-					return countRouted(conn, &o.meter.up, &o.meter.down, RouteWarp), nil
+					return o.trackConn(countRouted(conn, &o.meter.up, &o.meter.down, RouteWarp))
 				}
 				logx.Debug("route WARP failed; through Mozilla target=%s err=%s", logx.Target(authority), logx.Err(err))
 			}
@@ -362,7 +427,7 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 		logx.Debug("DNS through the proxy answered here target=%s", logx.Target(authority))
 		client, server := net.Pipe()
 		go serveDNS(server, o.exchange)
-		return countRouted(client, &o.meter.up, &o.meter.down, RouteVPN), nil
+		return o.trackConn(countRouted(client, &o.meter.up, &o.meter.down, RouteVPN))
 	}
 	if !o.udpAllPorts.Load() {
 		authority = throughMozilla(authority)
@@ -377,7 +442,7 @@ func (o *RoutedOpener) OpenTunnelForClient(authority, clientKey string) (net.Con
 	if err != nil {
 		return nil, err
 	}
-	return countRouted(conn, &o.meter.up, &o.meter.down, RouteVPN), nil
+	return o.trackConn(countRouted(conn, &o.meter.up, &o.meter.down, RouteVPN))
 }
 
 // pushViaMozillaLogged is set once the push server's being unreachable was

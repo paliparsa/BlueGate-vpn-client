@@ -542,6 +542,7 @@ class XrayEngineInfo {
       desiredIdentity = _str(j['desired_identity']),
       appliedIdentity = _str(j['applied_identity']),
       probeOk = _bool(j['probe_ok']),
+      probeError = _str(j['probe_error']),
       startedAt = _time(j['started_at']);
 
   final String mode;
@@ -561,6 +562,7 @@ class XrayEngineInfo {
   final String desiredIdentity;
   final String appliedIdentity;
   final bool probeOk;
+  final String probeError;
   final DateTime? startedAt;
 
   bool get isXray => mode == 'xray';
@@ -619,6 +621,7 @@ class CoreStatus {
       canExit = _bool(j['can_exit']),
       systemProxy = _str(j['system_proxy']),
       systemProxySupported = _bool(j['system_proxy_supported']),
+      systemProxyApplied = _bool(j['system_proxy_applied']),
       systemProxyTakenBy = switch (_mapOrNull(j['system_proxy_taken'])) {
         final m? => _str(m['by']),
         null => null,
@@ -696,6 +699,9 @@ class CoreStatus {
   bool get systemProxySet => systemProxy == 'set';
   final bool systemProxySupported;
 
+  /// The applying process reports the setting really is in place.
+  final bool systemProxyApplied;
+
   /// The TUN mode can be chosen (the computer's core, on Windows); [tun] is
   /// then its state.
   final bool tunSupported;
@@ -709,7 +715,8 @@ class CoreStatus {
 
   /// The computer's apps go through the VPN: the system proxy is set, or
   /// the TUN runs.
-  bool get computerUsesVpn => systemProxySet || (tunMode && (tun?.on ?? false));
+  bool get computerUsesVpn =>
+      (systemProxySet && systemProxyApplied) || (tunMode && (tun?.on ?? false));
 
   /// Another program (another VPN or proxy) replaced the system proxy the
   /// core set: the proxy or setup script it points at now, "" when it

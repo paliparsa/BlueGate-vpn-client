@@ -164,8 +164,11 @@ type StatusView struct {
 	// this program's system proxy, so applications no longer use it; set
 	// by the process applying the mode. SystemProxyRetake counts the user's
 	// requests to set it again.
-	SystemProxyTaken  *SystemProxyTaken `json:"system_proxy_taken,omitempty"`
-	SystemProxyRetake uint64            `json:"system_proxy_retake"`
+	SystemProxyTaken *SystemProxyTaken `json:"system_proxy_taken,omitempty"`
+	// SystemProxyApplied: the applying process reports the setting is
+	// really in place (not merely the mode being "set").
+	SystemProxyApplied bool   `json:"system_proxy_applied,omitempty"`
+	SystemProxyRetake  uint64 `json:"system_proxy_retake"`
 	// TunSupported: system_proxy.mode can be "tun" (the desktop app's
 	// core on Windows); Tun is then the TUN mode's state.
 	TunSupported bool       `json:"tun_supported,omitempty"`
@@ -229,6 +232,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	view.SystemProxySupported = runtime.GOOS == "windows" || d.SystemProxySupported
 	view.SystemProxyByHost = d.SystemProxySupported
 	view.SystemProxyTaken = d.systemProxyTaken.Load()
+	view.SystemProxyApplied = d.systemProxyApplied.Load() && view.SystemProxyTaken == nil
 	view.SystemProxyRetake = d.systemProxyRetakes.Load()
 	view.TunSupported = d.TunSupported
 	view.Tun = d.tunStatus(cfg)
@@ -925,6 +929,19 @@ func (s *dashboardServer) handleSystemProxy(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]string{"mode": in.Mode})
 }
 
+// handleSystemProxyApplied records the applying process's report that
+// the system proxy setting really is (or is not) this program's now.
+func (s *dashboardServer) handleSystemProxyApplied(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Applied bool `json:"applied"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	s.d.SetSystemProxyApplied(in.Applied)
+	writeJSON(w, http.StatusOK, map[string]bool{"applied": in.Applied})
+}
+
 // handleRetry drops the waits after failures (Daemon.RetryNow): the app
 // came to the front.
 func (s *dashboardServer) handleRetry(w http.ResponseWriter, r *http.Request) {
@@ -982,6 +999,12 @@ func (s *dashboardServer) handleOpenFolder(w http.ResponseWriter, r *http.Reques
 // when it turned the system proxy off.
 type SystemProxyTaken struct {
 	By string `json:"by"`
+}
+
+// SetSystemProxyApplied records whether the system proxy setting is
+// really this program's now; the applying process reports it.
+func (d *Daemon) SetSystemProxyApplied(applied bool) {
+	d.systemProxyApplied.Store(applied)
 }
 
 // SetSystemProxyTaken records another program's setting in place of this

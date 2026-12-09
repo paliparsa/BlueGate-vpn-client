@@ -359,7 +359,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 			}
 			return nil, err
 		}
-		return countedUDPTunnel{UDPTunnel: connUDPTunnel{conn}, up: &o.meter.directUp, down: &o.meter.directDown, route: RouteDirect}, nil
+		return o.trackUDP(countedUDPTunnel{UDPTunnel: connUDPTunnel{conn}, up: &o.meter.directUp, down: &o.meter.directDown, route: RouteDirect})
 	case routing.Block:
 		o.blocked.Add(1)
 		logx.Debug("route blocked target=%s udp", logx.Target(authority))
@@ -367,7 +367,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 	}
 	o.proxied.Add(1)
 	if port == DNSPort && o.exchange != nil {
-		return countedUDPTunnel{UDPTunnel: newDNSUDPTunnel(o.exchange), up: &o.meter.up, down: &o.meter.down, route: RouteVPN}, nil
+		return o.trackUDP(countedUDPTunnel{UDPTunnel: newDNSUDPTunnel(o.exchange), up: &o.meter.up, down: &o.meter.down, route: RouteVPN})
 	}
 	// Through WARP while it carries the connections: what Mozilla does not
 	// carry (calls of Telegram, WhatsApp, and the like use other ports), or
@@ -380,7 +380,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 			return nil, &WarpError{err}
 		}
 		logx.Debug("route WARP target=%s udp", logx.Target(authority))
-		return countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteWarp}, nil
+		return o.trackUDP(countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteWarp})
 	}
 	if !o.udpAllPorts.Load() && !UDPPortAllowed(port) {
 		return nil, ErrUDPPort
@@ -393,7 +393,7 @@ func (o *RoutedOpener) OpenUDP(authority, clientKey string) (UDPTunnel, error) {
 	if err != nil {
 		return nil, err
 	}
-	return countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteVPN}, nil
+	return o.trackUDP(countedUDPTunnel{UDPTunnel: tunnel, up: &o.meter.up, down: &o.meter.down, route: RouteVPN})
 }
 
 const (

@@ -60,12 +60,14 @@ type XrayView struct {
 	// link, options, group/chain members), never the link itself.
 	// Applied matches desired only when the running engine really is
 	// the selected config.
-	DesiredGeneration uint64    `json:"desired_generation,omitempty"`
-	AppliedGeneration uint64    `json:"applied_generation,omitempty"`
-	DesiredIdentity   string    `json:"desired_identity,omitempty"`
-	AppliedIdentity   string    `json:"applied_identity,omitempty"`
-	ProbeOK           bool      `json:"probe_ok,omitempty"`
-	StartedAt         time.Time `json:"started_at,omitzero"`
+	DesiredGeneration uint64 `json:"desired_generation,omitempty"`
+	AppliedGeneration uint64 `json:"applied_generation,omitempty"`
+	DesiredIdentity   string `json:"desired_identity,omitempty"`
+	AppliedIdentity   string `json:"applied_identity,omitempty"`
+	ProbeOK           bool   `json:"probe_ok,omitempty"`
+	// ProbeError is set when the probe budget ran out without traffic.
+	ProbeError string    `json:"probe_error,omitempty"`
+	StartedAt  time.Time `json:"started_at,omitzero"`
 	// The Xray settings in force (package 6).
 	Routing            string                    `json:"routing"`
 	Rules              []xrayprofile.RoutingRule `json:"routing_rules,omitempty"`
@@ -217,6 +219,7 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 		view.StartedAt = engine.startedAt
 		if engine.xray != nil {
 			view.ProbeOK = engine.xray.Connected()
+			view.ProbeError = engine.xray.ProbeError()
 		} else {
 			view.ProbeOK = engine.connected
 		}
@@ -545,6 +548,7 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
 		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
 	}
+	engine.socks = socks
 	go proxy.ServeSOCKS(ln, socks)
 	tunUser, tunPassword := d.tunCredentials()
 	tunSOCKS := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, tunMaxConnections)

@@ -32,6 +32,7 @@ import (
 	_ "github.com/xtls/xray-core/main/distro/all"
 	_ "github.com/xtls/xray-core/main/json"
 
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
 	"golang.org/x/net/proxy"
 )
@@ -94,7 +95,22 @@ type Engine struct {
 	config    []byte
 	connected atomic.Bool
 	gen       int
+	// probeErr is why the connection probe gave up ("" while it runs or
+	// after it succeeded); guarded by mu.
+	probeErr string
 }
+
+// probeBudget bounds the connection probe: a config that never carries
+// traffic fails clearly instead of "connecting" forever while the
+// system proxy stays unset. Tests shorten it.
+var (
+	probeBudget   = 30 * time.Second
+	probeInterval = 2 * time.Second
+	probeAttempt  = 8 * time.Second
+	// stopBudget bounds closing an Xray instance; a hung Close must not
+	// wedge every later switch behind Engine.mu.
+	stopBudget = 5 * time.Second
+)
 
 // Start runs Xray with a generated JSON config (xrayprofile.BuildConfig).
 // The new config is loaded and built before the running instance is
@@ -115,12 +131,13 @@ func (e *Engine) Start(configJSON []byte) error {
 	prevConfig := e.config
 	e.stopLocked()
 	if err := inst.Start(); err != nil {
-		_ = inst.Close()
+		closeInstance(inst)
 		if prevConfig != nil {
 			if prev, perr := core.StartInstance("json", prevConfig); perr == nil {
 				e.inst = prev
 				e.config = prevConfig
 				e.gen++
+				e.probeErr = ""
 				e.connected.Store(false)
 				go e.probeConnected(e.gen, prevConfig)
 			}
@@ -130,6 +147,7 @@ func (e *Engine) Start(configJSON []byte) error {
 	e.inst = inst
 	e.config = append([]byte(nil), configJSON...)
 	e.gen++
+	e.probeErr = ""
 	e.connected.Store(false)
 	go e.probeConnected(e.gen, e.config)
 	return nil
@@ -139,13 +157,25 @@ func (e *Engine) Start(configJSON []byte) error {
 // actually carried traffic; merely running is not connected.
 func (e *Engine) Connected() bool { return e.connected.Load() && e.Running() }
 
+// ProbeError is why the connection probe gave up, "" while it runs,
+// after it succeeded, or when stopped.
+func (e *Engine) ProbeError() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.probeErr
+}
+
 // probeConnected retries a real request through the socks inbound
-// until it succeeds or this generation is replaced/stopped.
+// until it succeeds, this generation is replaced/stopped, or the
+// probe budget runs out; then ProbeError says so instead of leaving
+// the UI "connecting" (and the system proxy unset) forever.
 func (e *Engine) probeConnected(gen int, configJSON []byte) {
 	port := socksPortOf(configJSON)
 	if port <= 0 {
 		return
 	}
+	deadline := time.Now().Add(probeBudget)
+	var lastErr error
 	for {
 		e.mu.Lock()
 		current := e.gen == gen && e.inst != nil
@@ -153,16 +183,35 @@ func (e *Engine) probeConnected(gen int, configJSON []byte) {
 		if !current {
 			return
 		}
-		if probeSocks(port, 8*time.Second) == nil {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			break
+		}
+		attempt := probeAttempt
+		if remaining < attempt {
+			attempt = remaining
+		}
+		if lastErr = probeSocks(port, attempt); lastErr == nil {
 			e.mu.Lock()
 			if e.gen == gen && e.inst != nil {
 				e.connected.Store(true)
+				e.probeErr = ""
 			}
 			e.mu.Unlock()
 			return
 		}
-		time.Sleep(5 * time.Second)
+		if wait := time.Until(deadline); wait > 0 {
+			time.Sleep(min(probeInterval, wait))
+		}
 	}
+	e.mu.Lock()
+	if e.gen == gen && e.inst != nil && !e.connected.Load() {
+		e.probeErr = fmt.Sprintf("the selected config did not carry traffic within %s", probeBudget.Round(time.Second))
+		if lastErr != nil {
+			logx.Warn("xray connection probe failed budget=%s err=%s", probeBudget, logx.Err(lastErr))
+		}
+	}
+	e.mu.Unlock()
 }
 
 func socksPortOf(configJSON []byte) int {
@@ -353,10 +402,26 @@ func (e *Engine) Stop() {
 
 func (e *Engine) stopLocked() {
 	if e.inst != nil {
-		_ = e.inst.Close()
+		closeInstance(e.inst)
 		e.inst = nil
 	}
 	e.connected.Store(false)
+	e.probeErr = ""
+}
+
+// closeInstance closes inst bounded by stopBudget: a hung Close is
+// logged and abandoned so a switch or stop cannot wedge forever.
+func closeInstance(inst *core.Instance) {
+	done := make(chan error, 1)
+	go func() { done <- inst.Close() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			logx.Warn("closing the Xray engine failed err=%s", logx.Err(err))
+		}
+	case <-time.After(stopBudget):
+		logx.Warn("closing the Xray engine timed out budget=%s; continuing without it", stopBudget)
+	}
 }
 
 // Running reports whether an instance is up.

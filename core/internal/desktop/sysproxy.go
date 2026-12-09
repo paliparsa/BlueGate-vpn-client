@@ -30,7 +30,11 @@ type systemProxySync struct {
 	// in place of this program's, nil once this program's is back (watch).
 	report   func(*service.SystemProxyTaken)
 	reported *service.SystemProxyTaken
-	checked  time.Time // when watch last looked
+	// reportApplied tells the service the setting really is ours now;
+	// appliedReported is the last value sent.
+	reportApplied   func(bool)
+	appliedReported bool
+	checked         time.Time // when watch last looked
 	// retake is the last system_proxy_retake seen; retakeSeen once one was.
 	retake     uint64
 	retakeSeen bool
@@ -113,6 +117,21 @@ func (s *systemProxySync) update(st *service.TrayStatus) {
 		}
 	}
 	s.watch(st)
+	s.reportAppliedNow(st)
+}
+
+// reportAppliedNow reports whether the wanted setting is really in
+// place: applied by us, wanted now, and not taken by another program.
+func (s *systemProxySync) reportAppliedNow(st *service.TrayStatus) {
+	_, want := wantedSystemProxy(st)
+	applied := want != "" && s.applied == want && s.reported == nil
+	if applied == s.appliedReported {
+		return
+	}
+	s.appliedReported = applied
+	if s.reportApplied != nil {
+		s.reportApplied(applied)
+	}
 }
 
 // queuePending remembers a failed restore for retry.
@@ -210,7 +229,8 @@ func wantedSystemProxy(st *service.TrayStatus) (ours, want string) {
 	if st != nil && st.Proxy != nil {
 		ours = localProxyAddress(st.Proxy.Listen)
 		// Not while auto-connect has not yet seen the connection work.
-		if st.State.Phase == service.PhaseRunning && st.SystemProxy == config.SystemProxySet && !st.AutoConnecting {
+		if st.State.Phase == service.PhaseRunning && st.SystemProxy == config.SystemProxySet && !st.AutoConnecting &&
+			(st.Engine.Mode != config.EngineXray || st.Engine.ProbeOK) {
 			want = ours
 		}
 	}
@@ -240,6 +260,7 @@ func (s *systemProxySync) handOver(st *service.TrayStatus) {
 	s.applied = ""
 	s.mode = st.SystemProxy
 	s.setTaken(nil)
+	s.reportAppliedNow(nil)
 }
 
 // active reports whether this program's setting is in place now.
@@ -266,6 +287,7 @@ func (s *systemProxySync) clear() {
 	// Pending restores get one last try on the way out.
 	s.retryPending("")
 	s.setTaken(nil)
+	s.reportAppliedNow(nil)
 }
 
 // localProxyAddress is the address applications on this computer use for

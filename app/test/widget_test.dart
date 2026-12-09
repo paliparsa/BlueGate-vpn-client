@@ -3904,10 +3904,19 @@ void main() {
         CoreStatus.fromJson({
           'state': {'phase': 'running'},
           'system_proxy': mode,
+          'system_proxy_applied': true,
           'tun_supported': true,
           'tun': {'state': tun, 'installed': true, 'service_healthy': true, 'service_version': '1.2.3'},
         });
     expect(status('set').computerUsesVpn, isTrue);
+    // Mode "set" alone is not applied: no fake computer-uses-VPN.
+    expect(
+      CoreStatus.fromJson({
+        'state': {'phase': 'running'},
+        'system_proxy': 'set',
+      }).computerUsesVpn,
+      isFalse,
+    );
     expect(status('clear').computerUsesVpn, isFalse);
     expect(status('tun').computerUsesVpn, isFalse);
     expect(status('tun', 'on').computerUsesVpn, isTrue);

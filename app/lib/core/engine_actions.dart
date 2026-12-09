@@ -19,7 +19,7 @@ export 'connection.dart';
 /// Whether the connection is on in the store's current mode.
 bool engineOn(CoreController core, XrayProfileStore store) {
   if (store.mode == EngineMode.mozilla) return core.status?.proxyOn ?? false;
-  if (Platform.isAndroid) return store.xrayOn;
+  if (Platform.isAndroid) return store.xrayOn && store.xrayProbed;
   final status = core.status;
   return (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
 }
@@ -36,11 +36,33 @@ ConnectionPhase connectionPhase(
   DateTime? now,
 }) {
   if (connectionMachine.busy) return connectionMachine.phase;
-  final on = engineOn(core, store);
-  if (on &&
+  if (Platform.isAndroid &&
       store.mode == EngineMode.xray &&
+      store.xrayOn &&
+      !store.xrayProbed) {
+    return ConnectionPhase.connecting;
+  }
+  final on = engineOn(core, store);
+  final status = core.status;
+  // Desktop: "connected" needs the applied identity, a passed probe
+  // (Xray), and the chosen system proxy/TUN really in place. Running
+  // alone used to claim connected while apps went direct.
+  final desktopReady =
+      Platform.isAndroid ||
+      status == null ||
+      (!status.systemProxySet && !status.tunMode) ||
+      status.computerUsesVpn;
+  final xrayReady =
+      store.mode != EngineMode.xray ||
+      Platform.isAndroid ||
+      ((status?.engine.running ?? false) &&
+          (status?.engine.probeOk ?? false) &&
+          status!.engine.appliedIdentity.isNotEmpty &&
+          status.engine.appliedIdentity == status.engine.desiredIdentity);
+  if ((on || (status?.proxyOn ?? false)) &&
       !Platform.isAndroid &&
-      !(core.status?.engine.running ?? false)) {
+      (!desktopReady || !xrayReady) &&
+      (status?.proxyOn ?? false)) {
     // Desktop core accepted the power-on but Xray is not up yet.
     // Bounded: an engine that never comes up must not leave the
     // phase "connecting" forever (audit minor 4); after the bound
@@ -49,7 +71,7 @@ ConnectionPhase connectionPhase(
     // reconciles back to connected.
     final at = now ?? DateTime.now();
     _desktopConnectingSince ??= at;
-    if (at.difference(_desktopConnectingSince!) > const Duration(seconds: 15)) {
+    if (at.difference(_desktopConnectingSince!) > const Duration(seconds: 40)) {
       connectionMachine.observe(false);
       return ConnectionPhase.disconnected;
     }
@@ -251,15 +273,24 @@ Future<bool> _waitEngineApplied(
   XrayEngineInfo desired, {
   required bool requireRunning,
 }) async {
-  for (var i = 0; i < 75; i++) {
+  // Xray's probe budget is 30s in the core; wait past it so its clear
+  // probe error, not a shorter app timeout, ends a dead config.
+  final tries = requireRunning ? 175 : 75;
+  for (var i = 0; i < tries; i++) {
     await core.refresh();
     final status = core.status;
     final engine = status?.engine;
+    if (requireRunning && (engine?.probeError.isNotEmpty ?? false)) {
+      throw CoreApiException(
+        0,
+        'Connection failed: ${engine!.probeError}. Please try another config.',
+      );
+    }
     if ((status?.proxyOn ?? false) &&
         engine != null &&
         engine.mode == desired.mode &&
         engine.appliedMatches(desired) &&
-        (!requireRunning || engine.running)) {
+        (!requireRunning || (engine.running && engine.probeOk))) {
       return true;
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
@@ -62,6 +63,80 @@ type SOCKSServer struct {
 	// a browser whose connections pile up on a stalled session retries in a
 	// burst, hundreds within a second.
 	rejections repeatedFailures
+	// mu guards closed/clients/closers: every client connection and UDP
+	// association this server owns, so CloseAll ends them on an engine
+	// switch instead of leaving browser/TUN flows on the old exit.
+	mu      sync.Mutex
+	closed  bool
+	clients map[net.Conn]struct{}
+	closers map[io.Closer]struct{}
+}
+
+// CloseAll refuses new clients and force-closes every client
+// connection and UDP association this server owns.
+func (s *SOCKSServer) CloseAll() {
+	s.mu.Lock()
+	s.closed = true
+	clients := make([]net.Conn, 0, len(s.clients))
+	for c := range s.clients {
+		clients = append(clients, c)
+	}
+	closers := make([]io.Closer, 0, len(s.closers))
+	for c := range s.closers {
+		closers = append(closers, c)
+	}
+	s.clients, s.closers = nil, nil
+	s.mu.Unlock()
+	for _, c := range closers {
+		_ = c.Close()
+	}
+	for _, c := range clients {
+		_ = c.Close()
+	}
+}
+
+func (s *SOCKSServer) registerClient(conn net.Conn) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	if s.clients == nil {
+		s.clients = map[net.Conn]struct{}{}
+	}
+	s.clients[conn] = struct{}{}
+	return true
+}
+
+func (s *SOCKSServer) unregisterClient(conn net.Conn) {
+	s.mu.Lock()
+	delete(s.clients, conn)
+	s.mu.Unlock()
+}
+
+func (s *SOCKSServer) registerCloser(c io.Closer) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	if s.closers == nil {
+		s.closers = map[io.Closer]struct{}{}
+	}
+	s.closers[c] = struct{}{}
+	return true
+}
+
+func (s *SOCKSServer) unregisterCloser(c io.Closer) {
+	s.mu.Lock()
+	delete(s.closers, c)
+	s.mu.Unlock()
+}
+
+func (s *SOCKSServer) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
 }
 
 func NewSOCKSServer(upstream tunnelOpener, handshakeTimeout, idleTimeout time.Duration, maxConns int) *SOCKSServer {
@@ -101,6 +176,11 @@ func (s *SOCKSServer) releaseConnSlot() {
 const rejectionQuiet = 10 * time.Second
 
 func (s *SOCKSServer) handleConn(conn net.Conn) {
+	if !s.registerClient(conn) {
+		_ = conn.Close()
+		return
+	}
+	defer s.unregisterClient(conn)
 	start := time.Now()
 	clientAddr := logx.Addr(conn.RemoteAddr())
 	if !s.acquireConnSlot() {

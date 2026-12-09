@@ -2102,6 +2102,9 @@ class XrayProfileStore extends ChangeNotifier {
   /// core status there still speaks for Mozilla).
   bool xrayOn = false;
 
+  /// Android: a probe through the running engine carried traffic.
+  bool xrayProbed = false;
+
   /// A start/stop tap is still settling on Android: the UI says
   /// "connecting" instead of guessing from the last poll.
   bool xrayConnecting = false;
@@ -2889,9 +2892,14 @@ class XrayProfileStore extends ChangeNotifier {
     if (!Platform.isAndroid) return;
     _poll = Timer.periodic(const Duration(seconds: 2), (_) async {
       final running = await XrayAndroid.running();
+      final probed = running && await XrayAndroid.connected();
       final (up, down) = running ? await XrayAndroid.stats() : (0, 0);
-      if (running != xrayOn || up != xrayUp || down != xrayDown) {
+      if (running != xrayOn ||
+          probed != xrayProbed ||
+          up != xrayUp ||
+          down != xrayDown) {
         xrayOn = running;
+        xrayProbed = probed;
         xrayUp = up;
         xrayDown = down;
         notifyListeners();
@@ -2899,7 +2907,9 @@ class XrayProfileStore extends ChangeNotifier {
       // Reconcile the shared phase (reopen/background truth), but
       // never while a connect/disconnect is settling: a poll that
       // lands mid-start still says "off" and used to flap the UI.
-      if (mode == EngineMode.xray) connectionMachine.observe(running);
+      if (mode == EngineMode.xray) {
+        connectionMachine.observe(running && xrayProbed);
+      }
     });
   }
 
@@ -2907,6 +2917,7 @@ class XrayProfileStore extends ChangeNotifier {
   Future<void> refreshAndroidState() async {
     if (!Platform.isAndroid) return;
     xrayOn = await XrayAndroid.running();
+    xrayProbed = xrayOn && await XrayAndroid.connected();
     final (up, down) = xrayOn ? await XrayAndroid.stats() : (0, 0);
     xrayUp = up;
     xrayDown = down;
@@ -2923,13 +2934,19 @@ class XrayProfileStore extends ChangeNotifier {
     xrayConnecting = true;
     notifyListeners();
     try {
-      for (var i = 0; i < 40; i++) {
+      // Turning on waits for the probe (30s core budget), not merely
+      // a running engine; turning off settles quickly.
+      final tries = want ? 140 : 40;
+      for (var i = 0; i < tries; i++) {
         await refreshAndroidState();
-        if (xrayOn == want) return true;
+        if (want && (await XrayAndroid.probeError()).isNotEmpty) {
+          return false;
+        }
+        if (want ? (xrayOn && xrayProbed) : !xrayOn) return true;
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
       await refreshAndroidState();
-      return xrayOn == want;
+      return want ? (xrayOn && xrayProbed) : !xrayOn;
     } finally {
       xrayConnecting = false;
       notifyListeners();

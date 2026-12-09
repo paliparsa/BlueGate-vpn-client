@@ -31,6 +31,7 @@ import (
 // tunHost is the part of the daemon tunSync uses; tests fake it.
 type tunHost interface {
 	TunWanted() bool
+	EngineGeneration() uint64
 	OpenTunListener() (addr, user, password string, err error)
 	CloseTunListener()
 	SetTunStatus(service.TunStatus)
@@ -84,6 +85,8 @@ type tunSync struct {
 	lastError *service.TunStatus
 	programs  []tunapi.Program
 	udpPorts  []tunapi.PortRange
+	// generation is the engine generation this session started for.
+	generation uint64
 }
 
 func newTunSync(host tunHost, bundled string) *tunSync {
@@ -140,6 +143,12 @@ func (t *tunSync) run(ctx context.Context) {
 	for {
 		wanted := t.host.TunWanted()
 		switch {
+		case wanted && t.conn != nil && t.host.EngineGeneration() != t.generation:
+			// The config switched under a running TUN: restart the
+			// session (health-checked again) so no flow stays on the
+			// previous generation.
+			logx.Info("TUN restarting for the new engine generation")
+			t.stop()
 		case wanted && t.conn == nil && !time.Now().Before(t.retryAt):
 			t.start(ctx)
 		case !wanted && t.conn != nil:
@@ -326,6 +335,7 @@ func (t *tunSync) start(ctx context.Context) {
 		}
 	}()
 	t.conn, t.events = conn, events
+	t.generation = t.host.EngineGeneration()
 	t.protocol, t.programs, t.udpPorts = tunapi.Common(peer.Protocol, peer.MinProtocol), programs, udpPorts
 	t.failures, t.retryAt = 0, time.Time{}
 	t.lastError = nil

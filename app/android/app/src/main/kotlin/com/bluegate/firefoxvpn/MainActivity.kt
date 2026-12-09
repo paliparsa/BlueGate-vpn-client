@@ -200,6 +200,8 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "xrayRunning" -> result.success(mobile.Mobile.xrayRunning())
+                "xrayConnected" -> result.success(mobile.Mobile.xrayConnected())
+                "xrayProbeError" -> result.success(mobile.Mobile.xrayProbeError())
                 "xrayStats" -> result.success(mobile.Mobile.xrayStats())
                 "xrayDelay" -> {
                     val link = call.argument<String>("link") ?: ""

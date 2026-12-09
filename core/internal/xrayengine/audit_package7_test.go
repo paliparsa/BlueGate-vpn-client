@@ -65,3 +65,34 @@ func TestTcpPrecheckSkips(t *testing.T) {
 		t.Fatal("closed IP port passed precheck")
 	}
 }
+
+// A config that never carries traffic fails the probe within its
+// budget with a clear error, instead of connecting forever.
+func TestProbeFailureIsBoundedAndReported(t *testing.T) {
+	oldURL, oldBudget, oldInterval, oldAttempt := delayTestURL, probeBudget, probeInterval, probeAttempt
+	delayTestURL = "https://127.0.0.1:1/generate_204"
+	probeBudget, probeInterval, probeAttempt = 400*time.Millisecond, 50*time.Millisecond, 200*time.Millisecond
+	defer func() {
+		delayTestURL, probeBudget, probeInterval, probeAttempt = oldURL, oldBudget, oldInterval, oldAttempt
+	}()
+	port, err := freePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := fmt.Sprintf(`{"inbounds":[{"tag":"socks","listen":"127.0.0.1","port":%d,"protocol":"socks","settings":{"udp":true}}],"outbounds":[{"tag":"proxy","protocol":"freedom"}]}`, port)
+	var e Engine
+	if err := e.Start([]byte(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	defer e.Stop()
+	deadline := time.Now().Add(5 * time.Second)
+	for e.ProbeError() == "" && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if e.ProbeError() == "" {
+		t.Fatal("probe never reported its failure")
+	}
+	if e.Connected() {
+		t.Fatal("failed probe marked connected")
+	}
+}

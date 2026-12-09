@@ -103,7 +103,7 @@ void main() {
       final t0 = DateTime(2026, 1, 1);
       expect(connectionPhase(core, store, now: t0), ConnectionPhase.connecting);
       expect(
-        connectionPhase(core, store, now: t0.add(const Duration(seconds: 16))),
+        connectionPhase(core, store, now: t0.add(const Duration(seconds: 41))),
         ConnectionPhase.disconnected,
       );
       core.dispose();

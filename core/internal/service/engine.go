@@ -48,7 +48,10 @@ type proxyEngine struct {
 	// for destinations the routing rules send there.
 	routed   *proxy.RoutedOpener
 	listener net.Listener
-	// tunSOCKS serves the TUN listener's connections (tun.go).
+	// socks serves the local SOCKS5/HTTP listener; tunSOCKS serves the
+	// TUN listener's connections (tun.go). Both are closed with the
+	// engine so no client flow survives a switch on the old exit.
+	socks     *proxy.SOCKSServer
 	tunSOCKS  *proxy.SOCKSServer
 	transport string
 	// lastController is the last controller the engine ran, kept after it
@@ -146,6 +149,7 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
 		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
 	}
+	engine.socks = socks
 	go proxy.ServeSOCKS(ln, socks)
 	tunUser, tunPassword := d.tunCredentials()
 	tunSOCKS := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, tunMaxConnections)
@@ -480,24 +484,36 @@ func (d *Daemon) runController(engine *proxyEngine, controller *proxy.Controller
 	return true
 }
 
-// stop closes the listener and the upstream sessions; open tunnels end.
-// A wake that finishes afterwards closes its controller (runController).
+// stop closes the listener, every client/TUN connection and upstream
+// tunnel this engine owns, and the upstream sessions, so nothing stays
+// on the previous exit after a switch. A wake that finishes afterwards
+// closes its controller (runController).
 func (e *proxyEngine) stop() {
-	_ = e.listener.Close()
-	if e.xray != nil {
-		e.xray.Stop()
-	}
 	e.idle.mu.Lock()
 	e.idle.stopped = true
 	c := e.controller
 	e.controller = nil
 	e.idle.mu.Unlock()
+	_ = e.listener.Close()
+	if e.socks != nil {
+		e.socks.CloseAll()
+	}
+	if e.tunSOCKS != nil {
+		e.tunSOCKS.CloseAll()
+	}
+	if e.routed != nil {
+		e.routed.Close()
+	}
+	if e.xray != nil {
+		e.xray.Stop()
+	}
 	if c != nil {
 		_ = c.Close()
-	} else if err := proxy.WriteIdleStatus(e.statusFile, proxy.StatusClosed); err != nil {
-		logx.Warn("writing status file failed path=%s err=%s", e.statusFile, logx.Err(err))
+	} else if e.xray == nil {
+		if err := proxy.WriteIdleStatus(e.statusFile, proxy.StatusClosed); err != nil {
+			logx.Warn("writing status file failed path=%s err=%s", e.statusFile, logx.Err(err))
+		}
 	}
-	e.routed.Close()
 }
 
 const serverListFreshFor = 24 * time.Hour
