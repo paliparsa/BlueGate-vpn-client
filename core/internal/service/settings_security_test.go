@@ -51,6 +51,7 @@ func TestSettingsBrowserViewAndMerge(t *testing.T) {
 	// App (local token) view: edits proxy/upstream/relay, but engine
 	// credentials are still never read back.
 	req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	req.RemoteAddr = "127.0.0.1:1234"
 	req.Header.Set(localTokenHeader, "app-token")
 	rec = httptest.NewRecorder()
 	s.handleSettingsGet(rec, req)

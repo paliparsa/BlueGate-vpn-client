@@ -115,10 +115,9 @@ func loopbackAddr(listen string) string {
 		return listen
 	}
 	ip := net.ParseIP(host)
-	switch {
-	case host == "" || (ip != nil && ip.IsUnspecified()):
-		host = "127.0.0.1"
-	case ip == nil && !strings.EqualFold(host, "localhost"):
+	if ip == nil || !ip.IsLoopback() {
+		// Token-bearing calls always dial loopback, whatever address the
+		// dashboard listens on for browsers.
 		host = "127.0.0.1"
 	}
 	return net.JoinHostPort(host, port)

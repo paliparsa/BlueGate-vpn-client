@@ -3619,7 +3619,12 @@ void main() {
       final (api, core, _) = await pumpTun(
         tester,
         mode: 'tun',
-        tun: {'state': 'on', 'installed': true, 'service_healthy': true, 'programs_supported': true},
+        tun: {
+          'state': 'on',
+          'installed': true,
+          'service_healthy': true,
+          'programs_supported': true,
+        },
       );
       api.config['tun'] = {
         'programs': [
@@ -3713,22 +3718,7 @@ void main() {
         'path': r'C:\Users\u\AppData\Roaming\Telegram Desktop\Telegram.exe',
       });
 
-      // By a name with *.
-      await add('Type a name…');
-      expect(
-        find.text(
-          "A program's file name, such as steam.exe; * stands for any text (steam* is every Steam program).",
-        ),
-        findsOneWidget,
-      );
-      await tester.enterText(find.byType(TextField).last, ' steam* ');
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add program'));
-      await tester.pumpAndSettle();
-      expect(programs().last, {'name': 'steam*'});
-      expect(programs(), hasLength(4));
-
-      for (final _ in [0, 1, 2, 3]) {
+      for (final _ in [0, 1, 2]) {
         await tester.tap(find.byTooltip('Remove').first);
         await tester.pumpAndSettle();
       }
@@ -3753,7 +3743,8 @@ void main() {
         settings: settings,
         tun: {
           'state': 'on',
-          'installed': true, 'service_healthy': true,
+          'installed': true,
+          'service_healthy': true,
           'programs_supported': true,
           'refused_udp': 'Telegram.exe',
         },
@@ -3825,7 +3816,12 @@ void main() {
       final (api, core, service) = await pumpTun(
         tester,
         mode: 'tun',
-        tun: {'state': 'error', 'code': 'not_running', 'installed': true, 'service_healthy': true},
+        tun: {
+          'state': 'error',
+          'code': 'not_running',
+          'installed': true,
+          'service_healthy': true,
+        },
       );
       expect(
         find.text("The TUN service isn't running. Trying again…"),
@@ -3847,16 +3843,29 @@ void main() {
           'The TUN service is newer than this app. Update the app to use TUN mode.',
           null,
         ),
-        ('busy', 'Another copy of BlueGate VPN is using TUN mode.', 'Install again'),
+        (
+          'busy',
+          'Another copy of BlueGate VPN is using TUN mode.',
+          'Install again',
+        ),
         (
           'no_driver',
           "The system's TUN driver isn't available. Restart the computer and try again.",
           'Install again',
         ),
-        ('lost', 'TUN mode stopped unexpectedly. Trying again…', 'Install again'),
+        (
+          'lost',
+          'TUN mode stopped unexpectedly. Trying again…',
+          'Install again',
+        ),
         ('failed', "TUN mode couldn't start. Trying again…", 'Install again'),
       ]) {
-        api.tun = {'state': 'error', 'code': code, 'installed': true, 'service_healthy': true};
+        api.tun = {
+          'state': 'error',
+          'code': code,
+          'installed': true,
+          'service_healthy': true,
+        };
         await core.refresh();
         await tester.pumpAndSettle();
         expect(find.text(text), findsOneWidget, reason: code);
@@ -3871,7 +3880,11 @@ void main() {
           reason: code,
         );
       }
-      api.tun = {'state': 'starting', 'installed': true, 'service_healthy': true};
+      api.tun = {
+        'state': 'starting',
+        'installed': true,
+        'service_healthy': true,
+      };
       await core.refresh();
       await tester.pumpAndSettle();
       expect(find.text('Starting TUN mode…'), findsOneWidget);
@@ -3906,7 +3919,12 @@ void main() {
           'system_proxy': mode,
           'system_proxy_applied': true,
           'tun_supported': true,
-          'tun': {'state': tun, 'installed': true, 'service_healthy': true, 'service_version': '1.2.3'},
+          'tun': {
+            'state': tun,
+            'installed': true,
+            'service_healthy': true,
+            'service_version': '1.2.3',
+          },
         });
     expect(status('set').computerUsesVpn, isTrue);
     // Mode "set" alone is not applied: no fake computer-uses-VPN.

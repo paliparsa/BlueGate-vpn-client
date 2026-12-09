@@ -69,6 +69,40 @@ String _loginUrl(String email) => Uri.https('accounts.firefox.com', '/', {
   if (email.isNotEmpty) 'email': email,
 }).toString();
 
+/// Main-frame hosts the sign-in may navigate to. Mirrors the core
+/// sign-in proxy allowlist (core/internal/signinproxy); keep in sync.
+bool signInNavigationAllowed(Uri uri) {
+  if (uri.scheme != 'https') return false;
+  final host = uri.host.toLowerCase();
+  const domains = ['firefox.com', 'mozilla.com', 'mozilla.org', 'mozilla.net'];
+  const hosts = {
+    'accounts.google.com',
+    'accounts.youtube.com',
+    'apis.google.com',
+    'play.google.com',
+    'www.google.com',
+    'ssl.gstatic.com',
+    'www.gstatic.com',
+    'fonts.gstatic.com',
+    'fonts.googleapis.com',
+    'lh3.googleusercontent.com',
+    'appleid.apple.com',
+    'appleid.cdn-apple.com',
+    'idmsa.apple.com',
+    'iforgot.apple.com',
+    'www.apple.com',
+  };
+  if (hosts.contains(host)) return true;
+  return domains.any((d) => host == d || host.endsWith('.$d'));
+}
+
+bool isFirefoxAccountsUrl(String? raw) {
+  final uri = raw == null ? null : Uri.tryParse(raw);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == 'accounts.firefox.com';
+}
+
 /// A Firefox user agent: accounts.firefox.com only speaks its WebChannel
 /// to what looks like Firefox.
 String get _userAgent => Platform.isAndroid
@@ -122,13 +156,14 @@ class FxaWebChannel {
   static String hookJs(String post) =>
       '''
 (function () {
+  if (location.origin !== 'https://accounts.firefox.com') return;
   if (window.__bluegateHooked) return;
   window.__bluegateHooked = true;
   var send = function (o) { try { $post } catch (e) {} };
   var onChannel = function (e) {
     var d = e.detail;
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
-    if (d && d.message) send({ kind: 'webchannel', detail: d });
+    if (d && d.message) send({ kind: 'webchannel', origin: location.origin, detail: d });
   };
   window.addEventListener('WebChannelMessageToChrome', onChannel);
   document.addEventListener('WebChannelMessageToChrome', onChannel);
@@ -152,6 +187,7 @@ class FxaWebChannel {
       }
     }
     if (m is! Map || m['kind'] != 'webchannel') return;
+    if (m['origin'] != 'https://accounts.firefox.com') return;
     _webchannel(m['detail']);
   }
 
@@ -217,6 +253,8 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
 
   ww.WebviewController? _windows;
   StreamSubscription<Object?>? _messages;
+  StreamSubscription<String>? _urlSub;
+  String? _currentUrl;
   // Android and macOS: webview_flutter's view.
   wf.WebViewController? _view;
   String? _error;
@@ -242,7 +280,14 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
     // Closed before the core finished: that sign-in ends too.
     _stopFollowing(cancel: true);
     _messages?.cancel();
+    _urlSub?.cancel();
+    // Sign-in storage never survives the page.
+    _windows?.clearCookies().ignore();
+    _windows?.clearCache().ignore();
     _windows?.dispose();
+    _view?.clearCache().ignore();
+    _view?.clearLocalStorage().ignore();
+    wf.WebViewCookieManager().clearCookies().ignore();
     if (_viewProxySet) _setViewProxy(null).ignore();
     if (_proxyOpen) widget.core.api?.closeSignInProxy().ignore();
     super.dispose();
@@ -308,7 +353,16 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
     await c.addScriptToExecuteOnDocumentCreated(
       FxaWebChannel.hookJs('window.chrome.webview.postMessage(o);'),
     );
-    _messages = c.webMessage.listen(_channel.handle);
+    _urlSub = c.url.listen((url) {
+      _currentUrl = url;
+      if (!signInNavigationAllowed(Uri.parse(url))) {
+        c.stop().ignore();
+        c.loadUrl(_loginUrl(widget.email)).ignore();
+      }
+    });
+    _messages = c.webMessage.listen((m) {
+      if (isFirefoxAccountsUrl(_currentUrl)) _channel.handle(m);
+    });
     c.loadingState.listen((s) {
       if (mounted && s == ww.LoadingState.navigationCompleted) {
         setState(() => _loading = false);
@@ -342,15 +396,24 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
       ..setUserAgent(_userAgent)
       ..addJavaScriptChannel(
         'BlueGateFxa',
-        onMessageReceived: (m) => _channel.handle(m.message),
+        onMessageReceived: (m) {
+          if (isFirefoxAccountsUrl(_currentUrl)) _channel.handle(m.message);
+        },
       )
       ..setNavigationDelegate(
         wf.NavigationDelegate(
-          // Injected twice: early, and again for pages whose start was
-          // missed; the hook installs itself only once.
-          onPageStarted: (_) => c.runJavaScript(hook),
-          onPageFinished: (_) {
-            c.runJavaScript(hook);
+          onNavigationRequest: (request) =>
+              !request.isMainFrame ||
+                  signInNavigationAllowed(Uri.parse(request.url))
+              ? wf.NavigationDecision.navigate
+              : wf.NavigationDecision.prevent,
+          onPageStarted: (url) {
+            _currentUrl = url;
+            if (isFirefoxAccountsUrl(url)) c.runJavaScript(hook);
+          },
+          onPageFinished: (url) {
+            _currentUrl = url;
+            if (isFirefoxAccountsUrl(url)) c.runJavaScript(hook);
             if (mounted) setState(() => _loading = false);
           },
         ),

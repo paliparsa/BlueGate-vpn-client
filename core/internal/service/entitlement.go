@@ -37,7 +37,7 @@ func (d *Daemon) RequireEntitlement() {
 // setEntitlements records the app's report.
 func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 	d.entitlement.Store(&entitlementState{open: open, validUntil: validUntil})
-	if d.entitlementGate.Load() && !d.entitlementOpen("connect") && !d.isOff() {
+	if d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") && !d.isOff() {
 		// License deleted/revoked/expired: stop carrying traffic.
 		d.setOn(false)
 	}
@@ -62,8 +62,28 @@ func (d *Daemon) entitlementOpen(area string) bool {
 		}
 		return false
 	}
+	if strings.Contains(area, "+") {
+		for _, part := range strings.Split(area, "+") {
+			if !d.entitlementOpen(part) {
+				return false
+			}
+		}
+		return true
+	}
+	if area == "connectAny" {
+		return st.open["addAccount"] || st.open["connectBlueGate"] || st.open["connectPersonal"]
+	}
 	if area == "connect" {
 		return st.open["connectBlueGate"] || st.open["connectPersonal"]
+	}
+	if area == "connectCurrent" {
+		// The app reports whether the currently selected engine/profile
+		// may connect (Mozilla vs license vs personal, WireGuard, group).
+		// Older reports without it fall back to any connect area.
+		if v, ok := st.open["connectCurrent"]; ok {
+			return v
+		}
+		return st.open["connectBlueGate"] || st.open["connectPersonal"] || st.open["addAccount"]
 	}
 	return st.open[area]
 }
@@ -89,26 +109,42 @@ func entitlementArea(method, path string) string {
 		path == "/api/dashboard/set-login", path == "/api/session/link",
 		path == "/api/entitlement":
 		return "local"
+	case path == "/api/backup/import":
+		return "backup+addAccount"
 	case path == "/api/backup" || strings.HasPrefix(path, "/api/backup/"):
 		return "backup"
 	case strings.HasPrefix(path, "/api/signin"):
 		return "addAccount"
+	case path == "/api/accounts" && method == http.MethodGet,
+		path == "/api/usage":
+		return "addAccount"
 	case strings.HasPrefix(path, "/api/accounts/") && method != http.MethodGet:
+		// Remove/disable are always allowed in the guard; every other
+		// account operation needs addAccount.
 		return "addAccount"
 	case path == "/api/settings",
 		path == "/api/settings/reset", path == "/api/routing/update",
 		path == "/api/routing/test", path == "/api/dns/test",
 		path == "/api/relay/test", path == "/api/upstream-proxy/test":
 		return "routingDnsCore"
+	case path == "/api/routing" && method == http.MethodGet,
+		path == "/api/logs", path == "/api/logs/stream",
+		path == "/api/connections":
+		return "routingDnsCore"
+	case path == "/api/locations", path == "/api/edges",
+		path == "/api/warp":
+		return "addAccount"
+	case path == "/api/status":
+		return "connectAny"
 	case path == "/api/power", path == "/api/retry",
 		path == "/api/proxy/restart", path == "/api/test",
-		path == "/api/location", path == "/api/locations/ping",
-		path == "/api/warp/test", path == "/api/warp/clear",
-		path == "/api/connections" && method != http.MethodGet,
-		path == "/api/usage" && method != http.MethodGet:
-		return "connect"
+		path == "/api/location",
+		path == "/api/locations/ping",
+		path == "/api/warp/test", path == "/api/warp/clear":
+		return "connectCurrent"
 	}
-	return ""
+	// Default-deny: an unmapped API route is app-only, never any-area.
+	return "local"
 }
 
 // handleEntitlement takes the app's entitlement report (local token

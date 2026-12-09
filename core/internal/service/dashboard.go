@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,12 +12,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math/big"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,12 +55,12 @@ var pageFiles embed.FS
 
 const (
 	sessionCookieName = "fvpn_session"
-	// sessionLifetime is the longest a browser keeps a cookie (Chrome caps
-	// cookie lifetimes at 400 days).
-	sessionLifetime     = 400 * 24 * time.Hour
+	// sessionLifetime bounds a stolen dashboard cookie; the app link can
+	// always mint a fresh session.
+	sessionLifetime     = 7 * 24 * time.Hour
 	failedLoginDelay    = time.Second
 	maxRequestBodyBytes = 1 << 20
-	minPasswordLength   = 6
+	minPasswordLength   = 12
 	// A sign-in link from the app works once, within loginLinkLifetime; at
 	// most maxLoginLinks wait at a time.
 	loginLinkLifetime = 15 * time.Minute
@@ -78,22 +82,91 @@ type dashboardServer struct {
 	mu       sync.Mutex
 	server   *http.Server
 	listener net.Listener
+	// extra is the loopback companion when the dashboard listens on a
+	// specific non-loopback address, so token calls stay on loopback.
+	extraServer   *http.Server
+	extraListener net.Listener
 	// signedOut are cookies signed out since the start, until they expire.
 	signedOut map[string]time.Time
 	// links are the unused sign-in links, by code, with their expiry.
 	links map[string]time.Time
+	// loginFails/lockedUntil rate-limit password guessing per address.
+	loginFails  map[string][]time.Time
+	lockedUntil map[string]time.Time
 }
 
 func newDashboardServer(d *Daemon) *dashboardServer {
-	return &dashboardServer{d: d, signedOut: make(map[string]time.Time), links: make(map[string]time.Time)}
+	s := &dashboardServer{d: d, signedOut: make(map[string]time.Time), links: make(map[string]time.Time),
+		loginFails: make(map[string][]time.Time), lockedUntil: make(map[string]time.Time)}
+	s.loadRevoked()
+	return s
 }
 
-// sessionToken signs a session for cfg's login that ends at expiry.
-func (s *dashboardServer) sessionToken(cfg config.Dashboard, expiry time.Time) string {
+// revokedPath persists signed-out session hashes across restarts.
+func (s *dashboardServer) revokedPath() string {
+	if s.d == nil || s.d.paths.SessionKey == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(s.d.paths.SessionKey), "dashboard-revoked.json")
+}
+
+func sessionHash(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *dashboardServer) loadRevoked() {
+	path := s.revokedPath()
+	if path == "" {
+		return
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var stored map[string]int64
+	if json.Unmarshal(data, &stored) != nil {
+		return
+	}
+	now := time.Now()
+	for hash, expiry := range stored {
+		if exp := time.Unix(expiry, 0); now.Before(exp) {
+			s.signedOut[hash] = exp
+		}
+	}
+}
+
+// saveRevokedLocked persists s.signedOut (hashes only); caller holds s.mu.
+func (s *dashboardServer) saveRevokedLocked() {
+	path := s.revokedPath()
+	if path == "" {
+		return
+	}
+	now := time.Now()
+	stored := make(map[string]int64, len(s.signedOut))
+	for hash, expiry := range s.signedOut {
+		if now.Before(expiry) {
+			stored[hash] = expiry.Unix()
+		}
+	}
+	data, err := json.Marshal(stored)
+	if err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if os.WriteFile(tmp, data, 0o600) == nil {
+		_ = os.Rename(tmp, path)
+	}
+}
+
+// sessionToken signs a session for cfg's login that ends at expiry. The
+// random nonce makes every login a distinct, individually revocable
+// session (logout cannot be undone by logging in again in the same second).
+func (s *dashboardServer) sessionToken(cfg config.Dashboard, expiry time.Time, nonce string) string {
 	stamp := strconv.FormatInt(expiry.Unix(), 10)
 	mac := hmac.New(sha256.New, s.d.sessionKey)
-	mac.Write([]byte(stamp + "\x00" + cfg.Username + "\x00" + cfg.PasswordHash))
-	return stamp + "." + hex.EncodeToString(mac.Sum(nil))
+	mac.Write([]byte(stamp + "\x00" + nonce + "\x00" + cfg.Username + "\x00" + cfg.PasswordHash))
+	return stamp + "." + nonce + "." + hex.EncodeToString(mac.Sum(nil))
 }
 
 // start listens on addr and serves in the background.
@@ -114,14 +187,30 @@ func (s *dashboardServer) start(addr string) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
+	var extraSrv *http.Server
+	var extraLn net.Listener
+	if host, port, err := net.SplitHostPort(addr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && !ip.IsLoopback() && !ip.IsUnspecified() {
+			if eln, err := listenTCP(ListenerDashboard, net.JoinHostPort("127.0.0.1", port)); err == nil {
+				extraLn = eln
+				extraSrv = &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+			} else {
+				logx.Warn("dashboard loopback companion failed err=%s", logx.Err(err))
+			}
+		}
+	}
 	s.mu.Lock()
 	s.server, s.listener = srv, ln
+	s.extraServer, s.extraListener = extraSrv, extraLn
 	s.mu.Unlock()
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logx.Error("dashboard stopped err=%s", logx.Err(err))
 		}
 	}()
+	if extraSrv != nil {
+		go func() { _ = extraSrv.Serve(extraLn) }()
+	}
 	cfg := s.d.config()
 	listening := ln.Addr().String()
 	network := ""
@@ -176,7 +265,7 @@ func networkURLs(addr, path string) []string {
 // the new address cannot be used.
 func (s *dashboardServer) moveTo(addr string) {
 	s.mu.Lock()
-	old := s.server
+	old, oldExtra := s.server, s.extraServer
 	s.mu.Unlock()
 	if err := s.start(addr); err != nil {
 		logx.Error("moving the dashboard failed; keeping the previous address addr=%s err=%s", addr, logx.Err(err))
@@ -185,17 +274,24 @@ func (s *dashboardServer) moveTo(addr string) {
 	if old != nil {
 		_ = old.Close()
 	}
+	if oldExtra != nil {
+		_ = oldExtra.Close()
+	}
 }
 
 // close stops the dashboard and ends open connections, including log
 // streams.
 func (s *dashboardServer) close() {
 	s.mu.Lock()
-	srv := s.server
+	srv, extra := s.server, s.extraServer
 	s.server, s.listener = nil, nil
+	s.extraServer, s.extraListener = nil, nil
 	s.mu.Unlock()
 	if srv != nil {
 		_ = srv.Close()
+	}
+	if extra != nil {
+		_ = extra.Close()
 	}
 }
 
@@ -244,7 +340,7 @@ func (s *dashboardServer) handler() http.Handler {
 	mux.HandleFunc("POST /api/accounts/{id}/enabled", s.handleAccountEnabled)
 	mux.HandleFunc("POST /api/accounts/{id}/refresh", s.handleAccountRefresh)
 	mux.HandleFunc("DELETE /api/accounts/{id}", s.handleAccountRemove)
-	mux.HandleFunc("GET /api/backup", s.handleBackupExport)
+	mux.HandleFunc("POST /api/backup", s.handleBackupExport)
 	mux.HandleFunc("POST /api/backup/inspect", s.handleBackupInspect)
 	mux.HandleFunc("POST /api/backup/import", s.handleBackupImport)
 
@@ -335,7 +431,26 @@ func (s *dashboardServer) guard(next http.Handler) http.Handler {
 		// token) is never gated; it is what reports the entitlements.
 		if s.d.entitlementGate.Load() && !local && strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/session" {
 			area := entitlementArea(r.Method, r.URL.Path)
-			if area == "local" || !s.d.entitlementOpen(area) {
+			// Turning off, removing an account, and disabling an account
+			// are always allowed: a locked gate must never trap traffic
+			// or credentials in place.
+			always := false
+			if r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/accounts/") {
+				always = true
+			}
+			if r.Method == http.MethodPost && (r.URL.Path == "/api/power" || strings.HasSuffix(r.URL.Path, "/enabled")) {
+				body, _ := io.ReadAll(io.LimitReader(r.Body, maxRequestBodyBytes))
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				var probe struct {
+					On      *bool `json:"on"`
+					Enabled *bool `json:"enabled"`
+				}
+				if json.Unmarshal(body, &probe) == nil {
+					always = (r.URL.Path == "/api/power" && probe.On != nil && !*probe.On) ||
+						(strings.HasSuffix(r.URL.Path, "/enabled") && probe.Enabled != nil && !*probe.Enabled)
+				}
+			}
+			if !always && (area == "local" || !s.d.entitlementOpen(area)) {
 				writeJSON(w, http.StatusForbidden, map[string]any{
 					"error":  "locked: sign in in the BlueGate app to use the web dashboard",
 					"locked": true,
@@ -387,24 +502,57 @@ func (s *dashboardServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
 		return
 	}
+	remoteIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if remoteIP == "" {
+		remoteIP = r.RemoteAddr
+	}
+	s.mu.Lock()
+	if until := s.lockedUntil[remoteIP]; time.Now().Before(until) {
+		s.mu.Unlock()
+		writeError(w, http.StatusTooManyRequests, "too many failed logins; try again later")
+		return
+	}
+	s.mu.Unlock()
 	userOK := subtle.ConstantTimeCompare([]byte(in.Username), []byte(cfg.Dashboard.Username)) == 1
 	passOK := bcrypt.CompareHashAndPassword([]byte(cfg.Dashboard.PasswordHash), []byte(in.Password)) == nil
 	if !userOK || !passOK {
+		now := time.Now()
+		s.mu.Lock()
+		fails := s.loginFails[remoteIP][:0]
+		for _, at := range s.loginFails[remoteIP] {
+			if now.Sub(at) < 15*time.Minute {
+				fails = append(fails, at)
+			}
+		}
+		fails = append(fails, now)
+		s.loginFails[remoteIP] = fails
+		if len(fails) >= 5 {
+			s.lockedUntil[remoteIP] = now.Add(15 * time.Minute)
+			delete(s.loginFails, remoteIP)
+		}
+		s.mu.Unlock()
 		time.Sleep(failedLoginDelay)
 		logx.Warn("dashboard login failed remote=%s", r.RemoteAddr)
 		writeError(w, http.StatusUnauthorized, "wrong username or password")
 		return
 	}
-	s.setSession(w, cfg.Dashboard)
+	s.mu.Lock()
+	delete(s.loginFails, remoteIP)
+	delete(s.lockedUntil, remoteIP)
+	s.mu.Unlock()
+	s.setSession(w, r, cfg.Dashboard)
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
 }
 
 // setSession gives the browser a session cookie for login.
-func (s *dashboardServer) setSession(w http.ResponseWriter, login config.Dashboard) {
+func (s *dashboardServer) setSession(w http.ResponseWriter, r *http.Request, login config.Dashboard) {
 	expiry := time.Now().Add(sessionLifetime)
+	var b [16]byte
+	_, _ = rand.Read(b[:])
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookieName, Value: s.sessionToken(login, expiry), Path: "/", HttpOnly: true,
+		Name: sessionCookieName, Value: s.sessionToken(login, expiry, hex.EncodeToString(b[:])), Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second), Expires: expiry,
+		Secure: r != nil && r.TLS != nil,
 	})
 }
 
@@ -458,7 +606,7 @@ func (s *dashboardServer) handleLinkLogin(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if login := s.d.config().Dashboard; login.Username != "" || s.d.tokenOnly.Load() {
-		s.setSession(w, login)
+		s.setSession(w, r, login)
 	}
 	logx.Info("dashboard signed in with a link from the app remote=%s", r.RemoteAddr)
 	http.Redirect(w, r, appPath, http.StatusSeeOther)
@@ -492,7 +640,8 @@ func (s *dashboardServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 				delete(s.signedOut, value)
 			}
 		}
-		s.signedOut[cookie.Value] = time.Now().Add(sessionLifetime)
+		s.signedOut[sessionHash(cookie.Value)] = time.Now().Add(sessionLifetime)
+		s.saveRevokedLocked()
 		s.mu.Unlock()
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
@@ -504,18 +653,21 @@ func (s *dashboardServer) validSession(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	stamp, _, ok := strings.Cut(cookie.Value, ".")
-	unix, err := strconv.ParseInt(stamp, 10, 64)
-	if !ok || err != nil || time.Now().After(time.Unix(unix, 0)) {
+	parts := strings.Split(cookie.Value, ".")
+	if len(parts) != 3 || len(parts[1]) != 32 {
 		return false
 	}
-	want := s.sessionToken(s.d.config().Dashboard, time.Unix(unix, 0))
+	unix, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || time.Now().After(time.Unix(unix, 0)) {
+		return false
+	}
+	want := s.sessionToken(s.d.config().Dashboard, time.Unix(unix, 0), parts[1])
 	if !hmac.Equal([]byte(cookie.Value), []byte(want)) {
 		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, out := s.signedOut[cookie.Value]
+	_, out := s.signedOut[sessionHash(cookie.Value)]
 	return !out
 }
 

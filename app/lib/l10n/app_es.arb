@@ -867,5 +867,10 @@
   "lockedHint": "This area needs an active license with access. Your data is kept.",
   "licenseTrial": "Free trial",
   "licenseSwitch": "Switch license",
-  "licenseCurrent": "Current"
+  "licenseCurrent": "Current",
+  "backupPassphraseTitle": "Backup passphrase",
+  "backupPassphraseHint": "At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.",
+  "backupPassphraseConfirm": "Repeat passphrase",
+  "backupPassphraseMismatch": "Passphrases do not match or are too short.",
+  "backupLegacyWarning": "This is an old unencrypted backup. Anyone with this file can use these accounts."
 }

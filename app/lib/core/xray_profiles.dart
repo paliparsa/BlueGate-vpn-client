@@ -1966,8 +1966,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// when it stops being trusted. No license reports all closed.
   ({Map<String, bool> open, int validUntil}) get webEntitlements => (
     open: {for (final e in Entitlement.values) e.name: can(e)},
-    validUntil:
-        entitlementState?.validUntil ?? 0,
+    validUntil: entitlementState?.validUntil ?? 0,
   );
 
   /// Set by the home page when it sends the user to the BlueGate
@@ -2258,6 +2257,13 @@ class XrayProfileStore extends ChangeNotifier {
           // user signs in again to get a sealed license.
           final legacy = j['license'] as Map<String, Object?>;
           store.deviceId ??= _strOrNull(legacy['device_id']);
+          store.profiles.removeWhere(
+            (p) => p.subscriptionId == licenseSubscriptionId,
+          );
+          store.subscriptions.removeWhere((s) => s.id == licenseSubscriptionId);
+          if (!store.profiles.any((p) => p.id == store.selectedId)) {
+            store.selectedId = null;
+          }
           migratePlaintext = true;
         }
       }

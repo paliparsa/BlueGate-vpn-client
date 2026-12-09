@@ -73,18 +73,20 @@ func (r *relayTestReport) finish(ok bool, host string) relayTestResult {
 // The dependencies are per test, so local fixtures can verify TLS and failure
 // stages without changing the running resolver, transport, or account state.
 type relayHealthTest struct {
-	network config.Network
-	lookup  func(context.Context, string) ([]netip.Addr, error)
-	dial    func(context.Context, string, string) (net.Conn, error)
-	tls     *tls.Config
+	allowPrivate bool
+	network      config.Network
+	lookup       func(context.Context, string) ([]netip.Addr, error)
+	dial         func(context.Context, string, string) (net.Conn, error)
+	tls          *tls.Config
 }
 
 func newRelayHealthTest(n config.Network) *relayHealthTest {
 	return &relayHealthTest{
-		network: n,
-		lookup:  resolver.LookupNetIP,
-		dial:    resolverDialer{timeout: apiRelayDialTimeout}.DialContext,
-		tls:     &tls.Config{MinVersion: tls.VersionTLS12},
+		allowPrivate: true, // handler restricts browser sessions
+		network:      n,
+		lookup:       resolver.LookupNetIP,
+		dial:         resolverDialer{timeout: apiRelayDialTimeout}.DialContext,
+		tls:          &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 }
 
@@ -98,6 +100,12 @@ func (t *relayHealthTest) run(parent context.Context, raw string, emit func(rela
 		return report.finish(false, "")
 	}
 	host := relay.Hostname()
+	if !t.allowPrivate {
+		if err := requirePublicHost(ctx, host); err != nil {
+			report.add("address", "error", "private_address", err.Error())
+			return report.finish(false, host)
+		}
+	}
 	preferEdge := false
 	report.add("address", "ok", "", "Relay endpoint: "+relay.Host+". Query values are hidden.")
 	if t.network.UpstreamProxyInUse() != "" {
@@ -120,6 +128,14 @@ func (t *relayHealthTest) run(parent context.Context, raw string, emit func(rela
 			}
 			report.add("dns", "warning", code, detail)
 			preferEdge = true
+		}
+		if !t.allowPrivate {
+			for _, ip := range ips {
+				if !publicAddr(ip) {
+					report.add("dns", "error", "private_address", "private or local addresses can only be tested from the app")
+					return report.finish(false, host)
+				}
+			}
 		}
 		addresses := make([]string, 0, min(len(ips), 8))
 		for _, ip := range ips {
@@ -388,7 +404,9 @@ func (s *dashboardServer) handleRelayTest(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	result := newRelayHealthTest(network).run(ctx, raw, emit)
+	test := newRelayHealthTest(network)
+	test.allowPrivate = browserMayProbe(r, s.d)
+	result := test.run(ctx, raw, emit)
 	if in.Stream {
 		encoder.Encode(map[string]any{"type": "result", "result": result})
 		return

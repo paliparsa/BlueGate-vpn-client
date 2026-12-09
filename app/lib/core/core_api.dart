@@ -177,7 +177,10 @@ abstract final class CoreLocator {
     if (host.startsWith('[') && host.endsWith(']')) {
       host = host.substring(1, host.length - 1);
     }
-    if (host.isEmpty || host == '0.0.0.0' || host == '::') host = '127.0.0.1';
+    // Token-bearing calls always dial loopback, whatever address the
+    // dashboard listens on for browsers.
+    final ip = InternetAddress.tryParse(host);
+    if (ip == null || !ip.isLoopback) host = '127.0.0.1';
     return Uri(scheme: 'http', host: host, port: port ?? _defaultPort);
   }
 
@@ -653,11 +656,15 @@ class CoreApi {
 
   /// The backup file: the data folder (accounts and settings) as a zip,
   /// and the name the core gives it.
-  Future<({String name, Uint8List bytes})> exportBackup() async {
+  Future<({String name, Uint8List bytes})> exportBackup(
+    String passphrase,
+  ) async {
     final uri = endpoint.baseUri.replace(path: '/api/backup');
     try {
-      final req = await _client.getUrl(uri).timeout(_slow);
+      final req = await _client.postUrl(uri).timeout(_slow);
       req.headers.set('X-Local-Token', endpoint.token);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({'passphrase': passphrase}));
       final res = await req.close().timeout(_slow);
       final bytes =
           (await res
@@ -700,20 +707,26 @@ class CoreApi {
   }
 
   /// Which accounts a backup file holds; 400 when it is no backup.
-  Future<BackupContents> inspectBackup(Uint8List zip) async =>
-      BackupContents.fromJson(
-        await _json('POST', '/api/backup/inspect', {
-          'data': base64Encode(zip),
-        }, _slow),
-      );
+  Future<BackupContents> inspectBackup(
+    Uint8List zip, {
+    String passphrase = '',
+  }) async => BackupContents.fromJson(
+    await _json('POST', '/api/backup/inspect', {
+      'data': base64Encode(zip),
+      'passphrase': passphrase,
+    }, _slow),
+  );
 
   /// Adds the accounts of a backup file.
-  Future<BackupImported> importBackup(Uint8List zip) async =>
-      BackupImported.fromJson(
-        await _json('POST', '/api/backup/import', {
-          'data': base64Encode(zip),
-        }, _slow),
-      );
+  Future<BackupImported> importBackup(
+    Uint8List zip, {
+    String passphrase = '',
+  }) async => BackupImported.fromJson(
+    await _json('POST', '/api/backup/import', {
+      'data': base64Encode(zip),
+      'passphrase': passphrase,
+    }, _slow),
+  );
 
   /// A country's flag (SVG) by its two-letter code, from the core: built
   /// in there, or downloaded once and kept. Null when it has none.

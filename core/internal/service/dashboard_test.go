@@ -138,6 +138,7 @@ type dashboardClient struct {
 	handler http.Handler
 	host    string
 	cookie  *http.Cookie
+	token   string
 }
 
 func newDashboardClient(t *testing.T, d *Daemon) *dashboardClient {
@@ -152,7 +153,11 @@ func (c *dashboardClient) do(method, path string, body any) *httptest.ResponseRe
 		reader = bytes.NewReader(data)
 	}
 	req := httptest.NewRequest(method, path, reader)
+	req.RemoteAddr = "127.0.0.1:1234"
 	req.Host = c.host
+	if c.token != "" {
+		req.Header.Set(localTokenHeader, c.token)
+	}
 	if method != http.MethodGet {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -336,10 +341,12 @@ func TestDashboardRelaySwitchesSaveIndependently(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, n := range []config.Network{view.Config.Network, saved.Network} {
-			if n.APIRelayEnabled || n.SharedRelayEnabled != shared || n.SharedRelayInUse() != shared || n.APIRelay != cfg.Network.APIRelay {
-				t.Fatal("shared relay did not remain independent from the disabled personal relay")
-			}
+		if view.Config.Network.APIRelay != secretSetMarker {
+			t.Fatal("browser settings view exposed the personal relay address")
+		}
+		n := saved.Network
+		if n.APIRelayEnabled || n.SharedRelayEnabled != shared || n.SharedRelayInUse() != shared || n.APIRelay != cfg.Network.APIRelay {
+			t.Fatal("shared relay did not remain independent from the disabled personal relay")
 		}
 	}
 }
@@ -633,8 +640,8 @@ func TestDashboardSessionsLastAndEnd(t *testing.T) {
 				c.cookie = cookie
 			}
 		}
-		if c.cookie == nil || c.cookie.MaxAge < 399*24*3600 {
-			t.Fatalf("expected a 400-day session cookie, got %+v", c.cookie)
+		if c.cookie == nil || c.cookie.MaxAge < 6*24*3600 || c.cookie.MaxAge > 7*24*3600 {
+			t.Fatalf("expected a 7-day session cookie, got %+v", c.cookie)
 		}
 	}
 	status := func(c *dashboardClient) int { return c.do(http.MethodGet, "/api/status", nil).Code }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -66,6 +67,16 @@ func (s *dashboardServer) handleUpstreamTest(w http.ResponseWriter, r *http.Requ
 	if err := config.ValidateUpstreamProxy(n, cfg.Proxy.Listen); err != nil {
 		writeJSON(w, http.StatusOK, upstreamTestResult{Stage: "address", Error: err.Error()})
 		return
+	}
+	if !browserMayProbe(r, s.d) {
+		host := n.UpstreamProxy
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if err := requirePublicHost(r.Context(), host); err != nil {
+			writeJSON(w, http.StatusOK, upstreamTestResult{Stage: "address", Error: err.Error()})
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), upstreamTestTimeout)
 	defer cancel()

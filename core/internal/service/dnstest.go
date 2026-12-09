@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -184,6 +185,20 @@ func (s *dashboardServer) handleDNSTest(w http.ResponseWriter, r *http.Request) 
 	for _, spec := range servers {
 		if spec = strings.TrimSpace(spec); spec != "" {
 			cleaned = append(cleaned, spec)
+		}
+	}
+	if !browserMayProbe(r, s.d) {
+		for _, spec := range cleaned {
+			host := spec
+			if u, err := url.Parse(spec); err == nil && u.Host != "" {
+				host = u.Hostname()
+			} else if h, _, err := net.SplitHostPort(spec); err == nil {
+				host = h
+			}
+			if err := requirePublicHost(r.Context(), host); err != nil {
+				writeError(w, http.StatusForbidden, err.Error())
+				return
+			}
 		}
 	}
 	results, err := s.d.testDNS(r.Context(), cleaned)

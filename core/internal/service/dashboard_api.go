@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"runtime"
 	"sort"
 	"strconv"
@@ -623,6 +624,16 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 	next := in.Config
 	password := in.DashboardPassword
 	if !s.d.hasLocalToken(r) {
+		for _, raw := range []string{in.Config.Routing.GeoSiteURL, in.Config.Routing.GeoIPURL} {
+			if raw == "" {
+				continue
+			}
+			u, err := url.Parse(raw)
+			if err != nil || u.Scheme != "https" || requirePublicHost(r.Context(), u.Hostname()) != nil {
+				writeError(w, http.StatusBadRequest, "routing list addresses must be public HTTPS")
+				return
+			}
+		}
 		consumer := s.d.entitlementGate.Load()
 		next = mergeBrowserSettings(s.d.config(), in.Config, consumer)
 		if consumer {

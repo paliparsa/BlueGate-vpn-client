@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,6 +130,25 @@ func Due(dir string, maxAge time.Duration, extras []ExtraFile) bool {
 // a file is replaced only when its download is complete and readable as a
 // geo list, so a failed update keeps the old one.
 func Download(ctx context.Context, client *http.Client, dir, geositeURL, geoipURL string, extras []ExtraFile) error {
+	guarded := *client
+	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 || req.URL.Scheme != "https" {
+			return fmt.Errorf("routing list redirect refused")
+		}
+		host := strings.ToLower(req.URL.Hostname())
+		if host == "localhost" || strings.HasSuffix(host, ".local") {
+			return fmt.Errorf("routing list redirect refused")
+		}
+		if ip, err := netip.ParseAddr(host); err == nil &&
+			(!ip.IsValid() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified()) {
+			return fmt.Errorf("routing list redirect refused")
+		}
+		if net.ParseIP(host) != nil && strings.Contains(host, ":") {
+			return fmt.Errorf("routing list redirect refused")
+		}
+		return nil
+	}
+	client = &guarded
 	if err := securefile.EnsurePrivateDir(dir); err != nil {
 		return err
 	}

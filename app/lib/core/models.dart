@@ -888,9 +888,11 @@ class BackupContents {
     : accounts = [
         for (final a in (j['accounts'] as List<Object?>? ?? const []))
           if (a is Map<String, Object?>) BackupAccount.fromJson(a),
-      ];
+      ],
+      encrypted = _bool(j['encrypted']);
 
   final List<BackupAccount> accounts;
+  final bool encrypted;
 }
 
 /// A backup file taken in (POST /api/backup/import): new accounts, and

@@ -4814,6 +4814,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Current'**
   String get licenseCurrent;
+
+  /// No description provided for @backupPassphraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup passphrase'**
+  String get backupPassphraseTitle;
+
+  /// No description provided for @backupPassphraseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.'**
+  String get backupPassphraseHint;
+
+  /// No description provided for @backupPassphraseConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat passphrase'**
+  String get backupPassphraseConfirm;
+
+  /// No description provided for @backupPassphraseMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrases do not match or are too short.'**
+  String get backupPassphraseMismatch;
+
+  /// No description provided for @backupLegacyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an old unencrypted backup. Anyone with this file can use these accounts.'**
+  String get backupLegacyWarning;
 }
 
 class _AppLocalizationsDelegate

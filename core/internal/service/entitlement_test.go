@@ -21,6 +21,7 @@ func TestEntitlementGate(t *testing.T) {
 	handler := srv.handler()
 	call := func(method, path, host, token string, cookie *http.Cookie, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = host
 		if method != http.MethodGet {
 			req.Header.Set("Content-Type", "application/json")

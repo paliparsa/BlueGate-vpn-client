@@ -70,12 +70,29 @@ func TestBackupLeavesOutLargeAndRunFiles(t *testing.T) {
 	writeBackupTestFile(t, filepath.Join(dir, "update", "BlueGate-VPN.zip"), "update")
 	writeBackupTestFile(t, filepath.Join(dir, localTokenName), "token")
 	writeBackupTestFile(t, filepath.Join(dir, statusFileName), "{}")
+	writeBackupTestFile(t, filepath.Join(dir, sessionKeyName), "session-key")
+	writeBackupTestFile(t, filepath.Join(dir, "warp", "identity.json"), "warp")
+	writeBackupTestFile(t, filepath.Join(dir, "xray-profiles.json"), "profiles")
 
 	var buf bytes.Buffer
-	if err := d.writeBackup(&buf); err != nil {
+	if err := d.writeBackup(&buf, "backup-passphrase-123"); err != nil {
 		t.Fatal(err)
 	}
-	names := zipNames(t, buf.Bytes())
+	outer := zipNames(t, buf.Bytes())
+	if len(outer) != 2 || outer[0] != backupInfoName || outer[1] != backupPayloadName {
+		t.Fatalf("outer backup = %v", outer)
+	}
+	if strings.Contains(buf.String(), "password-fixture") {
+		t.Fatal("backup payload is plaintext")
+	}
+	inner, encrypted, err := decryptBackup(buf.Bytes(), "backup-passphrase-123")
+	if err != nil || !encrypted {
+		t.Fatalf("decrypt = %v %v", encrypted, err)
+	}
+	if _, _, err := decryptBackup(buf.Bytes(), "wrong-passphrase-123"); err == nil {
+		t.Fatal("wrong passphrase accepted")
+	}
+	names := zipNames(t, inner)
 	joined := strings.Join(names, " ")
 	for _, want := range []string{backupInfoName, "config.json", "app-settings.json", "accounts/secret.key", "accounts/" + id + "/account.json", "accounts/" + id + "/credentials.json"} {
 		if !strings.Contains(" "+joined+" ", " "+want+" ") {
@@ -83,7 +100,7 @@ func TestBackupLeavesOutLargeAndRunFiles(t *testing.T) {
 		}
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, "logs/") || strings.HasPrefix(name, "routing/") || strings.HasPrefix(name, "update/") || name == localTokenName || name == statusFileName {
+		if strings.HasPrefix(name, "logs/") || strings.HasPrefix(name, "routing/") || strings.HasPrefix(name, "update/") || strings.HasPrefix(name, "warp/") || name == localTokenName || name == statusFileName || name == sessionKeyName || name == "xray-profiles.json" {
 			t.Errorf("backup holds %s", name)
 		}
 	}
@@ -102,7 +119,7 @@ func TestBackupImportAddsAndUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err := from.writeBackup(&buf); err != nil {
+	if err := from.writeBackup(&buf, "backup-passphrase-123"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,7 +129,7 @@ func TestBackupImportAddsAndUpdates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	contents, err := to.inspectBackup(buf.Bytes())
+	contents, err := to.inspectBackup(buf.Bytes(), "backup-passphrase-123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +151,7 @@ func TestBackupImportAddsAndUpdates(t *testing.T) {
 		}
 	}
 
-	added, updated, err := to.importBackup(buf.Bytes())
+	added, updated, err := to.importBackup(buf.Bytes(), "backup-passphrase-123")
 	if err != nil || added != 1 || updated != 1 {
 		t.Fatalf("import = %d added, %d updated, %v", added, updated, err)
 	}
@@ -186,10 +203,14 @@ func TestBackupImportZippedByHandAndRefusals(t *testing.T) {
 	from := newTestDaemon(t)
 	addTestAccount(t, from, "one")
 	var buf bytes.Buffer
-	if err := from.writeBackup(&buf); err != nil {
+	if err := from.writeBackup(&buf, "backup-passphrase-123"); err != nil {
 		t.Fatal(err)
 	}
-	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	inner, _, err := decryptBackup(buf.Bytes(), "backup-passphrase-123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(inner), int64(len(inner)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,11 +229,11 @@ func TestBackupImportZippedByHandAndRefusals(t *testing.T) {
 	zw.Close()
 
 	to := newTestDaemon(t)
-	contents, err := to.inspectBackup(byHand.Bytes())
+	contents, err := to.inspectBackup(byHand.Bytes(), "")
 	if err != nil || contents.Info != nil || len(contents.Accounts) != 1 {
 		t.Fatalf("inspect = %+v, %v", contents, err)
 	}
-	if added, _, err := to.importBackup(byHand.Bytes()); err != nil || added != 1 {
+	if added, _, err := to.importBackup(byHand.Bytes(), ""); err != nil || added != 1 {
 		t.Fatalf("import = %d, %v", added, err)
 	}
 
@@ -222,10 +243,10 @@ func TestBackupImportZippedByHandAndRefusals(t *testing.T) {
 	writeZipEntry(zw, "accounts/../../evil/account.json", time.Now(), strings.NewReader("{}"))
 	zw.Close()
 	for name, data := range map[string][]byte{"not a zip": []byte("hello"), "no accounts": empty.Bytes()} {
-		if _, err := to.inspectBackup(data); err == nil {
+		if _, err := to.inspectBackup(data, ""); err == nil {
 			t.Errorf("%s: inspect accepted it", name)
 		}
-		if _, _, err := to.importBackup(data); err == nil {
+		if _, _, err := to.importBackup(data, ""); err == nil {
 			t.Errorf("%s: import accepted it", name)
 		}
 	}
@@ -235,7 +256,7 @@ func TestBackupAPI(t *testing.T) {
 	from := newTestDaemon(t)
 	addTestAccount(t, from, "one")
 	c := newDashboardClient(t, from)
-	rec := c.do(http.MethodGet, "/api/backup", nil)
+	rec := c.do(http.MethodPost, "/api/backup", map[string]string{"passphrase": "backup-passphrase-123"})
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/zip" ||
 		!strings.Contains(rec.Header().Get("Content-Disposition"), "BlueGate-VPN-backup-") {
 		t.Fatalf("export: %d %v", rec.Code, rec.Header())
@@ -244,11 +265,11 @@ func TestBackupAPI(t *testing.T) {
 
 	to := newTestDaemon(t)
 	c = newDashboardClient(t, to)
-	rec = c.do(http.MethodPost, "/api/backup/inspect", map[string][]byte{"data": data})
+	rec = c.do(http.MethodPost, "/api/backup/inspect", map[string]any{"data": data, "passphrase": "backup-passphrase-123"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("inspect: %d %s", rec.Code, rec.Body)
 	}
-	rec = c.do(http.MethodPost, "/api/backup/import", map[string][]byte{"data": data})
+	rec = c.do(http.MethodPost, "/api/backup/import", map[string]any{"data": data, "passphrase": "backup-passphrase-123"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("import: %d %s", rec.Code, rec.Body)
 	}
@@ -256,7 +277,7 @@ func TestBackupAPI(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result["added"] != 1 {
 		t.Fatalf("import answered %s", rec.Body)
 	}
-	if rec := c.do(http.MethodPost, "/api/backup/import", map[string][]byte{"data": []byte("nope")}); rec.Code != http.StatusBadRequest {
+	if rec := c.do(http.MethodPost, "/api/backup/import", map[string]any{"data": []byte("nope")}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("a bad file: %d %s", rec.Code, rec.Body)
 	}
 

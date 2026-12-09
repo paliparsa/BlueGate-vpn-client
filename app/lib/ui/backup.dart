@@ -53,9 +53,11 @@ class BackupMenuButton extends StatelessWidget {
     final api = core.api;
     if (api == null) return;
     final l = AppLocalizations.of(context);
+    final passphrase = await _askPassphrase(context, confirm: true);
+    if (passphrase == null || !context.mounted) return;
     String? saved;
     await runShowingErrors(context, () async {
-      final file = await api.exportBackup();
+      final file = await api.exportBackup(passphrase);
       saved = await _save(file.name, file.bytes);
     });
     if (saved != null && context.mounted) {
@@ -71,9 +73,20 @@ class BackupMenuButton extends StatelessWidget {
     final l = AppLocalizations.of(context);
     Uint8List? zip;
     BackupContents? contents;
+    var passphrase = '';
     await runShowingErrors(context, () async {
       zip = await _open();
-      if (zip != null) contents = await api.inspectBackup(zip!);
+      if (zip == null) return;
+      try {
+        contents = await api.inspectBackup(zip!);
+      } on CoreApiException catch (e) {
+        if (!e.message.contains('passphrase')) rethrow;
+        if (!context.mounted) return;
+        final asked = await _askPassphrase(context, confirm: false);
+        if (asked == null) return;
+        passphrase = asked;
+        contents = await api.inspectBackup(zip!, passphrase: passphrase);
+      }
     });
     if (zip == null || contents == null || !context.mounted) return;
     final go = await showDialog<bool>(
@@ -83,7 +96,7 @@ class BackupMenuButton extends StatelessWidget {
     if (go != true || !context.mounted) return;
     BackupImported? done;
     await runShowingErrors(context, () async {
-      done = await api.importBackup(zip!);
+      done = await api.importBackup(zip!, passphrase: passphrase);
       await core.refresh(accountsToo: true);
     });
     if (done != null && context.mounted) {
@@ -91,6 +104,61 @@ class BackupMenuButton extends StatelessWidget {
         SnackBar(content: Text(l.backupImported(done!.added + done!.updated))),
       );
     }
+  }
+
+  Future<String?> _askPassphrase(
+    BuildContext context, {
+    required bool confirm,
+  }) {
+    final l = AppLocalizations.of(context);
+    final first = TextEditingController();
+    final second = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.backupPassphraseTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.backupPassphraseHint),
+            const SizedBox(height: 12),
+            TextField(
+              controller: first,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(labelText: l.backupPassphraseTitle),
+            ),
+            if (confirm)
+              TextField(
+                controller: second,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l.backupPassphraseConfirm,
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (first.text.length < 12 ||
+                  (confirm && first.text != second.text)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l.backupPassphraseMismatch)),
+                );
+                return;
+              }
+              Navigator.pop(context, first.text);
+            },
+            child: Text(l.backupImportAction),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Saves the file where the user picks; its name, or null when the
@@ -190,6 +258,13 @@ class _ImportDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (!contents.encrypted) ...[
+                Text(
+                  l.backupLegacyWarning,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+                const SizedBox(height: 12),
+              ],
               for (final a in contents.accounts)
                 ListTile(
                   contentPadding: EdgeInsets.zero,

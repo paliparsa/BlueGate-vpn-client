@@ -39,7 +39,7 @@ type connectAttempt struct {
 // up after connectWindow (connectWindowWarp with WARP allowed) unless it
 // reaches Mozilla.
 func (d *Daemon) Connect() {
-	if d.entitlementGate.Load() && !d.entitlementOpen("connect") {
+	if d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") {
 		logx.Warn("proxy connect refused: no valid entitlement")
 		return
 	}

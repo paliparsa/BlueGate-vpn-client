@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'android_core.dart';
 import 'core_controller.dart';
+import 'engine_actions.dart';
 import 'license.dart';
 import 'xray_profiles.dart';
 
@@ -34,7 +35,18 @@ class EntitlementSync {
   void _maybeReport() {
     final api = core.api;
     if (api == null || _sending) return;
-    final report = store.webEntitlements;
+    final base = store.webEntitlements;
+    var connectCurrent = false;
+    try {
+      checkConnectGate(store, store.mode);
+      connectCurrent = true;
+    } on Object {
+      connectCurrent = false;
+    }
+    final report = (
+      open: {...base.open, 'connectCurrent': connectCurrent},
+      validUntil: base.validUntil,
+    );
     if (Platform.isAndroid) {
       final mozillaAllowed = store.can(Entitlement.addAccount);
       final xrayAllowed =

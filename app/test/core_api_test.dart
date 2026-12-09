@@ -18,7 +18,7 @@ void main() {
       // A local fixture: unknown requests fail and nothing leaves loopback.
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((req) async {
-        if (req.method == 'GET' && req.uri.path == '/api/backup') {
+        if (req.method == 'POST' && req.uri.path == '/api/backup') {
           seen['token'] = req.headers.value('X-Local-Token');
           req.response
             ..headers.contentType = ContentType('application', 'zip')
@@ -197,7 +197,7 @@ void main() {
     });
 
     test('saves and takes in a backup', () async {
-      final file = await api.exportBackup();
+      final file = await api.exportBackup('backup-passphrase-123');
       expect(seen['token'], 'secret-token');
       expect(file.name, 'BlueGate-VPN-backup-2026-11-06_19-26-03.zip');
       expect(file.bytes, [0x50, 0x4b, 0x03, 0x04]);
@@ -205,6 +205,7 @@ void main() {
       final contents = await api.inspectBackup(file.bytes);
       expect(jsonDecode(seen['body'] as String), {
         'data': base64Encode(file.bytes),
+        'passphrase': '',
       });
       expect(contents.accounts.map((a) => a.email), [
         'a@example.com',
@@ -315,6 +316,8 @@ void main() {
         'http://127.0.0.1:8080',
       );
       expect(CoreLocator.listenUri('[::]:8080').host, '127.0.0.1');
+      expect(CoreLocator.listenUri('192.168.1.5:8080').host, '127.0.0.1');
+      expect(CoreLocator.listenUri('myhost.lan:8080').host, '127.0.0.1');
     });
   });
 

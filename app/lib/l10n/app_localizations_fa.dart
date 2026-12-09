@@ -2679,4 +2679,21 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get licenseCurrent => 'فعلی';
+
+  @override
+  String get backupPassphraseTitle => 'رمز بکاپ';
+
+  @override
+  String get backupPassphraseHint =>
+      'حداقل ۱۲ نویسه. هرکس این فایل و رمز را داشته باشد می‌تواند از حساب‌ها استفاده کند. اگر رمز را گم کنی، بکاپ باز نمی‌شود.';
+
+  @override
+  String get backupPassphraseConfirm => 'تکرار رمز بکاپ';
+
+  @override
+  String get backupPassphraseMismatch => 'رمزها یکی نیستند یا کوتاه‌اند.';
+
+  @override
+  String get backupLegacyWarning =>
+      'این بکاپ قدیمی و رمزنگاری‌نشده است. هرکس این فایل را داشته باشد می‌تواند از حساب‌ها استفاده کند.';
 }

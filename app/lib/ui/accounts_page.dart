@@ -51,11 +51,24 @@ class _AccountsPageState extends State<AccountsPage> {
     // A quota figure a day old or more is read again when this page opens:
     // an account that is not in use is read nowhere else, so its figure would
     // keep a limit that no longer applies.
+    widget.store?.addListener(_storeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.core.refreshStaleQuotas();
+      if (widget.store == null || widget.store!.can(Entitlement.addAccount)) {
+        widget.core.refreshStaleQuotas();
+      }
       final store = widget.store;
       if (store != null) unawaited(refreshEntitlements(store));
     });
+  }
+
+  void _storeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.store?.removeListener(_storeChanged);
+    super.dispose();
   }
 
   @override
@@ -132,6 +145,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 if (i > 0) const SizedBox(height: 12),
                 _AccountCard(
                   core: core,
+                  store: widget.store,
                   settings: settings,
                   account: list[i],
                   threshold: threshold,
@@ -594,6 +608,7 @@ class _CreateAccountGuide extends StatelessWidget {
 class _AccountCard extends StatelessWidget {
   const _AccountCard({
     required this.core,
+    required this.store,
     required this.settings,
     required this.account,
     required this.threshold,
@@ -602,6 +617,7 @@ class _AccountCard extends StatelessWidget {
   });
 
   final CoreController core;
+  final XrayProfileStore? store;
   final AppSettings settings;
   final Account account;
   final double threshold;
@@ -614,6 +630,8 @@ class _AccountCard extends StatelessWidget {
     final theme = Theme.of(context);
     final a = account;
     final busy = core.busyAccounts.contains(a.id);
+    // Locked Firefox tab: only remove/disable stay available.
+    final allowed = store == null || store!.can(Entitlement.addAccount);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -644,13 +662,15 @@ class _AccountCard extends StatelessWidget {
                   )
                 : a.needsSignIn
                 ? FilledButton(
-                    onPressed: () => _signInAgain(context),
+                    onPressed: allowed ? () => _signInAgain(context) : null,
                     child: Text(l.signInAgain),
                   )
                 : !a.active && a.enabled && a.status == AccountStatus.ready
                 ? OutlinedButton(
-                    onPressed: () =>
-                        runShowingErrors(context, () => core.activate(a)),
+                    onPressed: allowed
+                        ? () =>
+                              runShowingErrors(context, () => core.activate(a))
+                        : null,
                     child: Text(l.useNow),
                   )
                 : null;
@@ -659,12 +679,15 @@ class _AccountCard extends StatelessWidget {
                 message: a.enabled ? l.statusEnabled : l.statusDisabled,
                 child: Switch(
                   value: a.enabled,
-                  onChanged: busy
+                  onChanged: busy || (!allowed && !a.enabled)
                       ? null
-                      : (v) => runShowingErrors(
-                          context,
-                          () => core.setEnabled(a, v),
-                        ),
+                      : (v) {
+                          if (!allowed && v) return;
+                          runShowingErrors(
+                            context,
+                            () => core.setEnabled(a, v),
+                          );
+                        },
                 ),
               ),
               PopupMenuButton<String>(
@@ -681,6 +704,7 @@ class _AccountCard extends StatelessWidget {
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'refresh',
+                    enabled: allowed,
                     child: ListTile(
                       leading: const Icon(Icons.sync_rounded),
                       title: Text(l.refreshQuota),
@@ -712,7 +736,7 @@ class _AccountCard extends StatelessWidget {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: l.moveUp,
-                        onPressed: first || busy
+                        onPressed: first || busy || !allowed
                             ? null
                             : () => runShowingErrors(
                                 context,
@@ -724,7 +748,7 @@ class _AccountCard extends StatelessWidget {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: l.moveDown,
-                        onPressed: last || busy
+                        onPressed: last || busy || !allowed
                             ? null
                             : () => runShowingErrors(
                                 context,

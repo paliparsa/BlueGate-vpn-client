@@ -13,6 +13,7 @@ void main() {
     // map, Android's channel a JSON string.
     Map<String, Object?> message(String command, [Object? data]) => {
       'kind': 'webchannel',
+      'origin': 'https://accounts.firefox.com',
       'detail': {
         'id': 'account_updates',
         'message': {'messageId': 'm1', 'command': command, 'data': data},
@@ -68,6 +69,38 @@ void main() {
         }),
       );
       expect(sessions.map((s) => s.$2), [first, second]);
+    });
+
+    test('ignores another origin and limits navigation', () {
+      final evil = message('fxaccounts:login', {
+        'email': 'evil@example.com',
+        'sessionToken': first,
+      });
+      evil['origin'] = 'https://evil.example';
+      channel.handle(evil);
+      expect(sessions, isEmpty);
+      expect(
+        signInNavigationAllowed(Uri.parse('https://accounts.firefox.com/')),
+        isTrue,
+      );
+      expect(
+        signInNavigationAllowed(Uri.parse('https://accounts.google.com/')),
+        isTrue,
+      );
+      expect(
+        signInNavigationAllowed(Uri.parse('https://evil.example/')),
+        isFalse,
+      );
+      expect(
+        signInNavigationAllowed(Uri.parse('http://accounts.firefox.com/')),
+        isFalse,
+      );
+      expect(isFirefoxAccountsUrl('https://accounts.firefox.com/x'), isTrue);
+      expect(isFirefoxAccountsUrl('https://evil.example/'), isFalse);
+      expect(
+        FxaWebChannel.hookJs('post'),
+        contains("location.origin !== 'https://accounts.firefox.com'"),
+      );
     });
 
     test('ignores what is no session', () {

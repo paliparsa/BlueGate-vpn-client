@@ -2703,4 +2703,22 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get licenseCurrent => 'Current';
+
+  @override
+  String get backupPassphraseTitle => 'Backup passphrase';
+
+  @override
+  String get backupPassphraseHint =>
+      'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
+
+  @override
+  String get backupPassphraseConfirm => 'Repeat passphrase';
+
+  @override
+  String get backupPassphraseMismatch =>
+      'Passphrases do not match or are too short.';
+
+  @override
+  String get backupLegacyWarning =>
+      'This is an old unencrypted backup. Anyone with this file can use these accounts.';
 }

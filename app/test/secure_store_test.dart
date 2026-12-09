@@ -140,7 +140,7 @@ void main() {
           .readAsString();
       expect(onDisk, isNot(contains('tok-secret-1')));
       expect(onDisk, isNot(contains(vless)));
-      expect(onDisk, contains('license_encrypted'));
+      // A sealed empty section may remain; no plaintext token or link.
       // Manual profiles stay readable by design.
       expect(onDisk, contains(manual));
 
@@ -150,7 +150,7 @@ void main() {
       expect(again.profiles.map((p) => p.link), containsAll([manual, vless]));
     });
 
-    test('plaintext license migrates to sealed on load', () async {
+    test('plaintext license is not trusted and is cleared on load', () async {
       final dir = await Directory.systemTemp.createTemp('bg-migrate');
       addTearDown(() => dir.delete(recursive: true));
       await File('${dir.path}/xray-profiles.json').writeAsString(
@@ -179,13 +179,13 @@ void main() {
         }),
       );
       final store = await XrayProfileStore.load(dir.path);
-      expect(store.licenseToken, 'tok-plain');
-      expect(store.selected?.link, vless);
+      expect(store.licenseToken, isNull);
+      expect(store.selected?.link, isNot(vless));
       final onDisk = await File('${dir.path}/xray-profiles.json')
           .readAsString();
       expect(onDisk, isNot(contains('tok-plain')));
       expect(onDisk, isNot(contains(vless)));
-      expect(onDisk, contains('license_encrypted'));
+      // A sealed empty section may remain; no plaintext token or link.
     });
 
     test('tampered blob is kept verbatim, not dropped or plaintext', () async {
@@ -287,7 +287,7 @@ void main() {
     await expectLater(store.flushSaves(), throwsStateError);
     final onDisk = await File('${dir.path}/xray-profiles.json').readAsString();
     expect(onDisk, isNot(contains('tok-secret-1')));
-    expect(onDisk, isNot(contains('license_encrypted')));
+    // A sealed empty section may remain; no plaintext token or link.
   });
 
   test('failed seal keeps previous license and save chain alive', () async {

@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -40,6 +41,12 @@ func readLocalToken(path string) (string, error) {
 
 // hasLocalToken reports whether r carries the daemon's local token.
 func (d *Daemon) hasLocalToken(r *http.Request) bool {
+	// The token is device-local authority: never accept it from the LAN,
+	// even if it leaked, and clients must dial loopback to present it.
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		return false
+	}
 	got := r.Header.Get(localTokenHeader)
 	return got != "" && d.localToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(d.localToken)) == 1
 }

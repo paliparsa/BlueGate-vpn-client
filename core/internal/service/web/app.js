@@ -1363,14 +1363,31 @@ async function pollSignIn(id) {
 
 $("#add-account").addEventListener("click", () => openSignIn());
 
-// The backup: the data folder as a zip file in the same layout (GET
-// /api/backup), and adding the accounts of one (POST /api/backup/inspect,
-// then /api/backup/import). The settings in a file taken in stay as they
-// are here.
+// The backup is encrypted with a passphrase (POST /api/backup); old
+// unencrypted backups can still be imported with a warning.
 async function saveBackup() {
   $("#backup-menu").open = false;
+  const passphrase = prompt("Backup passphrase (at least 12 characters). Anyone with this file and passphrase can use these accounts; if you lose it, the backup cannot be opened.");
+  if (!passphrase) return;
+  if (passphrase.length < 12 || passphrase !== prompt("Repeat backup passphrase")) {
+    toast("Passphrases do not match or are too short.", true);
+    return;
+  }
   try {
-    const response = await fetch("/api/backup", { credentials: "same-origin" });
+    let password = "";
+    let response = await fetch("/api/backup", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passphrase, password }),
+    });
+    if (response.status === 401) {
+      password = prompt("Dashboard password") || "";
+      response = await fetch("/api/backup", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passphrase, password }),
+      });
+    }
     if (response.status === 401) {
       showLogin();
       return;
@@ -1403,10 +1420,24 @@ function base64(buffer) {
 async function importBackup(file) {
   try {
     const data = base64(await file.arrayBuffer());
-    const contents = await api("POST", "/api/backup/inspect", { data });
+    let passphrase = "";
+    let password = "";
+    let contents;
+    try {
+      contents = await api("POST", "/api/backup/inspect", { data, passphrase, password });
+    } catch (error) {
+      if (/dashboard password/.test(error.message)) {
+        password = prompt("Dashboard password") || "";
+        contents = await api("POST", "/api/backup/inspect", { data, passphrase, password });
+      } else if (/passphrase/.test(error.message)) {
+        passphrase = prompt("Backup passphrase") || "";
+        contents = await api("POST", "/api/backup/inspect", { data, passphrase, password });
+      } else throw error;
+    }
     const lines = contents.accounts.map((a) => `• ${a.email}${a.exists ? " (already added: it takes the file's sign-in)" : ""}`);
-    if (!confirm(`Add these accounts?\n\n${lines.join("\n")}`)) return;
-    const done = await api("POST", "/api/backup/import", { data });
+    const warning = contents.encrypted ? "" : "WARNING: this is an old unencrypted backup. Anyone with this file can use these accounts.\n\n";
+    if (!confirm(`${warning}Add these accounts?\n\n${lines.join("\n")}`)) return;
+    const done = await api("POST", "/api/backup/import", { data, passphrase, password });
     const count = done.added + done.updated;
     toast(count === 1 ? "1 account added" : `${count} accounts added`);
     await loadAccounts();

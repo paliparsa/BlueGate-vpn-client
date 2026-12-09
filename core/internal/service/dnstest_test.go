@@ -87,7 +87,10 @@ func TestDNSTestEndpointComparesWithSystem(t *testing.T) {
 	t.Cleanup(func() { systemDNS = old })
 
 	d := newTestDaemon(t)
-	rec := newDashboardClient(t, d).do(http.MethodPost, "/api/dns/test", map[string]any{"servers": []string{"udp://" + addr}})
+	d.localToken = "app-token"
+	client := newDashboardClient(t, d)
+	client.token = "app-token"
+	rec := client.do(http.MethodPost, "/api/dns/test", map[string]any{"servers": []string{"udp://" + addr}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
 	}

@@ -603,7 +603,7 @@ func (d *Daemon) SetOn(on bool) {
 }
 
 func (d *Daemon) setOn(on bool) {
-	if on && d.entitlementGate.Load() && !d.entitlementOpen("connect") {
+	if on && d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") {
 		logx.Warn("proxy power-on refused: no valid entitlement")
 		on = false
 	}

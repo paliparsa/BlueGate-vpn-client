@@ -22,6 +22,7 @@ func TestLocalTokenBypassesHostCheckAndLogin(t *testing.T) {
 
 	send := func(token, host string) int {
 		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
 		req.Host = host
 		if token != "" {
 			req.Header.Set(localTokenHeader, token)
@@ -38,6 +39,15 @@ func TestLocalTokenBypassesHostCheckAndLogin(t *testing.T) {
 	}
 	if code := send(d.localToken, "rebind.example:10820"); code != http.StatusOK {
 		t.Fatalf("local token: got %d, want 200", code)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	req.RemoteAddr = "192.168.1.50:1234"
+	req.Header.Set(localTokenHeader, d.localToken)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("local token from LAN: got %d, want 401", rec.Code)
 	}
 
 	// Without a login, a wrong token must not lift the Host check.
