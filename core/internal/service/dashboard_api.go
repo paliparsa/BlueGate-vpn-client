@@ -549,7 +549,12 @@ func settingsForClient(cfg config.Config, local bool) config.Config {
 func mergeBrowserSettings(prev, in config.Config, consumer bool) config.Config {
 	out := prev
 	// Proxy / location / connection behaviour shown in the panel.
-	out.Proxy.Listen = in.Proxy.Listen
+	// In the consumer core the listen address, relay and upstream
+	// proxy are app-only: a browser session must not move the
+	// token path or expose the SOCKS port.
+	if !consumer {
+		out.Proxy.Listen = in.Proxy.Listen
+	}
 	out.Proxy.Username = in.Proxy.Username
 	out.Proxy.Password = in.Proxy.Password
 	if in.Proxy.Password == secretSetMarker {
@@ -571,21 +576,25 @@ func mergeBrowserSettings(prev, in config.Config, consumer bool) config.Config {
 	// APIRelayECHConfig and Edge stay as stored.
 	out.Network.APIRelayEnabled = in.Network.APIRelayEnabled
 	out.Network.SharedRelayEnabled = in.Network.SharedRelayEnabled
-	out.Network.APIRelay = in.Network.APIRelay
-	if in.Network.APIRelay == secretSetMarker {
-		out.Network.APIRelay = prev.Network.APIRelay
+	if !consumer {
+		out.Network.APIRelay = in.Network.APIRelay
+		if in.Network.APIRelay == secretSetMarker {
+			out.Network.APIRelay = prev.Network.APIRelay
+		}
 	}
 	out.Network.HelloSplit = in.Network.HelloSplit
 	out.Network.WarpEnabled = in.Network.WarpEnabled
 	out.Network.WarpOnly = in.Network.WarpOnly
 	out.Network.WarpAlways = in.Network.WarpAlways
 	out.Network.UpstreamProxyEnabled = in.Network.UpstreamProxyEnabled
-	out.Network.UpstreamProxyType = in.Network.UpstreamProxyType
-	out.Network.UpstreamProxy = in.Network.UpstreamProxy
-	out.Network.UpstreamProxyUsername = in.Network.UpstreamProxyUsername
-	out.Network.UpstreamProxyPassword = in.Network.UpstreamProxyPassword
-	if in.Network.UpstreamProxyPassword == secretSetMarker {
-		out.Network.UpstreamProxyPassword = prev.Network.UpstreamProxyPassword
+	if !consumer {
+		out.Network.UpstreamProxyType = in.Network.UpstreamProxyType
+		out.Network.UpstreamProxy = in.Network.UpstreamProxy
+		out.Network.UpstreamProxyUsername = in.Network.UpstreamProxyUsername
+		out.Network.UpstreamProxyPassword = in.Network.UpstreamProxyPassword
+		if in.Network.UpstreamProxyPassword == secretSetMarker {
+			out.Network.UpstreamProxyPassword = prev.Network.UpstreamProxyPassword
+		}
 	}
 	out.DNS = in.DNS
 	out.Routing = in.Routing

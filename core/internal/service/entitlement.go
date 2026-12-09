@@ -37,6 +37,25 @@ func (d *Daemon) RequireEntitlement() {
 // setEntitlements records the app's report.
 func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 	d.entitlement.Store(&entitlementState{open: open, validUntil: validUntil})
+	// Core-side expiry: even if the app dies, traffic stops at
+	// validUntil instead of waiting for a new report.
+	d.entitlementMu.Lock()
+	if d.entitlementTimer != nil {
+		d.entitlementTimer.Stop()
+		d.entitlementTimer = nil
+	}
+	if d.entitlementGate.Load() && validUntil > 0 {
+		wait := time.Until(time.UnixMilli(validUntil))
+		if wait < 0 {
+			wait = 0
+		}
+		d.entitlementTimer = time.AfterFunc(wait, func() {
+			if !d.entitlementOpen("connectCurrent") && !d.isOff() {
+				d.setOn(false)
+			}
+		})
+	}
+	d.entitlementMu.Unlock()
 	if d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") && !d.isOff() {
 		// License deleted/revoked/expired: stop carrying traffic.
 		d.setOn(false)

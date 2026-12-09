@@ -155,7 +155,13 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
       ? Entitlement.connectBlueGate
       : Entitlement.connectPersonal;
   if (!store.can(gate)) throw EntitlementLockedException(gate);
-  if (selected?.protocol == 'wireguard' && !store.can(Entitlement.wireGuard)) {
+  final members = <XrayProfile>[
+    ?selected,
+    ...?store.activePolicyGroup?.members,
+    ...?store.activeChain,
+  ];
+  final hasWireGuard = members.any((p) => p.protocol == 'wireguard');
+  if (hasWireGuard && !store.can(Entitlement.wireGuard)) {
     throw const EntitlementLockedException(Entitlement.wireGuard);
   }
   final grouped =
@@ -224,17 +230,25 @@ Future<bool> enforceEntitlements(
       // Keep clearing the retained link below; the watcher retries
       // while status still reports a running connection.
     }
-    try {
-      await core.setSystemProxy('clear');
-    } on Object {
-      // Best effort; watcher retries while running.
+    if (running) {
+      try {
+        await core.setSystemProxy('clear');
+      } on Object {
+        // Best effort; watcher retries while running.
+      }
     }
     if (clearLicenseLink) {
       try {
-        await core.call((api) => api.setEngine('xray', link: '-'));
+        await core.call(
+          (api) => api.setEngine(
+            'mozilla',
+            link: '-',
+            options: {'policy_links': <String>[], 'chain_links': <String>[]},
+          ),
+        );
       } on Object {
-      // Best effort; watcher retries while running.
-    }
+        // Best effort; watcher retries while running.
+      }
     }
   }
   await core.refresh();
@@ -294,9 +308,19 @@ class EntitlementEnforcer {
     _scheduledFor = until;
     _expiry?.cancel();
     if (until <= 0) return;
-    final wait = DateTime.fromMillisecondsSinceEpoch(until)
+    var wait = DateTime.fromMillisecondsSinceEpoch(until)
         .difference(DateTime.now());
-    _expiry = Timer(wait.isNegative ? Duration.zero : wait, () async {
+    if (wait.isNegative) {
+      // Already past: retry at most every 30s (or the refresh
+      // backoff), never in a tight loop against the shop.
+      wait = const Duration(seconds: 30);
+      final notBefore = store.licenseRefreshNotBefore;
+      if (notBefore != null) {
+        final backoff = notBefore.difference(DateTime.now());
+        if (backoff > wait) wait = backoff;
+      }
+    }
+    _expiry = Timer(wait, () async {
       await refreshEntitlements(store, force: true);
       _scheduledFor = 0;
       _check();
@@ -1015,8 +1039,8 @@ Future<void> deactivateLicense(
       try {
         await core.setSystemProxy('clear');
       } on Object {
-      // Best effort; watcher retries while running.
-    }
+        // Best effort; watcher retries while running.
+      }
     }
   }
   if (token != null) {

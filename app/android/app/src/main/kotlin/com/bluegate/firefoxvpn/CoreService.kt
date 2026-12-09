@@ -668,6 +668,7 @@ class CoreService : VpnService() {
         private const val GATE_MOZILLA = "entitlement_mozilla"
         private const val GATE_XRAY = "entitlement_xray"
         private const val GATE_VALID_UNTIL = "entitlement_valid_until"
+        private val expiryHandler = Handler(Looper.getMainLooper())
 
         /** Native reconnect gate reported by Dart's signed entitlement state. */
         fun reportEntitlementGate(
@@ -686,6 +687,19 @@ class CoreService : VpnService() {
                     .putString(ENGINE, ENGINE_MOZILLA)
             }
             edit.apply()
+            // Native expiry: stop a running service at validUntil even
+            // if the Dart side is gone.
+            expiryHandler.removeCallbacksAndMessages(null)
+            val wait = validUntil - System.currentTimeMillis()
+            if (wait > 0) {
+                expiryHandler.postDelayed({
+                    if (on && !entitlementAllowed(context, engineMode(context))) {
+                        turnOff(context)
+                    }
+                }, wait)
+            } else if (on) {
+                turnOff(context)
+            }
             if (clearXrayLink && on) turnOff(context)
             QuickTile.refresh(context)
             ConnectWidget.updateAll(context)

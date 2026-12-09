@@ -34,7 +34,7 @@ class EntitlementSync {
 
   void _maybeReport() {
     final api = core.api;
-    if (api == null || _sending) return;
+    if (_sending) return;
     final base = store.webEntitlements;
     var connectCurrent = false;
     try {
@@ -49,23 +49,34 @@ class EntitlementSync {
     );
     if (Platform.isAndroid) {
       final mozillaAllowed = store.can(Entitlement.addAccount);
-      final xrayAllowed =
-          store.can(Entitlement.connectBlueGate) ||
-          store.can(Entitlement.connectPersonal);
-      final clear = !store.hasLicense || !store.licenseActive;
+      var xrayAllowed = false;
+      try {
+        checkConnectGate(store, EngineMode.xray);
+        xrayAllowed = true;
+      } on Object {
+        xrayAllowed = false;
+      }
+      final clear =
+          !store.hasLicense ||
+          !store.licenseActive ||
+          !store.can(Entitlement.connectBlueGate);
       final native = '$mozillaAllowed:$xrayAllowed:${report.validUntil}:$clear';
       if (native != _sentNative) {
-        _sentNative = native;
         unawaited(
           AndroidCore.reportEntitlementGate(
-            mozillaAllowed: mozillaAllowed,
-            xrayAllowed: xrayAllowed,
-            validUntil: report.validUntil,
-            clearXrayLink: clear,
-          ).catchError((_) {}),
+                mozillaAllowed: mozillaAllowed,
+                xrayAllowed: xrayAllowed,
+                validUntil: report.validUntil,
+                clearXrayLink: clear,
+              )
+              .then((_) {
+                _sentNative = native;
+              })
+              .catchError((_) {}),
         );
       }
     }
+    if (api == null) return;
     final signature = '${report.validUntil}:${report.open}';
     if (signature == _sent && identical(api, _sentTo)) return;
     _sending = true;

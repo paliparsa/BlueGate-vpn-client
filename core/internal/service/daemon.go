@@ -134,9 +134,11 @@ type Daemon struct {
 	// entitlementGate locks the dashboard behind the app's reported
 	// BlueGate entitlements (RequireEntitlement, entitlement.go);
 	// entitlement is the app's last report, nil until it reports.
-	entitlementGate atomic.Bool
-	entitlement     atomic.Pointer[entitlementState]
-	routing         routingState
+	entitlementGate  atomic.Bool
+	entitlement      atomic.Pointer[entitlementState]
+	entitlementMu    sync.Mutex
+	entitlementTimer *time.Timer
+	routing          routingState
 	// wakeHook replaces wake in tests.
 	wakeHook func(*proxyEngine) error
 	// devicesOnce registers the accounts' devices after the first
