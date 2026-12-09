@@ -52,6 +52,44 @@ type session struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	once   sync.Once
+	// refused caches recently refused flows by their 4-tuple: a refused
+	// SYN is retransmitted by the app's stack, and each retransmission
+	// must not dial the core again (it would repeat the same failure,
+	// e.g. an NXDOMAIN lookup, several times per connection attempt).
+	refusedMu sync.Mutex
+	refused   map[flowKey]time.Time
+}
+
+// flowKey is a TCP flow's 4-tuple.
+type flowKey struct{ src, dst netip.AddrPort }
+
+// refusedTTL covers a stack's SYN retransmissions for one attempt; a
+// later attempt reuses a new source port, so it is never held back.
+const refusedTTL = 15 * time.Second
+
+func (s *session) recentlyRefused(src, dst netip.AddrPort) bool {
+	s.refusedMu.Lock()
+	defer s.refusedMu.Unlock()
+	at, ok := s.refused[flowKey{src, dst}]
+	return ok && time.Since(at) < refusedTTL
+}
+
+func (s *session) markRefused(src, dst netip.AddrPort) {
+	s.refusedMu.Lock()
+	defer s.refusedMu.Unlock()
+	if s.refused == nil {
+		s.refused = map[flowKey]time.Time{}
+	}
+	now := time.Now()
+	for k, at := range s.refused {
+		if now.Sub(at) >= refusedTTL {
+			delete(s.refused, k)
+		}
+	}
+	if len(s.refused) >= 4096 {
+		s.refused = map[flowKey]time.Time{}
+	}
+	s.refused[flowKey{src, dst}] = now
 }
 
 // dialTimeout bounds a connection through the core, which may first wake
@@ -78,8 +116,9 @@ var (
 
 // Errors that refuse a flow; they are only logged.
 var (
-	errFilterAddress = errors.New("an address of the filtering DNS")
-	errForgotten     = errors.New("a fake address the DNS no longer knows")
+	errFilterAddress   = errors.New("an address of the filtering DNS")
+	errForgotten       = errors.New("a fake address the DNS no longer knows")
+	errRefusedRecently = errors.New("a flow refused moments ago, retransmitted")
 )
 
 // newSession opens the adapter for the core client, speaking protocol,
@@ -253,6 +292,10 @@ func (s *session) forward(src, dst netip.AddrPort, accept func() (net.Conn, erro
 		_ = s.dns.ServeStream(conn)
 		return
 	}
+	if s.recentlyRefused(src, dst) {
+		refuse(errRefusedRecently)
+		return
+	}
 	if isFilterAddress(dst.Addr()) {
 		// A filtering DNS's answer that an app kept from before the TUN
 		// leads nowhere: refused, so the app asks the DNS again.
@@ -272,6 +315,7 @@ func (s *session) forward(src, dst netip.AddrPort, accept func() (net.Conn, erro
 	upstream, err := dial(ctx, target)
 	cancel()
 	if err != nil {
+		s.markRefused(src, dst)
 		refuse(err)
 		if s.ctx.Err() == nil {
 			logx.Debug("TUN connection failed target=%s err=%s", logx.Target(target), logx.Err(err))
