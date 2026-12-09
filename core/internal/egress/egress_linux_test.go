@@ -122,9 +122,9 @@ func TestLinuxDNSServersLeaveOutTheTunsAndLoopback(t *testing.T) {
 	fakeRoutes(t, route4(dev, "0.0.0.0", "192.168.1.1", "0003", 100, "0.0.0.0")+
 		route4(dev, "192.168.1.0", "0.0.0.0", "0001", 100, "255.255.255.0"), "")
 
-	// 198.18.0.2 has no route to the TUN here, so it is kept.
+	// 198.18.0.2 is the TUN's own DNS: always left out, route or not.
 	got := dnsServers(&tunState{index: 0xfffffff0})
-	want := []netip.AddrPort{netip.MustParseAddrPort("192.168.1.1:53"), netip.MustParseAddrPort("198.18.0.2:53"), netip.MustParseAddrPort("[2001:db8::53]:53")}
+	want := []netip.AddrPort{netip.MustParseAddrPort("192.168.1.1:53"), netip.MustParseAddrPort("[2001:db8::53]:53")}
 	if !slices.Equal(got, want) {
 		t.Fatalf("servers %v, want %v", got, want)
 	}

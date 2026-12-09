@@ -106,9 +106,19 @@ func dnsServers(st *tunState) []netip.AddrPort {
 	if err != nil {
 		return nil
 	}
+	// Match the physical adapter by LUID, not by index: IfIndex is the
+	// IPv4 index and Ipv6IfIndex the IPv6 one, so matching either can
+	// pick a different adapter (the TUN) whose index in one family
+	// equals the physical adapter's in the other, and hand the resolver
+	// the TUN's own DNS servers.
+	luid, luidOK := interfaceLUID(index)
 	var v4, v6 []netip.AddrPort
 	for a := adapters; a != nil; a = a.Next {
-		if a.IfIndex != index && a.Ipv6IfIndex != index {
+		if luidOK {
+			if a.Luid != luid {
+				continue
+			}
+		} else if a.IfIndex != index && a.Ipv6IfIndex != index {
 			continue
 		}
 		for d := a.FirstDnsServerAddress; d != nil; d = d.Next {
@@ -117,6 +127,9 @@ func dnsServers(st *tunState) []netip.AddrPort {
 				continue
 			}
 			ip = ip.Unmap()
+			if isTunDNS(ip) {
+				continue
+			}
 			if ip.Is4() {
 				v4 = append(v4, netip.AddrPortFrom(ip, 53))
 			} else if !netip.MustParsePrefix("fec0::/10").Contains(ip) {

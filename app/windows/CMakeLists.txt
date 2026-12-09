@@ -27,6 +27,12 @@ set(BINARY_NAME "bluegate-vpn")
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
+# webview_windows passes DEPENDS to add_custom_command(TARGET), which
+# CMP0175 NEW rejects; keep the old behaviour explicitly so newer CMake
+# does not warn (or break the plugin build) about it.
+if(POLICY CMP0175)
+  cmake_policy(SET CMP0175 OLD)
+endif()
 
 # webview_windows still compiles with MSVC's experimental coroutines
 # (/await), which recent MSVC refuses (STL1011) unless silenced. This

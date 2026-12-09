@@ -235,6 +235,38 @@ func DialContext(ctx context.Context, network, address string) (net.Conn, error)
 			}
 		}
 	}
+	// While a TUN runs, resolve the name ourselves from the physical
+	// DNS and dial the address: letting net.Dialer resolve it hands
+	// the name to a resolver whose system config names the TUN's
+	// FakeDNS (fdfe:dcba:9876::2 on Windows), which is the loop.
+	if st := current.Load(); st != nil {
+		if host, port, err := net.SplitHostPort(address); err == nil {
+			if _, err := netip.ParseAddr(host); err != nil && !isLocalhost(host) {
+				addrs, err := LookupNetIP(ctx, host)
+				if err != nil {
+					diagConn("dial", address, nil, err)
+					return nil, err
+				}
+				var lastErr error
+				for _, a := range addrs {
+					if strings.HasSuffix(network, "4") && a.Is6() || strings.HasSuffix(network, "6") && a.Is4() {
+						continue
+					}
+					target := net.JoinHostPort(a.String(), port)
+					conn, err := Dialer(0).DialContext(ctx, network, target)
+					diagConn("dial", target, conn, err)
+					if err == nil {
+						return conn, nil
+					}
+					lastErr = err
+				}
+				if lastErr != nil {
+					return nil, lastErr
+				}
+				return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+			}
+		}
+	}
 	conn, err := Dialer(0).DialContext(ctx, network, address)
 	diagConn("dial", address, conn, err)
 	return conn, err
@@ -246,11 +278,15 @@ func LookupNetIP(ctx context.Context, host string) ([]netip.Addr, error) {
 	if isLocalhost(host) {
 		return []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.IPv6Loopback()}, nil
 	}
-	r := net.DefaultResolver
-	if current.Load() != nil {
-		r = physicalResolver
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return []netip.Addr{ip.Unmap()}, nil
 	}
-	return r.LookupNetIP(ctx, "ip", host)
+	if st := current.Load(); st != nil {
+		// Ask the physical DNS directly; the system resolver config
+		// names the TUN's FakeDNS while a TUN runs.
+		return lookupPhysical(ctx, host, dnsServers(st))
+	}
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }
 
 // ListenUDP opens an unconnected UDP socket for talking to dst (QUIC), of
@@ -279,19 +315,19 @@ var physicalResolver = &net.Resolver{PreferGo: true, Dial: dialDNS}
 // dnsTurn spreads Go's resolver's attempts over the servers.
 var dnsTurn atomic.Uint32
 
-func dialDNS(ctx context.Context, network, _ string) (net.Conn, error) {
+func dialDNS(ctx context.Context, network, address string) (net.Conn, error) {
 	st := current.Load()
 	if st == nil {
 		return nil, errors.New("no TUN runs")
 	}
-	servers := dnsServers(st)
-	if len(servers) == 0 {
+	servers := filterDNSServers(dnsServers(st))
+	server, ok := selectDNSServer(address, servers)
+	if !ok {
 		return nil, errors.New("the network outside the TUN adapter has no DNS servers")
 	}
-	server := servers[int(dnsTurn.Add(1))%len(servers)]
-	diagf("dns network=%s dns_servers=%v selected=%s %s", network, servers, server, DiagnosticSnapshot())
+	diagf("dns network=%s requested=%s dns_servers=%v selected=%s %s", network, address, servers, server, DiagnosticSnapshot())
 	d := net.Dialer{Control: Control}
-	conn, err := d.DialContext(ctx, network, server.String())
+	conn, err := d.DialContext(ctx, familyNetwork(network, server), server.String())
 	diagConn("dns-dial", server.String(), conn, err)
 	return conn, err
 }

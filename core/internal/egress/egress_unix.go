@@ -48,7 +48,7 @@ func dnsPorts(servers []netip.Addr, st *tunState) []netip.AddrPort {
 	seen := map[netip.Addr]bool{}
 	var v4, v6 []netip.AddrPort
 	for _, a := range servers {
-		if seen[a] || !a.IsValid() || a.IsLoopback() || a.IsUnspecified() {
+		if seen[a] || !a.IsValid() || a.IsLoopback() || a.IsUnspecified() || isTunDNS(a) {
 			continue
 		}
 		seen[a] = true
