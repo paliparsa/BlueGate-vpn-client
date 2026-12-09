@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net"
 	"os"
 	"os/exec"
 	"runtime"
@@ -92,20 +93,36 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	// By name: the system's DNS is the TUN's FakeDNS, so the stand-in
-	// sees the name. The name need not exist; the stand-in's own dial
-	// fails, but it must have been asked by name.
-	_ = exec.Command("curl", "-s", "-m", "15", "-o", os.DevNull, "http://"+name+"/").Run()
-	if !seen.has(name + ":80") {
-		t.Errorf("a connection to %s did not reach the stand-in by name; it saw %v", name, seen.list())
+	// By name, but with exactly one controlled connection: ask the
+	// TUN's FakeDNS for the name's fake address and dial that address
+	// once, raw. Curl is not used here because on Windows it retries
+	// a name that does not exist several times, and those retries are
+	// indistinguishable in the stand-in's count from a real loop. The
+	// name need not exist; the stand-in's own dial fails, but it must
+	// have been asked by name exactly once. A second ask can only be
+	// the stand-in's own dial coming back into the TUN.
+	fake := fakeAddress(t, name)
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(fake, "80"), 15*time.Second)
+	if err == nil {
+		_, _ = conn.Write([]byte("GET / HTTP/1.0\r\nHost: " + name + "\r\n\r\n"))
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_, _ = conn.Read(make([]byte, 1))
+		_ = conn.Close()
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for seen.count(name+":80") == 0 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	// Give a loop, if there is one, time to come back around.
+	time.Sleep(time.Second)
+	if n := seen.count(name + ":80"); n != 1 {
+		t.Errorf("the stand-in saw %d connections to %s, want exactly 1 (more means its own go back into the TUN); it saw %v", n, name+":80", seen.list())
 	}
 	if code := curl("https://1.1.1.1/"); (code != "200" && code != "301") || !seen.has("1.1.1.1:443") {
 		t.Errorf("https://1.1.1.1/ gave %q; the stand-in saw %v", code, seen.list())
 	}
-	for _, target := range []string{name + ":80", "1.1.1.1:443"} {
-		if n := seen.count(target); n > 2 {
-			t.Errorf("the stand-in saw %d connections to %s: its own go back into the TUN", n, target)
-		}
+	if n := seen.count("1.1.1.1:443"); n > 2 {
+		t.Errorf("the stand-in saw %d connections to 1.1.1.1:443: its own go back into the TUN", n)
 	}
 	// Adapter DNS and routes while the TUN is still up: after close
 	// and uninstall they are gone, and a workflow-side dump on failure
@@ -114,6 +131,32 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 	t.Logf("egress diagnostic snapshot before close: %s", egress.DiagnosticSnapshot())
 	ask(tunapi.Message{Type: tunapi.TypeClose}, tunapi.TypeClosed)
 	egress.ClearTun()
+}
+
+// fakeAddress asks the TUN's FakeDNS (198.18.0.2) directly for name's
+// IPv4 fake address, bypassing the system resolver and its retries.
+func fakeAddress(t *testing.T, name string) string {
+	t.Helper()
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "udp4", "198.18.0.2:53")
+		},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ips, err := resolver.LookupIP(ctx, "ip4", name)
+	if err != nil {
+		t.Fatalf("asking FakeDNS for %s: %v", name, err)
+	}
+	for _, ip := range ips {
+		if strings.HasPrefix(ip.String(), "198.18.") {
+			return ip.String()
+		}
+	}
+	t.Fatalf("FakeDNS gave %v for %s, not a fake address of the TUN's", ips, name)
+	return ""
 }
 
 // dumpNetwork prints the adapters, their DNS servers and the routes,
