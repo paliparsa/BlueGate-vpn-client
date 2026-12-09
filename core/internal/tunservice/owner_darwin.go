@@ -37,7 +37,22 @@ func ownerProgram(udp bool, source netip.AddrPort) (programOwner, error) {
 
 // lsofOwner finds, in lsof -Fpn output, the process whose socket's local
 // address is source; for UDP also one bound to any address on its port.
+// An exact address match wins over a wildcard one wherever each appears:
+// another program bound to *:port must not take the packet's identity
+// (and with it a bypass) from the program bound to the address itself.
 func lsofOwner(out []byte, udp bool, source netip.AddrPort) (int, bool) {
+	if pid, ok := lsofScan(out, source, false); ok {
+		return pid, true
+	}
+	if udp {
+		return lsofScan(out, source, true)
+	}
+	return 0, false
+}
+
+// lsofScan is one pass over lsof -Fpn output: exact local addresses, or
+// with wildcard, sockets bound to any address on source's port.
+func lsofScan(out []byte, source netip.AddrPort, wildcard bool) (int, bool) {
 	pid := 0
 	for _, line := range strings.Split(string(out), "\n") {
 		if len(line) < 2 {
@@ -51,7 +66,7 @@ func lsofOwner(out []byte, udp bool, source netip.AddrPort) (int, bool) {
 				continue
 			}
 			local, _, _ := strings.Cut(line[1:], "->")
-			if lsofLocal(local, udp, source) {
+			if lsofLocal(local, source, wildcard) {
 				return pid, true
 			}
 		}
@@ -60,10 +75,11 @@ func lsofOwner(out []byte, udp bool, source netip.AddrPort) (int, bool) {
 }
 
 // lsofLocal reports whether a socket's local address as lsof prints it
-// (198.18.0.1:50000, [fdfe::1]:50000, *:50000) is source.
-func lsofLocal(local string, udp bool, source netip.AddrPort) bool {
-	if udp && local == "*:"+strconv.Itoa(int(source.Port())) {
-		return true
+// (198.18.0.1:50000, [fdfe::1]:50000, *:50000) is source, or with
+// wildcard, bound to any address on source's port.
+func lsofLocal(local string, source netip.AddrPort, wildcard bool) bool {
+	if wildcard {
+		return local == "*:"+strconv.Itoa(int(source.Port()))
 	}
 	addr, err := netip.ParseAddrPort(local)
 	if err != nil || addr.Port() != source.Port() {

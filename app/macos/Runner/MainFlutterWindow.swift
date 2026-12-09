@@ -143,8 +143,14 @@ class DesktopBridge: NSObject, NSWindowDelegate, UNUserNotificationCenterDelegat
     panel.allowsMultipleSelection = false
     panel.treatsFilePackagesAsDirectories = false
     NSApp.activate(ignoringOtherApps: true)
-    guard panel.runModal() == .OK else { return nil }
-    return panel.url?.path
+    guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    // A picked .app is the bundle; the bypass identity is the executable
+    // inside it (CFBundleExecutable), which is what the kernel reports
+    // for the running program. The bundle path itself would never match.
+    if url.pathExtension == "app", let executable = Bundle(url: url)?.executableURL {
+      return executable.path
+    }
+    return url.path
   }
 
   /// The browser sign-in's web view goes through the core's sign-in proxy

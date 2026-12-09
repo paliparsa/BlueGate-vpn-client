@@ -312,6 +312,17 @@ const (
 	udpThroughVPN
 )
 
+func (v udpVerdict) String() string {
+	switch v {
+	case udpDirect:
+		return "direct"
+	case udpThroughVPN:
+		return "through-vpn"
+	default:
+		return "refused"
+	}
+}
+
 // carriesUDP reports whether UDP to dst goes through the VPN: to an address on
 // the internet (a fake one stands for a name), on a port the core says Mozilla
 // carries.
@@ -346,27 +357,37 @@ func (s *session) setUDPPorts(ports []tunapi.PortRange) {
 // else goes through the VPN if it can; otherwise it is refused, and a call or
 // a game told to the core (the app offers to send the program directly).
 func (s *session) udpRoute(source, dst netip.AddrPort) udpVerdict {
+	verdict, path, bypass := s.udpRouteVerdict(source, dst)
+	logx.Debug("TUN: UDP source=%s dst=%s owner=%q bypass=%v verdict=%s", source, dst, path, bypass, verdict)
+	return verdict
+}
+
+// udpRouteVerdict is udpRoute's decision, with the owner's path and
+// whether it matched the bypass list, for the debug line above. The
+// owner is looked up only when the verdict can depend on it.
+func (s *session) udpRouteVerdict(source, dst netip.AddrPort) (udpVerdict, string, bool) {
 	set := s.programSet()
 	carried := s.carriesUDP(dst)
 	call := callLike(dst)
 	if set.size() == 0 {
 		if carried {
-			return udpThroughVPN
+			return udpThroughVPN, "", false
 		}
 		if !call {
-			return udpRefused
+			return udpRefused, "", false
 		}
 	}
 	path := s.owners.udp(source)
 	name := programName(path)
-	if udpOnly, ok := set.lookup(path); ok && (!udpOnly || dst.Port() != 443) {
-		return udpDirect
+	udpOnly, ok := set.lookup(path)
+	if ok && (!udpOnly || dst.Port() != 443) {
+		return udpDirect, path, true
 	}
 	if carried {
-		return udpThroughVPN
+		return udpThroughVPN, path, ok
 	}
-	if _, ok := set.lookup(path); !ok && call && name != "" && !tunapi.SystemProgram(path) {
+	if !ok && call && name != "" && !tunapi.SystemProgram(path) {
 		s.tellRefused(name, path)
 	}
-	return udpRefused
+	return udpRefused, path, ok
 }

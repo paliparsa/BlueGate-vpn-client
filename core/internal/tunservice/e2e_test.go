@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/egress"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 )
 
@@ -34,6 +35,9 @@ func TestEndToEnd(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("needs root")
 	}
+	// Verbose, so a failure's log shows each UDP packet's owner and verdict.
+	logx.Verbose.Store(true)
+	defer logx.Verbose.Store(false)
 	stateDir = t.TempDir()
 	before := networkState(t)
 	proxy, seen := standIn(t)
@@ -46,8 +50,9 @@ func TestEndToEnd(t *testing.T) {
 	go s.serveConn(b)
 	c := tunapi.NewConn(a)
 	defer c.Close()
-	// refused are the programs whose UDP the service said it refused.
-	var refused []string
+	// refused are the programs whose UDP the service said it refused,
+	// with the executable path the kernel reported for each.
+	var refused []tunapi.Message
 	receive := func(deadline time.Duration) (tunapi.Message, error) {
 		_ = a.SetDeadline(time.Now().Add(deadline))
 		for {
@@ -55,7 +60,7 @@ func TestEndToEnd(t *testing.T) {
 			if err != nil || m.Type != tunapi.TypeUDPRefused {
 				return m, err
 			}
-			refused = append(refused, m.Program)
+			refused = append(refused, m)
 		}
 	}
 	ask := func(m tunapi.Message, want string) tunapi.Message {
@@ -153,13 +158,32 @@ func TestEndToEnd(t *testing.T) {
 		// The service names the executable that ran: python3.15 on Linux
 		// and a Homebrew python, Python for a framework build on macOS.
 		names := []string{filepath.Base(python), "Python", "python3"}
-		if !slices.ContainsFunc(refused, func(name string) bool { return slices.Contains(names, name) }) {
+		var told *tunapi.Message
+		for i := range refused {
+			if slices.Contains(names, refused[i].Program) {
+				told = &refused[i]
+				break
+			}
+		}
+		if told == nil {
 			t.Errorf("the service told of %v, want one of %v", refused, names)
 		}
-		programs := []tunapi.Program{{Name: "curl", Path: curlPath}, {Name: filepath.Base(python), Path: python, UDPOnly: true}}
+		// Bypass matches the exact canonical path only, so register the
+		// path the kernel reported for the refused program, as the app
+		// does from the same message: on macOS the process that ran is
+		// the binary inside Python.app, not the python3 launcher that
+		// readlink resolved.
+		bypass := python
+		if told != nil && told.Path != "" {
+			bypass = told.Path
+		}
+		t.Logf("python3 readlink %q (canonical %q); refused path %q (canonical %q)",
+			python, tunapi.CanonicalProgramPath(python), bypass, tunapi.CanonicalProgramPath(bypass))
+		programs := []tunapi.Program{{Name: "curl", Path: curlPath}, {Name: filepath.Base(bypass), Path: bypass, UDPOnly: true}}
 		ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: programs}, tunapi.TypeProgramsSet)
 		if out := sh(t, "python3 "+script); out == "refused" {
-			t.Errorf("a call of a program whose UDP skips the VPN was refused")
+			t.Errorf("a call of a program whose UDP skips the VPN was refused (readlink %q, refused path %q, canonical %q)",
+				python, bypass, tunapi.CanonicalProgramPath(bypass))
 		} else {
 			t.Logf("a call sent directly: %s", out)
 		}
