@@ -156,6 +156,8 @@ func RunApp(paths service.DataPaths, verbose bool) error {
 		installed, _ := tunInstalled()
 		return installed
 	}
+	inspector := &tunServiceInspector{}
+	d.TunServiceInfo = inspector.inspect
 	if tunOK && listsPrograms {
 		d.RunningPrograms = runningPrograms
 	}

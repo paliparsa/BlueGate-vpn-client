@@ -21,7 +21,10 @@ Future<void> chooseConnectionMode(
   CoreController core,
   String mode,
 ) async {
-  if (mode == 'tun' && !(core.status?.tun?.installed ?? false)) {
+  final tun = core.status?.tun;
+  if (mode == 'tun' &&
+      (!(tun?.installed ?? false) ||
+          (tun != null && tun.installed && !tun.serviceHealthy))) {
     if (!await installTunService(context, core)) return;
     if (!context.mounted) return;
   }
@@ -87,7 +90,12 @@ String connectionModeHint(
   CoreStatus status,
 ) {
   final tun = status.tun;
-  if (!status.tunMode || tun == null || status.state.phase == Phase.off) {
+  if (!status.tunMode || tun == null) {
+    return null;
+  }
+  // A failure or an unhealthy service is shown even with the power off:
+  // hiding it there left TUN broken with no reason and no repair.
+  if (status.state.phase == Phase.off && !tun.failed && tun.serviceHealthy) {
     return null;
   }
   if (tun.starting) {
@@ -99,20 +107,35 @@ String connectionModeHint(
       again: false,
     );
   }
-  if (!tun.failed) return null;
+  if (!tun.failed) {
+    if (tun.installed && !tun.serviceHealthy) {
+      return (
+        text: l.tunFailed,
+        detail: [tun.serviceProblem, tun.logTail]
+            .where((e) => e.isNotEmpty)
+            .join('\n'),
+        problem: true,
+        install: true,
+        again: true,
+      );
+    }
+    return null;
+  }
   final (text, install, again) = switch (tun.code) {
     TunCode.missing => (l.tunMissing, true, false),
     TunCode.notRunning => (l.tunNotRunning, true, true),
     TunCode.outdated => (l.tunOutdated, true, true),
     TunCode.appOutdated => (l.tunAppOutdated, false, false),
-    TunCode.busy => (l.tunBusy, false, false),
-    TunCode.noDriver => (l.tunNoDriver, false, false),
-    TunCode.lost => (l.tunLost, false, false),
-    _ => (l.tunFailed, false, false),
+    TunCode.busy => (l.tunBusy, true, true),
+    TunCode.noDriver => (l.tunNoDriver, true, true),
+    TunCode.lost => (l.tunLost, true, true),
+    _ => (l.tunFailed, true, true),
   };
   return (
     text: text,
-    detail: tun.message,
+    detail: [tun.message, tun.serviceProblem, tun.logTail]
+        .where((e) => e.isNotEmpty)
+        .join('\n'),
     problem: true,
     install: install,
     again: again,

@@ -79,8 +79,11 @@ type tunSync struct {
 	// programs that skip the VPN, and udpPorts the UDP ports the core
 	// takes, as the service last got them.
 	protocol int
-	programs []tunapi.Program
-	udpPorts []tunapi.PortRange
+	// lastError is kept while the TUN is not wanted, so turning the power
+	// off does not erase why TUN failed.
+	lastError *service.TunStatus
+	programs  []tunapi.Program
+	udpPorts  []tunapi.PortRange
 }
 
 func newTunSync(host tunHost, bundled string) *tunSync {
@@ -143,7 +146,11 @@ func (t *tunSync) run(ctx context.Context) {
 			t.stop()
 		case !wanted:
 			t.failures, t.retryAt = 0, time.Time{}
-			t.host.SetTunStatus(service.TunStatus{State: service.TunOff})
+			if t.lastError != nil {
+				t.host.SetTunStatus(*t.lastError)
+			} else {
+				t.host.SetTunStatus(service.TunStatus{State: service.TunOff})
+			}
 		}
 		t.syncPrograms()
 		t.syncUDPPorts()
@@ -298,6 +305,15 @@ func (t *tunSync) start(ctx context.Context) {
 		t.fail(failed(service.TunCodeFailed, "%w", err), serviceVersion)
 		return
 	}
+	// Adapter-up is not on: DNS and TCP must really pass through the TUN
+	// before TunOn is declared.
+	if err := tunHealthCheck(ctx); err != nil {
+		conn.Close()
+		clearTun()
+		t.host.CloseTunListener()
+		t.fail(failed(service.TunCodeFailed, "TUN traffic health check failed: %w", err), serviceVersion)
+		return
+	}
 	events := make(chan tunapi.Message, 4)
 	go func() {
 		defer close(events)
@@ -312,6 +328,7 @@ func (t *tunSync) start(ctx context.Context) {
 	t.conn, t.events = conn, events
 	t.protocol, t.programs, t.udpPorts = tunapi.Common(peer.Protocol, peer.MinProtocol), programs, udpPorts
 	t.failures, t.retryAt = 0, time.Time{}
+	t.lastError = nil
 	logx.Info("TUN on adapter=%q index=%d", iface.Name, iface.Index)
 	t.host.SetTunStatus(service.TunStatus{State: service.TunOn, ServiceVersion: serviceVersion})
 }
@@ -332,12 +349,12 @@ func (t *tunSync) connect(ctx context.Context) (*tunapi.Conn, tunapi.Message, er
 			return nil, peer, failed(service.TunCodeAppOutdated, "the TUN service %s is newer than this app %s", hello.Version, version.Current)
 		}
 		older := incompatible || version.Newer(version.Current, hello.Version)
-		if !older || attempt > 0 || t.bundled == "" || t.updated[hello.Version] {
-			if incompatible {
-				conn.Close()
-				return nil, peer, failed(service.TunCodeOutdated, "the TUN service %s is older than this app %s", hello.Version, version.Current)
-			}
+		if !older {
 			return conn, hello, nil
+		}
+		if attempt > 0 || t.bundled == "" || t.updated[hello.Version] {
+			conn.Close()
+			return nil, peer, failed(service.TunCodeOutdated, "the TUN service %s is older than this app %s; reinstall it", hello.Version, version.Current)
 		}
 		t.updated[hello.Version] = true
 		logx.Info("updating the TUN service from=%s to=%s", hello.Version, version.Current)
@@ -347,12 +364,11 @@ func (t *tunSync) connect(ctx context.Context) (*tunapi.Conn, tunapi.Message, er
 		}
 		if err != nil {
 			logx.Warn("the TUN service did not update itself err=%s", logx.Err(err))
-			if incompatible {
-				conn.Close()
-				return nil, peer, failed(service.TunCodeOutdated, "the TUN service %s is older than this app and did not update: %w", hello.Version, err)
-			}
-			// It still speaks this core's protocol.
-			return conn, hello, nil
+			conn.Close()
+			// A rejected self-update means the installed service is stale or
+			// broken: report outdated so the app force-reinstalls it, instead
+			// of silently running the old service forever.
+			return nil, peer, failed(service.TunCodeOutdated, "the TUN service %s is older than this app and did not update: %w", hello.Version, err)
 		}
 		conn.Close()
 		if err := t.waitForService(ctx); err != nil {
@@ -409,8 +425,20 @@ func (t *tunSync) waitForService(ctx context.Context) error {
 		raw, err := tunDial(dctx)
 		cancel()
 		if err == nil {
+			conn := tunapi.NewConn(raw)
+			_ = raw.SetDeadline(time.Now().Add(2 * time.Second))
+			err = conn.Send(tunapi.Hello(version.Current))
+			var reply tunapi.Message
+			if err == nil {
+				reply, err = conn.Receive()
+			}
 			raw.Close()
-			return nil
+			if err == nil && reply.Type == tunapi.TypeHello && !version.Newer(version.Current, reply.Version) {
+				return nil
+			}
+			if err == nil {
+				err = fmt.Errorf("the TUN service still answers as version %s", reply.Version)
+			}
 		}
 		if ctx.Err() != nil || time.Now().After(deadline) {
 			return failed(service.TunCodeNotRunning, "the TUN service did not come back after updating: %w", err)
@@ -480,7 +508,9 @@ func (t *tunSync) lost(m tunapi.Message, ok bool) {
 	logx.Warn("the TUN stopped by itself: %s", message)
 	t.failures++
 	t.retryAt = time.Now().Add(tunRetryDelay(service.TunCodeLost, t.failures))
-	t.host.SetTunStatus(service.TunStatus{State: service.TunError, Code: service.TunCodeLost, Message: message})
+	status := service.TunStatus{State: service.TunError, Code: service.TunCodeLost, Message: message}
+	t.lastError = &status
+	t.host.SetTunStatus(status)
 }
 
 // fail reports a start that failed and when the next one is.
@@ -495,7 +525,9 @@ func (t *tunSync) fail(err error, serviceVersion string) {
 	if code != service.TunCodeMissing || t.failures == 1 {
 		logx.Warn("starting the TUN failed code=%s err=%s", code, logx.Err(err))
 	}
-	t.host.SetTunStatus(service.TunStatus{State: service.TunError, Code: code, Message: err.Error(), ServiceVersion: serviceVersion})
+	status := service.TunStatus{State: service.TunError, Code: code, Message: err.Error(), ServiceVersion: serviceVersion}
+	t.lastError = &status
+	t.host.SetTunStatus(status)
 }
 
 // tunRetryDelay is the wait before the next start after failures: short

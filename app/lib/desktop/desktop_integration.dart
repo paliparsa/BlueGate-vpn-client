@@ -344,12 +344,20 @@ class DesktopIntegration {
       await chooseConnectionMode(context, core, 'tun');
       return;
     }
-    if (!(core.status?.tun?.installed ?? false) &&
+    final tun = core.status?.tun;
+    if ((!(tun?.installed ?? false) ||
+            (tun != null && tun.installed && !tun.serviceHealthy)) &&
         await core.installTunService(prompt: _l.tunInstallPrompt)
             is! TunServiceDone) {
       return;
     }
-    await core.setSystemProxy('tun').catchError((_) {});
+    // No silent failure from the tray: the window opens so the TUN note
+    // (reason + repair) is what the user sees.
+    try {
+      await core.setSystemProxy('tun');
+    } catch (_) {
+      await show();
+    }
   }
 
   Future<void> _onClose() async {

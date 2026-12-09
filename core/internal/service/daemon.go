@@ -186,6 +186,9 @@ type Daemon struct {
 	// TunInstalled reports whether the TUN service is installed, for the
 	// status.
 	TunInstalled func() bool
+	// TunServiceInfo inspects the installed TUN service for real (running,
+	// version, binary path, authorized user), for the status.
+	TunServiceInfo func() TunServiceInfo
 	// RunningPrograms lists the programs running on this computer, for
 	// the TUN settings' choice of programs that skip the VPN
 	// (GET /api/tun/programs); nil where there is none to make (only the

@@ -42,6 +42,15 @@ type TunStatus struct {
 	// Installed: the service is installed (the app installs it before it
 	// turns the TUN mode on).
 	Installed bool `json:"installed"`
+	// ServiceHealthy is the installed service answering hello with this
+	// app's version, from its expected binary, for this user. Existence
+	// alone used to count, so a stale or broken service was never repaired.
+	ServiceHealthy bool `json:"service_healthy"`
+	// ServiceProblem says why it is not healthy, when known.
+	ServiceProblem string `json:"service_problem,omitempty"`
+	// LogTail is the service log's last lines, only with a problem, so the
+	// app can show the real reason instead of a generic failure.
+	LogTail string `json:"log_tail,omitempty"`
 	// ProgramsSupported: programs can skip the VPN here (tun.programs; the
 	// TUN service finds each connection's program on Windows, Linux, and
 	// macOS).
@@ -52,6 +61,15 @@ type TunStatus struct {
 	// RefusedUDPPath is its executable.
 	RefusedUDP     string `json:"refused_udp,omitempty"`
 	RefusedUDPPath string `json:"refused_udp_path,omitempty"`
+}
+
+// TunServiceInfo is the host's inspection of the installed TUN service.
+type TunServiceInfo struct {
+	Installed bool
+	Healthy   bool
+	Version   string
+	Problem   string
+	LogTail   string
 }
 
 // tunProgramsSupported: TunStatus.ProgramsSupported.
@@ -237,7 +255,20 @@ func (d *Daemon) tunStatus(cfg config.Config) *TunStatus {
 	}
 	refused, refusedPath := d.tun.refusedUDP, d.tun.refusedUDPPath
 	d.tun.mu.Unlock()
-	s.Installed = d.TunInstalled != nil && d.TunInstalled()
+	if d.TunServiceInfo != nil {
+		info := d.TunServiceInfo()
+		s.Installed, s.ServiceHealthy = info.Installed, info.Healthy
+		s.ServiceProblem = info.Problem
+		if s.ServiceVersion == "" {
+			s.ServiceVersion = info.Version
+		}
+		if s.State == TunError || !info.Healthy {
+			s.LogTail = info.LogTail
+		}
+	} else {
+		s.Installed = d.TunInstalled != nil && d.TunInstalled()
+		s.ServiceHealthy = s.Installed
+	}
 	s.ProgramsSupported = tunProgramsSupported
 	// Once it skips the VPN, by name or by a pattern, there is nothing left
 	// to offer.

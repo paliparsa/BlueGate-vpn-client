@@ -187,9 +187,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 ; The TUN service, always (no task to choose), with its own administrator
 ; prompt; declined, the app installs it the first time TUN mode is chosen.
-; Not in a silent run: no prompt there, and an installed service updates
-; itself from the app.
-Filename: "{app}\core\bluegate-vpn-tun.exe"; Parameters: "install"; Flags: waituntilterminated skipifsilent; Check: not TunServiceInstalled
+; Always, even when a service already exists: existence alone used to skip
+; this, so a stale or broken service survived every update unrepaired.
+; Install replaces it. Not in a silent run: no prompt there.
+Filename: "{app}\core\bluegate-vpn-tun.exe"; Parameters: "install"; Flags: waituntilterminated skipifsilent
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; The TUN service goes with the app: through its pipe, with no prompt while
@@ -229,13 +230,6 @@ begin
       DirExists(AddBackslash(Result) + 'user-data')) then
     Exit;
   Result := ExpandConstant('{localappdata}\Programs\{#AppDir}');
-end;
-
-// TunServiceInstalled tells whether the TUN mode's Windows service is
-// installed (core\cmd\bluegate-vpn-tun).
-function TunServiceInstalled: Boolean;
-begin
-  Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\BlueGateVPNTun');
 end;
 
 // IsUnder tells whether Dir is Parent or a folder inside it.

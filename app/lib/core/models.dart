@@ -364,6 +364,9 @@ class TunState {
       message = _str(j['message']),
       serviceVersion = _str(j['service_version']),
       installed = _bool(j['installed']),
+      serviceHealthy = _bool(j['service_healthy']),
+      serviceProblem = _str(j['service_problem']),
+      logTail = _str(j['log_tail']),
       programsSupported = _bool(j['programs_supported']),
       refusedUdp = _str(j['refused_udp']);
 
@@ -377,6 +380,15 @@ class TunState {
 
   /// The TUN service is installed; the app installs it before the mode.
   final bool installed;
+
+  /// The installed service answers with this app's version, from its
+  /// expected binary, for this user. Installed but not healthy is
+  /// repaired (reinstalled) when TUN is chosen.
+  final bool serviceHealthy;
+  final String serviceProblem;
+
+  /// The service log's last lines, with a problem.
+  final String logTail;
 
   /// Programs can skip the VPN here (the core's tun.programs: Windows,
   /// Linux, and macOS).

@@ -117,8 +117,9 @@ func setup(t *testing.T, installed bool) (*fakeHost, *fakeTunService) {
 	t.Helper()
 	host := &fakeHost{}
 	svc := &fakeTunService{handlers: make(chan func(*tunapi.Conn), 8)}
-	oldDial, oldInstalled, oldSet, oldClear, oldPoll, oldRetry, oldVersion :=
-		tunDial, tunInstalled, setTun, clearTun, tunPoll, tunRetryDelay, version.Current
+	oldDial, oldInstalled, oldSet, oldClear, oldPoll, oldRetry, oldVersion, oldHealth :=
+		tunDial, tunInstalled, setTun, clearTun, tunPoll, tunRetryDelay, version.Current, tunHealthCheck
+	tunHealthCheck = func(context.Context) error { return nil }
 	tunDial = svc.dial
 	tunInstalled = func() (bool, error) { return installed, nil }
 	setTun = func(index uint32, luid uint64) { host.note("bind") }
@@ -127,8 +128,8 @@ func setup(t *testing.T, installed bool) (*fakeHost, *fakeTunService) {
 	tunRetryDelay = func(string, int) time.Duration { return 20 * time.Millisecond }
 	version.Current = "2.0.0"
 	t.Cleanup(func() {
-		tunDial, tunInstalled, setTun, clearTun, tunPoll, tunRetryDelay, version.Current =
-			oldDial, oldInstalled, oldSet, oldClear, oldPoll, oldRetry, oldVersion
+		tunDial, tunInstalled, setTun, clearTun, tunPoll, tunRetryDelay, version.Current, tunHealthCheck =
+			oldDial, oldInstalled, oldSet, oldClear, oldPoll, oldRetry, oldVersion, oldHealth
 	})
 	return host, svc
 }
@@ -409,7 +410,10 @@ func TestAnOlderServiceIsUpdatedFirst(t *testing.T) {
 		}
 		c.Send(tunapi.Message{Type: tunapi.TypeUpdating})
 	}
-	svc.handlers <- func(*tunapi.Conn) {} // the wait for the restart
+	svc.handlers <- func(c *tunapi.Conn) { // the wait for the restart: hello, new version
+		expect(t, c, tunapi.TypeHello)
+		c.Send(tunapi.Hello("2.0.0"))
+	}
 	svc.handlers <- healthyService(t, "2.0.0", nil)
 	host.wanted.Store(true)
 	defer runSync(t, host, `C:\App\core\bluegate-vpn-tun.exe`)()
@@ -429,7 +433,10 @@ func TestAfterTheAppsUpdateAnOlderServiceUpdatesAtOnce(t *testing.T) {
 		updated <- expect(t, c, tunapi.TypeUpdate).Path
 		c.Send(tunapi.Message{Type: tunapi.TypeUpdating})
 	}
-	svc.handlers <- func(*tunapi.Conn) {} // the wait for the restart
+	svc.handlers <- func(c *tunapi.Conn) { // the wait for the restart: hello, new version
+		expect(t, c, tunapi.TypeHello)
+		c.Send(tunapi.Hello("2.0.0"))
+	}
 	left := make(chan struct{})
 	svc.handlers <- func(c *tunapi.Conn) {
 		expect(t, c, tunapi.TypeHello)
@@ -464,18 +471,19 @@ func TestAfterTheAppsUpdateAnOlderServiceUpdatesAtOnce(t *testing.T) {
 
 // An older service that speaks the protocol but refuses the update (not
 // signed by its key) is used as it is.
-func TestACompatibleServiceThatRefusesTheUpdateIsStillUsed(t *testing.T) {
+// A refused self-update is reported outdated so the app force-reinstalls
+// the service, instead of silently running the old one forever.
+func TestACompatibleServiceThatRefusesTheUpdateIsReportedOutdated(t *testing.T) {
 	host, svc := setup(t, true)
 	svc.handlers <- func(c *tunapi.Conn) {
 		expect(t, c, tunapi.TypeHello)
 		c.Send(tunapi.Hello("1.0.0"))
 		expect(t, c, tunapi.TypeUpdate)
 		c.Send(tunapi.Errorf(tunapi.CodeUpdateRefused, "not signed"))
-		session(t, c, nil)
 	}
 	host.wanted.Store(true)
 	defer runSync(t, host, `C:\App\core\bluegate-vpn-tun.exe`)()
-	waitState(t, host, service.TunOn, "")
+	waitState(t, host, service.TunError, service.TunCodeOutdated)
 }
 
 func TestAServiceOfAnotherProtocol(t *testing.T) {

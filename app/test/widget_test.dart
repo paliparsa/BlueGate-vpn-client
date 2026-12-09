@@ -99,6 +99,12 @@ class FakeApi implements CoreApi {
   bool tunSupported = false;
   Map<String, Object?>? tun;
 
+  /// The engine identity the fake core reports as desired and applied
+  /// (package 4): a connect only completes when they match.
+  String engineMode = 'mozilla';
+  int engineGeneration = 1;
+  String engineIdentity = 'mozilla-test';
+
   Map<String, Object?> get _lastTest => {
     'at': DateTime.now().toUtc().toIso8601String(),
     'ok': online,
@@ -150,6 +156,15 @@ class FakeApi implements CoreApi {
     'system_proxy': systemProxySupported || tunSupported ? mode : 'clear',
     'system_proxy_supported': systemProxySupported,
     'selection': location,
+    'engine': {
+      'mode': engineMode,
+      'running': on,
+      'desired_generation': engineGeneration,
+      'applied_generation': engineGeneration,
+      'desired_identity': engineIdentity,
+      'applied_identity': engineIdentity,
+      'probe_ok': on,
+    },
     if (connectPending) 'connect_pending': true,
     if (connectFailure.isNotEmpty) 'connect_failure': connectFailure,
     if (exitMismatch != null) 'exit_mismatch': exitMismatch,
@@ -211,6 +226,26 @@ class FakeApi implements CoreApi {
 
   @override
   Future<void> setPower(bool on) async => this.on = on;
+
+  @override
+  Future<XrayEngineInfo> setEngine(
+    String mode, {
+    String link = '',
+    Map<String, Object?> options = const {},
+  }) async {
+    engineMode = mode;
+    engineGeneration++;
+    engineIdentity = '$mode:$link:${options.length}';
+    return XrayEngineInfo.fromJson({
+      'mode': engineMode,
+      'running': on,
+      'desired_generation': engineGeneration,
+      'applied_generation': engineGeneration,
+      'desired_identity': engineIdentity,
+      'applied_identity': engineIdentity,
+      'probe_ok': on,
+    });
+  }
 
   @override
   Future<RoutingInfo> routing() async => RoutingInfo.fromJson({
@@ -3501,7 +3536,7 @@ void main() {
         'BlueGate VPN wants to install the service for TUN mode.',
       );
       expect(api.mode, 'tun');
-      api.tun = {'state': 'on', 'installed': true};
+      api.tun = {'state': 'on', 'installed': true, 'service_healthy': true};
       await core.refresh();
       await tester.pumpAndSettle();
       expect(
@@ -3527,7 +3562,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.installs, 1);
       expect(api.mode, 'tun');
-      api.tun = {'state': 'on', 'installed': true};
+      api.tun = {'state': 'on', 'installed': true, 'service_healthy': true};
       await core.refresh();
       await tester.pumpAndSettle();
       expect(
@@ -3546,7 +3581,7 @@ void main() {
     testWidgets('the settings remove the service', (tester) async {
       final (api, core, service) = await pumpTun(
         tester,
-        tun: {'state': 'off', 'installed': true},
+        tun: {'state': 'off', 'installed': true, 'service_healthy': true},
       );
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
@@ -3584,7 +3619,7 @@ void main() {
       final (api, core, _) = await pumpTun(
         tester,
         mode: 'tun',
-        tun: {'state': 'on', 'installed': true, 'programs_supported': true},
+        tun: {'state': 'on', 'installed': true, 'service_healthy': true, 'programs_supported': true},
       );
       api.config['tun'] = {
         'programs': [
@@ -3718,7 +3753,7 @@ void main() {
         settings: settings,
         tun: {
           'state': 'on',
-          'installed': true,
+          'installed': true, 'service_healthy': true,
           'programs_supported': true,
           'refused_udp': 'Telegram.exe',
         },
@@ -3790,7 +3825,7 @@ void main() {
       final (api, core, service) = await pumpTun(
         tester,
         mode: 'tun',
-        tun: {'state': 'error', 'code': 'not_running', 'installed': true},
+        tun: {'state': 'error', 'code': 'not_running', 'installed': true, 'service_healthy': true},
       );
       expect(
         find.text("The TUN service isn't running. Trying again…"),
@@ -3812,16 +3847,16 @@ void main() {
           'The TUN service is newer than this app. Update the app to use TUN mode.',
           null,
         ),
-        ('busy', 'Another copy of BlueGate VPN is using TUN mode.', null),
+        ('busy', 'Another copy of BlueGate VPN is using TUN mode.', 'Install again'),
         (
           'no_driver',
           "The system's TUN driver isn't available. Restart the computer and try again.",
-          null,
+          'Install again',
         ),
-        ('lost', 'TUN mode stopped unexpectedly. Trying again…', null),
-        ('failed', "TUN mode couldn't start. Trying again…", null),
+        ('lost', 'TUN mode stopped unexpectedly. Trying again…', 'Install again'),
+        ('failed', "TUN mode couldn't start. Trying again…", 'Install again'),
       ]) {
-        api.tun = {'state': 'error', 'code': code, 'installed': true};
+        api.tun = {'state': 'error', 'code': code, 'installed': true, 'service_healthy': true};
         await core.refresh();
         await tester.pumpAndSettle();
         expect(find.text(text), findsOneWidget, reason: code);
@@ -3836,7 +3871,7 @@ void main() {
           reason: code,
         );
       }
-      api.tun = {'state': 'starting', 'installed': true};
+      api.tun = {'state': 'starting', 'installed': true, 'service_healthy': true};
       await core.refresh();
       await tester.pumpAndSettle();
       expect(find.text('Starting TUN mode…'), findsOneWidget);
@@ -3845,6 +3880,21 @@ void main() {
       await core.refresh();
       await tester.pumpAndSettle();
       expect(find.text('Starting TUN mode…'), findsNothing);
+      // But a failure is still shown with the power off, with its repair.
+      api.tun = {
+        'state': 'error',
+        'code': 'lost',
+        'installed': true,
+        'service_healthy': false,
+        'service_problem': 'the TUN service is not running',
+      };
+      await core.refresh();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('TUN mode stopped unexpectedly. Trying again…'),
+        findsOneWidget,
+      );
+      expect(find.text('Install again'), findsOneWidget);
       await done(tester, core);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
@@ -3855,7 +3905,7 @@ void main() {
           'state': {'phase': 'running'},
           'system_proxy': mode,
           'tun_supported': true,
-          'tun': {'state': tun, 'installed': true, 'service_version': '1.2.3'},
+          'tun': {'state': tun, 'installed': true, 'service_healthy': true, 'service_version': '1.2.3'},
         });
     expect(status('set').computerUsesVpn, isTrue);
     expect(status('clear').computerUsesVpn, isFalse);
@@ -3888,7 +3938,7 @@ class FakeTunService implements TunService {
     installs++;
     this.prompt = prompt;
     if (result is TunServiceDone) {
-      api.tun = {...?api.tun, 'installed': true};
+      api.tun = {...?api.tun, 'installed': true, 'service_healthy': true};
     }
     return result;
   }

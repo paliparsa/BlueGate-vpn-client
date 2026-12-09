@@ -3,6 +3,7 @@ package tunservice
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/netip"
@@ -122,11 +123,17 @@ func newSession(s *Server, owner *tunapi.Conn, client string, protocol int, m tu
 	if err != nil && !errors.Is(err, tunstack.ErrNoDriver) {
 		// IPv6 may be turned off on the computer (DisabledComponents), and
 		// the adapter then gets no IPv6 address.
+		first := err
 		logx.Warn("opening the TUN adapter with IPv6 failed; opening it without, with IPv6 blocked err=%s", logx.Err(err))
 		cfg.Inet6 = netip.Prefix{}
 		cfg.BlockIPv6 = true
 		sess.noIPv6 = true
 		dev, err = s.openDevice(cfg)
+		if err != nil {
+			// Keep the first error: it is the real cause; the no-IPv6
+			// retry's error alone used to replace and hide it.
+			err = fmt.Errorf("opening the TUN adapter failed: %w (without IPv6 also failed: %v)", first, err)
+		}
 	}
 	if err != nil {
 		cancel()
