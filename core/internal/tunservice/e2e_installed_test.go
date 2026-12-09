@@ -128,11 +128,14 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 	if n := seen.count(name + ":80"); n != 1 {
 		t.Errorf("the stand-in saw %d connections to %s, want exactly 1 (more means its own go back into the TUN); it saw %v", n, name+":80", seen.list())
 	}
-	if code := curl("https://1.1.1.1/"); (code != "200" && code != "301") || !seen.has("1.1.1.1:443") {
+	// Background traffic may already have asked for 1.1.1.1:443
+	// before this point (macOS does), so judge curl by the delta.
+	beforeCurl := seen.count("1.1.1.1:443")
+	if code := curl("https://1.1.1.1/"); (code != "200" && code != "301") || seen.count("1.1.1.1:443") == beforeCurl {
 		t.Errorf("https://1.1.1.1/ gave %q; the stand-in saw %v", code, seen.list())
 	}
-	if n := seen.count("1.1.1.1:443"); n > 2 {
-		t.Errorf("the stand-in saw %d connections to 1.1.1.1:443: its own go back into the TUN", n)
+	if n := seen.count("1.1.1.1:443") - beforeCurl; n > 2 {
+		t.Errorf("the stand-in saw %d new connections to 1.1.1.1:443: its own go back into the TUN", n)
 	}
 	// Adapter DNS and routes while the TUN is still up: after close
 	// and uninstall they are gone, and a workflow-side dump on failure
@@ -242,15 +245,23 @@ func xrayFreshDials(t *testing.T, seen *targets) {
 			t.Fatalf("Xray dial to %s:%d refused with code %d", host, targetPort, head[1])
 		}
 	}
+	// Snapshot first: background traffic on the runner (macOS
+	// especially) may already have reached the stand-in for these
+	// targets before Xray starts. Only an increase during this
+	// phase can be Xray's own dial coming back into the TUN. The
+	// by-address target is 8.8.8.8, not 1.1.1.1, because the
+	// runner's own background traffic already uses 1.1.1.1:443.
+	beforeName := seen.count("www.gstatic.com:443")
+	beforeAddr := seen.count("8.8.8.8:443")
 	for i := 0; i < 3; i++ {
 		dial("www.gstatic.com", 443)
 	}
-	dial("1.1.1.1", 443)
+	dial("8.8.8.8", 443)
 	time.Sleep(time.Second)
-	if n := seen.count("www.gstatic.com:443"); n != 0 {
-		t.Errorf("the stand-in saw %d Xray connections to www.gstatic.com:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
+	if n := seen.count("www.gstatic.com:443") - beforeName; n != 0 {
+		t.Errorf("the stand-in saw %d new Xray connections to www.gstatic.com:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
 	}
-	if n := seen.count("1.1.1.1:443"); n != 0 {
-		t.Errorf("the stand-in saw %d Xray connections to 1.1.1.1:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
+	if n := seen.count("8.8.8.8:443") - beforeAddr; n != 0 {
+		t.Errorf("the stand-in saw %d new Xray connections to 8.8.8.8:443: Xray's own dials go back into the TUN; it saw %v", n, seen.list())
 	}
 }
