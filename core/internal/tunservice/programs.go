@@ -19,45 +19,34 @@ import (
 // refused call or game is told to the core once per program (tellRefused), so
 // the app can offer to send it directly.
 
-// programSet is the programs that skip the VPN: by lower-case file name,
-// each to whether only its UDP skips it, and the patterns (with * or ?) in
-// their order. A name wins over a pattern.
+// programSet is the programs that skip the VPN, keyed only by canonical
+// full executable path. Legacy name-only and wildcard entries are ignored:
+// another program with the same file name must never inherit bypass.
 type programSet struct {
-	names    map[string]bool
-	patterns []tunapi.Program
+	paths map[string]bool
 }
 
 func newProgramSet(programs []tunapi.Program) programSet {
-	set := programSet{names: map[string]bool{}}
+	set := programSet{paths: map[string]bool{}}
 	for _, p := range programs {
-		switch name := strings.TrimSpace(p.Name); {
-		case name == "":
-		case strings.ContainsAny(name, "*?"):
-			set.patterns = append(set.patterns, tunapi.Program{Name: name, UDPOnly: p.UDPOnly})
-		default:
-			set.names[strings.ToLower(name)] = p.UDPOnly
+		if path := tunapi.CanonicalProgramPath(p.Path); path != "" {
+			set.paths[path] = p.UDPOnly
 		}
 	}
 	return set
 }
 
-func (s programSet) size() int { return len(s.names) + len(s.patterns) }
+func (s programSet) size() int { return len(s.paths) }
 
-// lookup reports whether the program named name skips the VPN, and whether
+// lookup reports whether the executable at path skips the VPN, and whether
 // only its UDP does.
-func (s programSet) lookup(name string) (udpOnly, ok bool) {
-	if name == "" {
+func (s programSet) lookup(path string) (udpOnly, ok bool) {
+	canonical := tunapi.CanonicalProgramPath(path)
+	if canonical == "" {
 		return false, false
 	}
-	if udpOnly, ok := s.names[strings.ToLower(name)]; ok {
-		return udpOnly, true
-	}
-	for _, p := range s.patterns {
-		if tunapi.MatchProgram(p.Name, name) {
-			return p.UDPOnly, true
-		}
-	}
-	return false, false
+	udpOnly, ok = s.paths[canonical]
+	return udpOnly, ok
 }
 
 // programName is the file name of an executable's path.
@@ -68,27 +57,37 @@ func programName(path string) string {
 	return path
 }
 
-// findProgram is the executable of the program whose socket has source as
-// its local address ("" with an error when none is found); tests replace
-// it.
-var findProgram = ownerPath
+// programOwner is the process behind a socket. PID alone is not identity:
+// start distinguishes a reused PID, and path is the bypass identity.
+type programOwner struct {
+	pid   uint32
+	path  string
+	start string
+}
+
+// findProgram is the owner of the socket whose local address is source;
+// tests replace it.
+var findProgram = ownerProgram
+
+// processIdentity revalidates a cached owner; tests replace it.
+var processIdentity = tunapi.ProcessIdentity
 
 // owners keeps the programs of UDP ports a moment: a port whose UDP is
-// refused is asked about again with each packet.
+// refused is asked about again with each packet. A cached entry is trusted
+// only while the same PID still has the same start identity and executable
+// path, so a reused source port/PID cannot inherit another program's bypass.
 type owners struct {
 	mu   sync.Mutex
 	seen map[netip.AddrPort]owner
 }
 
 type owner struct {
-	path string
-	at   time.Time
+	programOwner
+	at time.Time
 }
 
 const (
-	// ownerTTL is how long a UDP port's program is kept.
-	ownerTTL = 5 * time.Second
-	// maxOwners bounds owners.
+	ownerTTL  = 5 * time.Second
 	maxOwners = 4096
 )
 
@@ -96,29 +95,32 @@ const (
 func (o *owners) udp(source netip.AddrPort) string {
 	now := time.Now()
 	o.mu.Lock()
-	if e, ok := o.seen[source]; ok && now.Sub(e.at) < ownerTTL {
-		o.mu.Unlock()
-		return e.path
-	}
+	e, ok := o.seen[source]
 	o.mu.Unlock()
-	path := lookProgram(true, source)
+	if ok && now.Sub(e.at) < ownerTTL && e.pid != 0 {
+		if path, start, err := processIdentity(e.pid); err == nil && start == e.start &&
+			tunapi.SameProgramPath(path, e.path) {
+			return e.path
+		}
+	}
+	found := lookProgram(true, source)
 	o.mu.Lock()
 	if o.seen == nil || len(o.seen) >= maxOwners {
 		o.seen = map[netip.AddrPort]owner{}
 	}
-	o.seen[source] = owner{path: path, at: now}
+	o.seen[source] = owner{programOwner: found, at: now}
 	o.mu.Unlock()
-	return path
+	return found.path
 }
 
-// lookProgram is findProgram, "" when it finds none.
-func lookProgram(udp bool, source netip.AddrPort) string {
-	path, err := findProgram(udp, source)
+// lookProgram is findProgram, empty when it finds none.
+func lookProgram(udp bool, source netip.AddrPort) programOwner {
+	found, err := findProgram(udp, source)
 	if err != nil {
 		logx.Debug("TUN: no program found for source=%s udp=%v err=%s", source, udp, logx.Err(err))
-		return ""
+		return programOwner{}
 	}
-	return path
+	return found
 }
 
 // programSet is the session's programs that skip the VPN.
@@ -148,9 +150,9 @@ func (s *session) directTCP(source netip.AddrPort) bool {
 	if set.size() == 0 {
 		return false
 	}
-	name := programName(lookProgram(false, source))
-	if udpOnly, ok := set.lookup(name); ok && !udpOnly {
-		logx.Debug("TUN: program=%s connects directly", name)
+	path := lookProgram(false, source).path
+	if udpOnly, ok := set.lookup(path); ok && !udpOnly {
+		logx.Debug("TUN: program=%s connects directly", programName(path))
 		return true
 	}
 	return false
@@ -182,7 +184,10 @@ func (s *session) tellRefused(name, path string) {
 	if s.protocol < 2 || !s.live.Load() {
 		return
 	}
-	key := strings.ToLower(name)
+	key := tunapi.CanonicalProgramPath(path)
+	if key == "" {
+		key = strings.ToLower(name)
+	}
 	s.toldMu.Lock()
 	if s.told[key] {
 		s.toldMu.Unlock()

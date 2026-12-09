@@ -42,13 +42,13 @@ func askService(m tunapi.Message, want string) error {
 	if err := c.Send(tunapi.Hello(version.Current)); err != nil {
 		return err
 	}
-	// Any reply to hello will do (update and uninstall need no common
-	// protocol), but a refusal.
+	// Any reply to hello will do (update needs no common protocol), but a
+	// refusal.
 	reply, err := c.Receive()
 	if err != nil {
 		return err
 	}
-	if e, ok := tunapi.AsError(reply).(*tunapi.Error); ok && e.Code == tunapi.CodeNotAllowed {
+	if e, ok := tunapi.AsError(reply).(*tunapi.Error); ok && e.Code == tunapi.CodeNotAllowed || e.Code == tunapi.CodeNotVerified {
 		return tunapi.ErrNotAllowed
 	}
 	if err := c.Send(m); err != nil {
@@ -65,20 +65,6 @@ func askService(m tunapi.Message, want string) error {
 		return fmt.Errorf("unexpected reply %q", reply.Type)
 	}
 	return nil
-}
-
-func waitRemoved(limit time.Duration) error {
-	deadline := time.Now().Add(limit)
-	for {
-		installed, err := tunapi.Installed()
-		if err == nil && !installed {
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return errors.New("the service is still installed")
-		}
-		time.Sleep(300 * time.Millisecond)
-	}
 }
 
 // WriteReport writes err for the process that started this elevated one,

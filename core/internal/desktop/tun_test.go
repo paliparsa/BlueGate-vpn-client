@@ -243,13 +243,13 @@ func TestTheTUNFollowsTheModeInOrder(t *testing.T) {
 // reaches the daemon. A service of protocol 1 is sent no programs message.
 func TestTheServiceGetsTheProgramsThatSkipTheVPN(t *testing.T) {
 	host, svc := setup(t, true)
-	host.setPrograms(config.TunProgram{Name: "steam.exe"})
+	host.setPrograms(config.TunProgram{Name: "steam.exe", Path: "/Games/steam.exe"})
 	changed, closed := make(chan []tunapi.Program, 1), make(chan struct{})
 	svc.handlers <- func(c *tunapi.Conn) {
 		expect(t, c, tunapi.TypeHello)
 		c.Send(tunapi.Hello("2.0.0"))
 		open := expect(t, c, tunapi.TypeOpen)
-		if want := []tunapi.Program{{Name: "steam.exe"}}; !slices.Equal(open.Programs, want) {
+		if want := []tunapi.Program{{Name: "steam.exe", Path: "/Games/steam.exe"}}; !slices.Equal(open.Programs, want) {
 			t.Errorf("opened with %+v, want %+v", open.Programs, want)
 		}
 		c.Send(tunapi.Message{Type: tunapi.TypeOpened, Interface: &tunapi.Interface{Name: "BlueGate VPN", Index: 7, LUID: 9}})
@@ -268,10 +268,10 @@ func TestTheServiceGetsTheProgramsThatSkipTheVPN(t *testing.T) {
 	stop := runSync(t, host, "")
 	defer stop()
 	waitState(t, host, service.TunOn, "")
-	host.setPrograms(config.TunProgram{Name: "steam.exe"}, config.TunProgram{Name: "Telegram.exe", UDPOnly: true})
+	host.setPrograms(config.TunProgram{Name: "steam.exe", Path: "/Games/steam.exe"}, config.TunProgram{Name: "Telegram.exe", Path: "/Apps/Telegram.exe", UDPOnly: true})
 	select {
 	case got := <-changed:
-		if want := []tunapi.Program{{Name: "steam.exe"}, {Name: "Telegram.exe", UDPOnly: true}}; !slices.Equal(got, want) {
+		if want := []tunapi.Program{{Name: "steam.exe", Path: "/Games/steam.exe"}, {Name: "Telegram.exe", Path: "/Apps/Telegram.exe", UDPOnly: true}}; !slices.Equal(got, want) {
 			t.Errorf("changed to %+v, want %+v", got, want)
 		}
 	case <-time.After(5 * time.Second):

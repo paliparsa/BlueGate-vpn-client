@@ -100,7 +100,10 @@ func newHarness(t *testing.T, cfg Config) *harness {
 		return f, nil
 	}
 	h.s.adapterUp = func(uint32) bool { return h.up.Load() }
-	h.s.clientPath = func(net.Conn) (string, error) { return `C:\Apps\BlueGate VPN\core\bluegate-vpn-core.exe`, nil }
+	h.s.verifyClient = func(net.Conn) (clientRole, string, error) {
+		return roleCore, `C:\Apps\BlueGate VPN\core\bluegate-vpn-core.exe`, nil
+	}
+	h.s.privileged = func(net.Conn) bool { return true }
 	h.s.allowed = func(c net.Conn) bool { return !h.stranger.Load() }
 	h.ln = newPipeListener()
 	go func() { _ = h.s.Serve(h.ln) }()
@@ -348,6 +351,15 @@ func TestUninstallEndsTheSessionAndTheService(t *testing.T) {
 	hello(t, c)
 	roundTrip(t, c, openMessage)
 	dev := <-h.devices
+	// The core itself may not delete the service; a privileged TUN client may.
+	if reply := roundTrip(t, c, tunapi.Message{Type: tunapi.TypeUninstall}); reply.Type != tunapi.TypeError || reply.Code != tunapi.CodeNotVerified {
+		t.Fatalf("core uninstall: %+v", reply)
+	}
+	h.s.verifyClient = func(net.Conn) (clientRole, string, error) {
+		return roleTun, `C:\Apps\BlueGate VPN\core\bluegate-vpn-tun.exe`, nil
+	}
+	c = h.dial(t)
+	hello(t, c)
 	if reply := roundTrip(t, c, tunapi.Message{Type: tunapi.TypeUninstall}); reply.Type != tunapi.TypeUninstalling {
 		t.Fatalf("uninstall: %+v", reply)
 	}

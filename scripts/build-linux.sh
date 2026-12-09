@@ -12,9 +12,11 @@
 # (BLUEGATE_VPN_SIGNING_KEY, CI's secret, or the file named by
 # BLUEGATE_VPN_SIGNING_KEY_FILE), the core installs only releases whose
 # SHA256SUMS.txt is signed with it, an installed TUN service accepts updates
-# signed with it, and core/bluegate-vpn-tun.sig is written beside it. Without
-# one the app's updates are downloaded by hand, and the TUN service takes no
-# updates: a newer one is installed again, with the administrator prompt.
+# signed with it, and core/bluegate-vpn-core.sig and
+# core/bluegate-vpn-tun.sig are written beside them; the TUN service accepts
+# only that signed core/TUN as its client. Without one the app's updates are
+# downloaded by hand, and the TUN service takes no updates: a newer one is
+# installed again, with the administrator prompt.
 #
 # Needs Flutter, GTK 3 headers, clang, cmake, ninja, and pkg-config
 # (Ubuntu: clang cmake ninja-build pkg-config libgtk-3-dev), and Go (for
@@ -81,13 +83,24 @@ app="$stage/bluegate-vpn"
 cp -r "$bundle" "$app"
 if [ -n "${CORE:-}" ]; then
   install -D -m 0755 "$CORE" "$app/core/bluegate-vpn-core"
+  if [ -n "$public" ]; then
+    # Never sign an externally supplied core with the release key here; it
+    # must already carry a signature by that key.
+    [ -f "$CORE.sig" ] || { echo "prebuilt CORE has no signature: $CORE.sig" >&2; exit 1; }
+    install -m 0644 "$CORE.sig" "$app/core/bluegate-vpn-core.sig"
+  fi
 else
   (cd "$root/core" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
     $core_tags -ldflags "$core_goflags" -o "$app/core/bluegate-vpn-core" ./cmd/bluegate-vpn-core)
 fi
 (cd "$root/core" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -tags with_gvisor -trimpath \
   -ldflags "$goflags" -o "$app/core/bluegate-vpn-tun" ./cmd/bluegate-vpn-tun)
-[ -z "$public" ] || (cd "$root/core" && go run ./tools/sign "$app/core/bluegate-vpn-tun")
+if [ -n "$public" ]; then
+  if [ -z "${CORE:-}" ]; then
+    (cd "$root/core" && go run ./tools/sign "$app/core/bluegate-vpn-core")
+  fi
+  (cd "$root/core" && go run ./tools/sign "$app/core/bluegate-vpn-tun")
+fi
 # The WARP engine (core/internal/warp), when this checkout has it:
 # third_party/aether/linux-<arch>/aether, which CI puts there
 # (.github/actions/warp-engine). Without it the build has no WARP.

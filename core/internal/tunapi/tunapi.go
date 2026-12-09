@@ -11,14 +11,16 @@
 // the routes, the stack, and the DNS rules) and keeps the connection for as
 // long as the TUN should run: when the connection ends, for whatever reason,
 // the service takes the TUN down. update and uninstall need no session and
-// keep their meaning in every protocol version, so any app can replace or
-// remove any installed service.
+// keep their meaning in every protocol version. A signed service accepts
+// only a signed BlueGate core or TUN executable as its client; removing it
+// additionally needs an administrator/root peer.
 //
 // Protocol 2 added the programs that skip the VPN (open's Programs, and
 // programs to change them while the TUN runs) and udp_refused. Protocol 3
 // added open's UDPPorts: the UDP the core takes, on the proxy's UDP ASSOCIATE.
 // Protocol 4 added udp_ports, to change them while the TUN runs (WARP takes
-// UDP to any port while it carries the connections).
+// UDP to any port while it carries the connections). Protocol 5 identifies a
+// bypass program by its full executable path, never by name or pattern.
 package tunapi
 
 import (
@@ -35,7 +37,7 @@ import (
 // it still speaks. A change that an older peer would misread raises
 // Protocol; dropping support for an old peer raises MinProtocol.
 const (
-	Protocol    = 4
+	Protocol    = 5
 	MinProtocol = 1
 )
 
@@ -97,6 +99,9 @@ const (
 	// (the reply to hello on a Unix socket; on Windows the pipe's access
 	// list keeps them out). Installing it as that user lets them in.
 	CodeNotAllowed = "not_allowed"
+	// CodeNotVerified: the connecting process is not a signed BlueGate core
+	// or TUN executable, or an uninstall did not come from an administrator.
+	CodeNotVerified = "not_verified"
 )
 
 // Message is every message; each type uses some of the fields.
@@ -133,10 +138,12 @@ type Message struct {
 	Message string `json:"message,omitempty"`
 }
 
-// Program is a program that skips the VPN, by its executable's file name
-// (steam.exe), compared without case.
+// Program is a program that skips the VPN. Path is the only identity that
+// can authorize bypass; Name is display/diagnostic text. A legacy name-only
+// or pattern entry therefore never matches.
 type Program struct {
 	Name string `json:"name"`
+	Path string `json:"path,omitempty"`
 	// UDPOnly: only its UDP (calls, games) skips the VPN; its TCP still goes
 	// to the core.
 	UDPOnly bool `json:"udp_only,omitempty"`

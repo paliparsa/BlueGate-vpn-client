@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/Microsoft/go-winio"
@@ -178,3 +179,44 @@ func ProcessPath(pid uint32) (string, error) {
 // Allowed reports whether the client of a connection the service accepted
 // may use it: the pipe's access list let in only those who may.
 func Allowed(net.Conn) bool { return true }
+
+// Privileged reports whether the accepted client's token is elevated
+// (administrator consent already given, or SYSTEM). An unelevated token of
+// an administrator account is not enough to uninstall the service.
+func Privileged(c net.Conn) bool {
+	pid, err := ClientProcess(c)
+	if err != nil || pid == 0 {
+		return false
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var token windows.Token
+	if err := windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token); err != nil {
+		return false
+	}
+	defer token.Close()
+	return token.IsElevated()
+}
+
+// ProcessIdentity is the executable path and creation time of pid. Together
+// they distinguish a reused PID from the process that owned a UDP socket.
+func ProcessIdentity(pid uint32) (string, string, error) {
+	path, err := ProcessPath(pid)
+	if err != nil {
+		return "", "", err
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return "", "", err
+	}
+	defer windows.CloseHandle(h)
+	var created, exited, kernel, user windows.Filetime
+	if err := windows.GetProcessTimes(h, &created, &exited, &kernel, &user); err != nil {
+		return "", "", err
+	}
+	start := uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime)
+	return path, strconv.FormatUint(start, 10), nil
+}

@@ -23,12 +23,12 @@ var testUDPPorts = []tunapi.PortRange{{From: 3478, To: 3478}, {From: 49152, To: 
 // and a call told to the core.
 func TestUDPRoutes(t *testing.T) {
 	fakeOwners(t, map[uint16]string{
-		1000: `C:\Games\Game.exe`,
-		1001: "/opt/telegram/Telegram.exe",
+		1000: bypassPath("Games", "Game.exe"),
+		1001: bypassPath("opt", "telegram", "Telegram.exe"),
 		1002: systemPath(),
-		1003: `C:\Apps\Discord.exe`,
+		1003: bypassPath("Apps", "Discord.exe"),
 	})
-	s, core := coreSession(t, tunapi.Program{Name: "game.exe"}, tunapi.Program{Name: "telegram.exe", UDPOnly: true})
+	s, core := coreSession(t, tunapi.Program{Name: "game.exe", Path: bypassPath("Games", "Game.exe")}, tunapi.Program{Name: "telegram.exe", Path: bypassPath("opt", "telegram", "Telegram.exe"), UDPOnly: true})
 	s.setUDPPorts(testUDPPorts)
 	for _, c := range []struct {
 		name string

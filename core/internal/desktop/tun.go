@@ -193,10 +193,10 @@ func (t *tunSync) run(ctx context.Context) {
 func tunPrograms(programs []config.TunProgram) []tunapi.Program {
 	out := make([]tunapi.Program, 0, len(programs)+1)
 	for _, p := range programs {
-		out = append(out, tunapi.Program{Name: p.Name, UDPOnly: p.UDPOnly})
+		out = append(out, tunapi.Program{Name: p.Name, Path: p.Path, UDPOnly: p.UDPOnly})
 	}
 	if bin, ok := warp.Binary(); ok {
-		out = append(out, tunapi.Program{Name: filepath.Base(bin)})
+		out = append(out, tunapi.Program{Name: filepath.Base(bin), Path: bin})
 	}
 	return out
 }
@@ -366,6 +366,10 @@ func (t *tunSync) connect(ctx context.Context) (*tunapi.Conn, tunapi.Message, er
 			conn.Close()
 			return nil, peer, failed(service.TunCodeOutdated, "the TUN service %s is older than this app %s; reinstall it", hello.Version, version.Current)
 		}
+		if !bundledTunTrusted() {
+			conn.Close()
+			return nil, peer, failed(service.TunCodeFailed, "the bundled TUN executable signature could not be verified; reinstall the app")
+		}
 		t.updated[hello.Version] = true
 		logx.Info("updating the TUN service from=%s to=%s", hello.Version, version.Current)
 		reply, err := t.ask(conn, tunapi.Message{Type: tunapi.TypeUpdate, Path: t.bundled})
@@ -410,6 +414,10 @@ func (t *tunSync) dialHello(ctx context.Context) (*tunapi.Conn, tunapi.Message, 
 	var e *tunapi.Error
 	if errors.As(err, &e) && e.Code == tunapi.CodeProtocol {
 		return conn, tunapi.Message{Type: tunapi.TypeError, Code: e.Code, Protocol: e.Protocol, MinProtocol: e.MinProtocol, Version: e.Version}, nil
+	}
+	if errors.As(err, &e) && e.Code == tunapi.CodeNotVerified {
+		conn.Close()
+		return nil, tunapi.Message{}, failed(service.TunCodeFailed, "the TUN service refused this core because its signature could not be verified; reinstall the app")
 	}
 	if errors.As(err, &e) && e.Code == tunapi.CodeNotAllowed {
 		// Installed by another user of this computer (a Unix socket): the

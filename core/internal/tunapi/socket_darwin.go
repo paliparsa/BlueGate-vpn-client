@@ -1,10 +1,10 @@
 package tunapi
 
 import (
-	"bytes"
-	"encoding/binary"
 	"errors"
+	"fmt"
 	"net"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -36,20 +36,49 @@ func peer(c net.Conn) (peerInfo, error) {
 	return p, err
 }
 
-// ProcessPath is the executable of process pid: the path the kernel keeps
-// before its arguments (kern.procargs2: argc, then the path).
+// ProcessPath is the executable of process pid from proc_pidpath. It must
+// not use kern.procargs2: argv[0] there is chosen by the caller of exec and
+// can name the genuine BlueGate executable while running another program.
 func ProcessPath(pid uint32) (string, error) {
-	data, err := unix.SysctlRaw("kern.procargs2", int(pid))
-	if err != nil {
-		return "", err
+	const (
+		sysProcInfo         = 336
+		procInfoCallPidInfo = 2
+		procPidPathInfo     = 11
+		procPidPathInfoSize = 4096
+	)
+	buf := make([]byte, procPidPathInfoSize)
+	n, _, errno := unix.Syscall6(sysProcInfo, procInfoCallPidInfo, uintptr(pid),
+		procPidPathInfo, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if errno != 0 {
+		return "", errno
 	}
-	if len(data) < 4 {
-		return "", errors.New("no process arguments")
-	}
-	_ = binary.LittleEndian.Uint32(data[:4]) // argc
-	path, _, ok := bytes.Cut(data[4:], []byte{0})
-	if !ok || len(path) == 0 {
+	if n == 0 || n > uintptr(len(buf)) {
 		return "", errors.New("no executable path")
 	}
-	return string(path), nil
+	path := string(buf[:n])
+	// proc_pidpath returns a NUL-terminated string; some kernels include the
+	// terminator in the returned length.
+	for len(path) > 0 && path[len(path)-1] == 0 {
+		path = path[:len(path)-1]
+	}
+	if path == "" {
+		return "", errors.New("no executable path")
+	}
+	return path, nil
+}
+
+// ProcessIdentity is the executable path and kernel start time of pid.
+// Together they distinguish a reused PID from the process that owned a UDP
+// socket.
+func ProcessIdentity(pid uint32) (string, string, error) {
+	path, err := ProcessPath(pid)
+	if err != nil {
+		return "", "", err
+	}
+	kp, err := unix.SysctlKinfoProc("kern.proc.pid", int(pid))
+	if err != nil {
+		return "", "", err
+	}
+	start := kp.Proc.P_starttime
+	return path, fmt.Sprintf("%d.%06d", start.Sec, start.Usec), nil
 }

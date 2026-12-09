@@ -73,6 +73,12 @@ try {
         go build -trimpath -ldflags $ldflags -o "$coreOut\bluegate-vpn-core.exe" ./cmd/bluegate-vpn-core
     }
     if ($LASTEXITCODE -ne 0) { throw 'go build failed' }
+    if ($public) {
+        go run ./tools/sign "$coreOut\bluegate-vpn-core.exe"
+        if ($LASTEXITCODE -ne 0) { throw 'signing the core failed' }
+    } else {
+        Remove-Item "$coreOut\bluegate-vpn-core.exe.sig" -ErrorAction SilentlyContinue
+    }
 } finally {
     Remove-Item Env:APP_VERSION -ErrorAction SilentlyContinue
     Pop-Location
@@ -141,10 +147,12 @@ if ($LASTEXITCODE -ge 8) { throw "copying the app failed (robocopy $LASTEXITCODE
 # old icon, say) must not stay behind and be used.
 robocopy "$release\data" "$dir\data" /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copying the app's assets failed (robocopy $LASTEXITCODE)" }
-robocopy $coreOut "$dir\core" bluegate-vpn-core.exe bluegate-vpn-tun.exe bluegate-vpn-tun.exe.sig aether.exe /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $coreOut "$dir\core" bluegate-vpn-core.exe bluegate-vpn-core.exe.sig bluegate-vpn-tun.exe bluegate-vpn-tun.exe.sig aether.exe /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copying the core failed (robocopy $LASTEXITCODE)" }
-if (-not (Test-Path "$coreOut\bluegate-vpn-tun.exe.sig")) {
-    Remove-Item "$dir\core\bluegate-vpn-tun.exe.sig" -ErrorAction SilentlyContinue
+foreach ($sig in 'bluegate-vpn-core.exe.sig', 'bluegate-vpn-tun.exe.sig') {
+    if (-not (Test-Path "$coreOut\$sig")) {
+        Remove-Item "$dir\core\$sig" -ErrorAction SilentlyContinue
+    }
 }
 Set-ItemProperty $uninstallKey -Name DisplayVersion -Value $version
 Write-Host "Installed $version in $dir"

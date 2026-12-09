@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"path"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -48,6 +48,10 @@ type TunStatus struct {
 	ServiceHealthy bool `json:"service_healthy"`
 	// ServiceProblem says why it is not healthy, when known.
 	ServiceProblem string `json:"service_problem,omitempty"`
+	// BundledTrusted: the TUN executable beside the core has a valid project
+	// signature (or this is an unsigned developer build). The app must not
+	// spawn it for install/uninstall when false.
+	BundledTrusted bool `json:"bundled_trusted"`
 	// LogTail is the service log's last lines, only with a problem, so the
 	// app can show the real reason instead of a generic failure.
 	LogTail string `json:"log_tail,omitempty"`
@@ -65,11 +69,12 @@ type TunStatus struct {
 
 // TunServiceInfo is the host's inspection of the installed TUN service.
 type TunServiceInfo struct {
-	Installed bool
-	Healthy   bool
-	Version   string
-	Problem   string
-	LogTail   string
+	Installed      bool
+	Healthy        bool
+	BundledTrusted bool
+	Version        string
+	Problem        string
+	LogTail        string
 }
 
 // tunProgramsSupported: TunStatus.ProgramsSupported.
@@ -266,7 +271,7 @@ func (d *Daemon) tunStatus(cfg config.Config) *TunStatus {
 	d.tun.mu.Unlock()
 	if d.TunServiceInfo != nil {
 		info := d.TunServiceInfo()
-		s.Installed, s.ServiceHealthy = info.Installed, info.Healthy
+		s.Installed, s.ServiceHealthy, s.BundledTrusted = info.Installed, info.Healthy, info.BundledTrusted
 		s.ServiceProblem = info.Problem
 		if s.ServiceVersion == "" {
 			s.ServiceVersion = info.Version
@@ -277,28 +282,50 @@ func (d *Daemon) tunStatus(cfg config.Config) *TunStatus {
 	} else {
 		s.Installed = d.TunInstalled != nil && d.TunInstalled()
 		s.ServiceHealthy = s.Installed
+		s.BundledTrusted = true
 	}
 	s.ProgramsSupported = tunProgramsSupported
-	// Once it skips the VPN, by name or by a pattern, there is nothing left
-	// to offer.
+	// Once this exact executable skips the VPN, there is nothing left to
+	// offer. A legacy name/pattern entry does not suppress the offer.
 	if s.State == TunOn && !slices.ContainsFunc(programs, func(p config.TunProgram) bool {
-		return matchProgram(p.Name, refused)
+		return sameProgramPath(p.Path, refusedPath)
 	}) {
 		s.RefusedUDP, s.RefusedUDPPath = refused, refusedPath
 	}
 	return &s
 }
 
-// matchProgram is tunapi.MatchProgram, which this package does not import
-// (the phone's core has no TUN service): a file name without case, or a
-// pattern with * and ?.
-func matchProgram(pattern, name string) bool {
-	pattern, name = strings.ToLower(pattern), strings.ToLower(name)
-	if !strings.ContainsAny(pattern, "*?") {
-		return pattern == name
+// sameProgramPath compares full executable paths without importing tunapi
+// into the phone core. It mirrors tunapi.CanonicalProgramPath for the paths
+// the desktop core reports.
+func sameProgramPath(a, b string) bool {
+	canonical := func(path string) string {
+		path = strings.TrimSpace(strings.TrimSuffix(path, " (deleted)"))
+		if path == "" || strings.ContainsAny(path, "*?\x00") {
+			return ""
+		}
+		if runtime.GOOS == "windows" {
+			path = strings.ReplaceAll(path, "/", `\`)
+			path = strings.TrimPrefix(path, `\\?\`)
+			if len(path) < 3 || path[1] != ':' || path[2] != '\\' {
+				if !strings.HasPrefix(path, `\\`) {
+					return ""
+				}
+			}
+		} else if !filepath.IsAbs(path) {
+			return ""
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		path = filepath.Clean(path)
+		if runtime.GOOS == "windows" {
+			path = strings.ToLower(strings.TrimPrefix(path, `\\?\`))
+		}
+		return path
 	}
-	ok, err := path.Match(pattern, name)
-	return err == nil && ok
+	ca, cb := canonical(a), canonical(b)
+	return ca != "" && ca == cb
 }
 
 // ReconnectUpstream opens new upstream sessions: the TUN is starting, and

@@ -359,13 +359,13 @@ func (s *session) udpRoute(source, dst netip.AddrPort) udpVerdict {
 	}
 	path := s.owners.udp(source)
 	name := programName(path)
-	if udpOnly, ok := set.lookup(name); ok && (!udpOnly || dst.Port() != 443) {
+	if udpOnly, ok := set.lookup(path); ok && (!udpOnly || dst.Port() != 443) {
 		return udpDirect
 	}
 	if carried {
 		return udpThroughVPN
 	}
-	if _, ok := set.lookup(name); !ok && call && name != "" && !tunapi.SystemProgram(path) {
+	if _, ok := set.lookup(path); !ok && call && name != "" && !tunapi.SystemProgram(path) {
 		s.tellRefused(name, path)
 	}
 	return udpRefused

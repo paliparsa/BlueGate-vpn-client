@@ -145,6 +145,10 @@ func Install(user string) error {
 	if err != nil {
 		return err
 	}
+	data, sig, err := verifySelfForInstall()
+	if err != nil {
+		return err
+	}
 	dir, err := InstallDir()
 	if err != nil {
 		return err
@@ -168,13 +172,23 @@ func Install(user string) error {
 		return err
 	}
 	if !strings.EqualFold(filepath.Clean(self), filepath.Clean(target)) {
-		data, err := os.ReadFile(self)
-		if err != nil {
-			return err
+		if data == nil {
+			var err error
+			data, err = os.ReadFile(self)
+			if err != nil {
+				return err
+			}
 		}
 		if err := replaceFile(target, data, 0o755); err != nil {
 			return fmt.Errorf("copying the service to %s: %w", dir, err)
 		}
+	}
+	if sig != nil {
+		if err := replaceFile(SignatureFile(target), sig, 0o644); err != nil {
+			return fmt.Errorf("copying the service signature to %s: %w", dir, err)
+		}
+	} else {
+		_ = os.Remove(SignatureFile(target))
 	}
 	cfg := mgr.Config{
 		ServiceType:  windows.SERVICE_WIN32_OWN_PROCESS,
@@ -242,8 +256,7 @@ func stopService(s *mgr.Service) error {
 }
 
 // Uninstall stops and removes the service and its folder. It needs
-// administrator rights; a running service removes itself (removeSelf)
-// when asked through its pipe.
+// administrator rights.
 func Uninstall() error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -327,7 +340,7 @@ func removeFolder(dir string) error {
 // not be older, and takes the running file's name; a copy of it restarts
 // the service once this process has ended.
 func applyUpdate(self, path string) error {
-	data, err := readSigned(path)
+	data, sig, err := readSigned(path)
 	if err != nil {
 		return err
 	}
@@ -361,6 +374,9 @@ func applyUpdate(self, path string) error {
 	if err := os.Rename(next, self); err != nil {
 		_ = os.Rename(old, self)
 		os.Remove(next)
+		return err
+	}
+	if err := replaceFile(SignatureFile(self), sig, 0o644); err != nil {
 		return err
 	}
 	return startDetached(self, "restart-service", false, strconv.Itoa(os.Getpid()))

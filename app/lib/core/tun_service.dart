@@ -25,8 +25,8 @@ class TunServiceFailed extends TunServiceResult {
 /// The TUN mode's service (core/cmd/bluegate-vpn-tun), beside the core: its
 /// install command asks for administrator rights itself (one prompt:
 /// Windows', polkit's on Linux, the administrator password on macOS),
-/// installs the service, and starts it; its uninstall command removes it,
-/// through the running service without a prompt. The core then uses the
+/// installs the service, and starts it; its uninstall command removes it
+/// only after administrator consent. The core then uses the
 /// service; the app only installs it.
 class TunService {
   TunService(this.executable);

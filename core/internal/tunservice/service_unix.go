@@ -138,6 +138,13 @@ func Install(uid string) error {
 	if err != nil {
 		return err
 	}
+	// Verify before stopping a working service or copying anything into the
+	// root-owned folder. In a signed build only the exact checked bytes and
+	// their signature are installed.
+	data, sig, err := verifySelfForInstall()
+	if err != nil {
+		return err
+	}
 	dir := InstallDir
 	target := filepath.Join(dir, tunapi.ExeName)
 	if err := stopInstalled(); err != nil {
@@ -148,13 +155,23 @@ func Install(uid string) error {
 		return err
 	}
 	if filepath.Clean(self) != filepath.Clean(target) {
-		data, err := os.ReadFile(self)
-		if err != nil {
-			return err
+		if data == nil {
+			var err error
+			data, err = os.ReadFile(self)
+			if err != nil {
+				return err
+			}
 		}
 		if err := replaceFile(target, data, 0o755); err != nil {
 			return fmt.Errorf("copying the service to %s: %w", dir, err)
 		}
+	}
+	if sig != nil {
+		if err := replaceFile(SignatureFile(target), sig, 0o644); err != nil {
+			return fmt.Errorf("copying the service signature to %s: %w", dir, err)
+		}
+	} else {
+		_ = os.Remove(SignatureFile(target))
 	}
 	if err := addUser(dir, uid); err != nil {
 		return err
@@ -165,9 +182,7 @@ func Install(uid string) error {
 	return waitForService(15 * time.Second)
 }
 
-// Uninstall stops and removes the service and its folder. It needs root;
-// a running service removes itself (removeSelf) when asked through its
-// socket.
+// Uninstall stops and removes the service and its folder. It needs root.
 func Uninstall() error {
 	if os.Geteuid() != 0 {
 		return errors.New("removing the service needs root")
@@ -210,7 +225,7 @@ func removeFolder(dir string) error {
 // takes the running file's name (the running process keeps the old file
 // open). The init system starts it once this process has ended.
 func applyUpdate(self, path string) error {
-	data, err := readSigned(path)
+	data, sig, err := readSigned(path)
 	if err != nil {
 		return err
 	}
@@ -237,7 +252,7 @@ func applyUpdate(self, path string) error {
 		os.Remove(next)
 		return err
 	}
-	return nil
+	return replaceFile(SignatureFile(self), sig, 0o644)
 }
 
 // run runs a system tool and returns its error with what it said.

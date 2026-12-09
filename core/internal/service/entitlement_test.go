@@ -127,7 +127,7 @@ func TestEntitlementGate(t *testing.T) {
 	// The consumer build is gated by default (security C3): a fresh
 	// daemon is locked, off, and refuses power-on until the app
 	// reports a valid entitlement. The server build is exempt.
-	d2 := newTestDaemon(t)
+	d2 := newRawTestDaemon(t)
 	if StandaloneCore {
 		if d2.dashboardLocked() || !d2.entitlementOpen("backup") {
 			t.Fatal("server core gated")

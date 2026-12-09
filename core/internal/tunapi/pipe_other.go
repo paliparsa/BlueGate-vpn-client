@@ -42,3 +42,9 @@ func ProcessPath(uint32) (string, error) { return "", errUnsupported }
 // Allowed reports whether the client of a connection the service accepted
 // may use it.
 func Allowed(net.Conn) bool { return false }
+
+// Privileged reports whether the accepted client is an administrator/root.
+func Privileged(net.Conn) bool { return false }
+
+// ProcessIdentity is the executable path and process start identity.
+func ProcessIdentity(uint32) (string, string, error) { return "", "", errUnsupported }

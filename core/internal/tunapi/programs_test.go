@@ -5,23 +5,25 @@ import (
 	"testing"
 )
 
-func TestProgramsMatchByNameOrPattern(t *testing.T) {
-	for _, c := range []struct {
-		pattern, name string
-		want          bool
-	}{
-		{"steam.exe", "Steam.EXE", true},
-		{"steam.exe", "steamwebhelper.exe", false},
-		{"steam*", "steamwebhelper.exe", true},
-		{"STEAM*", "steam.exe", true},
-		{"*game*", "MyGameClient.exe", true},
-		{"tele?ram.exe", "Telegram.exe", true},
-		{"steam*", "notsteam.exe", false},
-		{"app[1].exe", "app[1].exe", true}, // no * or ?: the name as it is
-		{"[*", "x", false},                 // a broken pattern matches nothing
-	} {
-		if got := MatchProgram(c.pattern, c.name); got != c.want {
-			t.Errorf("MatchProgram(%q, %q) = %v, want %v", c.pattern, c.name, got, c.want)
+func TestProgramsMatchOnlyByCanonicalPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		if !SameProgramPath(`C:\Games\Steam\steam.exe`, `c:/games/steam/../steam/STEAM.EXE`) {
+			t.Fatal("the same Windows path did not match")
+		}
+		if SameProgramPath(`C:\Games\Steam\steam.exe`, `C:\Users\u\steam.exe`) {
+			t.Fatal("a same-name program in another folder matched")
+		}
+	} else {
+		if !SameProgramPath("/opt/steam/steam", "/opt/steam/../steam/steam") {
+			t.Fatal("the same path did not match")
+		}
+		if SameProgramPath("/opt/steam/steam", "/home/u/steam") {
+			t.Fatal("a same-name program in another folder matched")
+		}
+	}
+	for _, bad := range []string{"", "steam.exe", "steam*", "../steam", "*game*"} {
+		if CanonicalProgramPath(bad) != "" {
+			t.Errorf("CanonicalProgramPath(%q) was accepted as an identity", bad)
 		}
 	}
 }

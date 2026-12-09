@@ -167,25 +167,23 @@ const (
 
 // TunProgram is a program that skips the VPN.
 type TunProgram struct {
-	// Name is its executable's file name (steam.exe), compared without
-	// case, so that it holds after an update moves the program's folder;
-	// or a pattern with * (any text) and ? (one character): steam* is every
-	// Steam program (tunapi.MatchProgram).
+	// Name is its executable's file name (steam.exe), for display only.
 	Name string `json:"name"`
 	// UDPOnly sends only its UDP directly; its TCP still goes through the
 	// VPN. For a call or a game on a UDP port Mozilla does not carry.
 	UDPOnly bool `json:"udp_only,omitempty"`
-	// Path is where the program was when it was chosen, for the settings
-	// to show; only Name decides, so a program that moved still matches.
+	// Path is the full executable path and the only bypass identity. A
+	// legacy name-only or wildcard entry has no path and never matches; it
+	// must be chosen again from a running program or file.
 	Path string `json:"path,omitempty"`
 }
 
 // MaxTunPrograms bounds tun.programs.
 const MaxTunPrograms = 200
 
-// CleanTunPrograms keeps each program once (the first), by its file name
-// without a folder (a name given with its folder keeps it as its path), and
-// drops empty names.
+// CleanTunPrograms keeps each program once (the first), by full path when
+// present (so two same-name programs in different folders are distinct), and
+// drops empty names. A name given with its folder keeps it as its path.
 func CleanTunPrograms(programs []TunProgram) []TunProgram {
 	out := make([]TunProgram, 0, len(programs))
 	seen := map[string]bool{}
@@ -197,7 +195,15 @@ func CleanTunPrograms(programs []TunProgram) []TunProgram {
 			}
 			name = name[i+1:]
 		}
-		key := strings.ToLower(name)
+		if path != "" && strings.ContainsAny(name, "*?") {
+			if i := strings.LastIndexAny(path, `/\`); i >= 0 {
+				name = path[i+1:]
+			}
+		}
+		key := "name:" + strings.ToLower(name)
+		if path != "" {
+			key = "path:" + strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
+		}
 		if name == "" || seen[key] {
 			continue
 		}

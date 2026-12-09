@@ -25,17 +25,31 @@ var appSource = netip.MustParseAddrPort("198.18.0.1:50000")
 // lookups.
 func fakeOwners(t *testing.T, byPort map[uint16]string) *atomic.Int32 {
 	t.Helper()
-	old := findProgram
+	old, oldIdentity := findProgram, processIdentity
 	var lookups atomic.Int32
-	findProgram = func(_ bool, source netip.AddrPort) (string, error) {
+	findProgram = func(_ bool, source netip.AddrPort) (programOwner, error) {
 		lookups.Add(1)
 		if path, ok := byPort[source.Port()]; ok {
-			return path, nil
+			return programOwner{pid: uint32(source.Port()), path: path, start: "1"}, nil
 		}
-		return "", errors.New("no such socket")
+		return programOwner{}, errors.New("no such socket")
 	}
-	t.Cleanup(func() { findProgram = old })
+	processIdentity = func(pid uint32) (string, string, error) {
+		if path, ok := byPort[uint16(pid)]; ok {
+			return path, "1", nil
+		}
+		return "", "", errors.New("no such process")
+	}
+	t.Cleanup(func() { findProgram, processIdentity = old, oldIdentity })
 	return &lookups
+}
+
+// bypassPath is an absolute executable path in this OS's form.
+func bypassPath(parts ...string) string {
+	if runtime.GOOS == "windows" {
+		return `C:\` + strings.Join(parts, `\`)
+	}
+	return "/" + strings.Join(parts, "/")
 }
 
 // port is appSource on another port.
@@ -78,32 +92,35 @@ func systemPath() string {
 	return "/usr/sbin/chronyd"
 }
 
-// Programs are known by their file name without case, or by a pattern,
-// which a name wins over.
-func TestProgramsAreKnownByTheirFileName(t *testing.T) {
+// Programs are known only by canonical full path. Legacy name-only and
+// wildcard entries never match, and a same-name executable elsewhere does
+// not inherit bypass.
+func TestProgramsAreKnownOnlyByFullPath(t *testing.T) {
+	steam := bypassPath("Games", "Steam", "steam.exe")
+	telegram := bypassPath("Apps", "Telegram.exe")
 	set := newProgramSet([]tunapi.Program{
-		{Name: " Steam.EXE "},
-		{Name: "Telegram.exe", UDPOnly: true},
-		{Name: ""},
+		{Name: "steam.exe", Path: steam},
+		{Name: "Telegram.exe", Path: telegram, UDPOnly: true},
+		{Name: "legacy.exe"},
 		{Name: "steam*", UDPOnly: true},
 		{Name: "*game*"},
 	})
-	if set.size() != 4 {
+	if set.size() != 2 {
 		t.Fatalf("set %+v", set)
 	}
 	for _, c := range []struct {
-		name        string
+		path        string
 		ok, udpOnly bool
 	}{
-		{"steam.exe", true, false},
-		{"TELEGRAM.EXE", true, true},
-		{"steamwebhelper.exe", true, true},
-		{"MyGameClient.exe", true, false},
-		{"curl.exe", false, false},
+		{steam, true, false},
+		{telegram, true, true},
+		{bypassPath("Users", "u", "steam.exe"), false, false},
+		{bypassPath("Games", "Steam", "steamwebhelper.exe"), false, false},
+		{"steam.exe", false, false},
 		{"", false, false},
 	} {
-		if udpOnly, ok := set.lookup(c.name); ok != c.ok || udpOnly != c.udpOnly {
-			t.Errorf("lookup(%q) = %v %v, want %v %v", c.name, udpOnly, ok, c.udpOnly, c.ok)
+		if udpOnly, ok := set.lookup(c.path); ok != c.ok || udpOnly != c.udpOnly {
+			t.Errorf("lookup(%q) = %v %v, want %v %v", c.path, udpOnly, ok, c.udpOnly, c.ok)
 		}
 	}
 	for path, want := range map[string]string{
@@ -145,12 +162,12 @@ func TestCallsAndGamesAreToldFromQUICAndLocalUDP(t *testing.T) {
 // call of theirs is told to the core once, not one of the system's.
 func TestUDPOfTheProgramsThatSkipTheVPNIsTaken(t *testing.T) {
 	lookups := fakeOwners(t, map[uint16]string{
-		1000: `C:\Games\Game.exe`,
-		1001: "/opt/telegram/Telegram.exe",
+		1000: bypassPath("Games", "Game.exe"),
+		1001: bypassPath("opt", "telegram", "Telegram.exe"),
 		1002: systemPath(),
-		1003: `C:\Users\u\AppData\Local\Discord\app-1.0.9\Discord.exe`,
+		1003: bypassPath("Users", "u", "Discord", "Discord.exe"),
 	})
-	s, core := coreSession(t, tunapi.Program{Name: "game.exe"}, tunapi.Program{Name: "telegram.exe", UDPOnly: true})
+	s, core := coreSession(t, tunapi.Program{Name: "game.exe", Path: bypassPath("Games", "Game.exe")}, tunapi.Program{Name: "telegram.exe", Path: bypassPath("opt", "telegram", "Telegram.exe"), UDPOnly: true})
 	call, quic := netip.MustParseAddrPort("1.2.3.4:3478"), netip.MustParseAddrPort("1.2.3.4:443")
 	for _, c := range []struct {
 		port uint16
@@ -204,7 +221,7 @@ func TestUDPOfTheProgramsThatSkipTheVPNIsTaken(t *testing.T) {
 // The core is told nothing before it reads (the TUN routed) or when it
 // speaks protocol 1.
 func TestRefusedCallsWaitForACoreThatReads(t *testing.T) {
-	fakeOwners(t, map[uint16]string{1003: `C:\Apps\Discord.exe`})
+	fakeOwners(t, map[uint16]string{1003: bypassPath("Apps", "Discord.exe")})
 	call := netip.MustParseAddrPort("1.2.3.4:3478")
 	s, core := coreSession(t)
 	s.live.Store(false)
@@ -228,7 +245,7 @@ func TestRefusedCallsWaitForACoreThatReads(t *testing.T) {
 // The TCP of a program whose traffic skips the VPN connects directly;
 // that of one whose UDP alone skips it, and of the rest, goes to the core.
 func TestTCPOfAProgramThatSkipsTheVPNConnectsDirectly(t *testing.T) {
-	fakeOwners(t, map[uint16]string{2000: `C:\Tools\curl.exe`, 2001: `C:\Apps\Telegram.exe`})
+	fakeOwners(t, map[uint16]string{2000: bypassPath("Tools", "curl.exe"), 2001: bypassPath("Apps", "Telegram.exe")})
 	var mu sync.Mutex
 	var direct []string
 	old := dialDirect
@@ -242,7 +259,7 @@ func TestTCPOfAProgramThatSkipsTheVPNConnectsDirectly(t *testing.T) {
 	}
 	t.Cleanup(func() { dialDirect = old })
 	s := testSession(t, socksServer(t, "u", "p"))
-	s.setPrograms([]tunapi.Program{{Name: "CURL.EXE"}, {Name: "telegram.exe", UDPOnly: true}})
+	s.setPrograms([]tunapi.Program{{Name: "curl.exe", Path: bypassPath("Tools", "curl.exe")}, {Name: "telegram.exe", Path: bypassPath("Apps", "Telegram.exe"), UDPOnly: true}})
 	reply, _ := s.dns.Answer(dnsQuery(t, "example.com."))
 	dst := netip.AddrPortFrom(lastA(t, reply), 443)
 	for _, c := range []struct {
@@ -335,9 +352,9 @@ func TestDirectUDPGoesOutAndComesBack(t *testing.T) {
 		return nil, errors.New("no such name")
 	}
 	t.Cleanup(func() { lookupDirect = old })
-	fakeOwners(t, map[uint16]string{1000: `C:\Games\Game.exe`})
+	fakeOwners(t, map[uint16]string{1000: bypassPath("Games", "Game.exe")})
 	s := testSession(t, "127.0.0.1:1")
-	s.setPrograms([]tunapi.Program{{Name: "game.exe"}})
+	s.setPrograms([]tunapi.Program{{Name: "game.exe", Path: bypassPath("Games", "Game.exe")}})
 	reply, _ := s.dns.Answer(dnsQuery(t, "echo.example."))
 	fake := netip.AddrPortFrom(lastA(t, reply), echo.Port())
 	f := newFakePacketFlow()
@@ -387,7 +404,7 @@ func TestTheProgramsChangeWhileTheTUNRuns(t *testing.T) {
 		t.Fatalf("programs before open: %+v", reply)
 	}
 	open := openMessage
-	open.Programs = []tunapi.Program{{Name: "steam.exe"}}
+	open.Programs = []tunapi.Program{{Name: "steam.exe", Path: bypassPath("Games", "steam.exe")}}
 	if reply := roundTrip(t, c, open); reply.Type != tunapi.TypeOpened {
 		t.Fatalf("open: %+v", reply)
 	}
@@ -397,7 +414,7 @@ func TestTheProgramsChangeWhileTheTUNRuns(t *testing.T) {
 	h.s.mu.Unlock()
 	if set := sess.programSet(); set.size() != 1 {
 		t.Fatalf("opened with %+v", set)
-	} else if udpOnly, ok := set.lookup("steam.exe"); !ok || udpOnly {
+	} else if udpOnly, ok := set.lookup(bypassPath("Games", "steam.exe")); !ok || udpOnly {
 		t.Fatalf("opened with %+v", set)
 	}
 	if sess.live.Load() {
@@ -407,10 +424,10 @@ func TestTheProgramsChangeWhileTheTUNRuns(t *testing.T) {
 		t.Fatalf("route: %+v", reply)
 	}
 	waitFor(t, "the session to be live", sess.live.Load)
-	if reply := roundTrip(t, c, tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "Discord.exe", UDPOnly: true}}}); reply.Type != tunapi.TypeProgramsSet {
+	if reply := roundTrip(t, c, tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "Discord.exe", Path: bypassPath("Apps", "Discord.exe"), UDPOnly: true}}}); reply.Type != tunapi.TypeProgramsSet {
 		t.Fatalf("programs: %+v", reply)
 	}
-	if set := sess.programSet(); set.size() != 1 || !set.names["discord.exe"] {
+	if set := sess.programSet(); set.size() != 1 || !set.paths[tunapi.CanonicalProgramPath(bypassPath("Apps", "Discord.exe"))] {
 		t.Fatalf("changed to %v", set)
 	}
 	if n := dev.resets.Load(); n != 1 {

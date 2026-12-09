@@ -38,12 +38,13 @@ func TestTheProgramOfAConnectionIsFound(t *testing.T) {
 		// Bound to any address: found by its port.
 		{true, netip.AddrPortFrom(netip.MustParseAddr("198.18.0.1"), u.LocalAddr().(*net.UDPAddr).AddrPort().Port())},
 	} {
-		path, err := ownerPath(s.udp, s.addr)
+		found, err := ownerProgram(s.udp, s.addr)
+		path := found.path
 		if err != nil || !strings.EqualFold(path, self) {
 			t.Errorf("udp=%v %s: %q %v, want %q", s.udp, s.addr, path, err, self)
 		}
 	}
-	if path, err := ownerPath(false, netip.MustParseAddrPort("198.18.0.1:1")); err == nil {
-		t.Errorf("a socket nobody has was found: %q", path)
+	if found, err := ownerProgram(false, netip.MustParseAddrPort("198.18.0.1:1")); err == nil {
+		t.Errorf("a socket nobody has was found: %q", found.path)
 	}
 }

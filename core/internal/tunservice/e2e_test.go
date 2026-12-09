@@ -41,7 +41,7 @@ func TestEndToEnd(t *testing.T) {
 	self, _ := os.Executable()
 	s := NewServer(Config{Version: "9.9.9", Self: self})
 	s.allowed = func(net.Conn) bool { return true }
-	s.clientPath = func(net.Conn) (string, error) { return self, nil }
+	s.verifyClient = func(net.Conn) (clientRole, string, error) { return roleCore, self, nil }
 	a, b := net.Pipe()
 	go s.serveConn(b)
 	c := tunapi.NewConn(a)
@@ -132,7 +132,8 @@ func TestEndToEnd(t *testing.T) {
 
 	// Programs that skip the VPN: curl's TCP connects directly, so the
 	// stand-in sees nothing of it.
-	ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "curl"}}}, tunapi.TypeProgramsSet)
+	curlPath := sh(t, "readlink -f \"$(command -v curl)\"")
+	ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: []tunapi.Program{{Name: "curl", Path: curlPath}}}, tunapi.TypeProgramsSet)
 	through := seen.count("1.1.1.1:443")
 	code = sh(t, "curl -sS -m 20 -o /dev/null -w '%{http_code}' https://1.1.1.1/")
 	if (code != "200" && code != "301") || seen.count("1.1.1.1:443") != through {
@@ -155,10 +156,7 @@ func TestEndToEnd(t *testing.T) {
 		if !slices.ContainsFunc(refused, func(name string) bool { return slices.Contains(names, name) }) {
 			t.Errorf("the service told of %v, want one of %v", refused, names)
 		}
-		programs := []tunapi.Program{{Name: "curl"}}
-		for _, name := range names {
-			programs = append(programs, tunapi.Program{Name: name, UDPOnly: true})
-		}
+		programs := []tunapi.Program{{Name: "curl", Path: curlPath}, {Name: filepath.Base(python), Path: python, UDPOnly: true}}
 		ask(tunapi.Message{Type: tunapi.TypePrograms, Programs: programs}, tunapi.TypeProgramsSet)
 		if out := sh(t, "python3 "+script); out == "refused" {
 			t.Errorf("a call of a program whose UDP skips the VPN was refused")

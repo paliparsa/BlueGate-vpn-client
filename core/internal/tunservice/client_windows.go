@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -19,6 +18,9 @@ import (
 // Windows' prompt names the program itself, so prompt (macOS') is not
 // used.
 func InstallForUser(prompt string) error {
+	if _, _, err := verifySelfForInstall(); err != nil {
+		return err
+	}
 	user, err := currentUser()
 	if err != nil {
 		return err
@@ -29,14 +31,12 @@ func InstallForUser(prompt string) error {
 	return runElevated("install-as-admin", "-user", user)
 }
 
-// UninstallForUser removes the service: through its pipe while it runs,
-// with no prompt; else elevated.
+// UninstallForUser removes the service elevated. It never uses the running
+// service's pipe without a prompt: any same-user process could execute the
+// genuine TUN binary, so deletion needs administrator consent.
 func UninstallForUser(prompt string) error {
 	if installed, err := tunapi.Installed(); err == nil && !installed {
 		return nil
-	}
-	if err := askService(tunapi.Message{Type: tunapi.TypeUninstall}, tunapi.TypeUninstalling); err == nil {
-		return waitRemoved(30 * time.Second)
 	}
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return Uninstall()

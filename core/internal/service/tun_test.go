@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"net/http"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -64,23 +65,31 @@ func TestTheRefusedProgramShowsWhileTheTUNRuns(t *testing.T) {
 	if s := status(t, d); s.RefusedUDP != "" || s.ProgramsSupported != tunProgramsSupported {
 		t.Fatalf("status %+v", s)
 	}
-	d.NoteRefusedUDP("Discord.exe", `C:\Apps\Discord.exe`)
-	if s := status(t, d); s.RefusedUDP != "Discord.exe" || s.RefusedUDPPath != `C:\Apps\Discord.exe` {
+	discordPath := "/Apps/Discord.exe"
+	if runtime.GOOS == "windows" {
+		discordPath = `C:\Apps\Discord.exe`
+	}
+	d.NoteRefusedUDP("Discord.exe", discordPath)
+	if s := status(t, d); s.RefusedUDP != "Discord.exe" || s.RefusedUDPPath != discordPath {
 		t.Fatalf("refused %q at %q, want Discord.exe", s.RefusedUDP, s.RefusedUDPPath)
 	}
 	cfg := d.config()
-	cfg.Tun.Programs = []config.TunProgram{{Name: `C:\Apps\discord.exe`, UDPOnly: true}}
+	cfg.Tun.Programs = []config.TunProgram{{Name: "Discord.exe", Path: discordPath, UDPOnly: true}}
 	if _, err := d.updateSettings(cfg, nil); err != nil {
 		t.Fatal(err)
 	}
 	// The folder given with the name is kept as its path.
-	if want := []config.TunProgram{{Name: "discord.exe", UDPOnly: true, Path: `C:\Apps\discord.exe`}}; !slices.Equal(d.TunPrograms(), want) {
+	if want := []config.TunProgram{{Name: "Discord.exe", UDPOnly: true, Path: discordPath}}; !slices.Equal(d.TunPrograms(), want) {
 		t.Fatalf("programs %+v, want %+v", d.TunPrograms(), want)
 	}
 	if s := status(t, d); s.RefusedUDP != "" {
 		t.Fatalf("a program that skips the VPN is still offered: %q", s.RefusedUDP)
 	}
-	d.NoteRefusedUDP("SteamWebHelper.exe", "")
+	steamPath := "/Games/SteamWebHelper.exe"
+	if runtime.GOOS == "windows" {
+		steamPath = `C:\Games\SteamWebHelper.exe`
+	}
+	d.NoteRefusedUDP("SteamWebHelper.exe", steamPath)
 	if s := status(t, d); s.RefusedUDP != "SteamWebHelper.exe" {
 		t.Fatalf("refused %q, want SteamWebHelper.exe", s.RefusedUDP)
 	}
@@ -88,8 +97,8 @@ func TestTheRefusedProgramShowsWhileTheTUNRuns(t *testing.T) {
 	if _, err := d.updateSettings(cfg, nil); err != nil {
 		t.Fatal(err)
 	}
-	if s := status(t, d); s.RefusedUDP != "" {
-		t.Fatalf("a program a pattern sends directly is still offered: %q", s.RefusedUDP)
+	if s := status(t, d); s.RefusedUDP != "SteamWebHelper.exe" {
+		t.Fatalf("a legacy pattern suppressed the exact-path offer: %q", s.RefusedUDP)
 	}
 	d.NoteRefusedUDP("Game.exe", "")
 	d.SetTunStatus(TunStatus{State: TunOff})

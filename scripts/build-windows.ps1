@@ -95,6 +95,12 @@ try {
         go build -trimpath -ldflags $ldflags -o "$out\core\bluegate-vpn-core.exe" ./cmd/bluegate-vpn-core
     }
     if ($LASTEXITCODE -ne 0) { throw 'go build failed' }
+    if ($public) {
+        go run ./tools/sign "$out\core\bluegate-vpn-core.exe"
+        if ($LASTEXITCODE -ne 0) { throw 'signing the core failed' }
+    } else {
+        Remove-Item "$out\core\bluegate-vpn-core.exe.sig" -ErrorAction SilentlyContinue
+    }
     & "$PSScriptRoot\build-windows-tun.ps1" -Version $version -Out "$out\core" -PublicKey $public
 } finally { Pop-Location }
 
@@ -120,6 +126,11 @@ try {
 foreach ($needed in 'bluegate-vpn.exe', 'd3dcompiler_47.dll', 'core\bluegate-vpn-core.exe',
         'core\bluegate-vpn-tun.exe', 'data\flutter_assets') {
     if (-not (Test-Path "$app\$needed")) { throw "the staged app is missing $needed" }
+}
+if ($public) {
+    foreach ($sig in 'core\bluegate-vpn-core.exe.sig', 'core\bluegate-vpn-tun.exe.sig') {
+        if (-not (Test-Path "$app\$sig")) { throw "the staged app is missing $sig" }
+    }
 }
 if ($env:BLUEGATE_ALLOW_NO_WARP -ne '1' -and -not (Test-Path "$app\core\aether.exe")) {
     throw 'the staged app is missing core\aether.exe (the WARP engine)'

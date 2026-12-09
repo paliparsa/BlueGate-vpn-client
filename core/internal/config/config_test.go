@@ -258,8 +258,8 @@ func TestSystemProxyModes(t *testing.T) {
 	}
 }
 
-// The programs that skip the VPN start empty; a file's are kept by their
-// file name, once each, and a path in one is refused.
+// The programs that skip the VPN start empty; full paths are distinct
+// identities, while legacy name-only entries are kept only for display.
 func TestTunProgramsAreFileNames(t *testing.T) {
 	if p := Default().Tun.Programs; p == nil || len(p) != 0 {
 		t.Fatalf("default tun.programs %#v", p)
@@ -270,7 +270,7 @@ func TestTunProgramsAreFileNames(t *testing.T) {
 		{Name: "/usr/bin/telegram-desktop", UDPOnly: true},
 		{Name: "  "},
 	})
-	want := []TunProgram{{Name: "steam.exe", Path: `C:\Games\Steam\steam.exe`}, {Name: "telegram-desktop", UDPOnly: true, Path: "/usr/bin/telegram-desktop"}}
+	want := []TunProgram{{Name: "steam.exe", Path: `C:\Games\Steam\steam.exe`}, {Name: "STEAM.EXE", UDPOnly: true}, {Name: "telegram-desktop", UDPOnly: true, Path: "/usr/bin/telegram-desktop"}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("cleaned %+v, want %+v", got, want)
 	}
@@ -286,10 +286,10 @@ func TestTunProgramsAreFileNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []TunProgram{{Name: "Discord.exe", UDPOnly: true, Path: `D:\Apps\Discord.exe`}}; !slices.Equal(cfg.Tun.Programs, want) {
+	if want := []TunProgram{{Name: "Discord.exe", UDPOnly: true, Path: `D:\Apps\Discord.exe`}, {Name: "discord.exe"}}; !slices.Equal(cfg.Tun.Programs, want) {
 		t.Fatalf("loaded %+v, want %+v", cfg.Tun.Programs, want)
 	}
-	// A pattern with * or ? is a name too.
+	// A legacy pattern is still loadable, but has no path and never matches.
 	cfg.Tun.Programs = []TunProgram{{Name: "steam*", UDPOnly: true}, {Name: "tele?ram.exe"}}
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("patterns: %v", err)

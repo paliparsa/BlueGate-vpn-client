@@ -9,20 +9,20 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 )
 
-// ownerPath is the executable of the program whose socket has source as
+// ownerProgram is the identity of the program of the program whose socket has source as
 // its local address: its process from Windows' table of sockets, by owner.
-func ownerPath(udp bool, source netip.AddrPort) (string, error) {
+func ownerProgram(udp bool, source netip.AddrPort) (programOwner, error) {
 	network := "tcp"
 	if udp {
 		network = "udp"
 	}
 	pid, err := winiphlpapi.FindPid(network, source)
 	if err != nil {
-		return "", err
+		return programOwner{}, err
 	}
-	// The idle process and the kernel have no executable.
 	if pid == 0 || pid == 4 {
-		return "", errors.New("a connection of the system itself")
+		return programOwner{}, errors.New("a connection of the system itself")
 	}
-	return tunapi.ProcessPath(pid)
+	path, start, err := tunapi.ProcessIdentity(pid)
+	return programOwner{pid: pid, path: path, start: start}, err
 }

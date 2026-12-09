@@ -12,11 +12,11 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 )
 
-// ownerPath is the executable of the program whose socket has source as
+// ownerProgram is the identity of the program of the program whose socket has source as
 // its local address: lsof lists the sockets on source's port (the service
 // runs as root, so it may look at every program's), and the one whose
 // local address is source gives the process.
-func ownerPath(udp bool, source netip.AddrPort) (string, error) {
+func ownerProgram(udp bool, source netip.AddrPort) (programOwner, error) {
 	proto := "TCP"
 	if udp {
 		proto = "UDP"
@@ -29,9 +29,10 @@ func ownerPath(udp bool, source netip.AddrPort) (string, error) {
 		"-i"+proto+":"+strconv.Itoa(int(source.Port()))).Output()
 	pid, ok := lsofOwner(out, udp, source)
 	if !ok {
-		return "", errors.New("no socket has this address")
+		return programOwner{}, errors.New("no socket has this address")
 	}
-	return tunapi.ProcessPath(uint32(pid))
+	path, start, err := tunapi.ProcessIdentity(uint32(pid))
+	return programOwner{pid: uint32(pid), path: path, start: start}, err
 }
 
 // lsofOwner finds, in lsof -Fpn output, the process whose socket's local

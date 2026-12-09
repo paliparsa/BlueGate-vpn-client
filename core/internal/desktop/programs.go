@@ -17,7 +17,7 @@ var ownPrograms = map[string]bool{
 
 // runningPrograms are the programs running on this computer, for the TUN
 // settings' choice of programs that skip the VPN (GET /api/tun/programs):
-// each once by its file name, without the system's own and this app's, in
+// each once by its full executable path, without the system's own and this app's, in
 // the order of their names. listProcesses gives their executables' paths.
 func runningPrograms() ([]service.RunningProgram, error) {
 	paths, err := listProcesses()
@@ -28,15 +28,18 @@ func runningPrograms() ([]service.RunningProgram, error) {
 	out := make([]service.RunningProgram, 0, len(paths))
 	for _, path := range paths {
 		name := path[strings.LastIndexAny(path, `/\`)+1:]
-		key := strings.ToLower(name)
-		if name == "" || seen[key] || ownPrograms[key] || tunapi.SystemProgram(path) {
+		key := tunapi.CanonicalProgramPath(path)
+		if name == "" || key == "" || seen[key] || ownPrograms[strings.ToLower(name)] || tunapi.SystemProgram(path) {
 			continue
 		}
 		seen[key] = true
 		out = append(out, service.RunningProgram{Name: name, Path: path})
 	}
 	slices.SortFunc(out, func(a, b service.RunningProgram) int {
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+			return c
+		}
+		return strings.Compare(strings.ToLower(a.Path), strings.ToLower(b.Path))
 	})
 	return out, nil
 }

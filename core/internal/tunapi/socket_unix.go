@@ -163,3 +163,11 @@ func fdOf(c net.Conn, f func(fd int) error) error {
 	}
 	return ferr
 }
+
+// Privileged reports whether the accepted client is root. Uninstall needs
+// this in addition to a verified TUN executable, so an ordinary user process
+// cannot delete the service merely by executing the genuine binary.
+func Privileged(c net.Conn) bool {
+	p, ok := c.(*peerConn)
+	return ok && p.uid == 0 && p.pid > 0
+}

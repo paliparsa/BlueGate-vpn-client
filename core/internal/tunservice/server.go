@@ -70,7 +70,8 @@ type Server struct {
 	openDevice   func(tunstack.Config) (device, error)
 	startFilters func(index uint32, programs []string, blockIPv6 bool) (io.Closer, error)
 	adapterUp    func(index uint32) bool
-	clientPath   func(net.Conn) (string, error)
+	verifyClient func(net.Conn) (clientRole, string, error)
+	privileged   func(net.Conn) bool
 	// allowed reports whether a client may use the service (a Unix
 	// socket's peer; on Windows the pipe's access list decided).
 	allowed func(net.Conn) bool
@@ -96,15 +97,10 @@ func NewServer(cfg Config) *Server {
 		startFilters: startFilters,
 		adapterUp:    adapterUp,
 		allowed:      tunapi.Allowed,
-		clientPath: func(c net.Conn) (string, error) {
-			pid, err := tunapi.ClientProcess(c)
-			if err != nil {
-				return "", err
-			}
-			return tunapi.ProcessPath(pid)
-		},
-		conns: map[*tunapi.Conn]struct{}{},
-		ended: make(chan struct{}),
+		verifyClient: verifyClientProcess,
+		privileged:   tunapi.Privileged,
+		conns:        map[*tunapi.Conn]struct{}{},
+		ended:        make(chan struct{}),
 	}
 }
 
@@ -217,6 +213,12 @@ func (s *Server) serveConn(raw net.Conn) {
 		_ = c.Send(tunapi.Errorf(tunapi.CodeNotAllowed, "the TUN service was installed for another user"))
 		return
 	}
+	role, clientPath, err := s.verifyClient(raw)
+	if err != nil {
+		logx.Warn("an unverified program connected to the TUN service path=%q err=%s", clientPath, logx.Err(err))
+		_ = c.Send(tunapi.Errorf(tunapi.CodeNotVerified, "the TUN service accepts only the signed BlueGate core or TUN executable"))
+		return
+	}
 	protocol := tunapi.Common(hello.Protocol, hello.MinProtocol)
 	compatible := protocol != 0
 	reply := tunapi.Hello(s.cfg.Version)
@@ -236,17 +238,26 @@ func (s *Server) serveConn(raw net.Conn) {
 		var out tunapi.Message
 		switch m.Type {
 		case tunapi.TypeUpdate:
+			// The payload is independently signature-checked in applyUpdate.
 			out = s.update(m.Path)
 		case tunapi.TypeUninstall:
+			if role == roleCore || !s.privileged(raw) {
+				out = tunapi.Errorf(tunapi.CodeNotVerified, "removing the TUN service needs administrator permission")
+				break
+			}
 			out = s.uninstall()
 		case tunapi.TypeOpen, tunapi.TypeRoute, tunapi.TypeClose, tunapi.TypePrograms, tunapi.TypeUDPPorts:
+			if role == roleTun {
+				out = tunapi.Errorf(tunapi.CodeNotVerified, "only the BlueGate core may open a TUN session")
+				break
+			}
 			if !compatible {
 				out = tunapi.Errorf(tunapi.CodeProtocol, "no common protocol")
 				break
 			}
 			switch m.Type {
 			case tunapi.TypeOpen:
-				out = s.open(c, m, protocol)
+				out = s.open(c, m, protocol, clientPath)
 			case tunapi.TypeRoute:
 				out = s.route(c)
 			case tunapi.TypePrograms:
@@ -280,14 +291,10 @@ func (s *Server) serveConn(raw net.Conn) {
 	}
 }
 
-func (s *Server) open(c *tunapi.Conn, m tunapi.Message, protocol int) tunapi.Message {
+func (s *Server) open(c *tunapi.Conn, m tunapi.Message, protocol int, client string) tunapi.Message {
 	// The service connects nowhere but to the core on this computer.
 	if proxy, err := netip.ParseAddrPort(m.Proxy); err != nil || !proxy.Addr().IsLoopback() {
 		return tunapi.Errorf(tunapi.CodeBadRequest, "the proxy must be a loopback address and port, not %q", m.Proxy)
-	}
-	client, err := s.clientPath(c.Raw())
-	if err != nil {
-		return tunapi.Errorf(tunapi.CodeOpenFailed, "finding the client's program: %s", err)
 	}
 	s.mu.Lock()
 	if s.session != nil {

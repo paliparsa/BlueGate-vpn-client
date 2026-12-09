@@ -1,14 +1,19 @@
-// Package signing checks the Ed25519 signatures of updates: the releases'
-// SHA256SUMS.txt, which the Windows app checks before it installs a new
-// version of itself (internal/update), and the TUN service's executable,
-// which the installed service checks before it replaces itself
-// (internal/tunservice). tools/sign makes the key and the signatures.
+// Package signing checks the Ed25519 signatures of updates and of the
+// desktop core/TUN executables: the releases' SHA256SUMS.txt, which the
+// Windows app checks before it installs a new version of itself
+// (internal/update), and the signed executables the TUN service trusts as
+// its client or installs with administrator rights (internal/tunservice).
+// tools/sign makes the key and the signatures.
 package signing
 
 import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -46,4 +51,71 @@ func Verify(data, sig []byte) error {
 		return errors.New("the signature does not match")
 	}
 	return nil
+}
+
+// MaxExecutableSize bounds an executable read for signature verification.
+const MaxExecutableSize = 64 << 20
+
+// SignatureFile is where an executable's signature is: beside it, but in a
+// macOS app (Contents/MacOS) in Contents/Resources, since only code may be
+// in Contents/MacOS of a signed app.
+func SignatureFile(exe string) string {
+	dir := filepath.Dir(exe)
+	if filepath.Base(dir) == "MacOS" && filepath.Base(filepath.Dir(dir)) == "Contents" {
+		return filepath.Join(filepath.Dir(dir), "Resources", filepath.Base(exe)+".sig")
+	}
+	return exe + ".sig"
+}
+
+// ReadVerifiedExecutable reads exe and checks it against SignatureFile(exe).
+// The returned bytes and signature are exactly the ones checked.
+func ReadVerifiedExecutable(exe string) (data, sig []byte, err error) {
+	if !Available() {
+		return nil, nil, ErrNoKey
+	}
+	data, err = readLimited(exe, MaxExecutableSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	sig, err = readLimited(SignatureFile(exe), 1024)
+	if err != nil {
+		return nil, nil, fmt.Errorf("the executable is not signed: %w", err)
+	}
+	if err := Verify(data, sig); err != nil {
+		return nil, nil, fmt.Errorf("checking the executable signature: %w", err)
+	}
+	return data, sig, nil
+}
+
+// VerifyExecutableData checks already-read executable bytes against the
+// signature file for exe. Linux uses it with bytes read from /proc/<pid>/exe,
+// so the running inode—not a replacement at the same path—is verified.
+func VerifyExecutableData(exe string, data []byte) error {
+	if !Available() {
+		return ErrNoKey
+	}
+	sig, err := readLimited(SignatureFile(exe), 1024)
+	if err != nil {
+		return fmt.Errorf("the executable is not signed: %w", err)
+	}
+	if err := Verify(data, sig); err != nil {
+		return fmt.Errorf("checking the executable signature: %w", err)
+	}
+	return nil
+}
+
+func readLimited(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s is too large", path)
+	}
+	return data, nil
 }

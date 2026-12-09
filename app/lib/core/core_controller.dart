@@ -210,7 +210,7 @@ class CoreController extends ChangeNotifier {
       _tunService(() => tunService!.install(prompt: prompt), installing: true);
 
   /// Removes the TUN service; [prompt] is the reason macOS' administrator
-  /// prompt shows when the service does not run.
+  /// prompt shows. Removal always needs administrator consent.
   Future<TunServiceResult> removeTunService({String? prompt}) => _tunService(
     () => tunService!.uninstall(prompt: prompt),
     installing: false,
@@ -222,6 +222,12 @@ class CoreController extends ChangeNotifier {
   }) async {
     if (tunService == null) {
       return const TunServiceFailed('the TUN mode is not available here');
+    }
+    if (status?.tun?.bundledTrusted == false) {
+      return const TunServiceFailed(
+        'the bundled TUN executable signature could not be verified; '
+        'reinstall the app',
+      );
     }
     if (installing) {
       installingTun = true;

@@ -26,7 +26,9 @@ import (
 // All credentials in this file are local fixtures; the control plane
 // transport rejects every request it does not recognise.
 
-func newTestDaemon(t *testing.T) *Daemon {
+// newRawTestDaemon is a daemon exactly as NewDaemon made it: in the
+// consumer build, locked and off until the app reports an entitlement.
+func newRawTestDaemon(t *testing.T) *Daemon {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -42,6 +44,22 @@ func newTestDaemon(t *testing.T) *Daemon {
 	// Every engine start checks the proxy address first; a copy of the
 	// program running on the default port must not change a test.
 	d.cfg.Proxy.Listen = "127.0.0.1:0"
+	return d
+}
+
+// newTestDaemon is the already-authorized fixture most dashboard and
+// connect tests were written against: the app has signed in and the
+// dashboard login under test is the one each test configures itself.
+// The consumer default (locked, off, token-only) and the entitlement
+// gate itself are covered separately in entitlement_test.go, which
+// uses newRawTestDaemon for the default-state assertions. Clearing
+// the gate here is test setup only; production NewDaemon is unchanged.
+func newTestDaemon(t *testing.T) *Daemon {
+	t.Helper()
+	d := newRawTestDaemon(t)
+	d.entitlementGate.Store(false)
+	d.tokenOnly.Store(false)
+	d.off = false
 	return d
 }
 

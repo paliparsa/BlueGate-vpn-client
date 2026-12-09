@@ -14,19 +14,20 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 )
 
-// ownerPath is the executable of the program whose socket has source as
+// ownerProgram is the identity of the program of the program whose socket has source as
 // its local address: the socket's inode from /proc/net, then the process
 // that holds it (the service runs as root, so it may look at every one).
-func ownerPath(udp bool, source netip.AddrPort) (string, error) {
+func ownerProgram(udp bool, source netip.AddrPort) (programOwner, error) {
 	inode, uid, err := socketInode(udp, source)
 	if err != nil {
-		return "", err
+		return programOwner{}, err
 	}
 	pid, err := socketOwner(inode, uid)
 	if err != nil {
-		return "", err
+		return programOwner{}, err
 	}
-	return tunapi.ProcessPath(uint32(pid))
+	path, start, err := tunapi.ProcessIdentity(uint32(pid))
+	return programOwner{pid: uint32(pid), path: path, start: start}, err
 }
 
 // procNet is where the kernel lists the sockets; tests replace it.

@@ -1394,9 +1394,9 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
-  /// The programs that skip the VPN (the core's tun.programs), in order;
-  /// path is where one was chosen from ("" for a name typed by hand). Only
-  /// the name decides, so one that moved still matches.
+  /// The programs that skip the VPN (the core's tun.programs), in order.
+  /// The full path is the only identity; a legacy name-only entry is shown
+  /// for removal/re-choosing but never matches.
   List<({String name, bool udpOnly, String path})> get _programs => [
     for (final p in (_get(['tun', 'programs']) as List<Object?>? ?? const []))
       if (p is Map<String, Object?> && p['name'] is String)
@@ -1420,19 +1420,20 @@ class _SettingsPageState extends State<SettingsPage> {
     ],
   });
 
-  /// Adds a program by its file name (or a pattern with *), all its traffic
-  /// skipping the VPN, with where it was chosen from; one already there
-  /// stays as it is.
-  Future<void> _addProgramNamed(String name, {String path = ''}) async {
+  /// Adds a program by its full executable path. Names and patterns alone
+  /// are not an identity and are never added.
+  Future<void> _addProgramNamed(String name, {required String path}) async {
     name = name.trim().split(RegExp(r'[/\\]')).last;
+    path = path.trim();
     final programs = _programs;
     if (name.isEmpty ||
-        programs.any((p) => p.name.toLowerCase() == name.toLowerCase())) {
+        path.isEmpty ||
+        programs.any((p) => p.path.toLowerCase() == path.toLowerCase())) {
       return;
     }
     await _savePrograms([
       ...programs,
-      (name: name, udpOnly: false, path: path.trim()),
+      (name: name, udpOnly: false, path: path),
     ]);
   }
 
@@ -1466,21 +1467,12 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (_) => _RunningProgramsDialog(
         programs: list,
-        added: {for (final p in _programs) p.name.toLowerCase()},
+        added: {for (final p in _programs) p.path.toLowerCase()},
       ),
     );
     if (picked != null && mounted) {
       await _addProgramNamed(picked.name, path: picked.path);
     }
-  }
-
-  /// A program by a name the user types, * for any text.
-  Future<void> _addProgramByName() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const _ProgramNameDialog(),
-    );
-    if (name != null && mounted) await _addProgramNamed(name);
   }
 
   /// Asks first: a click by mistake would cost the administrator's prompt
@@ -1570,7 +1562,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ? null
                         : (udpOnly) => _savePrograms([
                             for (final q in programs)
-                              q.name == p.name
+                              q.name == p.name && q.path == p.path
                                   ? (
                                       name: q.name,
                                       udpOnly: udpOnly,
@@ -1582,11 +1574,11 @@ class _SettingsPageState extends State<SettingsPage> {
                         ? null
                         : () => _savePrograms([
                             for (final q in programs)
-                              if (q.name != p.name) q,
+                              if (q.name != p.name || q.path != p.path) q,
                           ]),
                   ),
-                // Three ways: what runs now (the names the TUN sees), a
-                // file, or a name with *.
+                // Two ways, both with a full executable path: what runs
+                // now, or a file.
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: MenuAnchor(
@@ -1600,11 +1592,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         leadingIcon: const Icon(Icons.folder_open_rounded),
                         onPressed: _addProgramFile,
                         child: Text(l.addProgramFile),
-                      ),
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.edit_rounded),
-                        onPressed: _addProgramByName,
-                        child: Text(l.addProgramName),
                       ),
                     ],
                     builder: (context, menu, _) => TextButton.icon(
@@ -2126,7 +2113,7 @@ class _RunningProgramsDialog extends StatefulWidget {
 
   final List<RunningProgram> programs;
 
-  /// The chosen programs' names, in lower case.
+  /// The chosen programs' full paths, in lower case.
   final Set<String> added;
 
   @override
@@ -2194,7 +2181,7 @@ class _RunningProgramsDialogState extends State<_RunningProgramsDialog> {
                                 horizontal: 24,
                               ),
                               leading: BgIconTile(
-                                widget.added.contains(p.name.toLowerCase())
+                                widget.added.contains(p.path.toLowerCase())
                                     ? Icons.check_rounded
                                     : Icons.apps_rounded,
                               ),
@@ -2216,7 +2203,7 @@ class _RunningProgramsDialogState extends State<_RunningProgramsDialog> {
                                 ),
                               ),
                               enabled: !widget.added.contains(
-                                p.name.toLowerCase(),
+                                p.path.toLowerCase(),
                               ),
                               onTap: () => Navigator.pop(context, p),
                             ),
@@ -2231,65 +2218,6 @@ class _RunningProgramsDialogState extends State<_RunningProgramsDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(l.cancel),
-        ),
-      ],
-    );
-  }
-}
-
-/// A program's file name typed by hand, or a pattern with *.
-class _ProgramNameDialog extends StatefulWidget {
-  const _ProgramNameDialog();
-
-  @override
-  State<_ProgramNameDialog> createState() => _ProgramNameDialogState();
-}
-
-class _ProgramNameDialogState extends State<_ProgramNameDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _controller.text.trim();
-    if (name.isNotEmpty) Navigator.pop(context, name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l.addProgram),
-      content: SizedBox(
-        width: 400,
-        child: TextField(
-          controller: _controller,
-          autofocus: true,
-          // A file name reads left to right, from the left, in every
-          // language.
-          textDirection: TextDirection.ltr,
-          textAlign: TextAlign.left,
-          decoration: InputDecoration(
-            hintText: 'steam.exe',
-            helperText: l.programNameHint,
-            helperMaxLines: 3,
-          ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _submit(),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.cancel),
-        ),
-        FilledButton(
-          onPressed: _controller.text.trim().isEmpty ? null : _submit,
-          child: Text(l.addProgram),
         ),
       ],
     );

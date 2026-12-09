@@ -36,7 +36,7 @@ func TestASignedUpdateIsAccepted(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	withKey(t, pub)
 	data := []byte("MZ new service")
-	got, err := readSigned(signedFile(t, data, priv))
+	got, _, err := readSigned(signedFile(t, data, priv))
 	if err != nil || string(got) != string(data) {
 		t.Fatalf("got %q, %v", got, err)
 	}
@@ -47,18 +47,18 @@ func TestUpdatesNotSignedByTheKeyAreRefused(t *testing.T) {
 	_, other, _ := ed25519.GenerateKey(nil)
 	withKey(t, pub)
 
-	if _, err := readSigned(signedFile(t, []byte("MZ"), other)); err == nil || !strings.Contains(err.Error(), "does not match") {
+	if _, _, err := readSigned(signedFile(t, []byte("MZ"), other)); err == nil || !strings.Contains(err.Error(), "does not match") {
 		t.Fatalf("another key's signature: %v", err)
 	}
 	path := signedFile(t, []byte("MZ original"), priv)
 	if err := os.WriteFile(path, []byte("MZ changed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readSigned(path); err == nil {
+	if _, _, err := readSigned(path); err == nil {
 		t.Fatal("a changed file was accepted")
 	}
 	os.Remove(SignatureFile(path))
-	if _, err := readSigned(path); err == nil || !strings.Contains(err.Error(), "not signed") {
+	if _, _, err := readSigned(path); err == nil || !strings.Contains(err.Error(), "not signed") {
 		t.Fatalf("no signature: %v", err)
 	}
 }
@@ -67,7 +67,7 @@ func TestABuildWithoutAKeyTakesNoUpdates(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(nil)
 	withKey(t, nil)
 	signing.Key = ""
-	if _, err := readSigned(signedFile(t, []byte("MZ"), priv)); err == nil || !strings.Contains(err.Error(), "takes no updates") {
+	if _, _, err := readSigned(signedFile(t, []byte("MZ"), priv)); err == nil || !strings.Contains(err.Error(), "takes no updates") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -75,10 +75,11 @@ func TestABuildWithoutAKeyTakesNoUpdates(t *testing.T) {
 func TestTheSignatureOfAMacAppsExecutableIsInItsResources(t *testing.T) {
 	app := filepath.Join("Applications", "BlueGate VPN.app", "Contents")
 	for exe, want := range map[string]string{
-		filepath.Join(app, "MacOS", "bluegate-vpn-tun"): filepath.Join(app, "Resources", "bluegate-vpn-tun.sig"),
-		filepath.Join("opt", "bluegate-vpn-tun", "x"):   filepath.Join("opt", "bluegate-vpn-tun", "x.sig"),
-		filepath.Join("core", "bluegate-vpn-tun.exe"):   filepath.Join("core", "bluegate-vpn-tun.exe.sig"),
-		filepath.Join("MacOS", "bluegate-vpn-tun"):      filepath.Join("MacOS", "bluegate-vpn-tun.sig"),
+		filepath.Join(app, "MacOS", "bluegate-vpn-tun"):  filepath.Join(app, "Resources", "bluegate-vpn-tun.sig"),
+		filepath.Join(app, "MacOS", "bluegate-vpn-core"): filepath.Join(app, "Resources", "bluegate-vpn-core.sig"),
+		filepath.Join("opt", "bluegate-vpn-tun", "x"):    filepath.Join("opt", "bluegate-vpn-tun", "x.sig"),
+		filepath.Join("core", "bluegate-vpn-tun.exe"):    filepath.Join("core", "bluegate-vpn-tun.exe.sig"),
+		filepath.Join("MacOS", "bluegate-vpn-tun"):       filepath.Join("MacOS", "bluegate-vpn-tun.sig"),
 	} {
 		if got := SignatureFile(exe); got != want {
 			t.Errorf("SignatureFile(%s) = %s, want %s", exe, got, want)

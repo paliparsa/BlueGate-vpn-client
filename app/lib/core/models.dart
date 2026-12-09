@@ -366,6 +366,7 @@ class TunState {
       installed = _bool(j['installed']),
       serviceHealthy = _bool(j['service_healthy']),
       serviceProblem = _str(j['service_problem']),
+      bundledTrusted = j['bundled_trusted'] != false,
       logTail = _str(j['log_tail']),
       programsSupported = _bool(j['programs_supported']),
       refusedUdp = _str(j['refused_udp']);
@@ -386,6 +387,10 @@ class TunState {
   /// repaired (reinstalled) when TUN is chosen.
   final bool serviceHealthy;
   final String serviceProblem;
+
+  /// The bundled TUN executable's project signature verified in the core.
+  /// The app must not spawn it for install/uninstall when false.
+  final bool bundledTrusted;
 
   /// The service log's last lines, with a problem.
   final String logTail;

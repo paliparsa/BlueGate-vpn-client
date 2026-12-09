@@ -13,10 +13,11 @@
 # (BLUEGATE_VPN_SIGNING_KEY, CI's secret, or the file named by
 # BLUEGATE_VPN_SIGNING_KEY_FILE), the core installs only releases whose
 # SHA256SUMS.txt is signed with it, an installed TUN service accepts updates
-# signed with it, and Contents/Resources/bluegate-vpn-tun.sig holds the
-# bundled one's. Without one the app's updates are downloaded by hand, and
-# the TUN service takes no updates: a newer one is installed again, with the
-# administrator prompt.
+# signed with it, and Contents/Resources/bluegate-vpn-core.sig and
+# bluegate-vpn-tun.sig hold the bundled executables' signatures; the TUN
+# service accepts only that signed core/TUN as its client. Without one the
+# app's updates are downloaded by hand, and the TUN service takes no
+# updates: a newer one is installed again, with the administrator prompt.
 #
 # The app is signed ad hoc (no Apple Developer ID), which Apple silicon
 # needs to run it at all; macOS asks once before opening a downloaded copy.
@@ -119,15 +120,18 @@ codesign --force --sign - "$core"
 codesign --force --sign - "$tun"
 [ ! -f "$engine" ] || codesign --force --sign - "$engine"
 codesign --force --deep --sign - "$app"
-# The TUN service's update signature is of its executable as signed, and
-# goes to Contents/Resources (only code may be in Contents/MacOS); the app
-# is then sealed again without --deep, which leaves the executable as it is.
+# The core/TUN project signatures are of their executables as codesigned,
+# and go to Contents/Resources (only code may be in Contents/MacOS); the app
+# is then sealed again without --deep, which leaves the executables as they are.
 if [ -n "$public" ]; then
-  (cd "$root/core" && go run ./tools/sign "$tun")
+  (cd "$root/core" && go run ./tools/sign "$core" "$tun")
+  mv "$core.sig" "$app/Contents/Resources/bluegate-vpn-core.sig"
   mv "$tun.sig" "$app/Contents/Resources/bluegate-vpn-tun.sig"
-  signed="$(shasum -a 256 "$tun")"
+  signed_core="$(shasum -a 256 "$core")"
+  signed_tun="$(shasum -a 256 "$tun")"
   codesign --force --sign - "$app"
-  [ "$(shasum -a 256 "$tun")" = "$signed" ] || { echo "sealing the app changed bluegate-vpn-tun" >&2; exit 1; }
+  [ "$(shasum -a 256 "$core")" = "$signed_core" ] || { echo "sealing the app changed bluegate-vpn-core" >&2; exit 1; }
+  [ "$(shasum -a 256 "$tun")" = "$signed_tun" ] || { echo "sealing the app changed bluegate-vpn-tun" >&2; exit 1; }
 fi
 codesign --verify --deep --strict "$app"
 
@@ -158,10 +162,12 @@ if [ -f "$engine" ]; then
   }
 fi
 if [ -n "$public" ]; then
-  printf '%s\n' "$listing" | grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-tun.sig" || {
-    echo "macOS tar is missing bluegate-vpn-tun.sig" >&2
-    exit 1
-  }
+  for sig in bluegate-vpn-core.sig bluegate-vpn-tun.sig; do
+    printf '%s\n' "$listing" | grep -qxF "BlueGate VPN.app/Contents/Resources/$sig" || {
+      echo "macOS tar is missing $sig" >&2
+      exit 1
+    }
+  done
 fi
 
 dmg="$stage/dmg"

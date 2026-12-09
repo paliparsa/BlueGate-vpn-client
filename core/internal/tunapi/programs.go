@@ -2,21 +2,48 @@ package tunapi
 
 import (
 	"os"
-	"path"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
 
-// MatchProgram reports whether an executable's file name is the program a
-// Program's Name stands for: the same name, without case, or a pattern
-// with * (any text) and ? (one character), such as steam*.
-func MatchProgram(pattern, name string) bool {
-	pattern, name = strings.ToLower(pattern), strings.ToLower(name)
-	if !strings.ContainsAny(pattern, "*?") {
-		return pattern == name
+// CanonicalProgramPath is the identity used for a bypass program: an
+// absolute, cleaned executable path with symlinks resolved when the file is
+// present. Windows paths compare without case and without the extended-length
+// prefix. Relative paths, patterns, and names are not identities and return
+// "".
+func CanonicalProgramPath(path string) string {
+	path = strings.TrimSpace(strings.TrimSuffix(path, " (deleted)"))
+	if path == "" || strings.ContainsAny(path, "*?\x00") {
+		return ""
 	}
-	ok, err := path.Match(pattern, name)
-	return err == nil && ok
+	if runtime.GOOS == "windows" {
+		path = strings.ReplaceAll(path, "/", `\`)
+		path = strings.TrimPrefix(path, `\\?\`)
+		if len(path) < 3 || path[1] != ':' || path[2] != '\\' {
+			if !strings.HasPrefix(path, `\\`) {
+				return ""
+			}
+		}
+	} else if !filepath.IsAbs(path) {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	path = filepath.Clean(path)
+	if runtime.GOOS == "windows" {
+		path = strings.TrimPrefix(path, `\\?\`)
+		path = strings.ToLower(path)
+	}
+	return path
+}
+
+// SameProgramPath reports whether two executable paths are the same bypass
+// identity.
+func SameProgramPath(a, b string) bool {
+	ca, cb := CanonicalProgramPath(a), CanonicalProgramPath(b)
+	return ca != "" && ca == cb
 }
 
 // SystemProgram reports whether path is one of the system's own programs:

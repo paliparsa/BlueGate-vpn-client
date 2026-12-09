@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/service"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/signing"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/version"
 )
@@ -37,8 +41,9 @@ func (i *tunServiceInspector) inspect() service.TunServiceInfo {
 func inspectTunService() service.TunServiceInfo {
 	installed := tunapi.InspectInstalled()
 	info := service.TunServiceInfo{
-		Installed: installed.Installed,
-		Problem:   installed.Problem,
+		Installed:      installed.Installed,
+		BundledTrusted: bundledTunTrusted(),
+		Problem:        installed.Problem,
 	}
 	if !installed.Installed {
 		info.Problem = "the TUN service is not installed"
@@ -77,6 +82,8 @@ func inspectTunService() service.TunServiceInfo {
 		info.Version = e.Version
 		if e.Code == tunapi.CodeNotAllowed {
 			info.Problem = "the TUN service is not installed for this user"
+		} else if e.Code == tunapi.CodeNotVerified {
+			info.Problem = "the TUN service refused this core because its signature could not be verified; reinstall the app"
 		} else {
 			info.Problem = fmt.Sprintf("the TUN service %s does not speak this app's protocol", e.Version)
 		}
@@ -96,4 +103,24 @@ func inspectTunService() service.TunServiceInfo {
 	}
 	info.Healthy = true
 	return info
+}
+
+// bundledTunTrusted verifies the TUN executable beside this core before the
+// app spawns it with an administrator prompt. Unsigned developer builds keep
+// their local behavior; signed builds fail closed on a missing/tampered file
+// or signature.
+func bundledTunTrusted() bool {
+	if !signing.Available() {
+		return true
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	bundled := filepath.Join(filepath.Dir(exe), tunapi.ExeName)
+	if !strings.EqualFold(filepath.Base(bundled), tunapi.ExeName) {
+		return false
+	}
+	_, _, err = signing.ReadVerifiedExecutable(bundled)
+	return err == nil
 }

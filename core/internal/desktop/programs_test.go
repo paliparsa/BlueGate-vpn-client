@@ -11,7 +11,7 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/tunapi"
 )
 
-// The running programs include this test, once each by name, in order of
+// The running programs include this test, once each by full path, in order of
 // their names, without the system's own.
 func TestTheRunningProgramsAreListed(t *testing.T) {
 	if !listsPrograms {
@@ -32,15 +32,15 @@ func TestTheRunningProgramsAreListed(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for i, p := range programs {
-		key := strings.ToLower(p.Name)
+		key := tunapi.CanonicalProgramPath(p.Path)
 		if seen[key] {
 			t.Errorf("%s twice", p.Name)
 		}
 		seen[key] = true
-		if i > 0 && strings.ToLower(programs[i-1].Name) > key {
+		if i > 0 && strings.ToLower(programs[i-1].Name) > strings.ToLower(p.Name) {
 			t.Errorf("%s before %s", programs[i-1].Name, p.Name)
 		}
-		if tunapi.SystemProgram(p.Path) || ownPrograms[key] {
+		if tunapi.SystemProgram(p.Path) || ownPrograms[strings.ToLower(p.Name)] {
 			t.Errorf("%s (%s) is listed", p.Name, p.Path)
 		}
 	}
