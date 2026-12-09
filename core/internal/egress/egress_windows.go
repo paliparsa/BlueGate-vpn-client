@@ -144,3 +144,18 @@ func adapterAddresses() (*windows.IpAdapterAddresses, error) {
 	}
 	return nil, windows.ERROR_BUFFER_OVERFLOW
 }
+
+// interfaceLUID is the LUID of the adapter with this index, for
+// diagnostics: dnsServers matches adapters by index, so the log must
+// show whether that index is really the physical adapter and not the
+// TUN (whose LUID defaultInterface excludes).
+func interfaceLUID(index uint32) (uint64, bool) {
+	if index == 0 {
+		return 0, false
+	}
+	row := windows.MibIfRow2{InterfaceIndex: index}
+	if err := windows.GetIfEntry2Ex(windows.MibIfEntryNormal, &row); err != nil {
+		return 0, false
+	}
+	return row.InterfaceLuid, true
+}

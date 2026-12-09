@@ -328,7 +328,7 @@ func (s *Server) open(c *tunapi.Conn, m tunapi.Message, protocol int) tunapi.Mes
 		return tunapi.Errorf(tunapi.CodeOpenFailed, "the service is stopping")
 	}
 	name, index, luid := sess.iface()
-	logx.Info("TUN adapter opened name=%q index=%d client=%s", name, index, client)
+	logx.Info("TUN adapter opened name=%q index=%d luid=%d client=%s", name, index, luid, client)
 	return tunapi.Message{Type: tunapi.TypeOpened, Interface: &tunapi.Interface{Name: name, Index: index, LUID: luid}}
 }
 

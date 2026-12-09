@@ -63,3 +63,6 @@ func dnsPorts(servers []netip.Addr, st *tunState) []netip.AddrPort {
 	}
 	return append(v4, v6...)
 }
+
+// interfaceLUID: LUIDs are a Windows notion; diagnostics print 0 here.
+func interfaceLUID(uint32) (uint64, bool) { return 0, false }

@@ -71,19 +71,28 @@ func Control(network, address string, c syscall.RawConn) error {
 		dst = ap.Addr().Unmap()
 	}
 	if dst.IsLoopback() || local(dst) {
+		diagControl(network, address, st, 0, 0, false, "local", nil)
 		return nil
 	}
 	v6 := dst.Is6() || (!dst.IsValid() && network[len(network)-1] == '6')
 	index, ok := physical(v6, st)
 	if !ok {
+		diagControl(network, address, st, 0, 0, false, "no-network", ErrNoNetwork)
 		return ErrNoNetwork
 	}
+	var best uint32
+	bestOK := false
 	if dst.IsValid() && !dst.IsUnspecified() {
-		if best, ok := bestInterface(dst); ok && best != st.index && best != index {
-			return keepRoute(c, v6, best)
+		best, bestOK = bestInterface(dst)
+		if bestOK && best != st.index && best != index {
+			err := keepRoute(c, v6, best)
+			diagControl(network, address, st, index, best, bestOK, "keepRoute", err)
+			return err
 		}
 	}
-	return bind(c, v6, index)
+	err := bind(c, v6, index)
+	diagControl(network, address, st, index, best, bestOK, "bind-physical", err)
+	return err
 }
 
 // localAddrs keeps this computer's addresses a moment.
@@ -212,7 +221,23 @@ func ownKey(address string) string {
 
 // DialContext connects with Dialer(0).
 func DialContext(ctx context.Context, network, address string) (net.Conn, error) {
-	return Dialer(0).DialContext(ctx, network, address)
+	if DiagnosticsEnabled() {
+		if host, _, err := net.SplitHostPort(address); err == nil {
+			if ip, err := netip.ParseAddr(host); err == nil {
+				diagResolved(host, []netip.Addr{ip}, nil)
+			} else {
+				// One extra lookup, diagnostics only: it shows what
+				// the physical resolver answers (a FakeDNS address
+				// here is the loop), while the dial below still
+				// resolves and connects exactly as it always does.
+				addrs, err := LookupNetIP(ctx, host)
+				diagResolved(host, addrs, err)
+			}
+		}
+	}
+	conn, err := Dialer(0).DialContext(ctx, network, address)
+	diagConn("dial", address, conn, err)
+	return conn, err
 }
 
 // LookupNetIP resolves host as the system's resolver does; while a TUN
@@ -264,8 +289,11 @@ func dialDNS(ctx context.Context, network, _ string) (net.Conn, error) {
 		return nil, errors.New("the network outside the TUN adapter has no DNS servers")
 	}
 	server := servers[int(dnsTurn.Add(1))%len(servers)]
+	diagf("dns network=%s dns_servers=%v selected=%s %s", network, servers, server, DiagnosticSnapshot())
 	d := net.Dialer{Control: Control}
-	return d.DialContext(ctx, network, server.String())
+	conn, err := d.DialContext(ctx, network, server.String())
+	diagConn("dns-dial", server.String(), conn, err)
+	return conn, err
 }
 
 // isLocalhost reports whether host is localhost or a name under it, which

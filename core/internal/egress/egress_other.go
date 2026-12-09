@@ -27,3 +27,5 @@ func dnsServers(*tunState) []netip.AddrPort { return nil }
 
 // Supported: not here.
 func Supported() error { return errNotHere }
+
+func interfaceLUID(uint32) (uint64, bool) { return 0, false }

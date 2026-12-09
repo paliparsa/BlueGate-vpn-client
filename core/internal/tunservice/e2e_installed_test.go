@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -70,11 +71,15 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 	ask(tunapi.Hello("9.9.9"), tunapi.TypeHello)
 	opened := ask(tunapi.Message{Type: tunapi.TypeOpen, Proxy: proxy, Username: "u", Password: "p"}, tunapi.TypeOpened)
 	iface := opened.Interface
-	t.Logf("adapter %s, index %d", iface.Name, iface.Index)
+	t.Logf("adapter %s, index %d, luid %d", iface.Name, iface.Index, iface.LUID)
 	egress.SetTun(iface.Index, iface.LUID)
 	defer egress.ClearTun()
 	ask(tunapi.Message{Type: tunapi.TypeRoute}, tunapi.TypeRouted)
 	time.Sleep(3 * time.Second)
+	// Diagnostics only (v1.65.1): the egress state the stand-in's own
+	// dials will use, printed before any traffic so a loop failure
+	// shows the physical/TUN interfaces and the DNS server list.
+	t.Logf("egress diagnostic snapshot after route: %s", egress.DiagnosticSnapshot())
 
 	random := make([]byte, 4)
 	_, _ = rand.Read(random)
@@ -102,6 +107,36 @@ func TestInstalledServiceEndToEnd(t *testing.T) {
 			t.Errorf("the stand-in saw %d connections to %s: its own go back into the TUN", n, target)
 		}
 	}
+	// Adapter DNS and routes while the TUN is still up: after close
+	// and uninstall they are gone, and a workflow-side dump on failure
+	// would only show the machine without the TUN.
+	dumpNetwork(t)
+	t.Logf("egress diagnostic snapshot before close: %s", egress.DiagnosticSnapshot())
 	ask(tunapi.Message{Type: tunapi.TypeClose}, tunapi.TypeClosed)
 	egress.ClearTun()
+}
+
+// dumpNetwork prints the adapters, their DNS servers and the routes,
+// for the TUN loop investigation. Read-only; a missing tool is noted,
+// not fatal, so the real assertions above still decide the test.
+func dumpNetwork(t *testing.T) {
+	t.Helper()
+	var cmds [][]string
+	switch runtime.GOOS {
+	case "windows":
+		cmds = [][]string{
+			{"powershell", "-NoProfile", "-Command", "Get-NetAdapter | Format-List Name,InterfaceIndex,InterfaceGuid,Status"},
+			{"powershell", "-NoProfile", "-Command", "Get-NetIPConfiguration -Detailed | Format-List InterfaceAlias,InterfaceIndex,IPv4Address,IPv6Address,IPv4DefaultGateway,IPv6DefaultGateway,DNSServer"},
+			{"powershell", "-NoProfile", "-Command", "Get-NetRoute -AddressFamily IPv4 | Sort-Object RouteMetric | Format-Table -AutoSize DestinationPrefix,NextHop,InterfaceIndex,RouteMetric"},
+			{"powershell", "-NoProfile", "-Command", "Get-NetRoute -AddressFamily IPv6 | Sort-Object RouteMetric | Format-Table -AutoSize DestinationPrefix,NextHop,InterfaceIndex,RouteMetric"},
+		}
+	case "darwin":
+		cmds = [][]string{{"ifconfig"}, {"netstat", "-rn"}, {"scutil", "--dns"}}
+	default:
+		cmds = [][]string{{"ip", "addr"}, {"ip", "route", "show", "table", "all"}, {"resolvectl", "status"}}
+	}
+	for _, cmd := range cmds {
+		out, err := exec.Command(cmd[0], cmd[1:]...).CombinedOutput()
+		t.Logf("network diagnostic %v (err=%v):\n%s", cmd, err, out)
+	}
 }

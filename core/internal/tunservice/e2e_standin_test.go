@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/egress"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 )
 
 type targets struct {
@@ -119,9 +120,19 @@ func serveSOCKS(c net.Conn, seen *targets) {
 	}
 	target := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(p))))
 	seen.add(target)
+	if egress.DiagnosticsEnabled() {
+		logx.Info("egress diagnostic: stand-in asked target=%s seen=%v", target, seen.list())
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	up, err := egress.DialContext(ctx, "tcp", target)
 	cancel()
+	if egress.DiagnosticsEnabled() {
+		local := "<none>"
+		if up != nil && up.LocalAddr() != nil {
+			local = up.LocalAddr().String()
+		}
+		logx.Info("egress diagnostic: stand-in dial target=%s local=%s err=%v", target, local, err)
+	}
 	if err != nil {
 		c.Write([]byte{5, 4, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
