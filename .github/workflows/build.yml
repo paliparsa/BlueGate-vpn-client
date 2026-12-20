@@ -385,6 +385,8 @@ jobs:
           # Split and universal share one versionCode (gradle.properties
           # force-version-code-ignoring-abi), so universal never downgrades.
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          echo "aapt2: $aapt2"
+          "$aapt2" version || true
           codes=""
           for apk in out/*.apk; do
             badging="$("$aapt2" dump badging "$apk")"
@@ -392,8 +394,13 @@ jobs:
             test -n "$code"
             codes="$codes $code"
             # minSdk is 24: the core, engine, and helper are built for API 24.
-            sdk="$(printf '%s\n' "$badging" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)"
-            if [ "$sdk" != 24 ]; then echo "::error::$apk sdkVersion $sdk, want 24"; exit 1; fi
+            # Older aapt2 prints sdkVersion; newer prints minSdkVersion.
+            sdk="$(printf '%s\n' "$badging" | sed -n "s/^\(minSdk\|sdk\)Version:'\([0-9]*\)'.*/\2/p" | head -1)"
+            if [ "$sdk" != 24 ]; then
+              echo "::error::$apk minSdkVersion $sdk, want 24"
+              printf '%s\n' "$badging" | grep -Ei 'sdkVersion' || true
+              exit 1
+            fi
           done
           test "$(printf '%s\n' $codes | sort -u | wc -l)" = 1
       - name: Remove the key
