@@ -47,9 +47,14 @@ func TestAetherModeConfigValid(t *testing.T) {
 	if !aetherMode(cfg) {
 		t.Fatal("aetherMode")
 	}
-	// Browser settings view never carries Aether pencil settings.
+	// Browser settings view carries only the valid redacted placeholder,
+	// never the real Aether pencil settings or hidden preset.
 	view := settingsForClient(cfg, false)
-	if view.Aether.Masque.Endpoint != "" || view.Aether.Route != "" {
+	if view.Aether.Route != warp.RouteWarp || view.Aether.PsiphonRegion != "auto" ||
+		view.Aether.Masque.Endpoint != "" || len(view.Aether.Psiphon.CDNSets) != 0 {
 		t.Fatalf("browser settings leaked aether: %+v", view.Aether)
+	}
+	if err := view.Aether.Validate(); err != nil {
+		t.Fatalf("redacted browser aether placeholder invalid: %v", err)
 	}
 }
