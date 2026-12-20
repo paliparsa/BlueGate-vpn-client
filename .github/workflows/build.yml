@@ -1,4 +1,7 @@
-# Tests every push and pull request. A tag "v<version>" (the version in
+# Tests every push and pull request. Pushes to feature/psiphon-aether build
+# the same platform artifacts but publish nothing: the release job below is
+# tag-only, so a branch push is artifact-only and never a production
+# release. A tag "v<version>" (the version in
 # app/pubspec.yaml) also builds Windows, macOS, Android, Linux, and the Linux
 # core, and publishes them as a GitHub release under fixed names, which
 # the README's releases/latest/download links fetch. "Run workflow" builds without
@@ -19,7 +22,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/psiphon-aether]
     tags: ['v*']
     # A change to Markdown or documentation images alone
     # runs nothing; GitHub does not apply this filter to tags, so a release
@@ -158,9 +161,10 @@ jobs:
           # signature must be inside what users download.
           $stage = Join-Path $env:RUNNER_TEMP 'zip-check'
           Expand-Archive -Path $zip[0].FullName -DestinationPath $stage -Force
-          foreach ($needed in 'BlueGate VPN\bluegate-vpn.exe', 'BlueGate VPN\core\bluegate-vpn-core.exe', 'BlueGate VPN\core\bluegate-vpn-tun.exe') {
+          foreach ($needed in 'BlueGate VPN\bluegate-vpn.exe', 'BlueGate VPN\core\bluegate-vpn-core.exe', 'BlueGate VPN\core\bluegate-vpn-tun.exe', 'BlueGate VPN\core\aether.exe', 'BlueGate VPN\core\pt\psiphon-tunnel-core.exe', 'BlueGate VPN\core\capability.json') {
             if (-not (Test-Path (Join-Path $stage $needed))) { throw "the portable zip is missing $needed" }
           }
+          if (-not (Get-ChildItem -Recurse -File (Join-Path $stage 'BlueGate VPN\core\LICENSES') -ErrorAction SilentlyContinue)) { throw 'the portable zip is missing core\LICENSES files' }
           if ($env:HAS_SIGNING_KEY -eq 'true') { foreach ($sig in 'bluegate-vpn-core.exe.sig', 'bluegate-vpn-tun.exe.sig') { if (-not (Test-Path (Join-Path $stage "BlueGate VPN\core\$sig"))) { throw "the portable zip is missing $sig" } } }
       # A real TUN through the installed Windows service: install, pipe,
       # Wintun adapter, routes, FakeDNS, curl by name and by address,
@@ -315,11 +319,18 @@ jobs:
               -ldflags "$flags" \
               -o ../app/android/app/libs/core.aar ./mobile)
           fi
-          # The WARP engine goes into the APK as libaether.so, which Android
-          # unpacks where the app may run it (scripts/build-android.ps1).
+          # The WARP engine and its Psiphon helper go into the APK as
+          # libaether.so and libpsiphon.so, which Android unpacks into the
+          # native library folder where the app may run them (minSdk 24;
+          # scripts/build-android.ps1). LICENSES/capability.json are assets.
           for abi in arm64-v8a armeabi-v7a x86_64; do
             install -D -m 0755 "third_party/aether/android-$abi/aether" "app/android/app/src/main/jniLibs/$abi/libaether.so"
+            install -D -m 0755 "third_party/aether/android-$abi/pt/psiphon-tunnel-core" "app/android/app/src/main/jniLibs/$abi/libpsiphon.so"
           done
+          rm -rf app/android/app/src/main/assets/aether
+          install -D -m 0644 third_party/aether/android-arm64-v8a/capability.json app/android/app/src/main/assets/aether/capability.json
+          mkdir -p app/android/app/src/main/assets/aether
+          cp -r third_party/aether/android-arm64-v8a/LICENSES app/android/app/src/main/assets/aether/LICENSES
           cd app
           flutter pub get --enforce-lockfile
           mkdir -p ../out
@@ -343,11 +354,14 @@ jobs:
             test -s "$apk"
             unzip -t "$apk" >/dev/null
           done
-          # Each split carries only its own ABI (plus its WARP engine); the
-          # universal carries all three published ABIs and no 32-bit x86.
+          # Each split carries only its own ABI (plus its WARP engine and
+          # Psiphon helper); the universal carries all three published ABIs
+          # and no 32-bit x86. Every APK carries the LICENSES/capability
+          # assets and no libc++_shared.so (static C++ contract).
           for abi in arm64-v8a armeabi-v7a x86_64; do
             apk="out/BlueGate-VPN-Android-$abi.apk"
             unzip -l "$apk" | grep -q "lib/$abi/libaether.so"
+            unzip -l "$apk" | grep -q "lib/$abi/libpsiphon.so"
             for other in arm64-v8a armeabi-v7a x86_64 x86; do
               if [ "$other" != "$abi" ] && unzip -l "$apk" | grep -q "lib/$other/"; then
                 echo "::error::$apk also carries lib/$other"; exit 1
@@ -357,6 +371,14 @@ jobs:
           universal=out/BlueGate-VPN-Android-universal.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
             unzip -l "$universal" | grep -q "lib/$abi/libaether.so"
+            unzip -l "$universal" | grep -q "lib/$abi/libpsiphon.so"
+          done
+          for apk in out/*.apk; do
+            unzip -l "$apk" | grep -q 'assets/aether/capability.json'
+            unzip -l "$apk" | grep -q 'assets/aether/LICENSES/'
+            if unzip -l "$apk" | grep -q 'libc++_shared.so'; then
+              echo "::error::$apk carries libc++_shared.so; the engine/helper are static C++"; exit 1
+            fi
           done
           if unzip -l "$universal" | grep -q 'lib/x86/'; then
             echo '::error::universal APK still carries 32-bit x86 libraries'; exit 1
@@ -366,9 +388,13 @@ jobs:
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
           codes=""
           for apk in out/*.apk; do
-            code="$("$aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+            badging="$("$aapt2" dump badging "$apk")"
+            code="$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
             test -n "$code"
             codes="$codes $code"
+            # minSdk is 24: the core, engine, and helper are built for API 24.
+            sdk="$(printf '%s\n' "$badging" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p" | head -1)"
+            if [ "$sdk" != 24 ]; then echo "::error::$apk sdkVersion $sdk, want 24"; exit 1; fi
           done
           test "$(printf '%s\n' $codes | sort -u | wc -l)" = 1
       - name: Remove the key
@@ -393,6 +419,12 @@ jobs:
           cache-dependency-path: core/go.sum
       # The optional build profile, when this repository has the secrets for
       # one; without them this does nothing and the ordinary client is built.
+      # The WARP engine/helper for the amd64/arm64 core tarballs (armv7 has
+      # no engine archive and stays core-only), pinned and allowlist-extracted.
+      - name: WARP engine
+        uses: ./.github/actions/warp-engine
+        with:
+          platforms: linux-x86_64.tar.gz=linux-amd64 linux-arm64.tar.gz=linux-arm64
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
@@ -404,6 +436,16 @@ jobs:
           # The key the build profile is built with, when there is one.
           BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: bash scripts/build-linux-core.sh
+      - name: Verify core tarballs
+        run: |
+          for arch in amd64 arm64; do
+            tar -tzf "dist/bluegate-vpn-core-linux-$arch.tar.gz" > "$RUNNER_TEMP/core-$arch.txt"
+            for entry in "bluegate-vpn-core-linux-$arch/bluegate-vpn-core" "bluegate-vpn-core-linux-$arch/aether" "bluegate-vpn-core-linux-$arch/pt/psiphon-tunnel-core" "bluegate-vpn-core-linux-$arch/capability.json"; do
+              grep -qx "$entry" "$RUNNER_TEMP/core-$arch.txt"
+            done
+            grep -q "^bluegate-vpn-core-linux-$arch/LICENSES/" "$RUNNER_TEMP/core-$arch.txt"
+          done
+          tar -tzf dist/bluegate-vpn-core-linux-armv7.tar.gz | grep -qx 'bluegate-vpn-core-linux-armv7/bluegate-vpn-core'
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -505,9 +547,10 @@ jobs:
           HAS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY != '' }}
         run: |
           tar -tzf out/BlueGate-VPN-Linux-${{ matrix.arch }}.tar.gz > "$RUNNER_TEMP/contents.txt"
-          for entry in bluegate-vpn/bluegate-vpn bluegate-vpn/core/bluegate-vpn-core bluegate-vpn/core/bluegate-vpn-tun bluegate-vpn/core/aether bluegate-vpn/LICENSE; do
+          for entry in bluegate-vpn/bluegate-vpn bluegate-vpn/core/bluegate-vpn-core bluegate-vpn/core/bluegate-vpn-tun bluegate-vpn/core/aether bluegate-vpn/core/pt/psiphon-tunnel-core bluegate-vpn/core/capability.json bluegate-vpn/LICENSE; do
             grep -qx "$entry" "$RUNNER_TEMP/contents.txt"
           done
+          grep -q '^bluegate-vpn/core/LICENSES/' "$RUNNER_TEMP/contents.txt"
           if [ "$HAS_SIGNING_KEY" = "true" ]; then grep -qx "bluegate-vpn/core/bluegate-vpn-core.sig" "$RUNNER_TEMP/contents.txt"; grep -qx "bluegate-vpn/core/bluegate-vpn-tun.sig" "$RUNNER_TEMP/contents.txt"; fi
       - uses: actions/upload-artifact@v7
         with:
@@ -606,6 +649,10 @@ jobs:
         run: |
           tar -tzf out/BlueGate-VPN-macOS.tar.gz > "$RUNNER_TEMP/mac-contents.txt"
           grep -qxF "BlueGate VPN.app/Contents/MacOS/bluegate-vpn-tun" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/MacOS/aether" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/MacOS/pt/psiphon-tunnel-core" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/Resources/aether/capability.json" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qF "BlueGate VPN.app/Contents/Resources/aether/LICENSES/" "$RUNNER_TEMP/mac-contents.txt"
           if [ "$HAS_SIGNING_KEY" = "true" ]; then grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-core.sig" "$RUNNER_TEMP/mac-contents.txt"; grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-tun.sig" "$RUNNER_TEMP/mac-contents.txt"; fi
           test -s out/BlueGate-VPN-macOS.dmg
       - uses: actions/upload-artifact@v7
