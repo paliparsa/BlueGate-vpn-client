@@ -1,4 +1,5 @@
-# Tests every push and pull request. Pushes to feature/psiphon-aether build
+# Tests pushes. Pull requests do not trigger a second copy of the same
+# branch build. Pushes to feature/psiphon-aether build
 # the same platform artifacts but publish nothing: the release job below is
 # tag-only, so a branch push is artifact-only and never a production
 # release. A tag "v<version>" (the version in
@@ -28,8 +29,6 @@ on:
     # runs nothing; GitHub does not apply this filter to tags, so a release
     # always builds.
     # Executable relay examples under docs/relay still run the checks.
-    paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
-  pull_request:
     paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
   workflow_dispatch:
 
