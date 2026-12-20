@@ -11,11 +11,12 @@
 # build, as do symlinks/hardlinks, absolute or ".." paths, duplicates, and a
 # capability.json that does not match the core contract
 # (core/internal/warp/aether_config.go: schema v1, this release, required
-# helper, no baked Psiphon identity/server list, authorized config required,
+# helper, no baked Psiphon identity/server list, runtime config required,
+# public bootstrap + dedicated config supported,
 # static C++). Nothing else in an archive can reach a package.
 #
 # Checksums fail closed. The eight SHA-256 values below are pinned from the
-# published bluegate-v2.5.0-1 release; its SHA256SUMS entries were verified
+# published bluegate-v2.5.0-3 release; its SHA256SUMS entries were verified
 # against GitHub's per-asset digests. An archive must match BOTH the pinned
 # hash here and the release's SHA256SUMS entry; the sums file alone is never
 # trusted.
@@ -36,20 +37,20 @@ runs:
     - shell: bash
       env:
         PLATFORMS: ${{ inputs.platforms }}
-        RELEASE: https://github.com/paliparsa/BlueGate-WARP/releases/download/bluegate-v2.5.0-1
-        ENGINE_RELEASE: bluegate-v2.5.0-1
+        RELEASE: https://github.com/paliparsa/BlueGate-WARP/releases/download/bluegate-v2.5.0-3
+        ENGINE_RELEASE: bluegate-v2.5.0-3
       run: |
         set -euo pipefail
         pinned() {
           case "$1" in
-            aether-android-arm64-v8a.tar.gz) echo "08e8d90ef1c036f40d4940f94bd522e5f1b1bfb2788293b9680438768bfc5167" ;;
-            aether-android-armeabi-v7a.tar.gz) echo "96765d8bff0cd628e632cc285b0d8c5305c3c96ecbd55105bfe6269e84986d0a" ;;
-            aether-android-x86_64.tar.gz) echo "551be917b5172bba85162cceba14c9c02b782a363c4d39c4d3ca853eb5254de1" ;;
-            aether-linux-arm64.tar.gz) echo "ac188cdfc912f738d74f454386d7a3774b526ddf431c252805d7e93c49d47baa" ;;
-            aether-linux-x86_64.tar.gz) echo "f4dfc8a9c3e0b29f1c625e8ae4170e787b27c301990e088560a2f88352df0996" ;;
-            aether-macos-arm64.tar.gz) echo "7b2b19e57a389e5c04381e055c84b7837d0457ad9f5179533f4c66769d1e43e1" ;;
-            aether-macos-x86_64.tar.gz) echo "b1099c50c6deccd8d084bfd0bc072c75548de4ef8de2d2f4b574c2ce5d778957" ;;
-            aether-windows-x86_64.zip) echo "1954b022b131758112c0beacdd88fb442fc9708b15b50c3f69cf281cd24d1914" ;;
+            aether-android-arm64-v8a.tar.gz) echo "0d859b791a321037fba8c443539e81cd2e5401e28cdbb698a8f29b245ddf1c2c" ;;
+            aether-android-armeabi-v7a.tar.gz) echo "0107b17d5a8fb4d55ad8036aca9128452d81d3f121b5f74968ec11846012989b" ;;
+            aether-android-x86_64.tar.gz) echo "3ebae947048dd868de800511fd8af31b6241701a9e19b68eb04f2a26eb23ca07" ;;
+            aether-linux-arm64.tar.gz) echo "5cfbeca399e1ae9243bd39b797f081d434862c62a2008ac9bd12f873c21ffc22" ;;
+            aether-linux-x86_64.tar.gz) echo "b8c71a11a1bfd23f7be7d507f1343cc788474ff70cc398ba51e46ec6d0ea2588" ;;
+            aether-macos-arm64.tar.gz) echo "67614aa7766600a10735c4bf19ea69d5c68dac0a26de945a734e8c9eb7392eff" ;;
+            aether-macos-x86_64.tar.gz) echo "9f8a83eb299e19f2cec8db12915b3d30d7781c1c6942c1460ff33df72611ea5d" ;;
+            aether-windows-x86_64.zip) echo "9afde608d8189498d22bcb54fa8ebb0152600dd7326fd6686a22ec8ce477bb22" ;;
             *) echo "no pinned checksum for $1" >&2; return 1 ;;
           esac
         }
