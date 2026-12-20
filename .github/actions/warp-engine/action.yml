@@ -1,12 +1,26 @@
-# Puts the WARP engine (core/internal/warp) where the build scripts look for
-# it: third_party/aether/<dir>/aether (aether.exe on Windows). The engine is
-# Aether built without Tor, Psiphon or the pluggable transports by the
-# arman-build workflow of arman-org/Aether, from the release named below.
-# Every archive is checked against the SHA-256 pinned here, so a release
-# that changed fails the build instead of shipping something else. A new
-# engine: a new tag there, then RELEASE and the checksums here.
+# Puts the WARP engine (core/internal/warp) and its Psiphon helper where the
+# build scripts look for them:
+#   third_party/aether/<dir>/aether[.exe]              the engine
+#   third_party/aether/<dir>/pt/psiphon-tunnel-core[.exe]  the helper
+#   third_party/aether/<dir>/LICENSES/**               third-party licenses
+#   third_party/aether/<dir>/capability.json           the capability contract
+# The archives come from the paliparsa/BlueGate-WARP release named below.
+#
+# Extraction is an allowlist: an archive entry that is not the engine, the
+# pt/ helper, capability.json, or a regular file under LICENSES/ fails the
+# build, as do symlinks/hardlinks, absolute or ".." paths, duplicates, and a
+# capability.json that does not match the core contract
+# (core/internal/warp/aether_config.go: schema v1, this release, required
+# helper, no baked Psiphon identity/server list, authorized config required,
+# static C++). Nothing else in an archive can reach a package.
+#
+# Checksums fail closed. The eight SHA-256 values below are pinned from the
+# published bluegate-v2.5.0-1 release; its SHA256SUMS entries were verified
+# against GitHub's per-asset digests. An archive must match BOTH the pinned
+# hash here and the release's SHA256SUMS entry; the sums file alone is never
+# trusted.
 name: WARP engine
-description: Downloads the pinned WARP engine for the given platforms.
+description: Downloads the pinned WARP engine and Psiphon helper for the given platforms.
 
 inputs:
   platforms:
@@ -22,24 +36,38 @@ runs:
     - shell: bash
       env:
         PLATFORMS: ${{ inputs.platforms }}
-        RELEASE: https://github.com/arman-org/Aether/releases/download/arman-v2.4.0-1
+        RELEASE: https://github.com/paliparsa/BlueGate-WARP/releases/download/bluegate-v2.5.0-1
+        ENGINE_RELEASE: bluegate-v2.5.0-1
       run: |
         set -euo pipefail
         pinned() {
           case "$1" in
-            aether-android-arm64-v8a.tar.gz) echo abf96a03b09835538d934de05ce3eda42535f2b0a7441b8f99bc0ad7c854d934 ;;
-            aether-android-armeabi-v7a.tar.gz) echo 6c74401549f53b0772833d55dfd05f8a079ceb72ccf5c951aede10d9ae6bcddc ;;
-            aether-android-x86_64.tar.gz) echo b8aa6a0ab206b9f3d6c06a37cd1b7bdf2c1e597e7c30305ec5dcf11dc52fd6b0 ;;
-            aether-linux-arm64.tar.gz) echo c1694ebb41d4aca473a3a3679ca8706447372f198cec3604c0aaf620954d7de8 ;;
-            aether-linux-x86_64.tar.gz) echo 51df66f794f33f46b5e48b4938957e5cafd2b773f1c446c7147f2d0a7dcfa12b ;;
-            aether-macos-arm64.tar.gz) echo 8a0468cc52abd15d39a5b5b2b23e813e9b751eeba61874412f74860ce1807740 ;;
-            aether-macos-x86_64.tar.gz) echo 959e471960416628d1502446cb728aa00b471b933d924d41bcd6624ce4a6d54d ;;
-            aether-windows-x86_64.zip) echo d42beba0c14684b469ddb55dd7d79ec4b4dd93de6ad07f8120b5fc2565c881db ;;
+            aether-android-arm64-v8a.tar.gz) echo "08e8d90ef1c036f40d4940f94bd522e5f1b1bfb2788293b9680438768bfc5167" ;;
+            aether-android-armeabi-v7a.tar.gz) echo "96765d8bff0cd628e632cc285b0d8c5305c3c96ecbd55105bfe6269e84986d0a" ;;
+            aether-android-x86_64.tar.gz) echo "551be917b5172bba85162cceba14c9c02b782a363c4d39c4d3ca853eb5254de1" ;;
+            aether-linux-arm64.tar.gz) echo "ac188cdfc912f738d74f454386d7a3774b526ddf431c252805d7e93c49d47baa" ;;
+            aether-linux-x86_64.tar.gz) echo "f4dfc8a9c3e0b29f1c625e8ae4170e787b27c301990e088560a2f88352df0996" ;;
+            aether-macos-arm64.tar.gz) echo "7b2b19e57a389e5c04381e055c84b7837d0457ad9f5179533f4c66769d1e43e1" ;;
+            aether-macos-x86_64.tar.gz) echo "b1099c50c6deccd8d084bfd0bc072c75548de4ef8de2d2f4b574c2ce5d778957" ;;
+            aether-windows-x86_64.zip) echo "1954b022b131758112c0beacdd88fb442fc9708b15b50c3f69cf281cd24d1914" ;;
             *) echo "no pinned checksum for $1" >&2; return 1 ;;
           esac
         }
         py=python3
         "$py" -c '' 2>/dev/null || py=python
+
+        # Fail before any download while hashes are unpinned.
+        for pair in $PLATFORMS; do
+          archive="aether-${pair%%=*}"
+          want="$(pinned "$archive")"
+          if [ -z "$want" ]; then
+            echo "::error::$archive has no pinned SHA-256 in .github/actions/warp-engine/action.yml; refusing unverified engine bytes" >&2
+            exit 1
+          fi
+        done
+
+        sums="$RUNNER_TEMP/aether-SHA256SUMS"
+        curl -fsSL --retry 3 -o "$sums" "$RELEASE/SHA256SUMS"
         for pair in $PLATFORMS; do
           archive="aether-${pair%%=*}"
           dir="third_party/aether/${pair#*=}"
@@ -51,31 +79,23 @@ runs:
             echo "$archive: SHA-256 $got, pinned $want" >&2
             exit 1
           fi
-          mkdir -p "$dir"
-          # The binary alone, from the root of the archive.
-          "$py" - "$file" "$dir" <<'EOF'
-        import os, shutil, sys, tarfile, zipfile
-        src, dst = sys.argv[1], sys.argv[2]
-        names = {"aether", "aether.exe"}
-        found = False
-        if src.endswith(".zip"):
-            with zipfile.ZipFile(src) as z:
-                for n in z.namelist():
-                    if n in names:
-                        with z.open(n) as f, open(os.path.join(dst, n), "wb") as out:
-                            shutil.copyfileobj(f, out)
-                        found = True
-        else:
-            with tarfile.open(src) as t:
-                for m in t.getmembers():
-                    name = m.name.removeprefix("./")
-                    if m.isfile() and name in names:
-                        with t.extractfile(m) as f, open(os.path.join(dst, name), "wb") as out:
-                            shutil.copyfileobj(f, out)
-                        found = True
-        if not found:
-            sys.exit(src + ": no aether binary at its root")
+          # The release's own SHA256SUMS must agree with the pinned hash.
+          "$py" - "$sums" "$archive" "$want" <<'EOF'
+        import sys
+        sums_path, archive, want = sys.argv[1], sys.argv[2], sys.argv[3]
+        found = []
+        for line in open(sums_path, encoding="utf-8", errors="strict"):
+            parts = line.split()
+            if len(parts) == 2 and parts[1].lstrip("*") == archive:
+                found.append(parts[0].lower())
+        if found != [want]:
+            sys.exit(f"{archive}: SHA256SUMS entry {found!r} does not match the pinned {want}")
         EOF
-          chmod 0755 "$dir"/aether*
-          ls -l "$dir"
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          # Allowlist extraction + capability contract check.
+          "$py" scripts/extract-warp-engine.py "$file" "$dir" "$ENGINE_RELEASE"
+          chmod 0755 "$dir/$([ "${archive##*.}" = zip ] && echo aether.exe || echo aether)" \
+                     "$dir/pt/psiphon-tunnel-core$([ "${archive##*.}" = zip ] && echo .exe || true)"
+          find "$dir" -type f | sort
         done
