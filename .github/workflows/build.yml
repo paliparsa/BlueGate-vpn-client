@@ -354,6 +354,10 @@ jobs:
             cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
           }
           attempt=1
+          # Without pipefail the pipeline reports tee's success and masks a
+          # failed Gradle build (e.g. Google Maven HTTP 429), so the retry
+          # below never runs and Verify APKs sees an empty out/.
+          set -o pipefail
           while true; do
             log="$RUNNER_TEMP/android-build-$attempt.log"
             if build_apks 2>&1 | tee "$log"; then
