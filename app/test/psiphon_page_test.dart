@@ -30,6 +30,11 @@ class FakeAetherApi implements CoreApi {
   String actualRegion = '';
   String errorCode = '';
   int saves = 0;
+  int renewals = 0;
+  int scans = 0;
+  int cancels = 0;
+  String? appliedEndpoint;
+  Map<String, Object?> actions = const {};
   Map<String, bool>? reportedOpen;
 
   AetherStatus get _aether => AetherStatus.fromJson({
@@ -41,6 +46,7 @@ class FakeAetherApi implements CoreApi {
     'actual_region': actualRegion,
     'error_code': errorCode,
     'settings': aetherSettings,
+    'actions': actions,
   });
 
   @override
@@ -72,6 +78,71 @@ class FakeAetherApi implements CoreApi {
   Future<AetherStatus> saveAetherSettings(AetherSettings next) async {
     saves++;
     aetherSettings = next.toJson();
+    return _aether;
+  }
+
+  @override
+  Future<AetherStatus> renewWarpKey({required bool confirm}) async {
+    renewals++;
+    actions = {
+      'renew_warp_key': {'state': 'done'},
+    };
+    return _aether;
+  }
+
+  @override
+  Future<AetherStatus> scanEndpoints({
+    AetherSettings? settings,
+    String slot = '',
+    int limit = 12,
+    int timeoutSeconds = 12,
+  }) async {
+    scans++;
+    actions = {
+      'scan_endpoints': {
+        'state': 'done',
+        'done': 2,
+        'total': 2,
+        'results': [
+          {
+            'endpoint': '162.159.198.60:500',
+            'latency_ms': 42,
+            'success': true,
+            'protocol': 'masque',
+            'transport': 'h2',
+            'ip_version': 'v4',
+            'slot': slot,
+          },
+          {
+            'endpoint': '162.159.198.61:500',
+            'latency_ms': 0,
+            'success': false,
+            'protocol': 'masque',
+            'transport': 'h2',
+            'ip_version': 'v4',
+            'slot': slot,
+          },
+        ],
+      },
+    };
+    return _aether;
+  }
+
+  @override
+  Future<AetherStatus> cancelAetherScan() async {
+    cancels++;
+    actions = {
+      'scan_endpoints': {'state': 'cancelled', 'done': 1, 'total': 12},
+    };
+    return _aether;
+  }
+
+  @override
+  Future<AetherStatus> applyScannedEndpoint(
+    String slot,
+    String endpoint,
+  ) async {
+    appliedEndpoint = endpoint;
     return _aether;
   }
 
@@ -339,6 +410,62 @@ void main() {
     expect(find.text('Romania'), findsOneWidget);
     expect(find.text('Not available now'), findsOneWidget);
     expect(find.text('No countries yet'), findsNothing);
+    await unpump(tester, core);
+  });
+
+  testWidgets('actions: renew confirm, scan results, apply success only', (
+    tester,
+  ) async {
+    final (core, api) = await pumpPage(tester, store());
+    await tester.scrollUntilVisible(find.text('New WARP key'), 200);
+    await tester.tap(find.text('New WARP key'));
+    await tester.pump();
+    expect(find.text('Get a new WARP key?'), findsOneWidget);
+    await tester.tap(find.text('New WARP key').last);
+    await tester.pump();
+    await tester.pump();
+    expect(api.renewals, 1);
+    expect(find.text('New WARP key is ready.'), findsWidgets);
+
+    await tester.tap(find.text('Start scan'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.scans, 1);
+    expect(find.text('162.159.198.60:500'), findsOneWidget);
+    expect(find.text('42 ms'), findsOneWidget);
+    expect(find.text('Apply'), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.appliedEndpoint, '162.159.198.60:500');
+    await unpump(tester, core);
+  });
+
+  testWidgets('actions disabled while connected; scan can cancel', (
+    tester,
+  ) async {
+    final s = store()..mode = EngineMode.aether;
+    final api = FakeAetherApi()
+      ..on = true
+      ..engineMode = 'aether'
+      ..phase = 'connected'
+      ..actions = {
+        'scan_endpoints': {'state': 'running', 'done': 3, 'total': 12},
+      };
+    final (core, _) = await pumpPage(tester, s, api: api);
+    await tester.scrollUntilVisible(find.text('New WARP key'), 200);
+    final renew = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text('New WARP key'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(renew.onPressed, isNull);
+    expect(find.text('Tested 3 of 12'), findsOneWidget);
+    await tester.tap(find.text('Cancel scan'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.cancels, 1);
     await unpump(tester, core);
   });
 }

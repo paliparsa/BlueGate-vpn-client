@@ -2908,6 +2908,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get psiphonErrorInvalidSettings => '某些设置无效。请检查后重试。';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanProgress(int done, int total) {
+    return 'Tested $done of $total';
+  }
+
+  @override
+  String get psiphonScanDone => 'Scan finished.';
+
+  @override
+  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonScanApply => 'Apply';
+
+  @override
+  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
+
+  @override
+  String get psiphonScanSlotOuter => 'Outer';
+
+  @override
+  String get psiphonScanSlotInner => 'Inner';
+
+  @override
+  String psiphonScanLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get psiphonScanNoResults => 'No results yet.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5814,4 +5889,79 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get psiphonErrorInvalidSettings => '某些設定無效。請檢查後重試。';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanProgress(int done, int total) {
+    return 'Tested $done of $total';
+  }
+
+  @override
+  String get psiphonScanDone => 'Scan finished.';
+
+  @override
+  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonScanApply => 'Apply';
+
+  @override
+  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
+
+  @override
+  String get psiphonScanSlotOuter => 'Outer';
+
+  @override
+  String get psiphonScanSlotInner => 'Inner';
+
+  @override
+  String psiphonScanLatency(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get psiphonScanNoResults => 'No results yet.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
 }

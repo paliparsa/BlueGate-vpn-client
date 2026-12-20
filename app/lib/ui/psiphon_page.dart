@@ -99,6 +99,9 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     'dedicated_broken' => l.psiphonErrorConfig,
     'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
     'engine_start_failed' => l.psiphonErrorStart,
+    'warp_key_register_failed' ||
+    'warp_key_swap_failed' => l.psiphonRenewFailed,
+    'scan_slot_invalid' || 'scan_result_unknown' => l.psiphonScanFailed,
     _ => l.psiphonErrorGeneric,
   };
 }
@@ -113,6 +116,8 @@ class _PsiphonPageState extends State<PsiphonPage> {
 
   bool _busy = false;
   String? _error;
+  String _scanSlot = 'outer';
+  String? _actionMessage;
   Timer? _poll;
   bool _fetching = false;
 
@@ -310,6 +315,103 @@ class _PsiphonPageState extends State<PsiphonPage> {
     }
   }
 
+  bool get _nothingOn =>
+      !connectionMachine.desiredOn && !engineOn(_core, _store) && !_aetherOn;
+
+  Future<void> _ensureAetherStopped() async {
+    if (_store.mode != EngineMode.aether) {
+      await switchEngineMode(_core, _store, EngineMode.aether);
+    }
+    await reportConnectCurrent(_core, _store);
+  }
+
+  Future<void> _runAction(
+    Future<AetherStatus> Function(CoreApi api) action, {
+    String? doneMessage,
+    bool allowConnected = false,
+  }) async {
+    final l = AppLocalizations.of(context);
+    if (_busy) return;
+    if (!_nothingOn && !allowConnected) {
+      showError(context, l.psiphonActionsDisconnectedOnly);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _actionMessage = null;
+    });
+    _schedulePoll();
+    try {
+      if (!allowConnected) await _ensureAetherStopped();
+      final status = await _core.call(action);
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _actionMessage = doneMessage;
+        });
+      }
+    } on CoreApiException catch (e) {
+      final text = psiphonErrorText(l, e.message);
+      if (mounted) showError(context, text);
+    } on EntitlementLockedException {
+      if (mounted) showError(context, l.lockedHint);
+    } on CoreUnavailable catch (e) {
+      if (mounted) showError(context, describeProblem(l, e));
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _schedulePoll();
+      }
+      unawaited(_fetch());
+    }
+  }
+
+  Future<void> _renewKey() async {
+    final l = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.psiphonRenewConfirmTitle),
+        content: Text(l.psiphonRenewConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.psiphonRenewKey),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _runAction(
+      (api) => api.renewWarpKey(confirm: true),
+      doneMessage: l.psiphonRenewDone,
+    );
+  }
+
+  Future<void> _startScan(String protocol) async {
+    final slot = aetherIsDoubleLayer(protocol) ? _scanSlot : 'endpoint';
+    await _runAction(
+      (api) => api.scanEndpoints(settings: _settings, slot: slot),
+    );
+  }
+
+  Future<void> _cancelScan() async {
+    await _runAction((api) => api.cancelAetherScan(), allowConnected: true);
+  }
+
+  Future<void> _applyEndpoint(AetherEndpointCandidate r) async {
+    final l = AppLocalizations.of(context);
+    await _runAction(
+      (api) => api.applyScannedEndpoint(r.slot, r.endpoint),
+      doneMessage: l.psiphonScanApplied,
+    );
+  }
+
   Future<void> _openCountries() async {
     final status = _status;
     final settings = _settings;
@@ -459,7 +561,202 @@ class _PsiphonPageState extends State<PsiphonPage> {
           enabled: route != 'psiphon' && !busy,
           onSelected: (v) => _saveShowingError(settings.copyWith(protocol: v)),
         ),
+        const SizedBox(height: 20),
+        CountrySectionHeader(title: l.psiphonActions),
+        _ActionsCard(
+          status: status,
+          protocol: protocol,
+          enabled: _nothingOn && !busy,
+          scanSlot: _scanSlot,
+          message: _actionMessage,
+          onSlot: (v) => setState(() => _scanSlot = v),
+          onRenew: _renewKey,
+          onScan: () => _startScan(protocol),
+          onCancelScan: _cancelScan,
+          onApply: _applyEndpoint,
+        ),
       ],
+    );
+  }
+}
+
+/// Renew-WARP-key and endpoint scanner. Both run only while
+/// disconnected; the core enforces that too. Scan results are real
+/// engine probes, ranked by the core; only a successful result from
+/// the same scan can be applied.
+class _ActionsCard extends StatelessWidget {
+  const _ActionsCard({
+    required this.status,
+    required this.protocol,
+    required this.enabled,
+    required this.scanSlot,
+    required this.message,
+    required this.onSlot,
+    required this.onRenew,
+    required this.onScan,
+    required this.onCancelScan,
+    required this.onApply,
+  });
+
+  final AetherStatus status;
+  final String protocol;
+  final bool enabled;
+  final String scanSlot;
+  final String? message;
+  final ValueChanged<String> onSlot;
+  final VoidCallback onRenew;
+  final VoidCallback onScan;
+  final VoidCallback onCancelScan;
+  final ValueChanged<AetherEndpointCandidate> onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final renew = status.actions.renewWarpKey;
+    final scan = status.actions.scan;
+    final doubleLayer = aetherIsDoubleLayer(protocol);
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: enabled ? onRenew : null,
+                    icon: renew.busy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.key_rounded),
+                    label: Text(l.psiphonRenewKey),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: scan.busy
+                        ? onCancelScan
+                        : enabled
+                        ? onScan
+                        : null,
+                    icon: Icon(
+                      scan.busy ? Icons.stop_rounded : Icons.radar_rounded,
+                    ),
+                    label: Text(
+                      scan.busy ? l.psiphonScanCancel : l.psiphonScanStart,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(l.psiphonRenewKeyHint, style: muted),
+            Text(l.psiphonScanHint, style: muted),
+            if (!enabled && !scan.busy && !renew.busy) ...[
+              const SizedBox(height: 6),
+              Text(l.psiphonActionsDisconnectedOnly, style: muted),
+            ],
+            if (doubleLayer) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final slot in ['outer', 'inner'])
+                    ChoiceChip(
+                      label: Text(
+                        slot == 'outer'
+                            ? l.psiphonScanSlotOuter
+                            : l.psiphonScanSlotInner,
+                      ),
+                      selected: scanSlot == slot,
+                      onSelected: enabled && !scan.busy
+                          ? (_) => onSlot(slot)
+                          : null,
+                    ),
+                ],
+              ),
+            ],
+            if (scan.busy || scan.total > 0) ...[
+              const SizedBox(height: 14),
+              LinearProgressIndicator(
+                value: scan.total > 0 ? scan.progress : null,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                scan.busy
+                    ? l.psiphonScanProgress(scan.done, scan.total)
+                    : scan.state == 'cancelled'
+                    ? l.psiphonScanCancelled
+                    : scan.state == 'error'
+                    ? l.psiphonScanFailed
+                    : l.psiphonScanDone,
+                style: muted,
+              ),
+            ],
+            if (renew.state == 'done') ...[
+              const SizedBox(height: 8),
+              Text(l.psiphonRenewDone, style: muted),
+            ] else if (renew.state == 'error') ...[
+              const SizedBox(height: 8),
+              Text(l.psiphonRenewFailed, style: muted),
+            ],
+            if (message != null) ...[
+              const SizedBox(height: 8),
+              Text(message!, style: muted),
+            ],
+            if (scan.results.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              for (final r in scan.results)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    r.success
+                        ? Icons.check_circle_rounded
+                        : Icons.cancel_rounded,
+                    color: r.success
+                        ? BgColors.statusGreen
+                        : BgColors.statusRed,
+                  ),
+                  title: Text(
+                    r.endpoint,
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${psiphonProtocolLabel(r.protocol)} · ${r.transport} · ${r.ipVersion}',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (r.success) Text(l.psiphonScanLatency(r.latencyMs)),
+                      if (r.success)
+                        TextButton(
+                          onPressed: enabled ? () => onApply(r) : null,
+                          child: Text(l.psiphonScanApply),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

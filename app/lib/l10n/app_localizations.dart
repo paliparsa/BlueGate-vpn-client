@@ -5384,6 +5384,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some settings are not valid. Check them and try again.'**
   String get psiphonErrorInvalidSettings;
+
+  /// No description provided for @psiphonActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get psiphonActions;
+
+  /// No description provided for @psiphonRenewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New WARP key'**
+  String get psiphonRenewKey;
+
+  /// No description provided for @psiphonRenewKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Registers a fresh WARP identity. The key is never shown.'**
+  String get psiphonRenewKeyHint;
+
+  /// No description provided for @psiphonRenewConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new WARP key?'**
+  String get psiphonRenewConfirmTitle;
+
+  /// No description provided for @psiphonRenewConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.'**
+  String get psiphonRenewConfirmBody;
+
+  /// No description provided for @psiphonRenewDone.
+  ///
+  /// In en, this message translates to:
+  /// **'New WARP key is ready.'**
+  String get psiphonRenewDone;
+
+  /// No description provided for @psiphonRenewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get a new WARP key. Your old key still works.'**
+  String get psiphonRenewFailed;
+
+  /// No description provided for @psiphonScanEndpoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan endpoints'**
+  String get psiphonScanEndpoints;
+
+  /// No description provided for @psiphonScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests endpoints one by one with real WARP traffic, so it can take a while.'**
+  String get psiphonScanHint;
+
+  /// No description provided for @psiphonScanStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start scan'**
+  String get psiphonScanStart;
+
+  /// No description provided for @psiphonScanCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel scan'**
+  String get psiphonScanCancel;
+
+  /// No description provided for @psiphonScanProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Tested {done} of {total}'**
+  String psiphonScanProgress(int done, int total);
+
+  /// No description provided for @psiphonScanDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan finished.'**
+  String get psiphonScanDone;
+
+  /// No description provided for @psiphonScanCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan cancelled. Results so far are kept.'**
+  String get psiphonScanCancelled;
+
+  /// No description provided for @psiphonScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan could not finish.'**
+  String get psiphonScanFailed;
+
+  /// No description provided for @psiphonScanApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get psiphonScanApply;
+
+  /// No description provided for @psiphonScanApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint applied to the advanced settings.'**
+  String get psiphonScanApplied;
+
+  /// No description provided for @psiphonScanSlotOuter.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer'**
+  String get psiphonScanSlotOuter;
+
+  /// No description provided for @psiphonScanSlotInner.
+  ///
+  /// In en, this message translates to:
+  /// **'Inner'**
+  String get psiphonScanSlotInner;
+
+  /// No description provided for @psiphonScanLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String psiphonScanLatency(int ms);
+
+  /// No description provided for @psiphonScanNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results yet.'**
+  String get psiphonScanNoResults;
+
+  /// No description provided for @psiphonActionsDisconnectedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect before using these actions.'**
+  String get psiphonActionsDisconnectedOnly;
 }
 
 class _AppLocalizationsDelegate

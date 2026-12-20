@@ -2990,4 +2990,78 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get psiphonErrorInvalidSettings =>
       'بعضی تنظیمات معتبر نیستند. بررسی‌شان کن و دوباره امتحان کن.';
+
+  @override
+  String get psiphonActions => 'اقدام‌ها';
+
+  @override
+  String get psiphonRenewKey => 'کلید جدید WARP';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'یک هویت تازه WARP ثبت می‌کند؛ کلید هرگز نشان داده نمی‌شود.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'کلید جدید WARP بگیری؟';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'هویت فعلی فقط وقتی عوض می‌شود که هویت جدید با موفقیت ثبت شود. تا پایان کار قطع بمان.';
+
+  @override
+  String get psiphonRenewDone => 'کلید جدید WARP آماده است.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'کلید جدید گرفته نشد؛ کلید قبلی هنوز کار می‌کند.';
+
+  @override
+  String get psiphonScanEndpoints => 'اسکن endpoint';
+
+  @override
+  String get psiphonScanHint =>
+      'endpointها را یکی‌یکی با ترافیک واقعی WARP تست می‌کند، پس ممکن است طول بکشد.';
+
+  @override
+  String get psiphonScanStart => 'شروع اسکن';
+
+  @override
+  String get psiphonScanCancel => 'لغو اسکن';
+
+  @override
+  String psiphonScanProgress(int done, int total) {
+    return '$done از $total تست شد';
+  }
+
+  @override
+  String get psiphonScanDone => 'اسکن تمام شد.';
+
+  @override
+  String get psiphonScanCancelled => 'اسکن لغو شد؛ نتایج تا اینجا مانده‌اند.';
+
+  @override
+  String get psiphonScanFailed => 'اسکن کامل نشد.';
+
+  @override
+  String get psiphonScanApply => 'اعمال';
+
+  @override
+  String get psiphonScanApplied => 'endpoint در تنظیمات پیشرفته اعمال شد.';
+
+  @override
+  String get psiphonScanSlotOuter => 'بیرونی';
+
+  @override
+  String get psiphonScanSlotInner => 'داخلی';
+
+  @override
+  String psiphonScanLatency(int ms) {
+    return '$ms میلی‌ثانیه';
+  }
+
+  @override
+  String get psiphonScanNoResults => 'هنوز نتیجه‌ای نیست.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly => 'برای این اقدام‌ها اول قطع شو.';
 }

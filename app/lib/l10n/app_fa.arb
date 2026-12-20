@@ -962,5 +962,44 @@
   "psiphonPencilErrorNat64": "کد کشورها را با ویرگول وارد کن، مثل DE, NL.",
   "psiphonPencilErrorCdnSets": "حداقل یک مجموعه CDN انتخاب کن.",
   "psiphonPencilErrorReadyTimeout": "مهلت آماده‌شدن باید ۱۰ تا ۶۰۰ ثانیه باشد.",
-  "psiphonErrorInvalidSettings": "بعضی تنظیمات معتبر نیستند. بررسی‌شان کن و دوباره امتحان کن."
+  "psiphonErrorInvalidSettings": "بعضی تنظیمات معتبر نیستند. بررسی‌شان کن و دوباره امتحان کن.",
+  "psiphonActions": "اقدام‌ها",
+  "psiphonRenewKey": "کلید جدید WARP",
+  "psiphonRenewKeyHint": "یک هویت تازه WARP ثبت می‌کند؛ کلید هرگز نشان داده نمی‌شود.",
+  "psiphonRenewConfirmTitle": "کلید جدید WARP بگیری؟",
+  "psiphonRenewConfirmBody": "هویت فعلی فقط وقتی عوض می‌شود که هویت جدید با موفقیت ثبت شود. تا پایان کار قطع بمان.",
+  "psiphonRenewDone": "کلید جدید WARP آماده است.",
+  "psiphonRenewFailed": "کلید جدید گرفته نشد؛ کلید قبلی هنوز کار می‌کند.",
+  "psiphonScanEndpoints": "اسکن endpoint",
+  "psiphonScanHint": "endpointها را یکی‌یکی با ترافیک واقعی WARP تست می‌کند، پس ممکن است طول بکشد.",
+  "psiphonScanStart": "شروع اسکن",
+  "psiphonScanCancel": "لغو اسکن",
+  "psiphonScanProgress": "{done} از {total} تست شد",
+  "psiphonScanDone": "اسکن تمام شد.",
+  "psiphonScanCancelled": "اسکن لغو شد؛ نتایج تا اینجا مانده‌اند.",
+  "psiphonScanFailed": "اسکن کامل نشد.",
+  "psiphonScanApply": "اعمال",
+  "psiphonScanApplied": "endpoint در تنظیمات پیشرفته اعمال شد.",
+  "psiphonScanSlotOuter": "بیرونی",
+  "psiphonScanSlotInner": "داخلی",
+  "psiphonScanLatency": "{ms} میلی‌ثانیه",
+  "psiphonScanNoResults": "هنوز نتیجه‌ای نیست.",
+  "psiphonActionsDisconnectedOnly": "برای این اقدام‌ها اول قطع شو.",
+  "@psiphonScanProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@psiphonScanLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  }
 }
