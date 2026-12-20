@@ -401,7 +401,7 @@ func (e *Engine) run(ctx context.Context, bin, dir, addr string, w evasion.Tunne
 	args := append([]string{"--masque", "--h2", "--bind", addr}, w.Args...)
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = dir
-	cmd.Env = engineEnv(bin, append(append([]string{}, engineTuning...), w.Env...)...)
+	cmd.Env = engineEnv(append(append([]string{}, engineTuning...), w.Env...)...)
 	hideWindow(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -430,12 +430,12 @@ func (e *Engine) run(ctx context.Context, bin, dir, addr string, w evasion.Tunne
 }
 
 // engineEnv is the environment the engine runs in, with extra.
-func engineEnv(bin string, extra ...string) []string {
+func engineEnv(extra ...string) []string {
+	// No LD_LIBRARY_PATH: the pinned engine/helper are static C++
+	// (capability.json runtime.staticCpp, checked by the warp-engine action
+	// and warp.ParseCapability), so no libc++_shared.so is expected beside
+	// libaether.so/libpsiphon.so on Android.
 	env := append(os.Environ(), "NO_COLOR=1")
-	if runtime.GOOS == "android" {
-		// libaether.so needs libc++_shared.so from the same folder.
-		env = append(env, "LD_LIBRARY_PATH="+filepath.Dir(bin))
-	}
 	return append(env, extra...)
 }
 

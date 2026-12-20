@@ -26,6 +26,7 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/resolver"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/routing"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/securefile"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/warp"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
 )
 
@@ -82,6 +83,11 @@ type Config struct {
 	// Engine selects the connection engine: Mozilla (the Firefox
 	// account) or Xray (a profile share link), desktop only.
 	Engine Engine `json:"engine"`
+	// Aether is the versioned user-level Aether schema (internal/warp).
+	// Package 1 pins and persists the contract only: no UI edits it and no
+	// connection mode reads it yet. Locked internal fields are absent from
+	// the schema and rejected on load.
+	Aether warp.AetherConfig `json:"aether"`
 }
 
 // Engine is the connection engine choice. XrayLink is the selected
@@ -495,6 +501,7 @@ func Default() Config {
 		// kept here.
 		SystemProxy: SystemProxy{Mode: SystemProxyClear},
 		Engine:      Engine{Mode: EngineMozilla},
+		Aether:      warp.DefaultAetherConfig(),
 		Tun:         Tun{Programs: []TunProgram{}},
 		Routing: Routing{
 			Region:         routing.RegionIran,
@@ -538,6 +545,7 @@ func ResetConnection(cfg Config) Config {
 	cfg.DNS = def.DNS
 	cfg.Tun.MTU = def.Tun.MTU
 	cfg.Tun.QUIC = def.Tun.QUIC
+	cfg.Aether = def.Aether
 	// The lists the rules read: the region's usual set (the region stays).
 	src := routing.RegionSource(cfg.Routing.Region)
 	cfg.Routing.GeoSiteURL, cfg.Routing.GeoIPURL = src.GeoSiteURL, src.GeoIPURL
@@ -1074,6 +1082,9 @@ func (c Config) Validate() error {
 		if len(link) > 16384 || strings.ContainsRune(link, 0) {
 			return errors.New("engine.chain_links member is too long")
 		}
+	}
+	if err := c.Aether.Validate(); err != nil {
+		return err
 	}
 	switch c.Engine.DNSQueryStrategy {
 	case "", "UseIP", "UseIPv4", "UseIPv6":

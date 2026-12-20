@@ -188,15 +188,41 @@ func (t *tunSync) run(ctx context.Context) {
 }
 
 // tunPrograms are the programs that skip the VPN, as the service takes
-// them, and the WARP engine: it is the core's way out when WARP is on, and
-// its own connections through the TUN would loop back into it.
+// them, plus the WARP engine and its Psiphon helper: they are the core's way
+// out when WARP is on, and their own connections through the TUN would loop
+// back into it. The engine/helper entries use the exact canonical path only
+// (symlinks resolved, no name or pattern identity), and a user entry for the
+// same canonical path is not duplicated or downgraded to UDP-only.
 func tunPrograms(programs []config.TunProgram) []tunapi.Program {
-	out := make([]tunapi.Program, 0, len(programs)+1)
+	out := make([]tunapi.Program, 0, len(programs)+2)
+	seen := map[string]int{}
+	add := func(p tunapi.Program, canonicalName bool) {
+		canonical := tunapi.CanonicalProgramPath(p.Path)
+		if canonical != "" {
+			if canonicalName {
+				p.Name = filepath.Base(canonical)
+			}
+			if i, ok := seen[canonical]; ok {
+				// The engine/helper bypass is for all traffic; a user
+				// UDP-only entry for the same file must not narrow it.
+				if !p.UDPOnly {
+					out[i].UDPOnly = false
+				}
+				return
+			}
+			seen[canonical] = len(out)
+			p.Path = canonical
+		}
+		out = append(out, p)
+	}
 	for _, p := range programs {
-		out = append(out, tunapi.Program{Name: p.Name, Path: p.Path, UDPOnly: p.UDPOnly})
+		add(tunapi.Program{Name: p.Name, Path: p.Path, UDPOnly: p.UDPOnly}, false)
 	}
 	if bin, ok := warp.Binary(); ok {
-		out = append(out, tunapi.Program{Name: filepath.Base(bin), Path: bin})
+		add(tunapi.Program{Name: filepath.Base(bin), Path: bin}, true)
+	}
+	if helper, ok := warp.HelperBinary(); ok {
+		add(tunapi.Program{Name: filepath.Base(helper), Path: helper}, true)
 	}
 	return out
 }

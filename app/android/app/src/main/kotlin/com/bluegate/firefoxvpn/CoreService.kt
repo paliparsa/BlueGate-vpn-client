@@ -1145,9 +1145,14 @@ class CoreService : VpnService() {
                     mobile.Mobile.setTimeZone(it.id, it.getOffset(System.currentTimeMillis()) / 1000)
                 }
                 // The WARP engine ships as libaether.so, an executable the
-                // core runs (internal/warp); Android unpacks it here.
+                // core runs (internal/warp); Android unpacks it here. Its
+                // Psiphon helper ships beside it as libpsiphon.so; the core
+                // only records that path for now (no Psiphon mode yet).
                 mobile.Mobile.setWarpEngine(
                     File(context.applicationInfo.nativeLibraryDir, "libaether.so").absolutePath,
+                )
+                mobile.Mobile.setWarpHelper(
+                    File(context.applicationInfo.nativeLibraryDir, "libpsiphon.so").absolutePath,
                 )
                 mobile.Mobile.start(dataDir(context).absolutePath, on)
                 CrashReport.noteDevice(context)

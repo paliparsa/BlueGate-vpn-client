@@ -88,6 +88,12 @@ func SetTimeZone(name string, offsetSeconds int32) {
 // file that is not there, leaves WARP unavailable.
 func SetWarpEngine(path string) { warp.SetBinary(path) }
 
+// SetWarpHelper tells the core where the Psiphon helper is: the same native
+// library folder's libpsiphon.so. Package 1 only records the path (the
+// schema/helper contract); no core mode starts the helper yet. Called
+// before Start, like SetWarpEngine.
+func SetWarpHelper(path string) { warp.SetHelperBinary(path) }
+
 func Start(dataDir string, on bool) error {
 	mu.Lock()
 	defer mu.Unlock()

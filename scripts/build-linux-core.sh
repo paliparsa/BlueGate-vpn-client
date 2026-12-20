@@ -3,8 +3,12 @@
 # bluegate-vpn-core-linux-arm64.tar.gz, and bluegate-vpn-core-linux-armv7.tar.gz
 # (32-bit ARM routers; docs/OPENWRT.md), each a bluegate-vpn-core-linux-<arch>
 # folder with the core, core/scripts/install-systemd.sh, and the license;
-# install.sh (at the repository root) installs one. The version is
-# "major.minor.patch" from app/pubspec.yaml.
+# install.sh (at the repository root) installs one. The amd64/arm64 folders
+# also carry the WARP engine (aether), its Psiphon helper
+# (pt/psiphon-tunnel-core), LICENSES/, and capability.json from
+# third_party/aether/linux-<arch> (CI extracts them allowlist-only with
+# pinned checksums); armv7 has no engine archive and stays core-only. The
+# version is "major.minor.patch" from app/pubspec.yaml.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -54,10 +58,35 @@ for arch in amd64 arm64 armv7; do
   chmod 0755 "$stage/$name" "$stage/$name/bluegate-vpn-core"
   install -m 0755 "$root/core/scripts/install-systemd.sh" "$stage/$name/install-systemd.sh"
   install -m 0644 "$root/LICENSE" "$stage/$name/LICENSE"
+  if [ "$arch" != armv7 ]; then
+    stage_engine="$root/third_party/aether/linux-$arch"
+    if [ -f "$stage_engine/aether" ] && [ -f "$stage_engine/pt/psiphon-tunnel-core" ] && [ -f "$stage_engine/capability.json" ] && [ -d "$stage_engine/LICENSES" ]; then
+      install -m 0755 "$stage_engine/aether" "$stage/$name/aether"
+      install -D -m 0755 "$stage_engine/pt/psiphon-tunnel-core" "$stage/$name/pt/psiphon-tunnel-core"
+      install -m 0644 "$stage_engine/capability.json" "$stage/$name/capability.json"
+      cp -r "$stage_engine/LICENSES" "$stage/$name/LICENSES"
+    elif [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then
+      echo "No complete WARP engine/helper for $arch; continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2
+    else
+      echo "No complete WARP engine/helper under $stage_engine (need aether, pt/psiphon-tunnel-core, capability.json, LICENSES/); refusing a silently degraded tarball (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2
+      exit 1
+    fi
+  fi
   tar -czf "$root/dist/$name.tar.gz" -C "$stage" --owner=0 --group=0 "$name"
   # The release job and install.sh expect exactly this layout.
   contents="$(tar -tzf "$root/dist/$name.tar.gz")"
-  for entry in "$name/bluegate-vpn-core" "$name/install-systemd.sh" "$name/LICENSE"; do
+  entries="$name/bluegate-vpn-core $name/install-systemd.sh $name/LICENSE"
+  if [ "$arch" != armv7 ] && [ "${BLUEGATE_ALLOW_NO_WARP:-}" != 1 ]; then
+    entries="$entries $name/aether $name/pt/psiphon-tunnel-core $name/capability.json"
+    case "
+$contents
+" in
+      *"
+$name/LICENSES/"*) ;;
+      *) echo "dist/$name.tar.gz is missing $name/LICENSES/" >&2; exit 1 ;;
+    esac
+  fi
+  for entry in $entries; do
     case "
 $contents
 " in

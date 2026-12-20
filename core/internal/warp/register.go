@@ -44,7 +44,7 @@ func Register(ctx context.Context, dir, upstream string) error {
 	if upstream != "" {
 		extra = append(extra, "AETHER_UPSTREAM="+upstream)
 	}
-	cmd.Env = engineEnv(bin, extra...)
+	cmd.Env = engineEnv(extra...)
 	cmd.WaitDelay = 5 * time.Second
 	hideWindow(cmd)
 	hide := []string{}

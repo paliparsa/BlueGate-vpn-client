@@ -96,17 +96,35 @@ chmod 0755 "$core" "$tun"
 lipo "$core" -verify_arch arm64 x86_64
 lipo "$tun" -verify_arch arm64 x86_64
 
-# The WARP engine (core/internal/warp) beside the core, for both processors
-# in one file, when this checkout has it: third_party/aether/macos-<arch>/
-# aether, which CI puts there (.github/actions/warp-engine). Without it the
-# build has no WARP.
+# The WARP engine (core/internal/warp) beside the core and its Psiphon
+# helper under Contents/MacOS/pt/, each for both processors in one universal
+# file, when this checkout has them: third_party/aether/macos-<arch>/aether
+# and .../pt/psiphon-tunnel-core, which CI extracts there (allowlist, pinned
+# checksums; .github/actions/warp-engine). The archive's LICENSES and
+# capability.json go to Contents/Resources/aether/ (only code may live in
+# Contents/MacOS). Without them the build has no WARP.
 engine="$app/Contents/MacOS/aether"
-if [ -f "$root/third_party/aether/macos-arm64/aether" ] && [ -f "$root/third_party/aether/macos-amd64/aether" ]; then
+helper="$app/Contents/MacOS/pt/psiphon-tunnel-core"
+warp_complete=1
+for arch in arm64 amd64; do
+  for f in "aether" "pt/psiphon-tunnel-core" "capability.json"; do
+    [ -f "$root/third_party/aether/macos-$arch/$f" ] || warp_complete=0
+  done
+  [ -d "$root/third_party/aether/macos-$arch/LICENSES" ] || warp_complete=0
+done
+if [ "$warp_complete" = 1 ]; then
   lipo -create -output "$engine" "$root/third_party/aether/macos-arm64/aether" "$root/third_party/aether/macos-amd64/aether"
-  chmod 0755 "$engine"
+  mkdir -p "$app/Contents/MacOS/pt"
+  lipo -create -output "$helper" "$root/third_party/aether/macos-arm64/pt/psiphon-tunnel-core" "$root/third_party/aether/macos-amd64/pt/psiphon-tunnel-core"
+  chmod 0755 "$engine" "$helper"
   lipo "$engine" -verify_arch arm64 x86_64
+  lipo "$helper" -verify_arch arm64 x86_64
+  mkdir -p "$app/Contents/Resources/aether"
+  install -m 0644 "$root/third_party/aether/macos-arm64/capability.json" "$app/Contents/Resources/aether/capability.json"
+  rm -rf "$app/Contents/Resources/aether/LICENSES"
+  cp -r "$root/third_party/aether/macos-arm64/LICENSES" "$app/Contents/Resources/aether/LICENSES"
 else
-  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No complete WARP engine (need macos-arm64 and macos-amd64); continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No complete WARP engine (need macos-arm64 and macos-amd64); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
+  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No complete WARP engine/helper (need macos-arm64 and macos-amd64, each with aether, pt/psiphon-tunnel-core, capability.json, LICENSES/); continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No complete WARP engine/helper (need macos-arm64 and macos-amd64, each with aether, pt/psiphon-tunnel-core, capability.json, LICENSES/); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
 fi
 
 # Links under the app's and the core's names before 1.0.9, which the update
@@ -115,10 +133,12 @@ fi
 ln -s "BlueGate VPN" "$app/Contents/MacOS/Firefox VPN"
 ln -s bluegate-vpn-core "$app/Contents/MacOS/firefox-vpn-core"
 
-# The programs inside the bundle change it: sign them, then the whole app.
+# The programs inside the bundle change it: sign the nested helper and
+# engine first, then the core/TUN, then seal the whole app.
+[ ! -f "$helper" ] || codesign --force --sign - "$helper"
+[ ! -f "$engine" ] || codesign --force --sign - "$engine"
 codesign --force --sign - "$core"
 codesign --force --sign - "$tun"
-[ ! -f "$engine" ] || codesign --force --sign - "$engine"
 codesign --force --deep --sign - "$app"
 # The core/TUN project signatures are of their executables as codesigned,
 # and go to Contents/Resources (only code may be in Contents/MacOS); the app
@@ -156,8 +176,17 @@ for entry in \
   }
 done
 if [ -f "$engine" ]; then
-  printf '%s\n' "$listing" | grep -qxF "BlueGate VPN.app/Contents/MacOS/aether" || {
-    echo "macOS tar is missing the WARP engine" >&2
+  for entry in \
+    "BlueGate VPN.app/Contents/MacOS/aether" \
+    "BlueGate VPN.app/Contents/MacOS/pt/psiphon-tunnel-core" \
+    "BlueGate VPN.app/Contents/Resources/aether/capability.json"; do
+    printf '%s\n' "$listing" | grep -qxF "$entry" || {
+      echo "macOS tar is missing $entry" >&2
+      exit 1
+    }
+  done
+  printf '%s\n' "$listing" | grep -qF "BlueGate VPN.app/Contents/Resources/aether/LICENSES/" || {
+    echo "macOS tar is missing the WARP LICENSES" >&2
     exit 1
   }
 fi

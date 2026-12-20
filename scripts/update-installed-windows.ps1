@@ -85,14 +85,22 @@ try {
 }
 & "$PSScriptRoot\build-windows-tun.ps1" -Version $version -Out $coreOut -PublicKey $public
 
-# The WARP engine (core/internal/warp), when this checkout has it:
-# third_party\aether\windows-x64\aether.exe, which CI builds and a local
-# build may put there. Without it the app has no WARP.
-$warpEngine = "$root\third_party\aether\windows-x64\aether.exe"
-if (Test-Path $warpEngine) {
+# The WARP engine (core/internal/warp) and its Psiphon helper, when this
+# checkout has them: third_party\aether\windows-x64\aether.exe and
+# ...\pt\psiphon-tunnel-core.exe, which CI extracts and a local build may
+# put there. Without them the app has no WARP.
+$warpStage = "$root\third_party\aether\windows-x64"
+$warpEngine = "$warpStage\aether.exe"
+$warpHelper = "$warpStage\pt\psiphon-tunnel-core.exe"
+if ((Test-Path $warpEngine) -and (Test-Path $warpHelper) -and (Test-Path "$warpStage\capability.json") -and (Test-Path "$warpStage\LICENSES")) {
     Copy-Item $warpEngine "$coreOut\aether.exe" -Force
+    New-Item -ItemType Directory -Force "$coreOut\pt" | Out-Null
+    Copy-Item $warpHelper "$coreOut\pt\psiphon-tunnel-core.exe" -Force
+    Copy-Item "$warpStage\capability.json" "$coreOut\capability.json" -Force
+    Remove-Item -Recurse -Force "$coreOut\LICENSES" -ErrorAction SilentlyContinue
+    Copy-Item "$warpStage\LICENSES" "$coreOut\LICENSES" -Recurse -Force
 } else {
-    Write-Host "No WARP engine at $warpEngine; the app is installed without WARP"
+    Write-Host "No complete WARP engine/helper under $warpStage; the app is installed without WARP"
 }
 
 # The core's API, as the app reaches it: the address from config.json and
@@ -147,8 +155,16 @@ if ($LASTEXITCODE -ge 8) { throw "copying the app failed (robocopy $LASTEXITCODE
 # old icon, say) must not stay behind and be used.
 robocopy "$release\data" "$dir\data" /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copying the app's assets failed (robocopy $LASTEXITCODE)" }
-robocopy $coreOut "$dir\core" bluegate-vpn-core.exe bluegate-vpn-core.exe.sig bluegate-vpn-tun.exe bluegate-vpn-tun.exe.sig aether.exe /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $coreOut "$dir\core" bluegate-vpn-core.exe bluegate-vpn-core.exe.sig bluegate-vpn-tun.exe bluegate-vpn-tun.exe.sig aether.exe capability.json /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copying the core failed (robocopy $LASTEXITCODE)" }
+if (Test-Path "$coreOut\pt\psiphon-tunnel-core.exe") {
+    robocopy "$coreOut\pt" "$dir\core\pt" psiphon-tunnel-core.exe /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "copying the Psiphon helper failed (robocopy $LASTEXITCODE)" }
+}
+if (Test-Path "$coreOut\LICENSES") {
+    robocopy "$coreOut\LICENSES" "$dir\core\LICENSES" /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "copying the WARP licenses failed (robocopy $LASTEXITCODE)" }
+}
 foreach ($sig in 'bluegate-vpn-core.exe.sig', 'bluegate-vpn-tun.exe.sig') {
     if (-not (Test-Path "$coreOut\$sig")) {
         Remove-Item "$dir\core\$sig" -ErrorAction SilentlyContinue

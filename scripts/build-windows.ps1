@@ -104,14 +104,24 @@ try {
     & "$PSScriptRoot\build-windows-tun.ps1" -Version $version -Out "$out\core" -PublicKey $public
 } finally { Pop-Location }
 
-# The WARP engine (core/internal/warp), when this checkout has it:
-# third_party\aether\windows-x64\aether.exe, which CI builds and a local
-# build may put there. Without it the build has no WARP.
-$warpEngine = "$root\third_party\aether\windows-x64\aether.exe"
-if (Test-Path $warpEngine) {
+# The WARP engine (core/internal/warp) and its Psiphon helper, when this
+# checkout has them: third_party\aether\windows-x64\aether.exe and
+# ...\pt\psiphon-tunnel-core.exe, which CI extracts (allowlist, pinned
+# checksums) and a local build may put there. They ship as core\aether.exe
+# and core\pt\psiphon-tunnel-core.exe, with the archive's LICENSES and
+# capability.json beside the engine. Without them the build has no WARP.
+$warpStage = "$root\third_party\aether\windows-x64"
+$warpEngine = "$warpStage\aether.exe"
+$warpHelper = "$warpStage\pt\psiphon-tunnel-core.exe"
+if ((Test-Path $warpEngine) -and (Test-Path $warpHelper) -and (Test-Path "$warpStage\capability.json") -and (Test-Path "$warpStage\LICENSES")) {
     Copy-Item $warpEngine "$out\core\aether.exe" -Force
+    New-Item -ItemType Directory -Force "$out\core\pt" | Out-Null
+    Copy-Item $warpHelper "$out\core\pt\psiphon-tunnel-core.exe" -Force
+    Copy-Item "$warpStage\capability.json" "$out\core\capability.json" -Force
+    Remove-Item -Recurse -Force "$out\core\LICENSES" -ErrorAction SilentlyContinue
+    Copy-Item "$warpStage\LICENSES" "$out\core\LICENSES" -Recurse -Force
 } else {
-    if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No WARP engine; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No WARP engine at $warpEngine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
+    if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No complete WARP engine/helper; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No complete WARP engine/helper under $warpStage (need aether.exe, pt\psiphon-tunnel-core.exe, capability.json, LICENSES); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
 }
 
 # A clean copy named as the user sees it, for the zip and the installer.
@@ -132,8 +142,13 @@ if ($public) {
         if (-not (Test-Path "$app\$sig")) { throw "the staged app is missing $sig" }
     }
 }
-if ($env:BLUEGATE_ALLOW_NO_WARP -ne '1' -and -not (Test-Path "$app\core\aether.exe")) {
-    throw 'the staged app is missing core\aether.exe (the WARP engine)'
+if ($env:BLUEGATE_ALLOW_NO_WARP -ne '1') {
+    foreach ($needed in 'core\aether.exe', 'core\pt\psiphon-tunnel-core.exe', 'core\capability.json') {
+        if (-not (Test-Path "$app\$needed")) { throw "the staged app is missing $needed (the WARP engine/helper)" }
+    }
+    if (-not (Get-ChildItem -Recurse -File "$app\core\LICENSES" -ErrorAction SilentlyContinue)) {
+        throw 'the staged app is missing core\LICENSES files (the WARP engine licenses)'
+    }
 }
 foreach ($forbidden in 'user-data', 'portable') {
     if (Test-Path "$app\$forbidden") { throw "the staged app must not carry $forbidden" }

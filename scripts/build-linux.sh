@@ -101,14 +101,23 @@ if [ -n "$public" ]; then
   fi
   (cd "$root/core" && go run ./tools/sign "$app/core/bluegate-vpn-tun")
 fi
-# The WARP engine (core/internal/warp), when this checkout has it:
-# third_party/aether/linux-<arch>/aether, which CI puts there
-# (.github/actions/warp-engine). Without it the build has no WARP.
-engine="$root/third_party/aether/linux-$arch/aether"
-if [ -f "$engine" ]; then
+# The WARP engine (core/internal/warp) and its Psiphon helper, when this
+# checkout has them: third_party/aether/linux-<arch>/aether and
+# .../pt/psiphon-tunnel-core, which CI extracts there (allowlist, pinned
+# checksums; .github/actions/warp-engine). They ship as core/aether and
+# core/pt/psiphon-tunnel-core, with LICENSES/ and capability.json beside
+# the engine. Without them the build has no WARP.
+stage_engine="$root/third_party/aether/linux-$arch"
+engine="$stage_engine/aether"
+helper="$stage_engine/pt/psiphon-tunnel-core"
+if [ -f "$engine" ] && [ -f "$helper" ] && [ -f "$stage_engine/capability.json" ] && [ -d "$stage_engine/LICENSES" ]; then
   install -m 0755 "$engine" "$app/core/aether"
+  install -D -m 0755 "$helper" "$app/core/pt/psiphon-tunnel-core"
+  install -m 0644 "$stage_engine/capability.json" "$app/core/capability.json"
+  rm -rf "$app/core/LICENSES"
+  cp -r "$stage_engine/LICENSES" "$app/core/LICENSES"
 else
-  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No WARP engine; continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No WARP engine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
+  if [ "${BLUEGATE_ALLOW_NO_WARP:-}" = 1 ]; then echo "No complete WARP engine/helper; continuing only because BLUEGATE_ALLOW_NO_WARP=1" >&2; else echo "No complete WARP engine/helper under $stage_engine (need aether, pt/psiphon-tunnel-core, capability.json, LICENSES/); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" >&2; exit 1; fi
 fi
 install -m 0644 "$root/LICENSE" "$app/LICENSE"
 # Links under the app's and the core's names before 1.0.9, which the update
@@ -123,6 +132,9 @@ done
 [ -L "$app/firefox-vpn" ] && [ -L "$app/core/firefox-vpn-core" ] || { echo "legacy symlinks missing" >&2; exit 1; }
 if [ "${BLUEGATE_ALLOW_NO_WARP:-}" != 1 ]; then
   [ -x "$app/core/aether" ] || { echo "packaged WARP engine missing or not executable" >&2; exit 1; }
+  [ -x "$app/core/pt/psiphon-tunnel-core" ] || { echo "packaged Psiphon helper missing or not executable" >&2; exit 1; }
+  [ -s "$app/core/capability.json" ] || { echo "packaged capability.json missing" >&2; exit 1; }
+  [ -n "$(find "$app/core/LICENSES" -type f -print -quit 2>/dev/null)" ] || { echo "packaged LICENSES missing" >&2; exit 1; }
 fi
 
 mkdir -p "$root/dist"
