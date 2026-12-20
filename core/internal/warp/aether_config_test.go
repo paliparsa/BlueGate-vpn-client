@@ -13,8 +13,14 @@ func TestDefaultConfigValid(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Route != RouteWarp || cfg.Protocol != ProtocolMASQUE || cfg.Masque.Transport != TransportH2 {
-		t.Fatalf("defaults: %+v", cfg)
+	if cfg.Route != RouteWarpPsiphon || cfg.Protocol != ProtocolMASQUE || cfg.Masque.Transport != TransportH2 ||
+		cfg.Masque.Endpoint != "162.159.198.60:500" || cfg.Common.Scan != ScanBalanced ||
+		cfg.Common.IPVersion != IPVersionIPv4 || cfg.Psiphon.Connection != PsiphonDirect ||
+		len(cfg.Psiphon.CDNSets) != 1 || cfg.Psiphon.CDNSets[0] != "cloudflare" || cfg.PsiphonRegion != "RO" {
+		t.Fatalf("hidden default preset: %+v", cfg)
+	}
+	if DefaultPresetName != "FASTEST! (Psiphon)" {
+		t.Fatal(DefaultPresetName)
 	}
 }
 
@@ -33,7 +39,6 @@ func TestParseV2AndLockedFields(t *testing.T) {
 		`{"schemaVersion":2,"protocol":"wg","wg":{"transport":"h2"}}`,
 		`{"schemaVersion":2,"protocol":"masque","masque":{"transport":"h3","fragment":true}}`,
 		`{"schemaVersion":2,"protocol":"gool-classic","goolClassic":{"outerEndpoint":"1.2.3.4:2408","innerEndpoint":"1.2.3.4:2408"}}`,
-		`{"schemaVersion":2,"psiphon":{"connection":"direct","cdnSets":["cloudflare"],"readyTimeoutSeconds":180}}`,
 		`{"schemaVersion":2,"common":{"dns":["dns.example"]}}`,
 		`{"schemaVersion":2,"route":null}`,
 	} {
@@ -65,7 +70,7 @@ func TestResetKeepsRoute(t *testing.T) {
 	}
 	cfg.Common.Scan = ScanIronclad
 	cfg.ResetAll()
-	if cfg.Route != RoutePsiphon || cfg.Common.Scan != ScanTurbo {
+	if cfg.Route != RoutePsiphon || cfg.Common.Scan != ScanBalanced {
 		t.Fatal(cfg)
 	}
 }
@@ -86,6 +91,7 @@ func TestCapabilityContract(t *testing.T) {
 
 func TestLaunchRoutes(t *testing.T) {
 	cfg := DefaultAetherConfig()
+	cfg.Route = RouteWarp
 	l, err := BuildLaunch(cfg, LaunchOptions{BindAddr: "127.0.0.1:1"})
 	if err != nil || l.ExitAddr != "127.0.0.1:1" || !strings.Contains(strings.Join(l.Args, " "), "--masque --h2") {
 		t.Fatalf("%+v %v", l, err)
@@ -115,7 +121,7 @@ func TestLaunchRoutes(t *testing.T) {
 
 func TestSanitizeAuthorized(t *testing.T) {
 	raw := []byte(`{"PropagationChannelId":"A","SponsorId":"B","RemoteServerListURLs":["https://x"],"RemoteServerListSignaturePublicKey":"K","LimitTunnelProtocols":["SSH"],"DisableTactics":true,"ListenInterface":"eth0","UpstreamProxyURL":"socks5://evil"}`)
-	clean, err := SanitizeAuthorizedConfig(raw)
+	clean, err := SanitizeAuthorizedConfig(raw, SourceDedicated)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,8 +130,31 @@ func TestSanitizeAuthorized(t *testing.T) {
 			t.Errorf("kept %s", banned)
 		}
 	}
-	if _, err := SanitizeAuthorizedConfig([]byte(`{"SponsorId":"placeholder"}`)); err == nil {
+	if _, err := SanitizeAuthorizedConfig([]byte(`{"SponsorId":"placeholder"}`), SourceDedicated); err == nil {
 		t.Fatal("placeholder accepted")
+	}
+	// Public bootstrap: exact pinned values accepted only as public;
+	// the same raw as dedicated (user-supplied placeholder) is rejected,
+	// and a fake claiming to be public is rejected.
+	pub := PublicBootstrapConfig()
+	if _, err := SanitizeAuthorizedConfig(pub.Raw, SourcePublicBootstrap); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SanitizeAuthorizedConfig(pub.Raw, SourceDedicated); err == nil {
+		t.Fatal("public placeholder accepted as dedicated")
+	}
+	if _, err := SanitizeAuthorizedConfig(raw, SourcePublicBootstrap); err == nil {
+		t.Fatal("non-public config accepted as public bootstrap")
+	}
+	// Dedicated provider missing -> public fallback; broken -> fail.
+	ac, err := resolveConfig(func() (AuthorizedConfig, error) { return AuthorizedConfig{}, ErrAuthorizedConfigMissing })
+	if err != nil || ac.Source != SourcePublicBootstrap {
+		t.Fatalf("fallback: %+v %v", ac.Source, err)
+	}
+	if _, err := resolveConfig(func() (AuthorizedConfig, error) {
+		return AuthorizedConfig{}, &Error{Code: "dedicated_broken", Msg: "broken"}
+	}); err == nil {
+		t.Fatal("broken dedicated provider silently downgraded")
 	}
 }
 

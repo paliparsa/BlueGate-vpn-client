@@ -184,7 +184,7 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if cfg.Psiphon.Connection != PsiphonAuto {
 			args = append(args, "--psiphon-mode", cfg.Psiphon.Connection)
 		}
-		if len(cfg.Psiphon.CDNSets) > 0 {
+		if cfg.Psiphon.Connection != PsiphonDirect && len(cfg.Psiphon.CDNSets) > 0 {
 			args = append(args, "--psiphon-cdn-sets", strings.Join(cfg.Psiphon.CDNSets, ","))
 		}
 		env = append(env, "AETHER_PSIPHON_READY_SECS="+strconv.Itoa(cfg.Psiphon.ReadyTimeoutSeconds))

@@ -35,6 +35,7 @@ func TestSessionSwitchAndRollback(t *testing.T) {
 		return "DE", nil
 	})
 	cfg := DefaultAetherConfig()
+	cfg.Route = RouteWarp
 	if err := m.Switch(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +85,24 @@ func TestSessionSwitchAndRollback(t *testing.T) {
 	}
 }
 
-func TestSessionPsiphonFailClosedWithoutProvider(t *testing.T) {
-	m := testManager(t, func(context.Context, string) (string, error) { return "DE", nil })
-	cfg := DefaultAetherConfig()
-	cfg.Route = RoutePsiphon
-	err := m.Switch(context.Background(), cfg)
-	if err == nil || errorCode(err) != "authorized_config_missing" {
-		t.Fatalf("want authorized_config_missing, got %v", err)
+func TestSessionPsiphonPublicBootstrapWithoutProvider(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper")
+	_ = os.WriteFile(helper, []byte("x"), 0o755)
+	SetHelperBinary(helper)
+	defer SetHelperBinary("")
+	m := testManager(t, func(context.Context, string) (string, error) { return "RO", nil })
+	cfg := DefaultAetherConfig() // warp-psiphon hidden default
+	if err := m.Switch(context.Background(), cfg); err != nil {
+		t.Fatal(err)
 	}
-	if m.ExitAddr() != "" {
-		t.Fatal("exit while fail-closed")
+	st := m.Status()
+	if st.Phase != "connected" || st.PsiphonSource != string(SourcePublicBootstrap) || m.ExitAddr() == "" {
+		t.Fatalf("public bootstrap status: %+v", st)
+	}
+	m.Stop()
+	if _, err := os.Stat(filepath.Join(m.dir, "authorized", "psiphon-authorized.json")); !os.IsNotExist(err) {
+		t.Fatal("public bootstrap config not removed on stop")
 	}
 }
 

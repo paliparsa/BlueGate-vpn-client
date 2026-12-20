@@ -428,21 +428,31 @@ class EntitlementState {
     final payload = verifyEntitlementToken(token!, deviceToken);
     if (payload == null) return _withValid(false);
     final ents = payload['entitlements'];
+    if (ents is! Map) return _withValid(false);
+    // Backward compatibility for entitlements added after a token was
+    // signed (connectPsiphon in 1.72): a key absent from the signed
+    // payload is closed, whatever a stored/response map built from the
+    // newer enum says. Keys the shop did sign must match exactly, so
+    // tampering with any signed field still locks every gate.
+    final signedOpen = <Entitlement, bool>{
+      for (final e in Entitlement.values) e: ents[e.name] == true,
+    };
     final matches =
         payload['v'] == 2 &&
         payload['kind'] == kind &&
         payload['status'] == status &&
         payload['exp'] == validUntil &&
-        ents is Map &&
         Entitlement.values.every(
-          (e) => (ents[e.name] == true) == (open[e] ?? false),
+          (e) =>
+              !ents.containsKey(e.name) ||
+              signedOpen[e] == (open[e] ?? false),
         );
     if (!matches) return _withValid(false);
     final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
     return EntitlementState(
       kind: kind,
       status: status,
-      open: open,
+      open: signedOpen,
       validUntil: validUntil,
       token: token,
       issuedAt: iat,

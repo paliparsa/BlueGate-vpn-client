@@ -22,17 +22,20 @@ import (
 // SessionStatus is the internal status a later UI renders. It never
 // carries config values, paths, or server addresses.
 type SessionStatus struct {
-	Phase             string   `json:"phase"` // stopped|starting|probing|connected|rolling-back|error
-	Route             string   `json:"route,omitempty"`
-	Protocol          string   `json:"protocol,omitempty"`
-	DesiredGeneration uint64   `json:"desired_generation"`
-	AppliedGeneration uint64   `json:"applied_generation"`
-	Identity          string   `json:"identity,omitempty"`
-	RequestedRegion   string   `json:"requested_region,omitempty"`
-	AvailableRegions  []string `json:"available_regions,omitempty"`
-	ActualRegion      string   `json:"actual_region,omitempty"` // probed exit country, "" = unknown
-	ErrorCode         string   `json:"error_code,omitempty"`
-	ExitAddr          string   `json:"-"` // loopback SOCKS of the final exit, core-internal
+	Phase             string       `json:"phase"` // stopped|starting|probing|connected|rolling-back|error
+	Route             string       `json:"route,omitempty"`
+	Protocol          string       `json:"protocol,omitempty"`
+	DesiredGeneration uint64       `json:"desired_generation"`
+	AppliedGeneration uint64       `json:"applied_generation"`
+	Identity          string       `json:"identity,omitempty"`
+	RequestedRegion   string       `json:"requested_region,omitempty"`
+	AvailableRegions  []string     `json:"available_regions,omitempty"`
+	ActualRegion      string       `json:"actual_region,omitempty"`         // probed exit country, "" = unknown
+	PsiphonSource     string       `json:"psiphon_config_source,omitempty"` // public-bootstrap|dedicated, never values
+	Preset            string       `json:"preset,omitempty"`
+	ErrorCode         string       `json:"error_code,omitempty"`
+	Actions           ActionStatus `json:"actions"`
+	ExitAddr          string       `json:"-"` // loopback SOCKS of the final exit, core-internal
 }
 
 // UDPAllowed is the fail-closed UDP policy: WARP carries UDP; Psiphon
@@ -57,27 +60,51 @@ type processStarter func(launch Launch, dir string, onLine func(string)) (runnin
 // (ExitAddr is empty until the candidate really carries traffic).
 type SessionManager struct {
 	mu           sync.Mutex
+	opMu         sync.Mutex // serializes switch / renew / scan (one identity, one engine)
 	dir          string
 	provider     AuthorizedProvider
 	starter      processStarter
 	probe        func(ctx context.Context, exitAddr string) (string, error)
 	probeEvery   time.Duration
 	probeTimeout time.Duration // test override; 0 = route default
+	registerFn   func(ctx context.Context, dir string) error
+	scanProbeFn  func(ctx context.Context, cfg AetherConfig, endpoint string) (int64, error)
+	candidatesFn func(cfg AetherConfig, slot string, limit int) []string
 
 	generation uint64
 	applied    *AetherConfig
+	desired    *AetherConfig
 	proc       runningProcess
 	status     SessionStatus
 	entitled   bool
 	cleanup    []string
+
+	actionMu     sync.Mutex
+	actions      ActionStatus
+	actionCancel context.CancelFunc
+	switchCancel context.CancelFunc
 }
 
 func NewSessionManager(dir string, provider AuthorizedProvider) *SessionManager {
-	return &SessionManager{
+	m := &SessionManager{
 		dir: dir, provider: provider, starter: startEngineProcess,
 		probe: probeExit, probeEvery: 500 * time.Millisecond, entitled: true,
-		status: SessionStatus{Phase: "stopped"},
+		status:  SessionStatus{Phase: "stopped", Preset: DefaultPresetName},
+		actions: defaultActionStatus(),
 	}
+	m.registerFn = m.registerAllIdentities
+	m.scanProbeFn = m.probeEndpointCandidate
+	m.candidatesFn = endpointCandidates
+	return m
+}
+
+// SetProvider installs a future dedicated-config provider; nil keeps
+// the public bootstrap. A provider returning
+// ErrAuthorizedConfigMissing also falls back to public bootstrap.
+func (m *SessionManager) SetProvider(provider AuthorizedProvider) {
+	m.mu.Lock()
+	m.provider = provider
+	m.mu.Unlock()
 }
 
 // SetEntitled records the connectPsiphon gate; losing it stops the
@@ -93,8 +120,38 @@ func (m *SessionManager) SetEntitled(open bool) {
 
 func (m *SessionManager) Status() SessionStatus {
 	m.mu.Lock()
+	status := m.status
+	m.mu.Unlock()
+	m.actionMu.Lock()
+	status.Actions = m.actions
+	m.actionMu.Unlock()
+	return status
+}
+
+// DesiredConfig is the last settings handed to Switch, or the hidden
+// default preset before any switch.
+func (m *SessionManager) DesiredConfig() AetherConfig {
+	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.status
+	if m.desired != nil {
+		return *m.desired
+	}
+	if m.applied != nil {
+		return *m.applied
+	}
+	return DefaultAetherConfig()
+}
+
+func (m *SessionManager) entitledNow() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.entitled
+}
+
+func (m *SessionManager) disconnected() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.proc == nil && m.status.Phase != "connected" && m.status.Phase != "starting" && m.status.Phase != "probing"
 }
 
 // ExitAddr is the final-exit SOCKS while connected, "" otherwise
@@ -116,6 +173,20 @@ func (m *SessionManager) Switch(ctx context.Context, cfg AetherConfig) error {
 	if err != nil {
 		return err
 	}
+	if !m.opMu.TryLock() {
+		return &Error{Code: "aether_busy", Msg: "another Aether operation is already running"}
+	}
+	defer m.opMu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	m.actionMu.Lock()
+	m.switchCancel = cancel
+	m.actionMu.Unlock()
+	defer func() {
+		cancel()
+		m.actionMu.Lock()
+		m.switchCancel = nil
+		m.actionMu.Unlock()
+	}()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.entitled {
@@ -124,9 +195,11 @@ func (m *SessionManager) Switch(ctx context.Context, cfg AetherConfig) error {
 	m.generation++
 	gen := m.generation
 	prev := m.applied
+	desired := cfg
+	m.desired = &desired
 	m.stopLocked()
 	m.status = SessionStatus{Phase: "starting", Route: cfg.Route, Protocol: cfg.Protocol,
-		DesiredGeneration: gen, RequestedRegion: cfg.PsiphonRegion, Identity: cfg.IdentityHash()}
+		DesiredGeneration: gen, RequestedRegion: cfg.PsiphonRegion, Identity: cfg.IdentityHash(), Preset: DefaultPresetName}
 	if err := m.startLocked(ctx, cfg, gen); err != nil {
 		if prev != nil {
 			m.status.Phase = "rolling-back"
@@ -150,13 +223,11 @@ func (m *SessionManager) startLocked(ctx context.Context, cfg AetherConfig, gen 
 	}
 	opts := LaunchOptions{BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir}
 	if cfg.UsesPsiphon() {
-		if m.provider == nil {
-			return ErrAuthorizedConfigMissing
-		}
-		ac, err := m.provider()
+		ac, err := resolveConfig(m.provider)
 		if err != nil {
 			return err
 		}
+		m.status.PsiphonSource = string(ac.Source)
 		configPath, entriesPath, err := writeAuthorizedFiles(filepath.Join(m.dir, "authorized"), ac)
 		if err != nil {
 			return err
@@ -241,13 +312,22 @@ func (m *SessionManager) startLocked(ctx context.Context, cfg AetherConfig, gen 
 	return &Error{Code: "connection_probe_failed", Msg: "the connection did not carry traffic"}
 }
 
-// Stop ends the session and removes authorized files.
+// Stop ends the session, cancels a running scan/renewal, and removes
+// authorized files.
 func (m *SessionManager) Stop() {
+	m.CancelAction()
+	m.actionMu.Lock()
+	if m.switchCancel != nil {
+		m.switchCancel()
+	}
+	m.actionMu.Unlock()
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.stopLocked()
 	m.applied = nil
-	m.status = SessionStatus{Phase: "stopped", DesiredGeneration: m.generation}
+	m.status = SessionStatus{Phase: "stopped", DesiredGeneration: m.generation, Preset: DefaultPresetName}
 }
 
 func (m *SessionManager) stopLocked() {

@@ -17,9 +17,9 @@ import (
 // Only choices a later pencil UI may edit are present. Locked/internal
 // fields (bind, helper path, identity, Psiphon config/IDs/server list,
 // upstream, raw flags) are absent and rejected as unknown fields. The
-// authorized Psiphon config is core-supplied only (authorized.go) and the
-// engine must fail closed without one; no baked/placeholder identity is
-// ever used.
+// Psiphon config is core-supplied only (authorized.go): a future
+// dedicated config, or the built-in public bootstrap. The engine
+// archive itself still carries no baked identity/server list.
 const (
 	AetherConfigSchemaVersion = 2
 	CapabilitySchemaVersion   = 1
@@ -170,20 +170,31 @@ func defaultProtocolSettings(protocol string) ProtocolSettings {
 	}
 }
 
+// DefaultPresetName is the internal name of the hidden default preset.
+// It is never rendered as a copyable/shareable config or link.
+const DefaultPresetName = "FASTEST! (Psiphon)"
+
+// DefaultAetherConfig is the hidden default preset: WARP+Psiphon over
+// MASQUE/h2 with the owner's chosen endpoint, balanced scan, IPv4,
+// Psiphon direct, the cloudflare CDN set retained for auto/cdn, and
+// region RO. No aether:// link is constructed anywhere.
 func DefaultAetherConfig() AetherConfig {
+	masque := defaultProtocolSettings(ProtocolMASQUE)
+	masque.Transport = TransportH2
+	masque.Endpoint = "162.159.198.60:500"
 	return AetherConfig{
 		SchemaVersion: AetherConfigSchemaVersion,
-		Route:         RouteWarp,
+		Route:         RouteWarpPsiphon,
 		Protocol:      ProtocolMASQUE,
-		PsiphonRegion: "auto",
+		PsiphonRegion: "RO",
 		Common: CommonSettings{
-			Scan: ScanTurbo, Obfuscation: ObfuscationAuto, IPVersion: IPVersionIPv4,
+			Scan: ScanBalanced, Obfuscation: ObfuscationAuto, IPVersion: IPVersionIPv4,
 			DNS: []string{}, ExitLoc: "auto", QuickReconnect: true,
 		},
-		Masque: defaultProtocolSettings(ProtocolMASQUE), WG: defaultProtocolSettings(ProtocolWG),
+		Masque: masque, WG: defaultProtocolSettings(ProtocolWG),
 		GoolClassic: defaultProtocolSettings(ProtocolGoolClassic), Mim: defaultProtocolSettings(ProtocolMim),
 		Gool:    defaultProtocolSettings(ProtocolGool),
-		Psiphon: PsiphonSettings{Connection: PsiphonAuto, CDNSets: []string{}, ReadyTimeoutSeconds: 180},
+		Psiphon: PsiphonSettings{Connection: PsiphonDirect, CDNSets: []string{"cloudflare"}, ReadyTimeoutSeconds: 180},
 	}
 }
 
@@ -322,6 +333,7 @@ func migrateV1(data []byte) (AetherConfig, error) {
 		return AetherConfig{}, fmt.Errorf("aether config: %w", err)
 	}
 	out := DefaultAetherConfig()
+	out.PsiphonRegion = "auto" // v1 continent region is dropped, not RO
 	switch lower(v1.Placement) {
 	case "", "none":
 		out.Route = RouteWarp
@@ -477,9 +489,8 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 	if !slices.Contains([]string{PsiphonAuto, PsiphonCDN, PsiphonDirect}, out.Psiphon.Connection) {
 		return AetherConfig{}, fmt.Errorf("aether config: psiphon.connection %q is not auto, cdn, or direct", out.Psiphon.Connection)
 	}
-	if out.Psiphon.Connection == PsiphonDirect && len(out.Psiphon.CDNSets) > 0 {
-		return AetherConfig{}, errors.New("aether config: psiphon.cdnSets cannot be set in direct mode")
-	}
+	// CDN sets may be retained while direct (the hidden default does);
+	// launch ignores them unless the connection is auto/cdn.
 	seen := map[string]bool{}
 	for _, s := range out.Psiphon.CDNSets {
 		if !slices.Contains(CDNSets, s) {

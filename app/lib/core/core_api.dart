@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'aether.dart';
 import 'models.dart';
 import 'relay_test.dart';
+
+export 'aether.dart';
 
 /// Where the core's API listens and the local token that authorizes the
 /// app (`X-Local-Token`, read from `local-api.token` in the data folder).
@@ -276,6 +279,59 @@ class CoreApi {
   /// Sends one request through WARP, starting it for the test if needed.
   Future<WarpTest> warpTest() async => WarpTest.fromJson(
     await _json('POST', '/api/warp/test', const {}, _slowest),
+  );
+
+  /// Aether/Psiphon status, saved pencil settings, and action state
+  /// for the future Psiphon tab. No config values or link.
+  Future<AetherStatus> aetherStatus() async =>
+      AetherStatus.fromJson(await _json('GET', '/api/aether/status'));
+
+  Future<AetherStatus> saveAetherSettings(AetherSettings settings) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether', settings.toJson(), _slowest),
+      );
+
+  /// New WARP key (PattNG-like). The tab confirms first; the core
+  /// requires a disconnected session and rolls back on failure.
+  Future<AetherStatus> renewWarpKey({required bool confirm}) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether/actions', {
+          'action': 'renew-warp-key',
+          'confirm': confirm,
+        }, _slowest),
+      );
+
+  /// Starts the endpoint scanner; poll [aetherStatus] for progress
+  /// and ranked results.
+  Future<AetherStatus> scanEndpoints({
+    AetherSettings? settings,
+    String slot = '',
+    int limit = 12,
+    int timeoutSeconds = 12,
+  }) async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {
+      'action': 'scan-endpoints',
+      if (settings != null) 'config': settings.toJson(),
+      'slot': slot,
+      'limit': limit,
+      'timeout_seconds': timeoutSeconds,
+    }),
+  );
+
+  Future<AetherStatus> cancelAetherScan() async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {'action': 'cancel-scan'}),
+  );
+
+  /// Applies a successful scan result to the pencil settings.
+  Future<AetherStatus> applyScannedEndpoint(
+    String slot,
+    String endpoint,
+  ) async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {
+      'action': 'apply-endpoint',
+      'slot': slot,
+      'endpoint': endpoint,
+    }),
   );
 
   /// Measures the delay again; [status] shows it.

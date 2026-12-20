@@ -669,6 +669,9 @@ void main() {
       expect(poll.entitlements!.isTrial, isTrue);
       expect(poll.entitlements!.allows(Entitlement.personalProfiles), isTrue);
       expect(poll.entitlements!.allows(Entitlement.backup), isFalse);
+      // The signed fixture predates connectPsiphon: absent means closed,
+      // without invalidating the older entitlements.
+      expect(poll.entitlements!.allows(Entitlement.connectPsiphon), isFalse);
       expect(poll.licenses, hasLength(2));
       expect(poll.licenses.last.current, isFalse);
     });
@@ -1051,6 +1054,7 @@ void main() {
       final ok = EntitlementState.fromJson(stored(), deviceToken: deviceToken)!;
       expect(ok.signatureValid, isTrue);
       expect(ok.allows(Entitlement.personalProfiles, DateTime(2025)), isTrue);
+      expect(ok.allows(Entitlement.connectPsiphon, DateTime(2025)), isFalse);
       final tampered = stored()..['valid_until'] = 1993456000000;
       final bad = EntitlementState.fromJson(
         tampered,
@@ -1063,6 +1067,40 @@ void main() {
         deviceToken: 'other',
       )!;
       expect(wrongKey.signatureValid, isFalse);
+    });
+
+    test('new signed connectPsiphon true/false is honored', () {
+      const psiphonOpen =
+          'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZGV2MSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.SdqB1DtDiB6q4lrCTq6-DDFy7D_c1y1mNHl5GUojOcg';
+      const psiphonClosed =
+          'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImRldjEiLCJpYXQiOjE3MDAwMDAwMDAwMDAsImV4cCI6MTg5MzQ1NjAwMDAwMH0.gU5Tuvupuul4rb7lNAXVAZtni6thEqX1-PXPIY4sZjQ';
+      final openState = EntitlementState.fromJson(
+        stored()..['token'] = psiphonOpen,
+        deviceToken: deviceToken,
+      )!;
+      expect(openState.signatureValid, isTrue);
+      expect(
+        openState.allows(Entitlement.connectPsiphon, DateTime(2025)),
+        isTrue,
+      );
+      final closedStored = stored()..['token'] = psiphonClosed;
+      (closedStored['open'] as Map<String, bool>)['connectPsiphon'] = false;
+      final closedState = EntitlementState.fromJson(
+        closedStored,
+        deviceToken: deviceToken,
+      )!;
+      expect(closedState.signatureValid, isTrue);
+      expect(
+        closedState.allows(Entitlement.connectPsiphon, DateTime(2025)),
+        isFalse,
+      );
+      // Flipping a signed entitlement in storage still locks.
+      final tamperedStored = stored()..['token'] = psiphonClosed;
+      final tampered = EntitlementState.fromJson(
+        tamperedStored,
+        deviceToken: deviceToken,
+      )!;
+      expect(tampered.signatureValid, isFalse);
     });
 
     test('rolled-back clock cannot extend past high-water mark', () {

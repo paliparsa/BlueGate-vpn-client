@@ -527,6 +527,8 @@ func settingsForClient(cfg config.Config, local bool) config.Config {
 	cfg.Engine.ChainLinks = nil
 	cfg.Engine.ChainLinksEncrypted = ""
 	if !local {
+		// Aether pencil settings are app-only (future Psiphon tab).
+		cfg.Aether = warp.AetherConfig{}
 		if cfg.Proxy.Password != "" {
 			cfg.Proxy.Password = secretSetMarker
 		}

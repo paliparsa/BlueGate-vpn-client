@@ -1,4 +1,4 @@
-# Aether engine + Psiphon helper (packages 1-2)
+# Aether engine + Psiphon helper (packages 1-3)
 
 Package 1 (client 1.71.0) packages the new engine and pins the contracts a
 later package will use. It adds **no Psiphon tab, no shop entitlement, and
@@ -49,9 +49,10 @@ into an Aether build **must never be used**. The capability contract
 requires `psiphon.bakedIdentity=false`, `psiphon.bakedServerList=false`,
 and `psiphon.authorizedConfigRequired=true`; a build declaring otherwise
 is rejected at packaging time. A later package may start the helper only
-from an authorized, core-supplied config and must fail closed without one.
-Those values are locked internal fields: they are absent from the user
-config schema and rejected if present.
+from a core-supplied config file. Those values are locked internal
+fields: they are absent from the user config schema and rejected if
+present. The core supplies either a future dedicated config or the
+built-in public bootstrap (below); user input can supply neither.
 
 ## Packaged layout
 
@@ -99,13 +100,42 @@ region in status, and UDP fail-closed on Psiphon routes (only DNS, via
 DoH through the tunnel). All three routes require the `connectPsiphon`
 entitlement in the consumer core; losing it stops the session.
 
-The authorized Psiphon config is core-supplied only and sanitized to an
-allowlist of issued identity/server-list fields before the engine sees
-it, written `0600` in a `0700` directory and removed on stop. Package 2
-ships no provider (package 3 delivers the shop-signed payload), so
-Psiphon routes fail closed with `authorized_config_missing`; no
-placeholder or internal identity is ever used. Docker/server flavor
-likewise has no provider and stays fail-closed.
+## Public bootstrap + hidden default (package 3, client 1.73.0)
+
+The owner has no dedicated Psiphon config and chose PattNG-like public
+values. The core therefore carries a built-in **public bootstrap**
+provider: pinned Aether v2.5.0's placeholder IDs, public server-list
+URL, and public signing key. This is explicitly **not** a dedicated or
+authorized BlueGate config. It is accepted by the sanitizer only from
+core code with exactly the pinned values; a user-supplied placeholder
+config is still rejected, and a future dedicated provider overrides it
+(a missing dedicated config falls back to public, a broken one fails
+closed). The config is sanitized to an allowlist, written `0600` in a
+`0700` directory, removed on stop, and its values/link never appear in
+UI, status (only `psiphon_config_source`), logs, backup (the `aether`
+settings section is stripped), export, QR, or share.
+
+Known engine limitation: the pinned `bluegate-v2.5.0-1` engine rejects
+all-`F` placeholder IDs at runtime, so real Psiphon connection needs a
+new BlueGate-WARP engine release whose patch accepts exactly this
+public bootstrap from the core-supplied file. Client code alone cannot
+make the pinned binary connect.
+
+The hidden default preset (`FASTEST! (Psiphon)`, internal name only)
+is WARP+Psiphon, MASQUE/h2, endpoint `162.159.198.60:500`, scan
+balanced, IPv4, Psiphon direct with the cloudflare CDN set retained
+for auto/cdn, region RO. No `aether://` link is constructed.
+
+PattNG-like actions are core/API/Dart contract only in this package
+(no visible tab yet): `POST /api/aether/actions` with
+`renew-warp-key` (explicit confirm, disconnected, fresh identities
+registered in a private temp folder and swapped with rollback,
+lastconn cleared, key never exposed), `scan-endpoints` (bounded,
+cancellable, serial real-traffic verification per candidate, ranked
+results/progress in status), `cancel-scan`, and `apply-endpoint`
+(successful scan results only, into pencil settings). All Aether API
+routes are app/local-token only and re-check
+`connectCurrent+connectPsiphon`.
 
 ## Branch builds are artifact-only
 

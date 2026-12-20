@@ -158,8 +158,11 @@ func entitlementArea(method, path string) string {
 		return "addAccount"
 	case path == "/api/status":
 		return "connectAny"
-	case path == "/api/aether", path == "/api/aether/status":
-		return "connectCurrent+connectPsiphon"
+	case path == "/api/aether", path == "/api/aether/status", path == "/api/aether/actions":
+		// App-only: settings carry pencil endpoints and actions renew
+		// the WARP key / scan. The daemon re-checks
+		// connectCurrent+connectPsiphon for every call.
+		return "local"
 	case path == "/api/power", path == "/api/retry",
 		path == "/api/proxy/restart", path == "/api/test",
 		path == "/api/location",
