@@ -149,6 +149,7 @@ const (
 const (
 	EngineMozilla = "mozilla"
 	EngineXray    = "xray"
+	EngineAether  = "aether"
 )
 
 // Tun is the TUN mode's own settings (system_proxy.mode "tun").
@@ -1037,9 +1038,9 @@ func (c Config) Validate() error {
 		}
 	}
 	switch c.Engine.Mode {
-	case "", EngineMozilla, EngineXray:
+	case "", EngineMozilla, EngineXray, EngineAether:
 	default:
-		return fmt.Errorf("engine.mode %q is not supported; it must be %q or %q", c.Engine.Mode, EngineMozilla, EngineXray)
+		return fmt.Errorf("engine.mode %q is not supported; it must be %q, %q, or %q", c.Engine.Mode, EngineMozilla, EngineXray, EngineAether)
 	}
 	if len(c.Engine.XrayLink) > 16384 || strings.ContainsRune(c.Engine.XrayLink, 0) {
 		return errors.New("engine.xray_link is too long")

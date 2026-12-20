@@ -60,6 +60,9 @@ func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 		// License deleted/revoked/expired: stop carrying traffic.
 		d.setOn(false)
 	}
+	if d.entitlementGate.Load() {
+		d.aetherSetEntitled(d.entitlementOpen("connectCurrent") && d.entitlementOpen("connectPsiphon"))
+	}
 }
 
 // entitlementOpen reports whether area is open right now. Without the
@@ -155,6 +158,8 @@ func entitlementArea(method, path string) string {
 		return "addAccount"
 	case path == "/api/status":
 		return "connectAny"
+	case path == "/api/aether", path == "/api/aether/status":
+		return "connectCurrent+connectPsiphon"
 	case path == "/api/power", path == "/api/retry",
 		path == "/api/proxy/restart", path == "/api/test",
 		path == "/api/location",

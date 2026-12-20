@@ -249,12 +249,16 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	link = strings.TrimSpace(link)
 	switch mode {
 	case config.EngineMozilla:
+	case config.EngineAether:
+		if d.entitlementGate.Load() && !(d.entitlementOpen("connectCurrent") && d.entitlementOpen("connectPsiphon")) {
+			return XrayView{}, errors.New("entitlement_closed: this connection is not included in the current license")
+		}
 	case config.EngineXray:
 		if runtime.GOOS == "android" {
 			return XrayView{}, errors.New("the Xray engine is driven by the app on Android")
 		}
 	default:
-		return XrayView{}, fmt.Errorf("engine mode %q is not %q or %q", mode, config.EngineMozilla, config.EngineXray)
+		return XrayView{}, fmt.Errorf("engine mode %q is not %q, %q, or %q", mode, config.EngineMozilla, config.EngineXray, config.EngineAether)
 	}
 	d.mu.Lock()
 	next := d.cfg

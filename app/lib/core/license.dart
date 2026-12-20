@@ -263,7 +263,8 @@ enum Entitlement {
   wireGuard,
   groupsChains,
   routingDnsCore,
-  backup;
+  backup,
+  connectPsiphon;
 
   static Entitlement? fromWire(String wire) => values.asNameMap()[wire];
 }

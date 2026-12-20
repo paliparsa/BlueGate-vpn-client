@@ -2,92 +2,68 @@ package warp
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 )
 
-// The Aether configuration contract is deliberately separate from the
-// connection-mode machinery: package 1 packages the engine/helper and pins
-// the schema a later UI may edit, but it does not add a Psiphon tab, a shop
-// entitlement, or a new core connection mode.
-//
-// Only user-level choices are in the schema. Locked/internal fields are
-// absent by design and are rejected as unknown fields: bind/listen addresses,
-// SOCKS ports, executable/helper paths, identity or Psiphon config paths,
-// upstream proxies, license keys, server lists, and credentials. In
-// particular any Psiphon identity, propagation-channel/sponsor ID, or server
-// list baked into an Aether build must never be used: a later package may
-// start the helper only from an authorized, core-supplied config, and must
-// fail closed without one (see Capability.Psiphon). The core owns those
-// values when a later package wires the engine up.
+// Schema v2 is the user-level Aether/Psiphon settings contract (package 2).
+// Only choices a later pencil UI may edit are present. Locked/internal
+// fields (bind, helper path, identity, Psiphon config/IDs/server list,
+// upstream, raw flags) are absent and rejected as unknown fields. The
+// authorized Psiphon config is core-supplied only (authorized.go) and the
+// engine must fail closed without one; no baked/placeholder identity is
+// ever used.
 const (
-	AetherConfigSchemaVersion = 1
+	AetherConfigSchemaVersion = 2
 	CapabilitySchemaVersion   = 1
-
-	// RequiredEngineRelease is the BlueGate-WARP release the client packages.
-	// The warp-engine action downloads exactly this release and fails closed
-	// until its archive checksums are pinned there.
-	RequiredEngineRelease = "bluegate-v2.5.0-1"
-
-	HelperName        = "psiphon-tunnel-core"
-	HelperRelativeDir = "pt"
+	RequiredEngineRelease     = "bluegate-v2.5.0-1"
+	HelperName                = "psiphon-tunnel-core"
+	HelperRelativeDir         = "pt"
 )
 
-// Aether protocols.
+// Routes. Psiphon-first (Psiphon -> WARP) is deliberately not offered: the
+// chosen Psiphon country would not be the final exit.
+const (
+	RouteWarp        = "warp"
+	RoutePsiphon     = "psiphon"
+	RouteWarpPsiphon = "warp-psiphon"
+)
+
+// Protocols. Internal names are explicit so an engine update cannot change
+// meaning: gool-classic is WG-in-WG (PattNG "GOOL"), gool is the modern
+// WG-over-MASQUE.
 const (
 	ProtocolMASQUE      = "masque"
 	ProtocolWG          = "wg"
-	ProtocolGool        = "gool"
-	ProtocolMim         = "mim"
 	ProtocolGoolClassic = "gool-classic"
+	ProtocolMim         = "mim"
+	ProtocolGool        = "gool" // WG-over-MASQUE
 )
 
-// Aether transports. "auto" lets the engine choose among the transports the
-// selected protocol supports.
-const (
-	TransportAuto = "auto"
-	TransportH2   = "h2"
-	TransportH3   = "h3"
-	TransportUDP  = "udp"
-)
+var ProtocolOrder = []string{ProtocolMASQUE, ProtocolWG, ProtocolGoolClassic, ProtocolMim, ProtocolGool}
 
-// Aether placements. Placement is explicit in the schema so a later UI can
-// show it, but each protocol has exactly one valid placement: gool puts the
-// Psiphon helper first, mim puts WARP first, and the direct WARP protocols
-// have no helper placement.
 const (
-	PlacementNone         = "none"
-	PlacementPsiphonFirst = "psiphon-first"
-	PlacementWarpFirst    = "warp-first"
-	PlacementPsiphonOnly  = "psiphon-only"
-)
-
-// Aether modes and scan policies.
-const (
-	ModeAuto   = "auto"
-	ModeCDN    = "cdn"
-	ModeDirect = "direct"
+	TransportH2  = "h2"
+	TransportH3  = "h3"
+	TransportUDP = "udp"
 
 	ScanTurbo    = "turbo"
 	ScanBalanced = "balanced"
 	ScanThorough = "thorough"
 	ScanVerified = "verified"
 	ScanIronclad = "ironclad"
-)
 
-// Aether IP versions.
-const (
 	IPVersionIPv4 = "v4"
 	IPVersionIPv6 = "v6"
 	IPVersionBoth = "both"
-)
 
-// Obfuscation profiles.
-const (
 	ObfuscationAuto       = "auto"
 	ObfuscationOff        = "off"
 	ObfuscationLight      = "light"
@@ -95,192 +71,166 @@ const (
 	ObfuscationBalanced   = "balanced"
 	ObfuscationGFW        = "gfw"
 	ObfuscationAggressive = "aggressive"
+
+	PsiphonAuto   = "auto"
+	PsiphonCDN    = "cdn"
+	PsiphonDirect = "direct"
+
+	ECHAuto   = "auto"
+	ECHOff    = "off"
+	NAT64Auto = "auto"
+	NAT64Off  = "off"
 )
 
-// AetherConfig is schema version 1 of the user-level Aether settings.
-// The zero value is not valid; use DefaultAetherConfig or ParseAetherConfig.
-type AetherConfig struct {
-	SchemaVersion int         `json:"schemaVersion"`
-	Protocol      string      `json:"protocol"`
-	Transport     string      `json:"transport"`
-	Placement     string      `json:"placement"`
-	Region        string      `json:"region"`
-	Mode          string      `json:"mode"`
-	Scan          string      `json:"scan"`
-	Obfuscation   Obfuscation `json:"obfuscation"`
-	IPVersion     string      `json:"ipVersion"`
-	ExitLoc       string      `json:"exitLoc"`
-	Advanced      Advanced    `json:"advanced"`
-}
-
-// Obfuscation is the traffic-shaping choice. Noize is the decoy/noise packet
-// policy nested under it; it cannot be enabled while the profile is off.
-type Obfuscation struct {
-	Profile string `json:"profile"`
-	Noize   Noize  `json:"noize"`
-}
-
-// Noize bounds are validated against the obfuscation profile. A disabled
-// Noize must carry zero numeric fields so a saved config cannot smuggle a
-// second, inactive policy that a later reader might apply differently.
-type Noize struct {
-	Enabled    bool `json:"enabled"`
-	Packets    int  `json:"packets"`
-	MinBytes   int  `json:"minBytes"`
-	MaxBytes   int  `json:"maxBytes"`
-	IntervalMs int  `json:"intervalMs"`
-}
-
-// Advanced holds bounded numeric choices. Zero means "engine default" for
-// MTU, keepalive, endpoint port, scan concurrency, and Psiphon timeout.
-type Advanced struct {
-	MTU                     int       `json:"mtu"`
-	KeepaliveSeconds        int       `json:"keepaliveSeconds"`
-	HandshakeTimeoutSeconds int       `json:"handshakeTimeoutSeconds"`
-	EndpointPort            int       `json:"endpointPort"`
-	ScanConcurrency         int       `json:"scanConcurrency"`
-	ScanTimeoutSeconds      int       `json:"scanTimeoutSeconds"`
-	Reconnect               Reconnect `json:"reconnect"`
-	PsiphonProtocols        []string  `json:"psiphonProtocols"`
-	PsiphonTimeoutSeconds   int       `json:"psiphonTimeoutSeconds"`
-}
-
-// Reconnect is the bounded restart policy. MaxAttempts 0 means no fixed cap;
-// the backoff bounds still apply. A disabled policy is normalized to zeros.
-type Reconnect struct {
-	Enabled          bool `json:"enabled"`
-	MaxAttempts      int  `json:"maxAttempts"`
-	InitialBackoffMs int  `json:"initialBackoffMs"`
-	MaxBackoffMs     int  `json:"maxBackoffMs"`
-}
-
-// DefaultAetherConfig is the schema-v1 default: today's direct MASQUE/WARP
-// shape, with no helper placement and no selectable exit location.
-func DefaultAetherConfig() AetherConfig {
-	return AetherConfig{
-		SchemaVersion: AetherConfigSchemaVersion,
-		Protocol:      ProtocolMASQUE,
-		Transport:     TransportH2,
-		Placement:     PlacementNone,
-		Region:        "auto",
-		Mode:          ModeAuto,
-		Scan:          ScanTurbo,
-		Obfuscation: Obfuscation{
-			Profile: ObfuscationAuto,
-			Noize:   Noize{},
-		},
-		IPVersion: IPVersionIPv4,
-		ExitLoc:   "auto",
-		Advanced: Advanced{
-			HandshakeTimeoutSeconds: 30,
-			ScanTimeoutSeconds:      45,
-			Reconnect: Reconnect{
-				Enabled:          true,
-				InitialBackoffMs: 2000,
-				MaxBackoffMs:     60000,
-			},
-			PsiphonProtocols: []string{},
-		},
-	}
-}
-
-type protocolSpec struct {
-	transports    []string
-	placements    []string
-	exitLoc       bool
-	psiphon       bool
-	maxMTU        int
-	endpointPorts []int // empty: any valid port; nil entry 0 is always allowed
-}
-
-var protocolSpecs = map[string]protocolSpec{
-	ProtocolMASQUE: {
-		transports:    []string{TransportAuto, TransportH2, TransportH3},
-		placements:    []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
-		exitLoc:       true,
-		psiphon:       true,
-		maxMTU:        1500,
-		endpointPorts: []int{443, 8443},
-	},
-	ProtocolWG: {
-		transports: []string{TransportAuto, TransportUDP},
-		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst},
-		exitLoc:    true,
-		psiphon:    true,
-		maxMTU:     1420,
-	},
-	ProtocolGool: {
-		transports: []string{TransportAuto, TransportH2, TransportH3},
-		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
-		exitLoc:    true,
-		psiphon:    true,
-		maxMTU:     1420,
-	},
-	ProtocolMim: {
-		transports:    []string{TransportAuto, TransportH2, TransportH3},
-		placements:    []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
-		exitLoc:       true,
-		psiphon:       true,
-		maxMTU:        1500,
-		endpointPorts: []int{443, 8443},
-	},
-	ProtocolGoolClassic: {
-		transports: []string{TransportAuto, TransportUDP},
-		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst},
-		exitLoc:    true,
-		psiphon:    true,
-		maxMTU:     1420,
-	},
-}
-
-// ProtocolOrder is the canonical protocol order used by the capability
-// contract.
-var ProtocolOrder = []string{
-	ProtocolMASQUE,
-	ProtocolWG,
-	ProtocolGool,
-	ProtocolMim,
-	ProtocolGoolClassic,
-}
-
 var (
-	aetherRegions = []string{
-		"auto", "africa", "asia", "europe", "middle-east", "north-america",
-		"oceania", "south-america",
-	}
-	aetherModes     = []string{ModeAuto, ModeCDN, ModeDirect}
+	aetherRoutes    = []string{RouteWarp, RoutePsiphon, RouteWarpPsiphon}
 	aetherScans     = []string{ScanTurbo, ScanBalanced, ScanThorough, ScanVerified, ScanIronclad}
 	aetherIPVers    = []string{IPVersionIPv4, IPVersionIPv6, IPVersionBoth}
 	obfuscationProf = []string{ObfuscationAuto, ObfuscationOff, ObfuscationLight, ObfuscationFirewall, ObfuscationBalanced, ObfuscationGFW, ObfuscationAggressive}
-	psiphonProtos   = []string{
-		"ssh", "obfuscated-ssh", "quic", "tls", "https", "meek",
-		"fronted-meek", "unfronted-meek", "conjure",
-	}
+	// CDN sets are the built-in FrontedMeek edge lists the pinned engine
+	// passes through; only these names may be selected.
+	CDNSets    = []string{"cloudflare", "fastly", "akamai", "azure", "google"}
+	SNIPresets = []string{"auto", "www.cloudflare.com", "consumer-masque.cloudflareclient.com"}
 )
 
-// AetherConfigFields is the exact top-level field list of schema v1. The
-// capability file must declare the same list; anything else (in particular a
-// locked internal field) is a contract mismatch.
+// AetherConfigFields is the schema-v1 field list the pinned engine archive's
+// capability.json declares; it stays the capability contract even though
+// user settings are schema v2 now.
 var AetherConfigFields = []string{
 	"schemaVersion", "protocol", "transport", "placement", "region", "mode",
 	"scan", "obfuscation", "ipVersion", "exitLoc", "advanced",
 }
 
-// LockedAetherFields names internal fields that must never appear in the
-// user-level schema or in a capability file's config field list.
 var LockedAetherFields = []string{
 	"bind", "listen", "socksPort", "helperPath", "executablePath",
 	"identityPath", "psiphonConfigPath", "upstreamProxy", "licenseKey",
-	"serverList", "credentials",
-	// Psiphon identity material: never user config, never baked-in defaults.
-	"psiphonIdentity", "propagationChannelId", "sponsorId", "psiphonServerList",
-	"authorizedConfig",
+	"serverList", "credentials", "psiphonIdentity", "propagationChannelId",
+	"sponsorId", "psiphonServerList", "authorizedConfig", "tactics",
+	"handshakeVia", "rawFlags",
 }
 
-// ParseAetherConfig strictly parses one schema-v1 JSON object. Omitted
-// fields take defaults, except schemaVersion, which must be present and
-// exactly 1. Unknown fields (including every locked internal field), nulls,
-// trailing data, and dependency violations are rejected.
+// CommonSettings apply to every protocol.
+type CommonSettings struct {
+	Scan                  string   `json:"scan"`
+	Obfuscation           string   `json:"obfuscation"`
+	IPVersion             string   `json:"ipVersion"`
+	DNS                   []string `json:"dns"`     // resolver IPs inside the tunnel; empty = engine default
+	ExitLoc               string   `json:"exitLoc"` // WARP exit filter: auto or CC
+	QuickReconnect        bool     `json:"quickReconnect"`
+	ReconnectDelaySeconds int      `json:"reconnectDelaySeconds"` // 0 = engine default
+}
+
+// ProtocolSettings is one protocol's pencil settings. Fields a protocol
+// does not support must stay at their zero/default value (validated), so
+// the UI can never show a fake setting.
+type ProtocolSettings struct {
+	Transport        string `json:"transport"`
+	Endpoint         string `json:"endpoint"`      // masque/wg: IP:port, empty = auto
+	OuterEndpoint    string `json:"outerEndpoint"` // double-layer protocols
+	InnerEndpoint    string `json:"innerEndpoint"`
+	SNI              string `json:"sni"`
+	Fragment         bool   `json:"fragment"`
+	FragmentSize     int    `json:"fragmentSize"`    // 0 = engine default
+	FragmentDelayMs  int    `json:"fragmentDelayMs"` // 0 = engine default
+	ECH              string `json:"ech"`             // auto | off
+	Opener           string `json:"opener"`          // auto | stun | quic-v2 | off (h3 only)
+	KeepaliveSeconds int    `json:"keepaliveSeconds"`
+	NAT64            string `json:"nat64"` // gool only: auto | off | CC list
+}
+
+// PsiphonSettings are the pencil settings for the Psiphon leg. No tactics
+// toggle exists: the pinned engine has no such independent switch.
+type PsiphonSettings struct {
+	Connection          string   `json:"connection"` // auto | cdn | direct
+	CDNSets             []string `json:"cdnSets"`
+	ReadyTimeoutSeconds int      `json:"readyTimeoutSeconds"`
+}
+
+// AetherConfig is schema v2.
+type AetherConfig struct {
+	SchemaVersion int              `json:"schemaVersion"`
+	Route         string           `json:"route"`
+	Protocol      string           `json:"protocol"`
+	PsiphonRegion string           `json:"psiphonRegion"` // auto or CC
+	Common        CommonSettings   `json:"common"`
+	Masque        ProtocolSettings `json:"masque"`
+	WG            ProtocolSettings `json:"wg"`
+	GoolClassic   ProtocolSettings `json:"goolClassic"`
+	Mim           ProtocolSettings `json:"mim"`
+	Gool          ProtocolSettings `json:"gool"`
+	Psiphon       PsiphonSettings  `json:"psiphon"`
+}
+
+func defaultProtocolSettings(protocol string) ProtocolSettings {
+	switch protocol {
+	case ProtocolMASQUE, ProtocolMim, ProtocolGool:
+		return ProtocolSettings{Transport: TransportH2, SNI: "auto", ECH: ECHOff, Opener: "auto", NAT64: NAT64Auto}
+	default:
+		return ProtocolSettings{Transport: TransportUDP, ECH: ECHOff, NAT64: NAT64Auto}
+	}
+}
+
+func DefaultAetherConfig() AetherConfig {
+	return AetherConfig{
+		SchemaVersion: AetherConfigSchemaVersion,
+		Route:         RouteWarp,
+		Protocol:      ProtocolMASQUE,
+		PsiphonRegion: "auto",
+		Common: CommonSettings{
+			Scan: ScanTurbo, Obfuscation: ObfuscationAuto, IPVersion: IPVersionIPv4,
+			DNS: []string{}, ExitLoc: "auto", QuickReconnect: true,
+		},
+		Masque: defaultProtocolSettings(ProtocolMASQUE), WG: defaultProtocolSettings(ProtocolWG),
+		GoolClassic: defaultProtocolSettings(ProtocolGoolClassic), Mim: defaultProtocolSettings(ProtocolMim),
+		Gool:    defaultProtocolSettings(ProtocolGool),
+		Psiphon: PsiphonSettings{Connection: PsiphonAuto, CDNSets: []string{}, ReadyTimeoutSeconds: 180},
+	}
+}
+
+// Settings returns the selected protocol's settings.
+func (c AetherConfig) Settings() ProtocolSettings {
+	switch c.Protocol {
+	case ProtocolWG:
+		return c.WG
+	case ProtocolGoolClassic:
+		return c.GoolClassic
+	case ProtocolMim:
+		return c.Mim
+	case ProtocolGool:
+		return c.Gool
+	default:
+		return c.Masque
+	}
+}
+
+// ResetProtocol restores one protocol's pencil settings to defaults.
+func (c *AetherConfig) ResetProtocol(protocol string) {
+	d := defaultProtocolSettings(protocol)
+	switch protocol {
+	case ProtocolWG:
+		c.WG = d
+	case ProtocolGoolClassic:
+		c.GoolClassic = d
+	case ProtocolMim:
+		c.Mim = d
+	case ProtocolGool:
+		c.Gool = d
+	default:
+		c.Masque = d
+	}
+}
+
+// ResetAll restores every pencil setting, keeping route/protocol/region.
+func (c *AetherConfig) ResetAll() {
+	route, protocol, region := c.Route, c.Protocol, c.PsiphonRegion
+	*c = DefaultAetherConfig()
+	c.Route, c.Protocol, c.PsiphonRegion = route, protocol, region
+}
+
+// UsesPsiphon reports whether the route runs the helper.
+func (c AetherConfig) UsesPsiphon() bool { return c.Route != RouteWarp }
+
+// ParseAetherConfig strictly parses schema v2, migrating schema v1.
 func ParseAetherConfig(data []byte) (AetherConfig, error) {
 	if err := rejectNullsAndTrailing(data); err != nil {
 		return AetherConfig{}, err
@@ -289,13 +239,22 @@ func ParseAetherConfig(data []byte) (AetherConfig, error) {
 	if err := json.Unmarshal(data, &present); err != nil {
 		return AetherConfig{}, fmt.Errorf("aether config: %w", err)
 	}
-	if _, ok := present["schemaVersion"]; !ok {
+	raw, ok := present["schemaVersion"]
+	if !ok {
 		return AetherConfig{}, errors.New("aether config: schemaVersion is required")
 	}
-	// Decode through an alias so AetherConfig.UnmarshalJSON (which calls
-	// this parser for config.json) does not recurse.
-	type aetherConfigAlias AetherConfig
-	decoded := aetherConfigAlias(DefaultAetherConfig())
+	var version int
+	if err := json.Unmarshal(raw, &version); err != nil {
+		return AetherConfig{}, errors.New("aether config: schemaVersion must be a number")
+	}
+	if version == 1 {
+		return migrateV1(data)
+	}
+	if version != AetherConfigSchemaVersion {
+		return AetherConfig{}, fmt.Errorf("aether config: schemaVersion %d is not supported (want %d)", version, AetherConfigSchemaVersion)
+	}
+	type alias AetherConfig
+	decoded := alias(DefaultAetherConfig())
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&decoded); err != nil {
@@ -304,30 +263,18 @@ func ParseAetherConfig(data []byte) (AetherConfig, error) {
 	return AetherConfig(decoded).Normalize()
 }
 
-// UnmarshalJSON lets config.json carry a partial "aether" object: omitted
-// fields keep schema defaults, unknown/locked fields fail the load's strict
-// validation instead of being silently dropped. A missing "aether" object in
-// an older config.json leaves DefaultAetherConfig in place.
 func (c *AetherConfig) UnmarshalJSON(data []byte) error {
 	if string(bytes.TrimSpace(data)) == "null" {
 		return errors.New("aether config: null is not a config")
 	}
-	// config.json predates the schema: when the object is present but has no
-	// schemaVersion, treat it as v1 rather than refusing to start. The
-	// standalone ParseAetherConfig stays strict for API/shop payloads.
 	var present map[string]json.RawMessage
 	if err := json.Unmarshal(data, &present); err != nil {
 		return fmt.Errorf("aether config: %w", err)
 	}
 	if _, ok := present["schemaVersion"]; !ok {
-		merged := make(map[string]json.RawMessage, len(present)+1)
-		for k, v := range present {
-			merged[k] = v
-		}
-		merged["schemaVersion"] = json.RawMessage("1")
+		present["schemaVersion"] = json.RawMessage("1")
 		var err error
-		data, err = json.Marshal(merged)
-		if err != nil {
+		if data, err = json.Marshal(present); err != nil {
 			return err
 		}
 	}
@@ -339,162 +286,429 @@ func (c *AetherConfig) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Normalize canonicalizes enum casing/whitespace and validates every field
-// and cross-field dependency, returning the config to save/use.
-func (c AetherConfig) Normalize() (AetherConfig, error) {
-	out := c
-	out.Protocol = lower(out.Protocol)
-	out.Transport = lower(out.Transport)
-	out.Placement = lower(out.Placement)
-	out.Region = lower(out.Region)
-	out.Mode = lower(out.Mode)
-	out.Scan = lower(out.Scan)
-	out.Obfuscation.Profile = lower(out.Obfuscation.Profile)
-	out.IPVersion = lower(out.IPVersion)
-	out.ExitLoc = strings.TrimSpace(out.ExitLoc)
-	if strings.EqualFold(out.ExitLoc, "auto") {
-		out.ExitLoc = "auto"
-	} else {
-		out.ExitLoc = strings.ToUpper(out.ExitLoc)
+// migrateV1 converts the package-1 schema. Continent region is dropped
+// (Psiphon needs a country); psiphon-first is rejected, not silently
+// turned into another route.
+func migrateV1(data []byte) (AetherConfig, error) {
+	var v1 struct {
+		Protocol    string `json:"protocol"`
+		Transport   string `json:"transport"`
+		Placement   string `json:"placement"`
+		Mode        string `json:"mode"`
+		Scan        string `json:"scan"`
+		Obfuscation struct {
+			Profile string `json:"profile"`
+		} `json:"obfuscation"`
+		IPVersion string `json:"ipVersion"`
+		ExitLoc   string `json:"exitLoc"`
+		Advanced  struct {
+			KeepaliveSeconds      int `json:"keepaliveSeconds"`
+			PsiphonTimeoutSeconds int `json:"psiphonTimeoutSeconds"`
+		} `json:"advanced"`
 	}
-	if out.Advanced.PsiphonProtocols == nil {
-		out.Advanced.PsiphonProtocols = []string{}
-	} else {
-		out.Advanced.PsiphonProtocols = slices.Clone(out.Advanced.PsiphonProtocols)
-		for i := range out.Advanced.PsiphonProtocols {
-			out.Advanced.PsiphonProtocols[i] = lower(out.Advanced.PsiphonProtocols[i])
+	// Unknown v1 fields are tolerated only if they were v1 fields; locked
+	// fields still fail via the strict check below.
+	var present map[string]json.RawMessage
+	_ = json.Unmarshal(data, &present)
+	for k := range present {
+		if slices.Contains(LockedAetherFields, k) {
+			return AetherConfig{}, fmt.Errorf("aether config: locked field %q is not allowed", k)
+		}
+		if !slices.Contains(AetherConfigFields, k) {
+			return AetherConfig{}, fmt.Errorf("aether config: unknown field %q", k)
 		}
 	}
-	if !out.Advanced.Reconnect.Enabled {
-		out.Advanced.Reconnect = Reconnect{}
+	if err := json.Unmarshal(data, &v1); err != nil {
+		return AetherConfig{}, fmt.Errorf("aether config: %w", err)
+	}
+	out := DefaultAetherConfig()
+	switch lower(v1.Placement) {
+	case "", "none":
+		out.Route = RouteWarp
+	case "warp-first":
+		out.Route = RouteWarpPsiphon
+	case "psiphon-only":
+		out.Route = RoutePsiphon
+	case "psiphon-first":
+		return AetherConfig{}, errors.New("aether config: placement psiphon-first is not offered; choose warp, psiphon, or warp-psiphon")
+	default:
+		return AetherConfig{}, fmt.Errorf("aether config: placement %q is not valid", v1.Placement)
+	}
+	if p := lower(v1.Protocol); p != "" {
+		out.Protocol = p
+	}
+	if s := lower(v1.Scan); s != "" {
+		out.Common.Scan = s
+	}
+	if o := lower(v1.Obfuscation.Profile); o != "" {
+		out.Common.Obfuscation = o
+	}
+	if ip := lower(v1.IPVersion); ip != "" {
+		out.Common.IPVersion = ip
+	}
+	if e := strings.TrimSpace(v1.ExitLoc); e != "" {
+		out.Common.ExitLoc = e
+	}
+	if m := lower(v1.Mode); m != "" {
+		out.Psiphon.Connection = m
+	}
+	if v1.Advanced.PsiphonTimeoutSeconds > 0 {
+		out.Psiphon.ReadyTimeoutSeconds = v1.Advanced.PsiphonTimeoutSeconds
+	}
+	if t := lower(v1.Transport); t == TransportH2 || t == TransportH3 {
+		switch out.Protocol {
+		case ProtocolMASQUE:
+			out.Masque.Transport = t
+		case ProtocolMim:
+			out.Mim.Transport = t
+		case ProtocolGool:
+			out.Gool.Transport = t
+		}
+	}
+	if v1.Advanced.KeepaliveSeconds > 0 {
+		out.WG.KeepaliveSeconds = v1.Advanced.KeepaliveSeconds
+		out.GoolClassic.KeepaliveSeconds = v1.Advanced.KeepaliveSeconds
+		out.Gool.KeepaliveSeconds = v1.Advanced.KeepaliveSeconds
+	}
+	return out.Normalize()
+}
+
+func validCountry(s string) bool {
+	return len(s) == 2 && isUpperAZ(s[0]) && isUpperAZ(s[1])
+}
+
+func normalizeCountry(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.EqualFold(s, "auto") || s == "" {
+		return "auto"
+	}
+	return strings.ToUpper(s)
+}
+
+func validEndpoint(s string) bool {
+	if s == "" {
+		return true
+	}
+	host, port, err := net.SplitHostPort(s)
+	if err != nil || net.ParseIP(host) == nil {
+		return false
+	}
+	p, err := strconv.Atoi(port)
+	return err == nil && p >= 1 && p <= 65535
+}
+
+func validHostname(s string) bool {
+	if len(s) == 0 || len(s) > 253 || strings.ContainsAny(s, " /\\:@_") {
+		return false
+	}
+	for _, label := range strings.Split(s, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+				return false
+			}
+		}
+	}
+	return strings.Contains(s, ".")
+}
+
+// Normalize canonicalizes and validates every field and dependency.
+func (c AetherConfig) Normalize() (AetherConfig, error) {
+	out := c
+	out.Route, out.Protocol = lower(out.Route), lower(out.Protocol)
+	out.PsiphonRegion = normalizeCountry(out.PsiphonRegion)
+	out.Common.Scan, out.Common.Obfuscation, out.Common.IPVersion = lower(out.Common.Scan), lower(out.Common.Obfuscation), lower(out.Common.IPVersion)
+	out.Common.ExitLoc = normalizeCountry(out.Common.ExitLoc)
+	out.Psiphon.Connection = lower(out.Psiphon.Connection)
+	if out.Common.DNS == nil {
+		out.Common.DNS = []string{}
+	}
+	if out.Psiphon.CDNSets == nil {
+		out.Psiphon.CDNSets = []string{}
+	}
+	for i := range out.Psiphon.CDNSets {
+		out.Psiphon.CDNSets[i] = lower(out.Psiphon.CDNSets[i])
 	}
 
 	if out.SchemaVersion != AetherConfigSchemaVersion {
 		return AetherConfig{}, fmt.Errorf("aether config: schemaVersion %d is not supported (want %d)", out.SchemaVersion, AetherConfigSchemaVersion)
 	}
-	spec, ok := protocolSpecs[out.Protocol]
-	if !ok {
+	if !slices.Contains(aetherRoutes, out.Route) {
+		return AetherConfig{}, fmt.Errorf("aether config: route %q is not one of %s", out.Route, strings.Join(aetherRoutes, ", "))
+	}
+	if !slices.Contains(ProtocolOrder, out.Protocol) {
 		return AetherConfig{}, fmt.Errorf("aether config: protocol %q is not one of %s", out.Protocol, strings.Join(ProtocolOrder, ", "))
 	}
-	if !slices.Contains(spec.transports, out.Transport) {
-		return AetherConfig{}, fmt.Errorf("aether config: transport %q is not valid for protocol %q (want %s)", out.Transport, out.Protocol, strings.Join(spec.transports, ", "))
+	if out.PsiphonRegion != "auto" && !validCountry(out.PsiphonRegion) {
+		return AetherConfig{}, fmt.Errorf("aether config: psiphonRegion %q is not \"auto\" or a two-letter country code", out.PsiphonRegion)
 	}
-	if !slices.Contains(spec.placements, out.Placement) {
-		return AetherConfig{}, fmt.Errorf("aether config: placement %q is not valid for protocol %q (want %s)", out.Placement, out.Protocol, strings.Join(spec.placements, ", "))
+	if !slices.Contains(aetherScans, out.Common.Scan) {
+		return AetherConfig{}, fmt.Errorf("aether config: common.scan %q is not valid", out.Common.Scan)
 	}
-	if out.Placement == PlacementPsiphonFirst && out.Transport != TransportH2 {
-		return AetherConfig{}, errors.New("aether config: placement psiphon-first requires transport h2")
+	if !slices.Contains(obfuscationProf, out.Common.Obfuscation) {
+		return AetherConfig{}, fmt.Errorf("aether config: common.obfuscation %q is not valid", out.Common.Obfuscation)
 	}
-	if !slices.Contains(aetherRegions, out.Region) {
-		return AetherConfig{}, fmt.Errorf("aether config: region %q is not one of %s", out.Region, strings.Join(aetherRegions, ", "))
+	if !slices.Contains(aetherIPVers, out.Common.IPVersion) {
+		return AetherConfig{}, fmt.Errorf("aether config: common.ipVersion %q is not valid", out.Common.IPVersion)
 	}
-	if !slices.Contains(aetherModes, out.Mode) {
-		return AetherConfig{}, fmt.Errorf("aether config: mode %q is not one of %s", out.Mode, strings.Join(aetherModes, ", "))
+	if out.Common.ExitLoc != "auto" && !validCountry(out.Common.ExitLoc) {
+		return AetherConfig{}, fmt.Errorf("aether config: common.exitLoc %q is not \"auto\" or a country code", out.Common.ExitLoc)
 	}
-	if !slices.Contains(aetherScans, out.Scan) {
-		return AetherConfig{}, fmt.Errorf("aether config: scan %q is not one of %s", out.Scan, strings.Join(aetherScans, ", "))
+	if len(out.Common.DNS) > 4 {
+		return AetherConfig{}, errors.New("aether config: common.dns lists more than 4 resolvers")
 	}
-	if !slices.Contains(aetherIPVers, out.IPVersion) {
-		return AetherConfig{}, fmt.Errorf("aether config: ipVersion %q is not one of %s", out.IPVersion, strings.Join(aetherIPVers, ", "))
-	}
-	if out.ExitLoc != "auto" {
-		if len(out.ExitLoc) != 2 || !isUpperAZ(out.ExitLoc[0]) || !isUpperAZ(out.ExitLoc[1]) {
-			return AetherConfig{}, fmt.Errorf("aether config: exitLoc %q is not \"auto\" or a two-letter country code", out.ExitLoc)
-		}
-		if !spec.exitLoc {
-			return AetherConfig{}, fmt.Errorf("aether config: exitLoc is not selectable for this protocol, not %q", out.Protocol)
+	for _, d := range out.Common.DNS {
+		if net.ParseIP(strings.TrimSpace(d)) == nil {
+			return AetherConfig{}, fmt.Errorf("aether config: common.dns entry %q is not an IP address", d)
 		}
 	}
-
-	// Obfuscation / noize.
-	if !slices.Contains(obfuscationProf, out.Obfuscation.Profile) {
-		return AetherConfig{}, fmt.Errorf("aether config: obfuscation.profile %q is not one of %s", out.Obfuscation.Profile, strings.Join(obfuscationProf, ", "))
+	if out.Common.ReconnectDelaySeconds < 0 || out.Common.ReconnectDelaySeconds > 120 {
+		return AetherConfig{}, errors.New("aether config: common.reconnectDelaySeconds is outside 0..120")
 	}
-	noize := out.Obfuscation.Noize
-	if out.Obfuscation.Profile == ObfuscationOff && noize.Enabled {
-		return AetherConfig{}, errors.New("aether config: obfuscation.noize cannot be enabled while obfuscation.profile is off")
+	for _, p := range ProtocolOrder {
+		s, err := normalizeProtocolSettings(p, out.settingsFor(p))
+		if err != nil {
+			return AetherConfig{}, err
+		}
+		out.setSettings(p, s)
 	}
-	if !noize.Enabled {
-		if noize.Packets != 0 || noize.MinBytes != 0 || noize.MaxBytes != 0 || noize.IntervalMs != 0 {
-			return AetherConfig{}, errors.New("aether config: disabled obfuscation.noize must carry zero packets/minBytes/maxBytes/intervalMs")
-		}
-	} else {
-		maxPackets := map[string]int{ObfuscationAuto: 24, ObfuscationLight: 8, ObfuscationFirewall: 16, ObfuscationBalanced: 24, ObfuscationGFW: 48, ObfuscationAggressive: 64}[out.Obfuscation.Profile]
-		if noize.Packets < 1 || noize.Packets > maxPackets {
-			return AetherConfig{}, fmt.Errorf("aether config: obfuscation.noize.packets %d is outside 1..%d for profile %q", noize.Packets, maxPackets, out.Obfuscation.Profile)
-		}
-		if noize.MinBytes < 64 || noize.MaxBytes < noize.MinBytes || noize.MaxBytes > 1400 {
-			return AetherConfig{}, fmt.Errorf("aether config: obfuscation.noize byte range %d..%d is outside 64..1400 or inverted", noize.MinBytes, noize.MaxBytes)
-		}
-		if noize.IntervalMs < 0 || noize.IntervalMs > 1000 {
-			return AetherConfig{}, fmt.Errorf("aether config: obfuscation.noize.intervalMs %d is outside 0..1000", noize.IntervalMs)
-		}
+	if !slices.Contains([]string{PsiphonAuto, PsiphonCDN, PsiphonDirect}, out.Psiphon.Connection) {
+		return AetherConfig{}, fmt.Errorf("aether config: psiphon.connection %q is not auto, cdn, or direct", out.Psiphon.Connection)
 	}
-
-	// Advanced bounds and dependencies.
-	adv := out.Advanced
-	if adv.MTU != 0 && (adv.MTU < 1280 || adv.MTU > spec.maxMTU) {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.mtu %d is outside 0 (auto) or 1280..%d for protocol %q", adv.MTU, spec.maxMTU, out.Protocol)
+	if out.Psiphon.Connection == PsiphonDirect && len(out.Psiphon.CDNSets) > 0 {
+		return AetherConfig{}, errors.New("aether config: psiphon.cdnSets cannot be set in direct mode")
 	}
-	if adv.KeepaliveSeconds < 0 || adv.KeepaliveSeconds > 120 {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.keepaliveSeconds %d is outside 0..120", adv.KeepaliveSeconds)
-	}
-	if adv.HandshakeTimeoutSeconds < 5 || adv.HandshakeTimeoutSeconds > 120 {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.handshakeTimeoutSeconds %d is outside 5..120", adv.HandshakeTimeoutSeconds)
-	}
-	if adv.EndpointPort < 0 || adv.EndpointPort > 65535 {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.endpointPort %d is outside 0..65535", adv.EndpointPort)
-	}
-	if adv.EndpointPort != 0 && len(spec.endpointPorts) > 0 && !slices.Contains(spec.endpointPorts, adv.EndpointPort) {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.endpointPort %d is not valid for protocol %q (want 0, %v)", adv.EndpointPort, out.Protocol, spec.endpointPorts)
-	}
-	if adv.ScanConcurrency < 0 || adv.ScanConcurrency > 256 {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.scanConcurrency %d is outside 0..256", adv.ScanConcurrency)
-	}
-	if adv.ScanTimeoutSeconds < 5 || adv.ScanTimeoutSeconds > 300 {
-		return AetherConfig{}, fmt.Errorf("aether config: advanced.scanTimeoutSeconds %d is outside 5..300", adv.ScanTimeoutSeconds)
-	}
-	if adv.Reconnect.Enabled {
-		r := adv.Reconnect
-		if r.MaxAttempts < 0 || r.MaxAttempts > 100 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.reconnect.maxAttempts %d is outside 0..100", r.MaxAttempts)
+	seen := map[string]bool{}
+	for _, s := range out.Psiphon.CDNSets {
+		if !slices.Contains(CDNSets, s) {
+			return AetherConfig{}, fmt.Errorf("aether config: psiphon.cdnSets entry %q is not one of %s", s, strings.Join(CDNSets, ", "))
 		}
-		if r.InitialBackoffMs < 100 || r.InitialBackoffMs > 60000 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.reconnect.initialBackoffMs %d is outside 100..60000", r.InitialBackoffMs)
+		if seen[s] {
+			return AetherConfig{}, fmt.Errorf("aether config: psiphon.cdnSets lists %q twice", s)
 		}
-		if r.MaxBackoffMs < r.InitialBackoffMs || r.MaxBackoffMs > 600000 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.reconnect.maxBackoffMs %d must be at least initialBackoffMs and at most 600000", r.MaxBackoffMs)
-		}
+		seen[s] = true
 	}
-	if out.Placement == PlacementNone {
-		if len(adv.PsiphonProtocols) > 0 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonProtocols requires a Psiphon placement, not %q", out.Protocol)
-		}
-		if adv.PsiphonTimeoutSeconds != 0 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonTimeoutSeconds requires a Psiphon placement, not %q", out.Protocol)
-		}
-	} else {
-		if adv.PsiphonTimeoutSeconds < 0 || adv.PsiphonTimeoutSeconds > 300 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonTimeoutSeconds %d is outside 0..300", adv.PsiphonTimeoutSeconds)
-		}
-		seen := map[string]bool{}
-		for _, p := range adv.PsiphonProtocols {
-			if !slices.Contains(psiphonProtos, p) {
-				return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonProtocols entry %q is not one of %s", p, strings.Join(psiphonProtos, ", "))
-			}
-			if seen[p] {
-				return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonProtocols lists %q twice", p)
-			}
-			seen[p] = true
-		}
+	if out.Psiphon.ReadyTimeoutSeconds < 10 || out.Psiphon.ReadyTimeoutSeconds > 600 {
+		return AetherConfig{}, errors.New("aether config: psiphon.readyTimeoutSeconds is outside 10..600")
 	}
 	return out, nil
 }
 
-// Validate reports whether c is a valid schema-v1 config.
+func (c AetherConfig) settingsFor(protocol string) ProtocolSettings {
+	switch protocol {
+	case ProtocolWG:
+		return c.WG
+	case ProtocolGoolClassic:
+		return c.GoolClassic
+	case ProtocolMim:
+		return c.Mim
+	case ProtocolGool:
+		return c.Gool
+	default:
+		return c.Masque
+	}
+}
+
+func (c *AetherConfig) setSettings(protocol string, s ProtocolSettings) {
+	switch protocol {
+	case ProtocolWG:
+		c.WG = s
+	case ProtocolGoolClassic:
+		c.GoolClassic = s
+	case ProtocolMim:
+		c.Mim = s
+	case ProtocolGool:
+		c.Gool = s
+	default:
+		c.Masque = s
+	}
+}
+
+func normalizeProtocolSettings(protocol string, s ProtocolSettings) (ProtocolSettings, error) {
+	masqueLayer := protocol == ProtocolMASQUE || protocol == ProtocolMim || protocol == ProtocolGool
+	double := protocol == ProtocolGoolClassic || protocol == ProtocolMim || protocol == ProtocolGool
+	s.Transport, s.SNI, s.ECH, s.Opener = lower(s.Transport), lower(s.SNI), lower(s.ECH), lower(s.Opener)
+	s.Endpoint, s.OuterEndpoint, s.InnerEndpoint = strings.TrimSpace(s.Endpoint), strings.TrimSpace(s.OuterEndpoint), strings.TrimSpace(s.InnerEndpoint)
+	if s.ECH == "" {
+		s.ECH = ECHOff
+	}
+	if s.NAT64 == "" {
+		s.NAT64 = NAT64Auto
+	}
+	s.NAT64 = lower(s.NAT64)
+	if masqueLayer {
+		if s.Transport != TransportH2 && s.Transport != TransportH3 {
+			return s, fmt.Errorf("aether config: %s.transport %q is not h2 or h3", protocol, s.Transport)
+		}
+		if s.SNI == "" {
+			s.SNI = "auto"
+		}
+		if !slices.Contains(SNIPresets, s.SNI) && !validHostname(s.SNI) {
+			return s, fmt.Errorf("aether config: %s.sni %q is not a preset or valid hostname", protocol, s.SNI)
+		}
+		if s.ECH != ECHAuto && s.ECH != ECHOff {
+			return s, fmt.Errorf("aether config: %s.ech %q is not auto or off", protocol, s.ECH)
+		}
+		if s.Opener == "" {
+			s.Opener = "auto"
+		}
+		if !slices.Contains([]string{"auto", "stun", "quic-v2", "off"}, s.Opener) {
+			return s, fmt.Errorf("aether config: %s.opener %q is not valid", protocol, s.Opener)
+		}
+		if s.Transport == TransportH2 && s.Opener != "auto" {
+			return s, fmt.Errorf("aether config: %s.opener applies only on h3", protocol)
+		}
+		if s.Fragment && s.Transport != TransportH2 {
+			return s, fmt.Errorf("aether config: %s.fragment applies only on h2", protocol)
+		}
+	} else {
+		if s.Transport != TransportUDP {
+			return s, fmt.Errorf("aether config: %s.transport must be udp", protocol)
+		}
+		if s.SNI != "" || s.Fragment || s.FragmentSize != 0 || s.FragmentDelayMs != 0 || s.ECH != ECHOff || (s.Opener != "" && s.Opener != "auto") {
+			return s, fmt.Errorf("aether config: %s has no MASQUE layer; sni/fragment/ech/opener do not apply", protocol)
+		}
+		s.Opener = "auto"
+	}
+	if s.FragmentSize < 0 || s.FragmentSize > 512 || s.FragmentDelayMs < 0 || s.FragmentDelayMs > 1000 {
+		return s, fmt.Errorf("aether config: %s fragment size/delay out of range", protocol)
+	}
+	if !s.Fragment && (s.FragmentSize != 0 || s.FragmentDelayMs != 0) {
+		return s, fmt.Errorf("aether config: %s fragment size/delay need fragment on", protocol)
+	}
+	if double {
+		if s.Endpoint != "" {
+			return s, fmt.Errorf("aether config: %s uses outer/inner endpoints, not endpoint", protocol)
+		}
+		if !validEndpoint(s.OuterEndpoint) || !validEndpoint(s.InnerEndpoint) {
+			return s, fmt.Errorf("aether config: %s outer/inner endpoint is not IP:port", protocol)
+		}
+		if s.OuterEndpoint != "" && s.OuterEndpoint == s.InnerEndpoint {
+			return s, fmt.Errorf("aether config: %s outer and inner endpoints must differ", protocol)
+		}
+	} else {
+		if s.OuterEndpoint != "" || s.InnerEndpoint != "" {
+			return s, fmt.Errorf("aether config: %s uses endpoint, not outer/inner", protocol)
+		}
+		if !validEndpoint(s.Endpoint) {
+			return s, fmt.Errorf("aether config: %s.endpoint is not IP:port", protocol)
+		}
+	}
+	if protocol == ProtocolMASQUE && s.KeepaliveSeconds != 0 {
+		return s, errors.New("aether config: masque has no WireGuard keepalive")
+	}
+	if s.KeepaliveSeconds < 0 || s.KeepaliveSeconds > 120 {
+		return s, fmt.Errorf("aether config: %s.keepaliveSeconds is outside 0..120", protocol)
+	}
+	if protocol != ProtocolGool && s.NAT64 != NAT64Auto {
+		return s, fmt.Errorf("aether config: %s.nat64 applies only to gool (WG-over-MASQUE)", protocol)
+	}
+	if protocol == ProtocolGool && s.NAT64 != NAT64Auto && s.NAT64 != NAT64Off {
+		for _, cc := range strings.Split(s.NAT64, ",") {
+			if !validCountry(strings.ToUpper(strings.TrimSpace(cc))) {
+				return s, fmt.Errorf("aether config: gool.nat64 %q is not auto, off, or a country list", s.NAT64)
+			}
+		}
+		s.NAT64 = strings.ToUpper(s.NAT64)
+	}
+	return s, nil
+}
+
 func (c AetherConfig) Validate() error {
 	_, err := c.Normalize()
 	return err
+}
+
+// IdentityHash is a stable hash of the normalized settings (status only).
+func (c AetherConfig) IdentityHash() string {
+	n, err := c.Normalize()
+	if err != nil {
+		return ""
+	}
+	data, _ := json.Marshal(n)
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
+func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+func isUpperAZ(b byte) bool { return b >= 'A' && b <= 'Z' }
+
+func sameStringSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, s := range a {
+		if seen[s] {
+			return false
+		}
+		seen[s] = true
+	}
+	for _, s := range b {
+		if !seen[s] {
+			return false
+		}
+	}
+	return true
+}
+
+func rejectNullsAndTrailing(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return fmt.Errorf("aether config: %w", err)
+	}
+	if _, ok := v.(map[string]any); !ok {
+		return errors.New("aether config: top level must be a JSON object")
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("aether config: trailing data after the JSON object")
+		}
+		return fmt.Errorf("aether config: %w", err)
+	}
+	return rejectNulls(v, "")
+}
+
+func rejectNulls(v any, path string) error {
+	switch t := v.(type) {
+	case nil:
+		return fmt.Errorf("aether config: %s must not be null", path)
+	case map[string]any:
+		for k, child := range t {
+			p := k
+			if path != "" {
+				p = path + "." + k
+			}
+			if err := rejectNulls(child, p); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for i, child := range t {
+			if err := rejectNulls(child, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Legacy capability specs: the pinned archive declares schema-v1 choices.
+type protocolSpec struct {
+	transports []string
+	placements []string
+	exitLoc    bool
+}
+
+var protocolSpecs = map[string]protocolSpec{
+	ProtocolMASQUE:      {[]string{"auto", "h2", "h3"}, []string{"none", "psiphon-only", "warp-first", "psiphon-first"}, true},
+	ProtocolWG:          {[]string{"auto", "udp"}, []string{"none", "psiphon-only", "warp-first"}, true},
+	ProtocolGool:        {[]string{"auto", "h2", "h3"}, []string{"none", "psiphon-only", "warp-first", "psiphon-first"}, true},
+	ProtocolMim:         {[]string{"auto", "h2", "h3"}, []string{"none", "psiphon-only", "warp-first", "psiphon-first"}, true},
+	ProtocolGoolClassic: {[]string{"auto", "udp"}, []string{"none", "psiphon-only", "warp-first"}, true},
 }
 
 // Capability is the engine archive's capability.json contract. The
@@ -666,75 +880,6 @@ func (c Capability) Validate() error {
 			p.SupportsObfuscation != w.SupportsObfuscation ||
 			p.SupportsNoize != w.SupportsNoize {
 			return fmt.Errorf("aether capability: protocol %q does not match the required contract: %+v", w.Name, p)
-		}
-	}
-	return nil
-}
-
-func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-
-func isUpperAZ(b byte) bool { return b >= 'A' && b <= 'Z' }
-
-func sameStringSet(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	seen := map[string]bool{}
-	for _, s := range a {
-		if seen[s] {
-			return false
-		}
-		seen[s] = true
-	}
-	for _, s := range b {
-		if !seen[s] {
-			return false
-		}
-	}
-	return true
-}
-
-// rejectNullsAndTrailing requires exactly one JSON object with no nulls:
-// null would otherwise decode as a zero value and blur "omitted" (default)
-// with an explicit, invalid choice.
-func rejectNullsAndTrailing(data []byte) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		return fmt.Errorf("aether config: %w", err)
-	}
-	if _, ok := v.(map[string]any); !ok {
-		return errors.New("aether config: top level must be a JSON object")
-	}
-	var extra any
-	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return errors.New("aether config: trailing data after the JSON object")
-		}
-		return fmt.Errorf("aether config: %w", err)
-	}
-	return rejectNulls(v, "")
-}
-
-func rejectNulls(v any, path string) error {
-	switch t := v.(type) {
-	case nil:
-		return fmt.Errorf("aether config: %s must not be null", path)
-	case map[string]any:
-		for k, child := range t {
-			childPath := k
-			if path != "" {
-				childPath = path + "." + k
-			}
-			if err := rejectNulls(child, childPath); err != nil {
-				return err
-			}
-		}
-	case []any:
-		for i, child := range t {
-			if err := rejectNulls(child, fmt.Sprintf("%s[%d]", path, i)); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

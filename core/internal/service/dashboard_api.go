@@ -22,6 +22,7 @@ import (
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/serverlist"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/update"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/version"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/warp"
 )
 
 type proxyView struct {
@@ -136,6 +137,7 @@ type StatusView struct {
 	// Warp is the WARP engine: whether this build has it, and, while
 	// network.warp_enabled is on, whether its tunnel works now.
 	Warp          WarpStatus           `json:"warp"`
+	Aether        warp.SessionStatus   `json:"aether"`
 	SelectionName string               `json:"selection_name,omitempty"`
 	Pass          *proxy.RuntimeStatus `json:"pass,omitempty"`
 	ActiveAccount *AccountView         `json:"active_account,omitempty"`
@@ -227,6 +229,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	view.NoNetwork = netstate.ReportedDown()
 	view.UpstreamProxy = cfg.Network.UpstreamProxyInUse()
 	view.Warp = warpStatus(cfg.Network)
+	view.Aether = d.AetherStatus()
 	if code := strings.ToUpper(cfg.Proxy.Country); len(code) == 2 {
 		view.SelectionName = d.countryNameLocked(code)
 	}

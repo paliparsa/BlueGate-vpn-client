@@ -1,4 +1,4 @@
-# Aether engine + Psiphon helper packaging (package 1)
+# Aether engine + Psiphon helper (packages 1-2)
 
 Package 1 (client 1.71.0) packages the new engine and pins the contracts a
 later package will use. It adds **no Psiphon tab, no shop entitlement, and
@@ -75,18 +75,37 @@ config schema and rejected if present.
 - Desktop TUN bypass registers the engine and helper by **exact canonical
   path only** (symlinks resolved; no name/pattern identity).
 
-## Config schema v1 (core contract, no UI)
+## Config schema v2 and core modes (package 2, client 1.72.0)
 
-`core/internal/warp/aether_config.go` defines the versioned user-level
-schema persisted as `aether` in `config.json`: `schemaVersion`, `protocol`
-(`masque`/`wg`/`gool` (WG-in-MASQUE)/`mim`/`gool-classic` (WG-in-WG)), `transport`, `placement`,
-`region`, `mode`, `scan`, `obfuscation` (with nested `noize`),
-`ipVersion`, `exitLoc`, and bounded `advanced` fields. Parsing is strict:
-unknown/locked fields, nulls, wrong schema version, and cross-field
-dependency violations (placement per protocol, exit location only for
-gool/mim, mode/scan and obfuscation/noize rules, MTU/port bounds, Psiphon
-fields only for gool/mim) are rejected; omitted fields take documented
-defaults. No UI edits it and no connection mode reads it yet.
+`core/internal/warp/aether_config.go` defines schema v2 (v1 migrates):
+`route` (`warp`/`psiphon`/`warp-psiphon`; Psiphon-first is not offered),
+`protocol` (`masque`/`wg`/`gool-classic` WG-in-WG/`mim`/`gool`
+WG-over-MASQUE), `psiphonRegion` (`auto` or country code), common pencil
+settings (scan, obfuscation, IP version, in-tunnel DNS IPs, WARP exit
+filter, quick reconnect), per-protocol pencil settings (transport,
+endpoints, SNI preset/hostname, fragment, ECH auto/off, opener, keepalive,
+NAT64 for gool), and Psiphon settings (connection auto/cdn/direct, CDN
+sets, ready timeout). There is no tactics toggle and no handshake-via:
+the pinned engine has no such independent switches. Locked fields (bind,
+helper path, identity, Psiphon config/IDs/server list, raw flags) are
+rejected.
+
+Engine mode `aether` runs the session manager
+(`core/internal/warp/session.go`): structured argv/env, helper and
+capability validated at runtime, generation switch with a real exit
+probe and rollback to the previous working config, fail-closed while
+switching (no direct fallback), sanitized logs, available/actual exit
+region in status, and UDP fail-closed on Psiphon routes (only DNS, via
+DoH through the tunnel). All three routes require the `connectPsiphon`
+entitlement in the consumer core; losing it stops the session.
+
+The authorized Psiphon config is core-supplied only and sanitized to an
+allowlist of issued identity/server-list fields before the engine sees
+it, written `0600` in a `0700` directory and removed on stop. Package 2
+ships no provider (package 3 delivers the shop-signed payload), so
+Psiphon routes fail closed with `authorized_config_missing`; no
+placeholder or internal identity is ever used. Docker/server flavor
+likewise has no provider and stays fail-closed.
 
 ## Branch builds are artifact-only
 

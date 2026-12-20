@@ -246,7 +246,10 @@ type Daemon struct {
 	engineIdentity   string
 	// engineMu serializes SetEngine so two concurrent calls cannot
 	// overwrite each other with the older config winning.
-	engineMu    sync.Mutex
+	engineMu sync.Mutex
+	// aether is the Psiphon/Aether session manager (aether.go), lazy.
+	aetherMu    sync.Mutex
+	aether      *warp.SessionManager
 	state       engineState
 	countries   []serverlist.Country
 	locationsMu sync.Mutex

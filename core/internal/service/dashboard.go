@@ -329,6 +329,8 @@ func (s *dashboardServer) handler() http.Handler {
 	mux.HandleFunc("POST /api/system-proxy/applied", s.handleSystemProxyApplied)
 	mux.HandleFunc("POST /api/engine", s.handleEngine)
 	mux.HandleFunc("POST /api/engine/delay", s.handleEngineDelay)
+	mux.HandleFunc("GET /api/aether/status", s.handleAether)
+	mux.HandleFunc("POST /api/aether", s.handleAether)
 	mux.HandleFunc("POST /api/power", s.handlePower)
 	mux.HandleFunc("POST /api/retry", s.handleRetry)
 
