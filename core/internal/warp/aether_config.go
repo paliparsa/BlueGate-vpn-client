@@ -23,7 +23,7 @@ import (
 const (
 	AetherConfigSchemaVersion = 2
 	CapabilitySchemaVersion   = 1
-	RequiredEngineRelease     = "bluegate-v2.5.0-1"
+	RequiredEngineRelease     = "bluegate-v2.5.0-3"
 	HelperName                = "psiphon-tunnel-core"
 	HelperRelativeDir         = "pt"
 )
@@ -146,6 +146,27 @@ type PsiphonSettings struct {
 	ReadyTimeoutSeconds int      `json:"readyTimeoutSeconds"`
 }
 
+// MarshalJSON keeps empty slices as [] (never null), including the zero
+// value used to redact Aether settings from browser sessions. Settings
+// round-trips must not produce JSON the strict decoder then rejects.
+func (c CommonSettings) MarshalJSON() ([]byte, error) {
+	type alias CommonSettings
+	out := alias(c)
+	if out.DNS == nil {
+		out.DNS = []string{}
+	}
+	return json.Marshal(out)
+}
+
+func (c PsiphonSettings) MarshalJSON() ([]byte, error) {
+	type alias PsiphonSettings
+	out := alias(c)
+	if out.CDNSets == nil {
+		out.CDNSets = []string{}
+	}
+	return json.Marshal(out)
+}
+
 // AetherConfig is schema v2.
 type AetherConfig struct {
 	SchemaVersion int              `json:"schemaVersion"`
@@ -196,6 +217,18 @@ func DefaultAetherConfig() AetherConfig {
 		Gool:    defaultProtocolSettings(ProtocolGool),
 		Psiphon: PsiphonSettings{Connection: PsiphonDirect, CDNSets: []string{"cloudflare"}, ReadyTimeoutSeconds: 180},
 	}
+}
+
+// RedactedAetherConfig is a valid, non-sensitive placeholder for browser
+// settings views. It deliberately does not reveal the hidden default
+// preset endpoint/region; browser merges preserve stored Aether settings.
+func RedactedAetherConfig() AetherConfig {
+	cfg := DefaultAetherConfig()
+	cfg.Route = RouteWarp
+	cfg.PsiphonRegion = "auto"
+	cfg.Masque.Endpoint = ""
+	cfg.Psiphon.CDNSets = []string{}
+	return cfg
 }
 
 // Settings returns the selected protocol's settings.
@@ -257,6 +290,23 @@ func ParseAetherConfig(data []byte) (AetherConfig, error) {
 	var version int
 	if err := json.Unmarshal(raw, &version); err != nil {
 		return AetherConfig{}, errors.New("aether config: schemaVersion must be a number")
+	}
+	if version == 0 {
+		// Older browser-redacted settings serialized AetherConfig{}.
+		// Accept only that all-zero placeholder, never a partial config.
+		var zero AetherConfig
+		type alias AetherConfig
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode((*alias)(&zero)); err != nil {
+			return AetherConfig{}, fmt.Errorf("aether config: %w", err)
+		}
+		got, _ := json.Marshal(zero)
+		want, _ := json.Marshal(AetherConfig{})
+		if !bytes.Equal(got, want) {
+			return AetherConfig{}, errors.New("aether config: schemaVersion 0 is not supported (want 2)")
+		}
+		return RedactedAetherConfig(), nil
 	}
 	if version == 1 {
 		return migrateV1(data)
@@ -686,6 +736,12 @@ func rejectNullsAndTrailing(data []byte) error {
 func rejectNulls(v any, path string) error {
 	switch t := v.(type) {
 	case nil:
+		// Older/zero settings serialized these empty slices as null.
+		// Normalize them to empty in Normalize; every other null and
+		// every wrong type/value remains strictly rejected.
+		if path == "common.dns" || path == "psiphon.cdnSets" {
+			return nil
+		}
 		return fmt.Errorf("aether config: %s must not be null", path)
 	case map[string]any:
 		for k, child := range t {
@@ -745,15 +801,16 @@ type HelperCapability struct {
 	RelativePath string `json:"relativePath"`
 }
 
-// PsiphonCapability is the fail-closed authorized-config contract. The
-// pinned engine must declare that it carries no usable baked Psiphon
-// identity or server list and that an authorized, core-supplied config is
-// required; anything else is rejected, so a build with baked IDs can never
-// be packaged by accident.
+// PsiphonCapability is the fail-closed runtime-config contract. The
+// pinned engine must declare no baked identity/server list, require a
+// core-supplied runtime config, accept the exact public bootstrap, and
+// support a future dedicated config; anything else is rejected.
 type PsiphonCapability struct {
 	BakedIdentity            bool `json:"bakedIdentity"`
 	BakedServerList          bool `json:"bakedServerList"`
-	AuthorizedConfigRequired bool `json:"authorizedConfigRequired"`
+	RuntimeConfigRequired    bool `json:"runtimeConfigRequired"`
+	PublicBootstrap          bool `json:"publicBootstrap"`
+	DedicatedConfigSupported bool `json:"dedicatedConfigSupported"`
 }
 
 // RuntimeCapability pins the engine/helper linkage the client relies on:
@@ -805,7 +862,9 @@ func RequiredCapability() Capability {
 		Psiphon: PsiphonCapability{
 			BakedIdentity:            false,
 			BakedServerList:          false,
-			AuthorizedConfigRequired: true,
+			RuntimeConfigRequired:    true,
+			PublicBootstrap:          true,
+			DedicatedConfigSupported: true,
 		},
 		Runtime: RuntimeCapability{
 			StaticCpp:            true,
@@ -855,7 +914,7 @@ func (c Capability) Validate() error {
 		return fmt.Errorf("aether capability: helper.relativePath %q is not pt/%s[.exe]", c.Helper.RelativePath, HelperName)
 	}
 	if c.Psiphon != want.Psiphon {
-		return fmt.Errorf("aether capability: psiphon %+v violates the fail-closed authorized-config contract (no baked identity/server list, authorized config required)", c.Psiphon)
+		return fmt.Errorf("aether capability: psiphon %+v violates the fail-closed runtime-config contract (no baked identity/server list, public bootstrap or dedicated config required)", c.Psiphon)
 	}
 	if c.Runtime != want.Runtime {
 		return fmt.Errorf("aether capability: runtime %+v is not static C++ without libc++_shared", c.Runtime)

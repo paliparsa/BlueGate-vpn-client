@@ -97,8 +97,8 @@ if cap["engineRelease"] != release:
     fail(f"engineRelease {cap['engineRelease']!r} is not {release!r}")
 if cap["helper"] != {"name": "psiphon-tunnel-core", "required": True, "relativePath": helper}:
     fail(f"helper {cap['helper']!r} is not the required pt/ helper")
-if cap["psiphon"] != {"bakedIdentity": False, "bakedServerList": False, "authorizedConfigRequired": True}:
-    fail("psiphon must declare no baked identity/server list and authorizedConfigRequired")
+if cap["psiphon"] != {"bakedIdentity": False, "bakedServerList": False, "runtimeConfigRequired": True, "publicBootstrap": True, "dedicatedConfigSupported": True}:
+    fail("psiphon must declare no baked identity/server list, runtime config, public bootstrap and dedicated support")
 if cap["runtime"] != {"staticCpp": True, "requiresLibcxxShared": False}:
     fail("runtime must declare static C++ without libc++_shared")
 fields = ["schemaVersion", "protocol", "transport", "placement", "region", "mode",

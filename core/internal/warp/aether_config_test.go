@@ -41,10 +41,49 @@ func TestParseV2AndLockedFields(t *testing.T) {
 		`{"schemaVersion":2,"protocol":"gool-classic","goolClassic":{"outerEndpoint":"1.2.3.4:2408","innerEndpoint":"1.2.3.4:2408"}}`,
 		`{"schemaVersion":2,"common":{"dns":["dns.example"]}}`,
 		`{"schemaVersion":2,"route":null}`,
+		`{"schemaVersion":2,"common":{"dns":"1.1.1.1"}}`,
+		`{"schemaVersion":2,"psiphon":{"cdnSets":"cloudflare"}}`,
+		`{"schemaVersion":2,"common":{"dns":[null]}}`,
 	} {
 		if _, err := ParseAetherConfig([]byte(bad)); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+func TestAetherSettingsNullSlicesRoundTrip(t *testing.T) {
+	// Zero/redacted settings must serialize empty slices as [], not null.
+	data, err := json.Marshal(AetherConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), `"dns":null`) || strings.Contains(string(data), `"cdnSets":null`) {
+		t.Fatalf("zero settings serialize null slices: %s", data)
+	}
+	if !strings.Contains(string(data), `"dns":[]`) || !strings.Contains(string(data), `"cdnSets":[]`) {
+		t.Fatalf("zero settings missing empty slices: %s", data)
+	}
+	// Older stored/dashboard JSON with null dns/cdnSets normalizes to [].
+	cfg, err := ParseAetherConfig([]byte(`{"schemaVersion":2,"common":{"dns":null},"psiphon":{"cdnSets":null}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Common.DNS == nil || len(cfg.Common.DNS) != 0 || cfg.Psiphon.CDNSets == nil || len(cfg.Psiphon.CDNSets) != 0 {
+		t.Fatalf("null slices not normalized: %+v", cfg)
+	}
+	zero, err := ParseAetherConfig([]byte(`{"schemaVersion":0,"common":{"dns":null},"psiphon":{"cdnSets":null}}`))
+	if err != nil || zero.Masque.Endpoint != "" || zero.SchemaVersion != 2 {
+		t.Fatalf("redacted zero config: %+v %v", zero, err)
+	}
+	if _, err := ParseAetherConfig([]byte(`{"schemaVersion":0,"route":"warp"}`)); err == nil {
+		t.Fatal("partial schemaVersion 0 accepted")
+	}
+	data, err = json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseAetherConfig(data); err != nil {
+		t.Fatalf("round-trip: %v (%s)", err, data)
 	}
 }
 

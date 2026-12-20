@@ -6,7 +6,7 @@ no new core connection mode**: nothing starts the helper yet.
 
 ## Engine release and checksums (fail closed)
 
-- Source: `paliparsa/BlueGate-WARP`, release **`bluegate-v2.5.0-1`**
+- Source: `paliparsa/BlueGate-WARP`, release **`bluegate-v2.5.0-3`**
   (`.github/actions/warp-engine/action.yml`).
 - The release is published. The eight SHA-256 values below are pinned in
   the action; the release's `SHA256SUMS` entries were verified against
@@ -17,14 +17,14 @@ no new core connection mode**: nothing starts the helper yet.
 
 | Archive | SHA-256 |
 | --- | --- |
-| `aether-android-arm64-v8a.tar.gz` | `08e8d90ef1c036f40d4940f94bd522e5f1b1bfb2788293b9680438768bfc5167` |
-| `aether-android-armeabi-v7a.tar.gz` | `96765d8bff0cd628e632cc285b0d8c5305c3c96ecbd55105bfe6269e84986d0a` |
-| `aether-android-x86_64.tar.gz` | `551be917b5172bba85162cceba14c9c02b782a363c4d39c4d3ca853eb5254de1` |
-| `aether-linux-arm64.tar.gz` | `ac188cdfc912f738d74f454386d7a3774b526ddf431c252805d7e93c49d47baa` |
-| `aether-linux-x86_64.tar.gz` | `f4dfc8a9c3e0b29f1c625e8ae4170e787b27c301990e088560a2f88352df0996` |
-| `aether-macos-arm64.tar.gz` | `7b2b19e57a389e5c04381e055c84b7837d0457ad9f5179533f4c66769d1e43e1` |
-| `aether-macos-x86_64.tar.gz` | `b1099c50c6deccd8d084bfd0bc072c75548de4ef8de2d2f4b574c2ce5d778957` |
-| `aether-windows-x86_64.zip` | `1954b022b131758112c0beacdd88fb442fc9708b15b50c3f69cf281cd24d1914` |
+| `aether-android-arm64-v8a.tar.gz` | `0d859b791a321037fba8c443539e81cd2e5401e28cdbb698a8f29b245ddf1c2c` |
+| `aether-android-armeabi-v7a.tar.gz` | `0107b17d5a8fb4d55ad8036aca9128452d81d3f121b5f74968ec11846012989b` |
+| `aether-android-x86_64.tar.gz` | `3ebae947048dd868de800511fd8af31b6241701a9e19b68eb04f2a26eb23ca07` |
+| `aether-linux-arm64.tar.gz` | `5cfbeca399e1ae9243bd39b797f081d434862c62a2008ac9bd12f873c21ffc22` |
+| `aether-linux-x86_64.tar.gz` | `b8c71a11a1bfd23f7be7d507f1343cc788474ff70cc398ba51e46ec6d0ea2588` |
+| `aether-macos-arm64.tar.gz` | `67614aa7766600a10735c4bf19ea69d5c68dac0a26de945a734e8c9eb7392eff` |
+| `aether-macos-x86_64.tar.gz` | `9f8a83eb299e19f2cec8db12915b3d30d7781c1c6942c1460ff33df72611ea5d` |
+| `aether-windows-x86_64.zip` | `9afde608d8189498d22bcb54fa8ebb0152600dd7326fd6686a22ec8ce477bb22` |
 
 ## Archive allowlist
 
@@ -47,9 +47,10 @@ and the fail-closed Psiphon declaration below.
 Any Psiphon identity, propagation-channel/sponsor ID, or server list baked
 into an Aether build **must never be used**. The capability contract
 requires `psiphon.bakedIdentity=false`, `psiphon.bakedServerList=false`,
-and `psiphon.authorizedConfigRequired=true`; a build declaring otherwise
-is rejected at packaging time. A later package may start the helper only
-from a core-supplied config file. Those values are locked internal
+and `psiphon.runtimeConfigRequired=true`,
+`psiphon.publicBootstrap=true`, `psiphon.dedicatedConfigSupported=true`;
+a build declaring otherwise is rejected at packaging time. The helper
+starts only from a core-supplied config file. Those values are locked internal
 fields: they are absent from the user config schema and rejected if
 present. The core supplies either a future dedicated config or the
 built-in public bootstrap (below); user input can supply neither.
@@ -115,11 +116,11 @@ closed). The config is sanitized to an allowlist, written `0600` in a
 UI, status (only `psiphon_config_source`), logs, backup (the `aether`
 settings section is stripped), export, QR, or share.
 
-Known engine limitation: the pinned `bluegate-v2.5.0-1` engine rejects
-all-`F` placeholder IDs at runtime, so real Psiphon connection needs a
-new BlueGate-WARP engine release whose patch accepts exactly this
-public bootstrap from the core-supplied file. Client code alone cannot
-make the pinned binary connect.
+The pinned `bluegate-v2.5.0-3` engine accepts exactly this public
+bootstrap tuple from the core-supplied runtime file (mixed tuples and
+other placeholders are still rejected), so the client pin and the engine
+contract match. A real Psiphon/WARP+Psiphon connection still needs a
+device/network test before it is claimed working.
 
 The hidden default preset (`FASTEST! (Psiphon)`, internal name only)
 is WARP+Psiphon, MASQUE/h2, endpoint `162.159.198.60:500`, scan
