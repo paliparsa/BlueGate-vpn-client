@@ -3087,4 +3087,22 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'الإعداد';
+
+  @override
+  String get psiphonCatalogHint =>
+      'مقدّم من خدمتك. تُحفظ تغييراتك بشكل منفصل لكل إعداد.';
+
+  @override
+  String get psiphonCatalogEdited => 'مُعدَّل';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'تعود إعدادات هذا البروتوكول إلى الإعداد المقدّم. لا يُحفظ شيء حتى تضغط حفظ.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'تعود كل الإعدادات إلى الإعداد المقدّم، بما في ذلك المسار والبروتوكول والدولة. لا يُحفظ شيء حتى تضغط حفظ.';
 }

@@ -31,12 +31,24 @@ class PsiphonPencilPage extends StatefulWidget {
     required this.settings,
     required this.protocolLabel,
     required this.onSave,
+    this.catalogBase,
+    this.catalogRemark,
   });
 
   final AetherSettings settings;
 
   /// The selected protocol's display name, e.g. `MASQUE`.
   final String protocolLabel;
+
+  /// The selected admin catalog config's base, when one is
+  /// selected: resets return to it instead of the preset
+  /// defaults, and saving records the edit as that config's
+  /// override (the caller does the recording).
+  final AetherSettings? catalogBase;
+
+  /// The selected catalog config's remark, shown in the header.
+  /// The config itself is never displayed for copying.
+  final String? catalogRemark;
 
   /// Saves through the core; the page closes on success.
   final Future<PsiphonPencilSaveOutcome> Function(AetherSettings settings)
@@ -65,6 +77,17 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
   String get _protocol => aetherProtocolKeys.containsKey(_base.protocol)
       ? _base.protocol
       : 'masque';
+
+  /// Follows the protocol actually being edited (a catalog
+  /// reset-all can restore the admin base's protocol).
+  String get _protocolLabel => switch (_protocol) {
+    'masque' => 'MASQUE',
+    'wg' => 'WG',
+    'gool-classic' => 'GOOL',
+    'mim' => 'MIM',
+    'gool' => 'WG-over-MASQUE',
+    _ => widget.protocolLabel,
+  };
   bool get _masqueLayer => aetherHasMasqueLayer(_protocol);
   bool get _double => aetherIsDoubleLayer(_protocol);
 
@@ -365,14 +388,27 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
 
   Future<void> _resetProtocol() async {
     final l = AppLocalizations.of(context);
+    final catalogBase = widget.catalogBase;
     if (!await _confirmReset(
-      l.psiphonPencilResetProtocol(widget.protocolLabel),
-      l.psiphonPencilResetProtocolBody,
+      l.psiphonPencilResetProtocol(_protocolLabel),
+      catalogBase != null
+          ? l.psiphonCatalogResetProtocolBody
+          : l.psiphonPencilResetProtocolBody,
     )) {
       return;
     }
     setState(() {
-      _base = aetherResetProtocol(_base, _protocol);
+      if (catalogBase != null) {
+        // Back to the admin base's section for this protocol;
+        // everything else (including other edits) stays.
+        final next = Map<String, Object?>.of(_base.json);
+        next[aetherProtocolKey(_protocol)] = aetherDeepCopyMap(
+          aetherCompleteSettings(catalogBase).protocolSettings(_protocol),
+        );
+        _base = AetherSettings(next);
+      } else {
+        _base = aetherResetProtocol(_base, _protocol);
+      }
       _loadProtocolSection(_base.protocolSettings(_protocol));
       _errorKey = null;
     });
@@ -380,14 +416,23 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
 
   Future<void> _resetAll() async {
     final l = AppLocalizations.of(context);
+    final catalogBase = widget.catalogBase;
     if (!await _confirmReset(
       l.psiphonPencilResetAll,
-      l.psiphonPencilResetAllBody,
+      catalogBase != null
+          ? l.psiphonCatalogResetAllBody
+          : l.psiphonPencilResetAllBody,
     )) {
       return;
     }
     setState(() {
-      _base = aetherResetAll(_base);
+      // With a catalog config selected, reset-all returns the
+      // whole admin base (route, protocol and country included),
+      // so saving it clears the config's override. Without one,
+      // the preset defaults, keeping route/protocol/country.
+      _base = catalogBase != null
+          ? aetherCompleteSettings(catalogBase)
+          : aetherResetAll(_base);
       _loadSections(_base);
     });
   }
@@ -519,6 +564,22 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
         : countryName(l, _exitLoc);
 
     final fields = <Widget>[
+      if (widget.catalogRemark != null) ...[
+        CountrySectionHeader(title: l.psiphonCatalogConfig),
+        Card(
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.tune_rounded),
+            title: Text(widget.catalogRemark!),
+            subtitle: Text(l.psiphonCatalogHint),
+          ),
+        ),
+        const SizedBox(height: BgSpacing.sm),
+      ],
       CountrySectionHeader(title: l.psiphonPencilCommon),
       _dropdown('scan', l.psiphonPencilScan, _scan, [
         ('turbo', l.psiphonScanTurbo),
@@ -580,7 +641,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
         enabled: _quickReconnect,
       ),
       const SizedBox(height: BgSpacing.md),
-      CountrySectionHeader(title: widget.protocolLabel),
+      CountrySectionHeader(title: _protocolLabel),
       if (_masqueLayer)
         _dropdown('transport', l.psiphonPencilTransport, _transport, [
           ('h2', l.transportH2),
@@ -596,7 +657,25 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
           items: const [DropdownMenuItem(value: 'udp', child: Text('UDP'))],
           onChanged: null,
         ),
-      if (_double) ...[
+      if (widget.catalogBase != null)
+        // A catalog config's endpoint is the provider's: locked
+        // and hidden, never shown for copying. The controllers
+        // still carry it, so saving keeps it (and a reset
+        // restores the admin base's); the endpoint scanner can
+        // still replace it as an override.
+        Card(
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(BgRadius.lg),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.lock_outline_rounded),
+            title: Text(l.psiphonPencilEndpoint),
+            subtitle: const Text('••••••••'),
+          ),
+        )
+      else if (_double) ...[
         _techField(
           'outerEndpoint',
           l.psiphonPencilOuterEndpoint,
@@ -742,7 +821,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
         key: const ValueKey('pencil-resetProtocol'),
         onPressed: _resetProtocol,
         icon: const Icon(Icons.restart_alt_rounded),
-        label: Text(l.psiphonPencilResetProtocol(widget.protocolLabel)),
+        label: Text(l.psiphonPencilResetProtocol(_protocolLabel)),
       ),
       OutlinedButton.icon(
         key: const ValueKey('pencil-resetAll'),

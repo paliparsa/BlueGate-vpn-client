@@ -3084,4 +3084,22 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Yapılandırma';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Hizmetiniz tarafından sağlanır. Değişiklikleriniz her yapılandırma için ayrı kaydedilir.';
+
+  @override
+  String get psiphonCatalogEdited => 'Düzenlendi';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Bu protokolün ayarları sağlanan yapılandırmaya döner. Kaydet\'e dokunana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Rota, protokol ve ülke dahil tüm ayarlar sağlanan yapılandırmaya döner. Kaydet\'e dokunana kadar hiçbir şey kaydedilmez.';
 }

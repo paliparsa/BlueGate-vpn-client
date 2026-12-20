@@ -3102,4 +3102,22 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Konfiguráció';
+
+  @override
+  String get psiphonCatalogHint =>
+      'A szolgáltatója adja. A módosításai minden konfigurációhoz külön mentődnek.';
+
+  @override
+  String get psiphonCatalogEdited => 'Módosítva';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Ennek a protokollnak a beállításai visszaállnak a kapott konfigurációra. Semmi sem mentődik, amíg a Mentésre nem koppint.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Minden beállítás visszaáll a kapott konfigurációra, az útvonalat, a protokollt és az országot is beleértve. Semmi sem mentődik, amíg a Mentésre nem koppint.';
 }

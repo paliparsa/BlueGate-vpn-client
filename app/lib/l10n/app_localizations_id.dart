@@ -3081,4 +3081,22 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Konfigurasi';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Disediakan oleh layanan Anda. Perubahan Anda disimpan terpisah untuk setiap konfigurasi.';
+
+  @override
+  String get psiphonCatalogEdited => 'Diedit';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Pengaturan protokol ini kembali ke konfigurasi yang disediakan. Tidak ada yang disimpan sampai Anda mengetuk Simpan.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan.';
 }

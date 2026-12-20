@@ -414,3 +414,135 @@ class AetherStatus {
     settings: AetherSettings(_map(j['settings'])),
   );
 }
+
+/// The hidden default preset as complete settings (core
+/// DefaultAetherConfig): WARP+Psiphon over MASQUE/h2, region RO.
+/// Used to tell an untouched install from one the user customized
+/// when the first admin catalog arrives.
+AetherSettings aetherDefaultPresetSettings() => aetherCompleteSettings(
+  const AetherSettings({
+    'schemaVersion': 2,
+    'route': 'warp-psiphon',
+    'protocol': 'masque',
+    'psiphonRegion': 'RO',
+  }),
+);
+
+/// A deep copy of a settings-shaped map (maps and lists copied,
+/// scalars shared), so stored catalog configs and overrides can
+/// never be mutated through a settings map handed to the core.
+Map<String, Object?> aetherDeepCopyMap(Map<String, Object?> map) => {
+  for (final e in map.entries) e.key: _deepCopyValue(e.value),
+};
+
+Object? _deepCopyValue(Object? v) => switch (v) {
+  Map<String, Object?> m => aetherDeepCopyMap(m),
+  Map m => {for (final e in m.entries) '${e.key}': _deepCopyValue(e.value)},
+  List l => [for (final e in l) _deepCopyValue(e)],
+  _ => v,
+};
+
+bool _deepEquals(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (!b.containsKey(e.key) || !_deepEquals(e.value, b[e.key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+/// The per-config pencil override: only the leaves of [edited]
+/// that differ from the admin [base], nested maps recursed, lists
+/// and scalars taken wholesale. Empty when the edit is the base
+/// itself (a reset), so storing it clears the override. Keeping
+/// a diff instead of a full copy means an admin update to the
+/// base still lands everywhere the user did not touch.
+Map<String, Object?> aetherSettingsDiff(
+  Map<String, Object?> base,
+  Map<String, Object?> edited,
+) {
+  final out = <String, Object?>{};
+  for (final e in edited.entries) {
+    final baseValue = base[e.key];
+    final value = e.value;
+    if (value is Map<String, Object?> && baseValue is Map<String, Object?>) {
+      final nested = aetherSettingsDiff(baseValue, value);
+      if (nested.isNotEmpty) out[e.key] = nested;
+    } else if (!_deepEquals(baseValue, value)) {
+      out[e.key] = _deepCopyValue(value);
+    }
+  }
+  return out;
+}
+
+/// [base] with a stored override diff merged over it.
+Map<String, Object?> aetherApplyOverride(
+  Map<String, Object?> base,
+  Map<String, Object?> override,
+) {
+  final out = aetherDeepCopyMap(base);
+  for (final e in override.entries) {
+    final current = out[e.key];
+    final value = e.value;
+    if (value is Map<String, Object?> && current is Map<String, Object?>) {
+      out[e.key] = aetherApplyOverride(current, value);
+    } else {
+      out[e.key] = _deepCopyValue(value);
+    }
+  }
+  return out;
+}
+
+/// Canonical JSON of a settings map (keys sorted at every depth),
+/// for comparing the core's stored settings with a catalog item's
+/// effective settings regardless of map order.
+String aetherCanonicalJson(Object? value) {
+  final buffer = StringBuffer();
+  void write(Object? v) {
+    switch (v) {
+      case Map m:
+        final keys = [for (final k in m.keys) '$k']..sort();
+        buffer.write('{');
+        var first = true;
+        for (final k in keys) {
+          if (!first) buffer.write(',');
+          first = false;
+          write(k);
+          buffer.write(':');
+          write(m[k]);
+        }
+        buffer.write('}');
+      case List l:
+        buffer.write('[');
+        for (var i = 0; i < l.length; i++) {
+          if (i > 0) buffer.write(',');
+          write(l[i]);
+        }
+        buffer.write(']');
+      case String s:
+        buffer.write('"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"');
+      default:
+        buffer.write('$v');
+    }
+  }
+
+  write(value);
+  return buffer.toString();
+}
+
+/// Whether two settings maps are the same config, comparing the
+/// complete (defaults-filled) form of each.
+bool aetherSettingsEqual(AetherSettings a, AetherSettings b) =>
+    aetherCanonicalJson(aetherCompleteSettings(a).json) ==
+    aetherCanonicalJson(aetherCompleteSettings(b).json);

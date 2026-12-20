@@ -3084,4 +3084,22 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Konfiqurasiya';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Xidmətiniz tərəfindən təqdim olunur. Dəyişiklikləriniz hər konfiqurasiya üçün ayrıca saxlanılır.';
+
+  @override
+  String get psiphonCatalogEdited => 'Redaktə edilib';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Bu protokolun parametrləri təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Bütün parametrlər, o cümlədən marşrut, protokol və ölkə təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.';
 }

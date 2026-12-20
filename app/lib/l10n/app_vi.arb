@@ -1001,5 +1001,10 @@
         "type": "int"
       }
     }
-  }
+  },
+  "psiphonCatalogConfig": "Cấu hình",
+  "psiphonCatalogHint": "Do dịch vụ của bạn cung cấp. Thay đổi của bạn được lưu riêng cho từng cấu hình.",
+  "psiphonCatalogEdited": "Đã sửa",
+  "psiphonCatalogResetProtocolBody": "Cài đặt của giao thức này sẽ trở về cấu hình được cung cấp. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.",
+  "psiphonCatalogResetAllBody": "Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu."
 }

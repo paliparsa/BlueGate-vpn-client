@@ -121,6 +121,14 @@ class _PsiphonPageState extends State<PsiphonPage> {
   Timer? _poll;
   bool _fetching = false;
 
+  /// The catalog state last reconciled with the core's settings
+  /// (revision + selected id + override), and the one whose apply
+  /// already failed once, so polling never retries a rollback in
+  /// a loop. A connect tap forces one more attempt.
+  String? _catalogKey;
+  String? _catalogFailedKey;
+  bool _reconciling = false;
+
   CoreController get _core => widget.core;
   XrayProfileStore get _store => widget.store;
   bool get _allowed => psiphonAllowed(_store);
@@ -149,6 +157,11 @@ class _PsiphonPageState extends State<PsiphonPage> {
     setState(() {});
     // Became entitled while the tab is open: load the settings.
     if (_allowed && _status == null && !_fetching) _fetch();
+    // A catalog refresh landed while the tab is open: reconcile
+    // the selection with the core (apply, or first-time capture).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_reconcileCatalog());
+    });
   }
 
   /// Faster while the tab is open, fastest while something is
@@ -168,7 +181,10 @@ class _PsiphonPageState extends State<PsiphonPage> {
     _fetching = true;
     try {
       final status = await _core.call((api) => api.aetherStatus());
-      if (mounted) setState(() => _status = status);
+      if (mounted) {
+        setState(() => _status = status);
+        unawaited(_reconcileCatalog());
+      }
     } on Object {
       // The shell shows a lost core; a passing failure keeps the
       // last status and the next poll retries.
@@ -237,10 +253,103 @@ class _PsiphonPageState extends State<PsiphonPage> {
   }
 
   Future<void> _saveShowingError(AetherSettings next) async {
-    final error = await _save(next);
+    final error = await _saveCatalogAware(next);
     if (error != null && mounted) {
       setState(() => _error = error);
       showError(context, error);
+    }
+  }
+
+  /// A user edit (route, protocol, country, pencil): saves
+  /// through the core, and on success records it as the selected
+  /// catalog config's override, so reselecting the config (or an
+  /// admin update to its base) keeps the user's changes. A save
+  /// that rolls back records nothing.
+  Future<String?> _saveCatalogAware(AetherSettings next) async {
+    final error = await _save(next);
+    if (error == null) {
+      final item = _store.selectedAetherCatalogItem;
+      if (item != null) {
+        _store.saveAetherCatalogOverride(item, next);
+        _store.markAetherCatalogInitialized();
+        _catalogKey = _currentCatalogKey(item);
+      }
+    }
+    return error;
+  }
+
+  String _currentCatalogKey(AetherCatalogItem item) =>
+      '${_store.aetherCatalog?.revision}:${item.id}:'
+      '${aetherCanonicalJson(_store.aetherCatalogOverride(item.id) ?? const {})}';
+
+  /// Picks a catalog config: applies its admin base plus the
+  /// saved override through the core (live switch with rollback);
+  /// a failed apply reverts the pick to the previous config.
+  Future<void> _selectCatalogItem(AetherCatalogItem item) async {
+    if (_busy || item.id == _store.selectedAetherCatalogItem?.id) return;
+    final previous = _store.aetherCatalogSelectedId;
+    _store.selectAetherCatalogItem(item.id);
+    _store.markAetherCatalogInitialized();
+    final error = await _save(_store.aetherCatalogEffectiveSettings(item));
+    if (!mounted) return;
+    if (error != null) {
+      _store.selectAetherCatalogItem(previous);
+      setState(() => _error = error);
+      showError(context, error);
+    } else {
+      _catalogKey = _currentCatalogKey(item);
+      _catalogFailedKey = null;
+    }
+  }
+
+  /// Brings the core's settings in line with the selected catalog
+  /// config when the catalog or selection moved: first delivery,
+  /// an admin update, a deleted pick falling back. The very first
+  /// time, settings the user customized before any catalog
+  /// existed are captured as the default config's override
+  /// instead of being overwritten; an untouched preset simply
+  /// takes the admin base. An empty/untrusted catalog reconciles
+  /// nothing: current settings stay, no selector shows.
+  Future<String?> _reconcileCatalog({bool force = false}) async {
+    final item = _store.selectedAetherCatalogItem;
+    final settings = _settings;
+    if (item == null || settings == null || _busy || _reconciling) {
+      return null;
+    }
+    final key = _currentCatalogKey(item);
+    if (!force && (key == _catalogKey || key == _catalogFailedKey)) {
+      return null;
+    }
+    final effective = _store.aetherCatalogEffectiveSettings(item);
+    if (aetherSettingsEqual(effective, settings)) {
+      _catalogKey = key;
+      _store.markAetherCatalogInitialized();
+      return null;
+    }
+    _reconciling = true;
+    try {
+      if (!_store.aetherCatalogInitialized &&
+          !aetherSettingsEqual(settings, aetherDefaultPresetSettings())) {
+        _store.saveAetherCatalogOverride(item, settings);
+        _store.markAetherCatalogInitialized();
+        _catalogKey = _currentCatalogKey(item);
+        return null;
+      }
+      final error = await _save(effective);
+      if (error == null) {
+        _catalogKey = key;
+        _catalogFailedKey = null;
+        _store.markAetherCatalogInitialized();
+      } else {
+        _catalogFailedKey = key;
+        if (mounted) {
+          setState(() => _error = error);
+          showError(context, error);
+        }
+      }
+      return error;
+    } finally {
+      _reconciling = false;
     }
   }
 
@@ -249,7 +358,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
   /// probed, or rolled back) so the page can say so honestly.
   Future<PsiphonPencilSaveOutcome> _savePencil(AetherSettings next) async {
     final live = _aetherOn;
-    final error = await _save(next);
+    final error = await _saveCatalogAware(next);
     return PsiphonPencilSaveOutcome(error: error, live: live);
   }
 
@@ -265,6 +374,8 @@ class _PsiphonPageState extends State<PsiphonPage> {
           settings: settings,
           protocolLabel: psiphonProtocolLabel(protocol),
           onSave: _savePencil,
+          catalogBase: _store.selectedAetherCatalogItem?.baseSettings,
+          catalogRemark: _store.selectedAetherCatalogItem?.remark,
         ),
       ),
     );
@@ -278,6 +389,12 @@ class _PsiphonPageState extends State<PsiphonPage> {
   Future<void> _toggle() async {
     final l = AppLocalizations.of(context);
     if (_busy) return;
+    if (!_aetherOn) {
+      // A catalog update that landed while the tab was closed
+      // applies before connecting, never after.
+      final error = await _reconcileCatalog(force: true);
+      if (error != null || !mounted) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -325,16 +442,16 @@ class _PsiphonPageState extends State<PsiphonPage> {
     await reportConnectCurrent(_core, _store);
   }
 
-  Future<void> _runAction(
+  Future<bool> _runAction(
     Future<AetherStatus> Function(CoreApi api) action, {
     String? doneMessage,
     bool allowConnected = false,
   }) async {
     final l = AppLocalizations.of(context);
-    if (_busy) return;
+    if (_busy) return false;
     if (!_nothingOn && !allowConnected) {
       showError(context, l.psiphonActionsDisconnectedOnly);
-      return;
+      return false;
     }
     setState(() {
       _busy = true;
@@ -351,6 +468,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
           _actionMessage = doneMessage;
         });
       }
+      return true;
     } on CoreApiException catch (e) {
       final text = psiphonErrorText(l, e.message);
       if (mounted) showError(context, text);
@@ -365,6 +483,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
       }
       unawaited(_fetch());
     }
+    return false;
   }
 
   Future<void> _renewKey() async {
@@ -406,10 +525,18 @@ class _PsiphonPageState extends State<PsiphonPage> {
 
   Future<void> _applyEndpoint(AetherEndpointCandidate r) async {
     final l = AppLocalizations.of(context);
-    await _runAction(
+    final ok = await _runAction(
       (api) => api.applyScannedEndpoint(r.slot, r.endpoint),
       doneMessage: l.psiphonScanApplied,
     );
+    // The scanned endpoint is a user edit like any other: it
+    // becomes part of the selected config's override.
+    final item = _store.selectedAetherCatalogItem;
+    final settings = _status?.settings;
+    if (ok && item != null && settings != null) {
+      _store.saveAetherCatalogOverride(item, settings);
+      _catalogKey = _currentCatalogKey(item);
+    }
   }
 
   Future<void> _openCountries() async {
@@ -429,7 +556,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
                 status: status,
                 selectedRegion: settings.psiphonRegion,
                 onChoose: (region) =>
-                    _save(settings.copyWith(psiphonRegion: region)),
+                    _saveCatalogAware(settings.copyWith(psiphonRegion: region)),
               ),
             ),
           ),
@@ -495,7 +622,24 @@ class _PsiphonPageState extends State<PsiphonPage> {
           busy: busy,
           error: _error,
           onToggle: _busy ? null : _toggle,
+          catalogRemark: _store.selectedAetherCatalogItem?.remark,
         ),
+        if (_store.aetherCatalogItems.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          CountrySectionHeader(title: l.psiphonCatalogConfig),
+          _CatalogSelector(
+            items: _store.aetherCatalogItems,
+            selectedId: _store.selectedAetherCatalogItem?.id,
+            editedIds: {
+              for (final e in _store.aetherCatalogOverrides.entries)
+                if (e.value.isNotEmpty) e.key,
+            },
+            enabled: !busy,
+            onSelected: _selectCatalogItem,
+          ),
+          const SizedBox(height: 8),
+          Text(l.psiphonCatalogHint, style: muted),
+        ],
         const SizedBox(height: 20),
         CountrySectionHeader(title: l.psiphonRoute),
         _Segmented(
@@ -771,6 +915,7 @@ class _StatusCard extends StatelessWidget {
     required this.busy,
     required this.error,
     required this.onToggle,
+    this.catalogRemark,
   });
 
   final AetherStatus status;
@@ -779,6 +924,9 @@ class _StatusCard extends StatelessWidget {
   final bool busy;
   final String? error;
   final VoidCallback? onToggle;
+
+  /// The selected admin config's remark, when a catalog is held.
+  final String? catalogRemark;
 
   @override
   Widget build(BuildContext context) {
@@ -807,6 +955,7 @@ class _StatusCard extends StatelessWidget {
         : BgStatusKind.idle;
     final region = settings.psiphonRegion;
     final detail = [
+      ?catalogRemark,
       psiphonRouteLabel(l, settings.route),
       if (settings.route != 'psiphon') psiphonProtocolLabel(settings.protocol),
       if (settings.route != 'warp')
@@ -900,6 +1049,78 @@ class _StatusCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The admin catalog configs as remark chips, in the protocol
+/// selector's style. Remark only: a config's endpoint or link is
+/// never shown, copied or shared. A config the user edited
+/// carries the edited mark.
+class _CatalogSelector extends StatelessWidget {
+  const _CatalogSelector({
+    required this.items,
+    required this.selectedId,
+    required this.editedIds,
+    required this.enabled,
+    required this.onSelected,
+  });
+
+  final List<AetherCatalogItem> items;
+  final String? selectedId;
+  final Set<String> editedIds;
+  final bool enabled;
+  final ValueChanged<AetherCatalogItem> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final item in items)
+            ChoiceChip(
+              key: ValueKey('aether-catalog-${item.id}'),
+              avatar: editedIds.contains(item.id)
+                  ? Icon(
+                      Icons.edit_rounded,
+                      size: 14,
+                      color: item.id == selectedId
+                          ? scheme.surface
+                          : scheme.onSurfaceVariant,
+                    )
+                  : null,
+              label: Text(
+                editedIds.contains(item.id)
+                    ? '${item.remark} · ${l.psiphonCatalogEdited}'
+                    : item.remark,
+              ),
+              selected: item.id == selectedId,
+              onSelected: enabled
+                  ? (_) {
+                      if (item.id != selectedId) onSelected(item);
+                    }
+                  : null,
+              selectedColor: scheme.onSurface,
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                color: item.id == selectedId
+                    ? scheme.surface
+                    : scheme.onSurfaceVariant,
+                fontWeight: item.id == selectedId
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              ),
+              showCheckmark: false,
+              side: BorderSide(color: scheme.outlineVariant),
+              shape: const StadiumBorder(),
+            ),
+        ],
       ),
     );
   }

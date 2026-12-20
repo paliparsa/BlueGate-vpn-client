@@ -2983,6 +2983,23 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => '配置';
+
+  @override
+  String get psiphonCatalogHint => '由您的服务提供。您的更改会按每个配置分别保存。';
+
+  @override
+  String get psiphonCatalogEdited => '已编辑';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      '此协议的设置将恢复为提供的配置。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      '所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5964,4 +5981,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => '設定';
+
+  @override
+  String get psiphonCatalogHint => '由您的服務提供。您的變更會依每個設定分別儲存。';
+
+  @override
+  String get psiphonCatalogEdited => '已編輯';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      '此通訊協定的設定將回復為提供的設定。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      '所有設定都將回復為提供的設定，包括路由、通訊協定和國家/地區。在您點按「儲存」之前不會儲存任何內容。';
 }

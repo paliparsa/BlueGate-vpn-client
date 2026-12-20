@@ -3099,4 +3099,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Configuração';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Fornecida pelo seu serviço. As suas alterações são guardadas separadamente para cada configuração.';
+
+  @override
+  String get psiphonCatalogEdited => 'Editada';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'As definições deste protocolo voltam à configuração fornecida. Nada é guardado até tocar em Guardar.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar.';
 }

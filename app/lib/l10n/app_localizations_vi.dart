@@ -3080,4 +3080,22 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Cấu hình';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Do dịch vụ của bạn cung cấp. Thay đổi của bạn được lưu riêng cho từng cấu hình.';
+
+  @override
+  String get psiphonCatalogEdited => 'Đã sửa';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Cài đặt của giao thức này sẽ trở về cấu hình được cung cấp. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
 }

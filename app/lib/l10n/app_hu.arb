@@ -1001,5 +1001,10 @@
         "type": "int"
       }
     }
-  }
+  },
+  "psiphonCatalogConfig": "Konfiguráció",
+  "psiphonCatalogHint": "A szolgáltatója adja. A módosításai minden konfigurációhoz külön mentődnek.",
+  "psiphonCatalogEdited": "Módosítva",
+  "psiphonCatalogResetProtocolBody": "Ennek a protokollnak a beállításai visszaállnak a kapott konfigurációra. Semmi sem mentődik, amíg a Mentésre nem koppint.",
+  "psiphonCatalogResetAllBody": "Minden beállítás visszaáll a kapott konfigurációra, az útvonalat, a protokollt és az országot is beleértve. Semmi sem mentődik, amíg a Mentésre nem koppint."
 }

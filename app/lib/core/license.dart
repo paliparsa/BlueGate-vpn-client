@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 
 import '../app_info.dart';
+import 'aether.dart';
 import 'profile_editor.dart' show sha256Hex;
 
 /// A malformed shop answer must read as a server error, never a
@@ -236,6 +237,7 @@ class LicenseResult {
     required this.configs,
     this.entitlements,
     this.licenses = const [],
+    this.aetherCatalog,
   });
 
   /// Only on activate; re-activation rotates it.
@@ -250,6 +252,12 @@ class LicenseResult {
 
   /// Every active license on the account, for switching.
   final List<LicenseSummary> licenses;
+
+  /// The signed admin Aether catalog riding this answer; null when
+  /// the shop sent none (an older shop), which keeps the cached
+  /// catalog. A present-but-empty or untrusted catalog replaces
+  /// the cache with nothing usable.
+  final AetherCatalogState? aetherCatalog;
 }
 
 /// One app area the shop admin can open or close per license kind.
@@ -444,8 +452,7 @@ class EntitlementState {
         payload['exp'] == validUntil &&
         Entitlement.values.every(
           (e) =>
-              !ents.containsKey(e.name) ||
-              signedOpen[e] == (open[e] ?? false),
+              !ents.containsKey(e.name) || signedOpen[e] == (open[e] ?? false),
         );
     if (!matches) return _withValid(false);
     final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
@@ -489,12 +496,16 @@ List<int> _hmacSha256(List<int> key, List<int> message) {
   return _sha256([for (final b in padded) b ^ 0x5c, ...inner]);
 }
 
-/// Verifies a shop entitlement token (v2) for [deviceToken]:
-/// HMAC-SHA256 under HKDF-SHA256(tokenHash), mirroring the shop.
-/// Returns the payload, or null on any mismatch.
-Map<String, Object?>? verifyEntitlementToken(
+/// Verifies a shop token signed for [deviceToken] under the HKDF
+/// info label [info]: HMAC-SHA256 under HKDF-SHA256(tokenHash,
+/// salt 'bluegate-license', info), mirroring the shop. The key is
+/// derived from this device's token hash, which is what binds a
+/// token to this device: only the device holding the token can
+/// verify it. Returns the payload, or null on any mismatch.
+Map<String, Object?>? _verifySignedToken(
   String token,
   String? deviceToken,
+  String info,
 ) {
   try {
     if (deviceToken == null || deviceToken.isEmpty) return null;
@@ -506,7 +517,7 @@ Map<String, Object?>? verifyEntitlementToken(
       sha256Hex(utf8.encode('bluegate-license-token:v1:$deviceToken')),
     );
     final prk = _hmacSha256(utf8.encode('bluegate-license'), tokenHash);
-    final key = _hmacSha256(prk, [...utf8.encode('entitlement-signing:v2'), 1]);
+    final key = _hmacSha256(prk, [...utf8.encode(info), 1]);
     final expected = _hmacSha256(key, utf8.encode(parts[0]));
     final given = b64url(parts[1]);
     if (given.length != expected.length) return null;
@@ -519,6 +530,318 @@ Map<String, Object?>? verifyEntitlementToken(
     return payload is Map<String, Object?> ? payload : null;
   } on Exception {
     return null;
+  }
+}
+
+/// Verifies a shop entitlement token (v2) for [deviceToken].
+Map<String, Object?>? verifyEntitlementToken(
+  String token,
+  String? deviceToken,
+) => _verifySignedToken(token, deviceToken, 'entitlement-signing:v2');
+
+/// Verifies a shop Aether catalog token (v1) for [deviceToken].
+/// Its own domain-separated key, so an entitlement token can
+/// never be replayed as a catalog token or vice versa.
+Map<String, Object?>? verifyAetherCatalogToken(
+  String token,
+  String? deviceToken,
+) => _verifySignedToken(token, deviceToken, 'aether-catalog-signing:v1');
+
+/// One admin Aether config from the shop catalog: an id, the
+/// remark the user sees, and the structured schema-v2 config.
+/// The config (endpoints included) is never shown for copying,
+/// shared, exported or logged; only the remark reaches the UI.
+class AetherCatalogItem {
+  const AetherCatalogItem({
+    required this.id,
+    required this.remark,
+    required this.config,
+  });
+
+  final String id;
+  final String remark;
+  final Map<String, Object?> config;
+
+  /// The admin base as core settings (a copy; mutating it cannot
+  /// reach the stored catalog).
+  AetherSettings get baseSettings =>
+      aetherCompleteSettings(AetherSettings(aetherDeepCopyMap(config)));
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'remark': remark,
+    'config': config,
+  };
+}
+
+/// The signed admin Aether catalog delivered with a license
+/// answer (shop v1.78+). Items arrive only for an active license
+/// whose connectPsiphon gate is open, filtered to the license
+/// kind; every other state delivers empty items with the current
+/// revision so a stale catalog is dropped. The token binds
+/// sub/user/kind/device/revision and a hash of the items, and
+/// expires with the entitlement window (at most 72h, never past
+/// the license). A tampered, expired or malformed catalog is
+/// untrusted and never applied: the tab falls back to the
+/// current settings / hidden preset with no selector.
+class AetherCatalogState {
+  const AetherCatalogState({
+    required this.revision,
+    required this.defaultId,
+    required this.items,
+    required this.expiresAt,
+    this.token,
+    this.kind = '',
+    this.issuedAt = 0,
+    this.receivedAt = 0,
+    this.lastSeenAt = 0,
+    this.signatureValid = true,
+  });
+
+  final int revision;
+  final String? defaultId;
+  final List<AetherCatalogItem> items;
+
+  /// Milliseconds since epoch; the signed window's end.
+  final int expiresAt;
+  final String? token;
+
+  /// The license kind the items were filtered for.
+  final String kind;
+  final int issuedAt;
+  final int receivedAt;
+
+  /// Highest wall time ever observed with this catalog (persisted),
+  /// so rolling the clock back cannot extend its window.
+  final int lastSeenAt;
+  final bool signatureValid;
+
+  bool get isEmpty => items.isEmpty;
+
+  bool expired([DateTime? now]) {
+    final wall = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final effective = [wall, lastSeenAt, issuedAt].reduce(max);
+    return expiresAt <= effective;
+  }
+
+  /// Safe to show and apply right now.
+  bool trusted([DateTime? now]) =>
+      signatureValid && items.isNotEmpty && !expired(now);
+
+  AetherCatalogItem? itemById(String? id) {
+    for (final item in items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  /// The admin default, or the first item when the default is
+  /// absent from this delivery.
+  AetherCatalogItem? get defaultItem =>
+      itemById(defaultId) ?? (items.isEmpty ? null : items.first);
+
+  /// This catalog with the high-water mark advanced, for the
+  /// store to persist alongside the entitlements.
+  AetherCatalogState observedAt(DateTime now) {
+    final ms = now.millisecondsSinceEpoch;
+    if (ms <= lastSeenAt) return this;
+    return AetherCatalogState(
+      revision: revision,
+      defaultId: defaultId,
+      items: items,
+      expiresAt: expiresAt,
+      token: token,
+      kind: kind,
+      issuedAt: issuedAt,
+      receivedAt: receivedAt,
+      lastSeenAt: ms,
+      signatureValid: signatureValid,
+    );
+  }
+
+  /// Nothing usable, keeping the revision so a later delivery can
+  /// be compared. Used when the entitlement closes or a delivery
+  /// fails verification.
+  AetherCatalogState cleared() => AetherCatalogState(
+    revision: revision,
+    defaultId: null,
+    items: const [],
+    expiresAt: 0,
+    kind: kind,
+    receivedAt: receivedAt,
+    lastSeenAt: lastSeenAt,
+    signatureValid: false,
+  );
+
+  Map<String, Object?> toJson() => {
+    'revision': revision,
+    'default_id': defaultId,
+    'items': [for (final i in items) i.toJson()],
+    'token': token,
+    'expires_at': expiresAt,
+    'kind': kind,
+    'issued_at': issuedAt,
+    'received_at': receivedAt,
+    'last_seen_at': lastSeenAt,
+  };
+
+  static AetherCatalogState? fromJson(Object? j, {String? deviceToken}) {
+    if (j is! Map<String, Object?>) return null;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    return _parse(
+      revision: num_(j['revision']),
+      defaultId: _strOrNull(j['default_id']),
+      rawItems: j['items'],
+      token: _strOrNull(j['token']),
+      expiresAt: num_(j['expires_at']),
+      kind: '${j['kind'] ?? ''}',
+      receivedAt: num_(j['received_at']),
+      lastSeenAt: num_(j['last_seen_at']),
+      deviceToken: deviceToken,
+    );
+  }
+
+  /// Parses the `aetherCatalog` field riding a license answer.
+  /// Null when the shop sent none (older shop: keep the cache).
+  static AetherCatalogState? fromResponse(
+    Map<String, Object?> j, {
+    String? deviceToken,
+  }) {
+    final raw = j['aetherCatalog'];
+    if (raw is! Map<String, Object?>) return null;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    return _parse(
+      revision: num_(raw['revision']),
+      defaultId: _strOrNull(raw['defaultId']),
+      rawItems: raw['items'],
+      token: _strOrNull(raw['token']),
+      expiresAt: num_(raw['expiresAt']),
+      kind: '${j['kind'] ?? ''}',
+      receivedAt: nowMs,
+      lastSeenAt: nowMs,
+      deviceToken: deviceToken ?? _strOrNull(j['token']),
+    );
+  }
+
+  static String _cleanRemark(Object? v) {
+    final s = '${v ?? ''}'
+        .replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return s.length > 80 ? s.substring(0, 80) : s;
+  }
+
+  static AetherCatalogState _parse({
+    required int revision,
+    required String? defaultId,
+    required Object? rawItems,
+    required String? token,
+    required int expiresAt,
+    required String kind,
+    required int receivedAt,
+    required int lastSeenAt,
+    required String? deviceToken,
+  }) {
+    AetherCatalogState untrusted(List<AetherCatalogItem> items) =>
+        AetherCatalogState(
+          revision: revision,
+          defaultId: defaultId,
+          items: items,
+          expiresAt: expiresAt,
+          token: token,
+          kind: kind,
+          receivedAt: receivedAt,
+          lastSeenAt: lastSeenAt,
+          signatureValid: false,
+        );
+    if (revision < 0 || rawItems is! List || rawItems.length > 50) {
+      return untrusted(const []);
+    }
+    if (rawItems.isEmpty) {
+      // The shop's empty delivery is unsigned by design (gate
+      // closed, no items for this kind, admin cleared it): it
+      // carries nothing to apply, so it simply clears the cache.
+      return AetherCatalogState(
+        revision: revision,
+        defaultId: null,
+        items: const [],
+        expiresAt: expiresAt,
+        kind: kind,
+        receivedAt: receivedAt,
+        lastSeenAt: lastSeenAt,
+      );
+    }
+    final items = <AetherCatalogItem>[];
+    final ids = <String>{};
+    for (final raw in rawItems) {
+      if (raw is! Map<String, Object?>) return untrusted(const []);
+      final id = _strOrNull(raw['id']) ?? '';
+      final remark = _cleanRemark(raw['remark']);
+      final config = raw['config'];
+      if (id.isEmpty ||
+          id.length > 64 ||
+          !ids.add(id) ||
+          remark.isEmpty ||
+          config is! Map<String, Object?> ||
+          config['schemaVersion'] != 2) {
+        return untrusted(const []);
+      }
+      items.add(
+        AetherCatalogItem(
+          id: id,
+          remark: remark,
+          config: aetherDeepCopyMap(config),
+        ),
+      );
+    }
+    if (token == null || token.isEmpty) return untrusted(items);
+    final payload = verifyAetherCatalogToken(token, deviceToken);
+    if (payload == null) return untrusted(items);
+    // The items hash covers the items exactly as delivered
+    // (id/remark/config, config key order preserved by the JSON
+    // round trip), mirroring the shop's JSON.stringify input.
+    final itemsHash = sha256Hex(
+      utf8.encode(
+        jsonEncode({
+          'revision': revision,
+          'defaultId': defaultId,
+          'items': [
+            for (final raw in rawItems)
+              {
+                'id': (raw as Map<String, Object?>)['id'],
+                'remark': raw['remark'],
+                'config': raw['config'],
+              },
+          ],
+        }),
+      ),
+    );
+    final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
+    final exp = payload['exp'] is num ? (payload['exp'] as num).toInt() : 0;
+    final matches =
+        payload['v'] == 1 &&
+        payload['type'] == 'aether-catalog' &&
+        payload['revision'] == revision &&
+        payload['defaultId'] == defaultId &&
+        payload['itemsHash'] == itemsHash &&
+        exp == expiresAt &&
+        exp > iat &&
+        exp - iat <= const Duration(hours: 72, minutes: 5).inMilliseconds &&
+        (kind.isEmpty || payload['kind'] == kind);
+    if (!matches) return untrusted(items);
+    return AetherCatalogState(
+      revision: revision,
+      defaultId: defaultId,
+      items: items,
+      expiresAt: expiresAt,
+      token: token,
+      kind: '${payload['kind'] ?? kind}',
+      issuedAt: iat,
+      receivedAt: receivedAt == 0 ? iat : receivedAt,
+      lastSeenAt: max(lastSeenAt, iat),
+      signatureValid: true,
+    );
   }
 }
 
@@ -630,6 +953,7 @@ class AppLoginPoll {
     this.info,
     this.entitlements,
     this.licenses = const [],
+    this.aetherCatalog,
     this.retryAfter,
   });
 
@@ -641,6 +965,10 @@ class AppLoginPoll {
   final LicenseInfo? info;
   final EntitlementState? entitlements;
   final List<LicenseSummary> licenses;
+
+  /// The signed admin Aether catalog, when the approved poll
+  /// carried one.
+  final AetherCatalogState? aetherCatalog;
   final Duration? retryAfter;
 
   bool get isPending => status == 'pending';
@@ -826,6 +1154,7 @@ class LicenseClient {
           : null,
       entitlements: EntitlementState.fromResponse(j),
       licenses: LicenseSummary.listFrom(j['licenses']),
+      aetherCatalog: AetherCatalogState.fromResponse(j),
       retryAfter: _retryAfter(j),
     );
   }
@@ -969,6 +1298,10 @@ class LicenseClient {
         deviceToken: deviceToken ?? token,
       ),
       licenses: LicenseSummary.listFrom(j['licenses']),
+      aetherCatalog: AetherCatalogState.fromResponse(
+        j,
+        deviceToken: deviceToken ?? token,
+      ),
     );
   }
 

@@ -891,6 +891,7 @@ Future<void> completeTelegramLogin(
     configs: fetched.configs,
     entitlements: fetched.entitlements ?? poll.entitlements,
     licenses: fetched.licenses.isNotEmpty ? fetched.licenses : poll.licenses,
+    aetherCatalog: fetched.aetherCatalog ?? poll.aetherCatalog,
   );
   _requireUsableLicenseConfigs(result);
   store.applyLicense(result, selectFirst: true);
@@ -927,6 +928,10 @@ Future<void> switchLicenseTo(
   final oldError = store.licenseError;
   final oldEntitlements = store.entitlementState;
   final oldLicenses = store.licenses;
+  final oldCatalog = store.aetherCatalog;
+  final oldCatalogSelected = store.aetherCatalogSelectedId;
+  final oldCatalogOverrides = store.aetherCatalogOverrides;
+  final oldCatalogInitialized = store.aetherCatalogInitialized;
   try {
     final c = client ?? LicenseClient();
     final switched = await c
@@ -949,6 +954,7 @@ Future<void> switchLicenseTo(
         licenses: result.licenses.isNotEmpty
             ? result.licenses
             : switched.licenses,
+        aetherCatalog: result.aetherCatalog ?? switched.aetherCatalog,
       ),
       selectFirst: true,
     );
@@ -970,6 +976,10 @@ Future<void> switchLicenseTo(
     store.licenseError = oldError;
     store.entitlementState = oldEntitlements;
     store.licenses = oldLicenses;
+    store.aetherCatalog = oldCatalog;
+    store.aetherCatalogSelectedId = oldCatalogSelected;
+    store.aetherCatalogOverrides = oldCatalogOverrides;
+    store.aetherCatalogInitialized = oldCatalogInitialized;
     store.noteRestored();
     rethrow;
   } finally {

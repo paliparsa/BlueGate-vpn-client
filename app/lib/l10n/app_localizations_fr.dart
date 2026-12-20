@@ -3106,4 +3106,22 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Configuration';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Fournie par votre service. Vos modifications sont enregistrées séparément pour chaque configuration.';
+
+  @override
+  String get psiphonCatalogEdited => 'Modifiée';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Les réglages de ce protocole reviennent à la configuration fournie. Rien n\'est enregistré tant que vous n\'appuyez pas sur Enregistrer.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Tous les réglages reviennent à la configuration fournie, y compris l\'itinéraire, le protocole et le pays. Rien n\'est enregistré tant que vous n\'appuyez pas sur Enregistrer.';
 }

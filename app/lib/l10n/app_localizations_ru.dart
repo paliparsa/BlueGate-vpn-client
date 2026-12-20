@@ -3095,4 +3095,22 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Конфигурация';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Предоставлена вашим сервисом. Ваши изменения сохраняются отдельно для каждой конфигурации.';
+
+  @override
+  String get psiphonCatalogEdited => 'Изменена';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Настройки этого протокола вернутся к предоставленной конфигурации. Ничего не сохранится, пока вы не нажмёте «Сохранить».';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Все настройки вернутся к предоставленной конфигурации, включая маршрут, протокол и страну. Ничего не сохранится, пока вы не нажмёте «Сохранить».';
 }

@@ -5516,6 +5516,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disconnect before using these actions.'**
   String get psiphonActionsDisconnectedOnly;
+
+  /// No description provided for @psiphonCatalogConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Config'**
+  String get psiphonCatalogConfig;
+
+  /// No description provided for @psiphonCatalogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided by your service. Your changes are saved separately for each config.'**
+  String get psiphonCatalogHint;
+
+  /// No description provided for @psiphonCatalogEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get psiphonCatalogEdited;
+
+  /// No description provided for @psiphonCatalogResetProtocolBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This protocol\'s settings go back to the provided config. Nothing is saved until you tap Save.'**
+  String get psiphonCatalogResetProtocolBody;
+
+  /// No description provided for @psiphonCatalogResetAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All settings go back to the provided config, including route, protocol and country. Nothing is saved until you tap Save.'**
+  String get psiphonCatalogResetAllBody;
 }
 
 class _AppLocalizationsDelegate

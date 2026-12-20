@@ -3064,4 +3064,22 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get psiphonActionsDisconnectedOnly => 'برای این اقدام‌ها اول قطع شو.';
+
+  @override
+  String get psiphonCatalogConfig => 'کانفیگ';
+
+  @override
+  String get psiphonCatalogHint =>
+      'از طرف سرویس شما ارائه شده است. تغییرهای شما برای هر کانفیگ جدا ذخیره می‌شود.';
+
+  @override
+  String get psiphonCatalogEdited => 'ویرایش‌شده';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'تنظیمات این پروتکل به کانفیگ ارائه‌شده برمی‌گردد. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'همه تنظیمات به کانفیگ ارائه‌شده برمی‌گردد، از جمله مسیر، پروتکل و کشور. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.';
 }

@@ -3074,4 +3074,22 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get psiphonActionsDisconnectedOnly =>
       'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'কনফিগ';
+
+  @override
+  String get psiphonCatalogHint =>
+      'আপনার পরিষেবা থেকে দেওয়া। আপনার পরিবর্তন প্রতিটি কনফিগের জন্য আলাদাভাবে সংরক্ষিত হয়।';
+
+  @override
+  String get psiphonCatalogEdited => 'সম্পাদিত';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'এই প্রোটোকলের সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'রুট, প্রোটোকল ও দেশসহ সব সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।';
 }
