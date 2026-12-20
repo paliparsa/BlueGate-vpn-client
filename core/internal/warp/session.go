@@ -3,6 +3,7 @@ package warp
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -92,6 +93,7 @@ func NewSessionManager(dir string, provider AuthorizedProvider) *SessionManager 
 		status:  SessionStatus{Phase: "stopped", Preset: DefaultPresetName},
 		actions: defaultActionStatus(),
 	}
+	m.status.AvailableRegions = loadAvailableRegions(dir)
 	m.registerFn = m.registerAllIdentities
 	m.scanProbeFn = m.probeEndpointCandidate
 	m.candidatesFn = endpointCandidates
@@ -199,7 +201,8 @@ func (m *SessionManager) Switch(ctx context.Context, cfg AetherConfig) error {
 	m.desired = &desired
 	m.stopLocked()
 	m.status = SessionStatus{Phase: "starting", Route: cfg.Route, Protocol: cfg.Protocol,
-		DesiredGeneration: gen, RequestedRegion: cfg.PsiphonRegion, Identity: cfg.IdentityHash(), Preset: DefaultPresetName}
+		DesiredGeneration: gen, RequestedRegion: cfg.PsiphonRegion, Identity: cfg.IdentityHash(), Preset: DefaultPresetName,
+		AvailableRegions: m.status.AvailableRegions}
 	if err := m.startLocked(ctx, cfg, gen); err != nil {
 		if prev != nil {
 			m.status.Phase = "rolling-back"
@@ -289,7 +292,10 @@ func (m *SessionManager) startLocked(ctx context.Context, cfg AetherConfig, gen 
 			m.status.AppliedGeneration = gen
 			m.status.ExitAddr = launch.ExitAddr
 			m.status.ActualRegion = country
-			m.status.AvailableRegions = regions
+			if len(regions) > 0 {
+				m.status.AvailableRegions = regions
+				saveAvailableRegions(m.dir, regions)
+			}
 			m.status.ErrorCode = ""
 			return nil
 		}
@@ -327,7 +333,8 @@ func (m *SessionManager) Stop() {
 	defer m.mu.Unlock()
 	m.stopLocked()
 	m.applied = nil
-	m.status = SessionStatus{Phase: "stopped", DesiredGeneration: m.generation, Preset: DefaultPresetName}
+	m.status = SessionStatus{Phase: "stopped", DesiredGeneration: m.generation, Preset: DefaultPresetName,
+		AvailableRegions: m.status.AvailableRegions}
 }
 
 func (m *SessionManager) stopLocked() {
@@ -356,14 +363,76 @@ func errorCode(err error) string {
 
 var regionsLine = regexp.MustCompile(`psiphon can leave from: ([A-Z ]+)`)
 
+// The last available Psiphon regions survive restarts in their own
+// small file in the session directory: country codes only, never
+// config values, so the country page is not empty before the first
+// connect of a later run. Anything unreadable or invalid reads as
+// "not known yet".
+const availableRegionsFile = "available-regions.json"
+
+func loadAvailableRegions(dir string) []string {
+	data, err := os.ReadFile(filepath.Join(dir, availableRegionsFile))
+	if err != nil {
+		return nil
+	}
+	var saved struct {
+		Regions []string `json:"regions"`
+	}
+	if json.Unmarshal(data, &saved) != nil {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range saved.Regions {
+		if validCountry(r) && !seen[r] {
+			seen[r] = true
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func saveAvailableRegions(dir string, regions []string) {
+	var clean []string
+	seen := map[string]bool{}
+	for _, r := range regions {
+		if validCountry(r) && !seen[r] {
+			seen[r] = true
+			clean = append(clean, r)
+		}
+	}
+	if len(clean) == 0 {
+		return
+	}
+	data, err := json.Marshal(struct {
+		Regions []string `json:"regions"`
+	}{Regions: clean})
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(dir, 0o700) != nil {
+		return
+	}
+	_ = os.Chmod(dir, 0o700)
+	tmp := filepath.Join(dir, availableRegionsFile+".tmp")
+	if os.WriteFile(tmp, data, 0o600) != nil {
+		return
+	}
+	if os.Rename(tmp, filepath.Join(dir, availableRegionsFile)) != nil {
+		_ = os.Remove(tmp)
+	}
+}
+
 func parseAvailableRegions(line string) []string {
 	m := regionsLine.FindStringSubmatch(line)
 	if m == nil {
 		return nil
 	}
 	var out []string
+	seen := map[string]bool{}
 	for _, f := range strings.Fields(m[1]) {
-		if validCountry(f) {
+		if validCountry(f) && !seen[f] {
+			seen[f] = true
 			out = append(out, f)
 		}
 	}

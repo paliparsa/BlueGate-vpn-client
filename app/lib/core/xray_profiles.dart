@@ -18,8 +18,9 @@ List<Object?> _listOrEmpty(Object? v) =>
     v is List ? v.cast<Object?>() : const [];
 
 /// Which connection engine the home power button drives: Mozilla's
-/// servers, or BlueGate (Xray) with the selected profile.
-enum EngineMode { mozilla, xray }
+/// servers, BlueGate (Xray) with the selected profile, or Psiphon
+/// (the Aether engine: WARP, Psiphon, or WARP+Psiphon).
+enum EngineMode { mozilla, xray, aether }
 
 /// How Xray routes traffic (package 6): everything through the
 /// profile, LAN/private direct, or China/Iran destinations direct.

@@ -15,13 +15,14 @@ import 'accounts_page.dart';
 import 'design.dart';
 import 'logs_page.dart';
 import 'overview_page.dart';
+import 'psiphon_page.dart';
 import 'profiles_page.dart';
 import 'reset_settings.dart';
 import 'servers_page.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
 
-/// The phone layout: two tabs, Home and Settings, as phone apps have. The
+/// The phone layout: three tabs, Home, Psiphon and Settings. The
 /// rest (accounts, servers, each group of settings, logs, about) opens as a
 /// page of its own with the system's back button.
 class MobileShell extends StatefulWidget {
@@ -132,7 +133,9 @@ class _MobileShellState extends State<MobileShell> {
     );
     final page =
         widget.noCore ??
-        (_tab == 0
+        (_tab == 1
+            ? _readable(PsiphonPage(core: core, store: widget.profiles))
+            : _tab == 0
             ? OverviewPage(
                 core: core,
                 settings: settings,
@@ -209,6 +212,11 @@ class _MobileShellState extends State<MobileShell> {
                   icon: const Icon(Icons.home_outlined),
                   selectedIcon: const Icon(Icons.home_rounded),
                   label: l.navHome,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.shield_outlined),
+                  selectedIcon: const Icon(Icons.shield_rounded),
+                  label: l.navPsiphon,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.settings_outlined),
@@ -421,7 +429,7 @@ class _SettingsListState extends State<_SettingsList> {
                     status,
                     core.lastTest,
                     phoneLayout: true,
-                    xrayMode: widget.profiles.mode == EngineMode.xray,
+                    xrayMode: widget.profiles.mode != EngineMode.mozilla,
                     xrayOn: xrayState.on,
                     xrayConnecting: xrayState.connecting,
                     xrayDisconnecting: xrayState.disconnecting,

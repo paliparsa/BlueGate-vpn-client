@@ -2631,6 +2631,81 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => '路线';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => '国家';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon 会为您选择出口国家。';
+
+  @override
+  String get psiphonCountryUnavailable => '目前不可用';
+
+  @override
+  String get psiphonExitBadge => '出口';
+
+  @override
+  String psiphonActualExit(String country) {
+    return '实际出口：$country';
+  }
+
+  @override
+  String get psiphonNoCountries => '尚无国家';
+
+  @override
+  String get psiphonNoCountriesHint => '连接一次后，可用国家会显示在这里。';
+
+  @override
+  String get psiphonProtocol => '协议';
+
+  @override
+  String get psiphonConnect => '连接';
+
+  @override
+  String get psiphonDisconnect => '断开连接';
+
+  @override
+  String get psiphonAdvanced => '高级设置';
+
+  @override
+  String get psiphonUdpNote =>
+      '在 Psiphon 路线上只有 DNS 使用 UDP；其他 UDP（通话、游戏、QUIC）会被阻止，绝不直连。';
+
+  @override
+  String get psiphonErrorBusy => '另一个 Psiphon 操作已在运行。';
+
+  @override
+  String get psiphonErrorConnected => '请先断开连接再执行此操作。';
+
+  @override
+  String get psiphonErrorEngineMissing => '此版本不包含 Psiphon 引擎。';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon 配置不可用。';
+
+  @override
+  String get psiphonErrorProbe => '连接未能传输流量。请尝试其他国家或协议。';
+
+  @override
+  String get psiphonErrorStart => '连接引擎无法启动。';
+
+  @override
+  String get psiphonErrorGeneric => '出错了，请重试。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5260,4 +5335,79 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => '路線';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => '國家';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon 會為您選擇出口國家。';
+
+  @override
+  String get psiphonCountryUnavailable => '目前不可用';
+
+  @override
+  String get psiphonExitBadge => '出口';
+
+  @override
+  String psiphonActualExit(String country) {
+    return '實際出口：$country';
+  }
+
+  @override
+  String get psiphonNoCountries => '尚無國家';
+
+  @override
+  String get psiphonNoCountriesHint => '連線一次後，可用國家會顯示在這裡。';
+
+  @override
+  String get psiphonProtocol => '協定';
+
+  @override
+  String get psiphonConnect => '連線';
+
+  @override
+  String get psiphonDisconnect => '中斷連線';
+
+  @override
+  String get psiphonAdvanced => '進階設定';
+
+  @override
+  String get psiphonUdpNote =>
+      '在 Psiphon 路線上只有 DNS 使用 UDP；其他 UDP（通話、遊戲、QUIC）會被阻止，絕不直連。';
+
+  @override
+  String get psiphonErrorBusy => '另一個 Psiphon 操作已在執行。';
+
+  @override
+  String get psiphonErrorConnected => '請先中斷連線再執行此操作。';
+
+  @override
+  String get psiphonErrorEngineMissing => '此版本不包含 Psiphon 引擎。';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon 設定不可用。';
+
+  @override
+  String get psiphonErrorProbe => '連線未能傳輸流量。請嘗試其他國家或協定。';
+
+  @override
+  String get psiphonErrorStart => '連線引擎無法啟動。';
+
+  @override
+  String get psiphonErrorGeneric => '發生錯誤，請重試。';
 }

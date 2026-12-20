@@ -571,6 +571,7 @@ class XrayEngineInfo {
   final DateTime? startedAt;
 
   bool get isXray => mode == 'xray';
+  bool get isAether => mode == 'aether';
 
   /// Whether the running engine is [desired] (the identity a
   /// setEngine answer named), started for that generation or a

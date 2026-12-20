@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private var androidChannel: MethodChannel? = null
     /** Waits for the user's answer to the VPN permission. */
     private var pendingOn: Result? = null
+    private var pendingEngine: String? = null
 
     /** A BlueGate (Xray) start waiting for the VPN permission. */
     private var pendingXray: Triple<String, String, Result>? = null
@@ -162,6 +163,7 @@ class MainActivity : FlutterActivity() {
                         this,
                         call.argument<Boolean>("mozillaAllowed") == true,
                         call.argument<Boolean>("xrayAllowed") == true,
+                        call.argument<Boolean>("aetherAllowed") == true,
                         (call.argument<Number>("validUntil")?.toLong() ?: 0L),
                         call.argument<Boolean>("clearXrayLink") == true,
                     )
@@ -177,10 +179,11 @@ class MainActivity : FlutterActivity() {
                         // VPN; proxy mode needs no VPN.
                         val consent = if (CoreService.usesVpn(this)) VpnService.prepare(this) else null
                         if (consent == null) {
-                            turnOn(result)
+                            turnOn(result, call.argument<String>("engine"))
                         } else {
                             pendingOn?.error("vpn_denied", "superseded", null)
                             pendingOn = result
+                            pendingEngine = call.argument<String>("engine")
                             startActivityForResult(consent, VPN_REQUEST)
                         }
                     }
@@ -519,9 +522,9 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun turnOn(result: Result) {
+    private fun turnOn(result: Result, engine: String? = null) {
         try {
-            if (!CoreService.turnOn(this)) {
+            if (!CoreService.turnOn(this, engine)) {
                 result.error("entitlement_locked", "entitlement_locked", null)
                 return
             }
@@ -567,7 +570,8 @@ class MainActivity : FlutterActivity() {
         }
         val result = pendingOn ?: return
         pendingOn = null
-        if (resultCode == RESULT_OK) turnOn(result) else result.error("vpn_denied", "the VPN was not allowed", null)
+        if (resultCode == RESULT_OK) turnOn(result, pendingEngine) else result.error("vpn_denied", "the VPN was not allowed", null)
+        pendingEngine = null
     }
 
     /** Writes the pending file to [uri], the place the user picked. */

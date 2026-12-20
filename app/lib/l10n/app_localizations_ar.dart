@@ -2717,4 +2717,82 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'سايفون';
+
+  @override
+  String get enginePsiphon => 'سايفون';
+
+  @override
+  String get psiphonRoute => 'المسار';
+
+  @override
+  String get psiphonRoutePsiphon => 'سايفون';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + سايفون';
+
+  @override
+  String get psiphonCountry => 'الدولة';
+
+  @override
+  String get psiphonAutomaticHint => 'يختار سايفون دولة الخروج نيابة عنك.';
+
+  @override
+  String get psiphonCountryUnavailable => 'غير متاحة الآن';
+
+  @override
+  String get psiphonExitBadge => 'الخروج';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'الخروج الفعلي: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'لا دول بعد';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'اتصل مرة واحدة وستظهر الدول المتاحة هنا.';
+
+  @override
+  String get psiphonProtocol => 'البروتوكول';
+
+  @override
+  String get psiphonConnect => 'اتصال';
+
+  @override
+  String get psiphonDisconnect => 'قطع الاتصال';
+
+  @override
+  String get psiphonAdvanced => 'إعدادات متقدمة';
+
+  @override
+  String get psiphonUdpNote =>
+      'في مسارات سايفون يستخدم DNS فقط UDP؛ وباقي UDP (المكالمات والألعاب وQUIC) محظور ولا يُرسل مباشرة أبدًا.';
+
+  @override
+  String get psiphonErrorBusy => 'عملية سايفون أخرى قيد التشغيل بالفعل.';
+
+  @override
+  String get psiphonErrorConnected => 'اقطع الاتصال قبل هذا الإجراء.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'محرك سايفون غير متاح في هذا الإصدار.';
+
+  @override
+  String get psiphonErrorConfig => 'إعدادات سايفون غير متاحة.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'لم ينقل الاتصال أي حركة. جرّب دولة أو بروتوكولًا آخر.';
+
+  @override
+  String get psiphonErrorStart => 'تعذّر بدء محرك الاتصال.';
+
+  @override
+  String get psiphonErrorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
 }

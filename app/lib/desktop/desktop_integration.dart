@@ -193,7 +193,7 @@ class DesktopIntegration {
             (core.status?.totalAccounts ?? 0) == 0) {
           return;
         }
-        if (profiles.mode == EngineMode.xray) {
+        if (profiles.mode != EngineMode.mozilla) {
           await setEngineOn(core, profiles, true);
         } else {
           await core.autoConnect();

@@ -282,7 +282,7 @@ class CoreApi {
   );
 
   /// Aether/Psiphon status, saved pencil settings, and action state
-  /// for the future Psiphon tab. No config values or link.
+  /// for the Psiphon tab. No config values or link.
   Future<AetherStatus> aetherStatus() async =>
       AetherStatus.fromJson(await _json('GET', '/api/aether/status'));
 

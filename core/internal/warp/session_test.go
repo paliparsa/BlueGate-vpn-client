@@ -152,3 +152,44 @@ func TestSanitizeLogLine(t *testing.T) {
 		t.Fatal("ready line dropped")
 	}
 }
+
+func TestAvailableRegionsPersistAcrossManagers(t *testing.T) {
+	dir := t.TempDir()
+	m := NewSessionManager(dir, nil)
+	m.probeEvery = time.Millisecond
+	m.probe = func(context.Context, string) (string, error) { return "DE", nil }
+	m.starter = func(launch Launch, dir string, onLine func(string)) (runningProcess, error) {
+		onLine("[*] psiphon can leave from: DE NL DE xx")
+		return &fakeProc{}, nil
+	}
+	if len(m.Status().AvailableRegions) != 0 {
+		t.Fatalf("regions before first connect: %v", m.Status().AvailableRegions)
+	}
+	cfg := DefaultAetherConfig()
+	cfg.Route = RouteWarp
+	if err := m.Switch(context.Background(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	m.Stop()
+	if got := m.Status().AvailableRegions; len(got) != 2 {
+		t.Fatalf("regions after stop: %v", got)
+	}
+	// A later run knows the countries before connecting again.
+	m2 := NewSessionManager(dir, nil)
+	if got := m2.Status().AvailableRegions; len(got) != 2 || got[0] != "DE" || got[1] != "NL" {
+		t.Fatalf("persisted regions: %v", got)
+	}
+	info, err := os.Stat(filepath.Join(dir, availableRegionsFile))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("regions file: %v %v", info, err)
+	}
+	// A damaged or tampered file reads as "not known yet".
+	_ = os.WriteFile(filepath.Join(dir, availableRegionsFile), []byte(`{"regions":["DE","evil","DE"]}`), 0o600)
+	if got := NewSessionManager(dir, nil).Status().AvailableRegions; len(got) != 1 || got[0] != "DE" {
+		t.Fatalf("tampered regions: %v", got)
+	}
+	_ = os.WriteFile(filepath.Join(dir, availableRegionsFile), []byte("not json"), 0o600)
+	if got := NewSessionManager(dir, nil).Status().AvailableRegions; len(got) != 0 {
+		t.Fatalf("damaged regions: %v", got)
+	}
+}

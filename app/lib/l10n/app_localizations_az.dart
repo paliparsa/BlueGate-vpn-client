@@ -2713,4 +2713,82 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Marşrut';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Ölkə';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon çıxış ölkəsini sizin üçün seçir.';
+
+  @override
+  String get psiphonCountryUnavailable => 'İndi mövcud deyil';
+
+  @override
+  String get psiphonExitBadge => 'Çıxış';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Faktiki çıxış: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Hələ ölkə yoxdur';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Bir dəfə qoşulun, mövcud ölkələr burada görünəcək.';
+
+  @override
+  String get psiphonProtocol => 'Protokol';
+
+  @override
+  String get psiphonConnect => 'Qoşul';
+
+  @override
+  String get psiphonDisconnect => 'Bağlantını kəs';
+
+  @override
+  String get psiphonAdvanced => 'Ətraflı parametrlər';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon marşrutlarında yalnız DNS UDP istifadə edir; digər UDP (zənglər, oyunlar, QUIC) bloklanır və heç vaxt birbaşa göndərilmir.';
+
+  @override
+  String get psiphonErrorBusy => 'Başqa bir Psiphon əməliyyatı artıq işləyir.';
+
+  @override
+  String get psiphonErrorConnected => 'Bu əməliyyatdan əvvəl bağlantını kəsin.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Psiphon mühərriki bu versiyada yoxdur.';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon konfiqurasiyası mövcud deyil.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Bağlantı trafik ötürmədi. Başqa ölkə və ya protokol sınayın.';
+
+  @override
+  String get psiphonErrorStart => 'Bağlantı mühərriki başlaya bilmədi.';
+
+  @override
+  String get psiphonErrorGeneric => 'Nəsə səhv getdi. Yenidən sınayın.';
 }

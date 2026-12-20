@@ -20,6 +20,7 @@ import 'format.dart';
 import 'logs_page.dart';
 import 'mobile_shell.dart';
 import 'overview_page.dart';
+import 'psiphon_page.dart';
 import 'profiles_page.dart';
 import 'port_dialog.dart';
 import 'servers_page.dart';
@@ -388,7 +389,16 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-enum _Page { overview, servers, profiles, accounts, settings, logs, about }
+enum _Page {
+  overview,
+  servers,
+  profiles,
+  psiphon,
+  accounts,
+  settings,
+  logs,
+  about,
+}
 
 class _ShellState extends State<Shell> {
   _Page _page = _Page.overview;
@@ -486,6 +496,7 @@ class _ShellState extends State<Shell> {
             _Page.overview,
             _Page.servers,
             _Page.profiles,
+            _Page.psiphon,
             _Page.accounts,
             _Page.settings,
             _Page.logs,
@@ -515,6 +526,11 @@ class _ShellState extends State<Shell> {
                   const Icon(Icons.list_alt_outlined),
                   const Icon(Icons.list_alt_rounded),
                   l.navProfiles,
+                ),
+                _Page.psiphon => (
+                  const Icon(Icons.shield_outlined),
+                  const Icon(Icons.shield_rounded),
+                  l.navPsiphon,
                 ),
                 _Page.accounts => (
                   accountsIcon(Icons.people_outline_rounded),
@@ -581,6 +597,10 @@ class _ShellState extends State<Shell> {
                               core: core,
                               store: _profiles,
                             ),
+                            _Page.psiphon => PsiphonPage(
+                              core: core,
+                              store: _profiles,
+                            ),
                             _Page.accounts => AccountsPage(
                               core: core,
                               settings: widget.settings,
@@ -625,7 +645,7 @@ class _ShellState extends State<Shell> {
             status,
             core.lastTest,
             phoneLayout: phoneLayout,
-            xrayMode: _profiles.mode == EngineMode.xray,
+            xrayMode: _profiles.mode != EngineMode.mozilla,
             xrayOn: xrayState.on,
             xrayConnecting: xrayState.connecting,
             xrayDisconnecting: xrayState.disconnecting,

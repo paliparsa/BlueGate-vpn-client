@@ -2728,4 +2728,86 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Route';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Pays';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'Psiphon choisit le pays de sortie pour vous.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Indisponible pour le moment';
+
+  @override
+  String get psiphonExitBadge => 'Sortie';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Sortie réelle : $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Aucun pays pour l\'instant';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Connectez-vous une fois et les pays disponibles apparaîtront ici.';
+
+  @override
+  String get psiphonProtocol => 'Protocole';
+
+  @override
+  String get psiphonConnect => 'Se connecter';
+
+  @override
+  String get psiphonDisconnect => 'Se déconnecter';
+
+  @override
+  String get psiphonAdvanced => 'Réglages avancés';
+
+  @override
+  String get psiphonUdpNote =>
+      'Sur les routes Psiphon, seul le DNS utilise UDP ; le reste de l\'UDP (appels, jeux, QUIC) est bloqué et n\'est jamais envoyé en direct.';
+
+  @override
+  String get psiphonErrorBusy =>
+      'Une autre opération Psiphon est déjà en cours.';
+
+  @override
+  String get psiphonErrorConnected => 'Déconnectez-vous avant cette action.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Le moteur Psiphon n\'est pas dans cette version.';
+
+  @override
+  String get psiphonErrorConfig =>
+      'La configuration Psiphon n\'est pas disponible.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'La connexion n\'a transporté aucun trafic. Essayez un autre pays ou protocole.';
+
+  @override
+  String get psiphonErrorStart =>
+      'Le moteur de connexion n\'a pas pu démarrer.';
+
+  @override
+  String get psiphonErrorGeneric => 'Une erreur s\'est produite. Réessayez.';
 }

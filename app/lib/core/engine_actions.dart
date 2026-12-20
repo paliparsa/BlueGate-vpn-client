@@ -19,6 +19,13 @@ export 'connection.dart';
 /// Whether the connection is on in the store's current mode.
 bool engineOn(CoreController core, XrayProfileStore store) {
   if (store.mode == EngineMode.mozilla) return core.status?.proxyOn ?? false;
+  if (store.mode == EngineMode.aether) {
+    // Aether runs in the core on every platform (like Mozilla), so
+    // the core status names it; a proxy still on the previous engine
+    // is not Psiphon connected.
+    final status = core.status;
+    return (status?.proxyOn ?? false) && (status?.engine.isAether ?? false);
+  }
   if (Platform.isAndroid) return store.xrayOn && store.xrayProbed;
   final status = core.status;
   return (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
@@ -59,9 +66,18 @@ ConnectionPhase connectionPhase(
           (status?.engine.probeOk ?? false) &&
           status!.engine.appliedIdentity.isNotEmpty &&
           status.engine.appliedIdentity == status.engine.desiredIdentity);
+  // Aether is applied when the core's running engine is the desired
+  // aether identity; the session probe happens inside the core
+  // before that engine exists, so identity alone proves it.
+  final aetherReady =
+      store.mode != EngineMode.aether ||
+      Platform.isAndroid ||
+      ((status?.engine.isAether ?? false) &&
+          status!.engine.appliedIdentity.isNotEmpty &&
+          status.engine.appliedIdentity == status.engine.desiredIdentity);
   if ((on || (status?.proxyOn ?? false)) &&
       !Platform.isAndroid &&
-      (!desktopReady || !xrayReady) &&
+      (!desktopReady || !xrayReady || !aetherReady) &&
       (status?.proxyOn ?? false)) {
     // Desktop core accepted the power-on but Xray is not up yet.
     // Bounded: an engine that never comes up must not leave the
@@ -71,7 +87,12 @@ ConnectionPhase connectionPhase(
     // reconciles back to connected.
     final at = now ?? DateTime.now();
     _desktopConnectingSince ??= at;
-    if (at.difference(_desktopConnectingSince!) > const Duration(seconds: 40)) {
+    // Psiphon may legitimately take minutes to come up (its ready
+    // timeout is 180s); the other engines settle far sooner.
+    final bound = store.mode == EngineMode.aether
+        ? const Duration(seconds: 210)
+        : const Duration(seconds: 40);
+    if (at.difference(_desktopConnectingSince!) > bound) {
       connectionMachine.observe(false);
       return ConnectionPhase.disconnected;
     }
@@ -139,7 +160,23 @@ Future<void> toggleEngine(CoreController core, XrayProfileStore store) {
 /// live connection both pass through here, so switching engines
 /// can never carry a connection somewhere the user has no access
 /// to. Turning off never calls this.
+/// Whether Psiphon may connect at all: an active license whose
+/// entitlements open connectPsiphon. This is also what the core
+/// checks as connectCurrent+connectPsiphon once Psiphon is the
+/// selected engine (EntitlementSync reports connectCurrent from
+/// this gate), so the app and the core can never disagree.
+bool psiphonAllowed(XrayProfileStore store) =>
+    store.hasLicense &&
+    store.licenseActive &&
+    store.can(Entitlement.connectPsiphon);
+
 void checkConnectGate(XrayProfileStore store, EngineMode mode) {
+  if (mode == EngineMode.aether) {
+    if (!psiphonAllowed(store)) {
+      throw const EntitlementLockedException(Entitlement.connectPsiphon);
+    }
+    return;
+  }
   if (mode == EngineMode.mozilla) {
     if (!store.can(Entitlement.addAccount)) {
       throw const EntitlementLockedException(Entitlement.addAccount);
@@ -178,11 +215,14 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
 /// separate from the Mozilla core status.
 bool currentConnectionAllowed(CoreController core, XrayProfileStore store) {
   try {
-    final mode = Platform.isAndroid
-        ? (store.xrayOn ? EngineMode.xray : EngineMode.mozilla)
-        : ((core.status?.engine.isXray ?? false)
-              ? EngineMode.xray
-              : EngineMode.mozilla);
+    final engine = core.status?.engine;
+    final mode = Platform.isAndroid && store.xrayOn
+        ? EngineMode.xray
+        : (engine?.isAether ?? false) && (core.status?.proxyOn ?? false)
+        ? EngineMode.aether
+        : !Platform.isAndroid && (engine?.isXray ?? false)
+        ? EngineMode.xray
+        : EngineMode.mozilla;
     checkConnectGate(store, mode);
     return true;
   } on Object {
@@ -328,13 +368,83 @@ class EntitlementEnforcer {
   }
 }
 
+/// Reports the entitlement gate to the core now, with connectCurrent
+/// resolved for the store's selected engine. EntitlementSync does
+/// this on every change, but asynchronously: a Psiphon connect right
+/// after a mode switch must not race it and meet a core that still
+/// thinks the previous engine's gate is the current one.
+Future<void> reportConnectCurrent(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  var connectCurrent = false;
+  try {
+    checkConnectGate(store, store.mode);
+    connectCurrent = true;
+  } on Object {
+    connectCurrent = false;
+  }
+  final base = store.webEntitlements;
+  await core.call(
+    (api) => api.reportEntitlements({
+      ...base.open,
+      'connectCurrent': connectCurrent,
+    }, base.validUntil),
+  );
+}
+
 Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
   bool on,
 ) async {
   if (on) checkConnectGate(store, store.mode);
+  if (store.mode == EngineMode.aether) {
+    if (!on) {
+      await core.setOn(false);
+      return;
+    }
+    await reportConnectCurrent(core, store);
+    // A running proxy on another engine (or a restart) stops first,
+    // so the new engine is what actually connects.
+    if (core.status?.proxyOn ?? false) await core.setOn(false);
+    final desired = await core.call((api) => api.setEngine('aether'));
+    if (Platform.isAndroid) {
+      // The VPN service gates and remembers the engine by name, so
+      // tile/widget reconnect and native expiry speak Psiphon too.
+      await AndroidCore.setOn(true, engine: 'aether');
+    } else {
+      await core.setOn(true);
+    }
+    if (!await _waitEngineApplied(
+      core,
+      desired,
+      requireRunning: false,
+      longWait: true,
+    )) {
+      throw const CoreApiException(
+        0,
+        'Connection failed: the selected engine did not start. '
+        'Please try again.',
+      );
+    }
+    return;
+  }
   if (store.mode == EngineMode.mozilla) {
+    if (on && Platform.isAndroid) {
+      // Name Mozilla in the core and in the VPN service: either one
+      // still holding Psiphon would restart it instead.
+      final desired = await core.call((api) => api.setEngine('mozilla'));
+      await AndroidCore.setOn(true, engine: 'mozilla');
+      if (!await _waitEngineApplied(core, desired, requireRunning: false)) {
+        throw const CoreApiException(
+          0,
+          'Connection failed: the selected engine did not start. '
+          'Please try again.',
+        );
+      }
+      return;
+    }
     if (on && !Platform.isAndroid) {
       // A stopped mode switch only changed the app's mode; the core
       // may still hold Xray. Name Mozilla and prove it applied.
@@ -433,10 +543,12 @@ Future<bool> _waitEngineApplied(
   CoreController core,
   XrayEngineInfo desired, {
   required bool requireRunning,
+  bool longWait = false,
 }) async {
   // Xray's probe budget is 30s in the core; wait past it so its clear
   // probe error, not a shorter app timeout, ends a dead config.
-  final tries = requireRunning ? 175 : 75;
+  // Psiphon's ready timeout is 180s, so its wait is longer still.
+  final tries = longWait ? 1050 : (requireRunning ? 175 : 75);
   for (var i = 0; i < tries; i++) {
     await core.refresh();
     final status = core.status;
@@ -453,6 +565,15 @@ Future<bool> _waitEngineApplied(
         engine.appliedMatches(desired) &&
         (!requireRunning || (engine.running && engine.probeOk))) {
       return true;
+    }
+    // The desired engine was applied and the core already gave up:
+    // fail now instead of waiting out the whole budget.
+    if (longWait &&
+        engine != null &&
+        engine.mode == desired.mode &&
+        engine.appliedMatches(desired) &&
+        status?.state.phase == Phase.error) {
+      return false;
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
@@ -521,19 +642,23 @@ Future<void> _switchEngineModeNow(
     // running proxy restarts on the other engine by itself. Wait for
     // the applied identity to prove the other engine is what runs;
     // a bare refresh used to report connected on the old engine.
-    final desired = next == EngineMode.xray
-        ? await core.call(
-            (api) => api.setEngine(
-              'xray',
-              link: store.selected!.link,
-              options: store.engineOptions,
-            ),
-          )
-        : await core.call((api) => api.setEngine('mozilla'));
+    if (next == EngineMode.aether) await reportConnectCurrent(core, store);
+    final desired = switch (next) {
+      EngineMode.xray => await core.call(
+        (api) => api.setEngine(
+          'xray',
+          link: store.selected!.link,
+          options: store.engineOptions,
+        ),
+      ),
+      EngineMode.aether => await core.call((api) => api.setEngine('aether')),
+      EngineMode.mozilla => await core.call((api) => api.setEngine('mozilla')),
+    };
     if (!await _waitEngineApplied(
       core,
       desired,
       requireRunning: next == EngineMode.xray,
+      longWait: next == EngineMode.aether,
     )) {
       throw const CoreApiException(
         0,

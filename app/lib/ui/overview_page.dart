@@ -403,6 +403,12 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
   );
 }
 
+/// Where Psiphon traffic goes, as home can say it without asking
+/// the core for the Aether status: the Psiphon tab names the route
+/// and country; home only names the engine.
+HomePlace _psiphonPlace(AppLocalizations l) =>
+    HomePlace('', l.navPsiphon, l.enginePsiphon);
+
 /// The BlueGate account card on home (package 3, v1.45.0): in BlueGate
 /// mode the second card speaks about the license/subscription, not the
 /// Mozilla account — "No active account" there while a license was
@@ -624,8 +630,13 @@ class _DesktopHome extends StatelessWidget {
 
   /// The core is connecting, or the proxy still needs a passing test.
   bool get _xray => profiles.mode == EngineMode.xray;
+  bool get _aether => profiles.mode == EngineMode.aether;
 
-  bool get _confirming => _xray
+  /// BlueGate or Psiphon: the phase machine speaks, not Mozilla's
+  /// core status.
+  bool get _engine => _xray || _aether;
+
+  bool get _confirming => _engine
       ? connectionPhase(core, profiles) == ConnectionPhase.connecting
       : status.connectPending ||
             (status.proxyOn && _running && !status.confirmedBy(core.lastTest));
@@ -646,7 +657,7 @@ class _DesktopHome extends StatelessWidget {
     final look = PhaseLook.of(l, status);
     final proxy = status.proxy;
     final phase = connectionPhase(core, profiles);
-    final on = _xray
+    final on = _engine
         ? phase == ConnectionPhase.connected ||
               phase == ConnectionPhase.connecting
         : status.proxyOn;
@@ -654,22 +665,22 @@ class _DesktopHome extends StatelessWidget {
     final test = status.isCurrentTest(core.lastTest) ? core.lastTest : null;
     final noNetwork = !status.connectPending && status.noNetwork && on;
     final failing =
-        !_xray &&
+        !_engine &&
         !status.connectPending &&
         confirming &&
         ((proxy?.wakeError.isNotEmpty ?? false) || test?.ok == false);
     // The real reason; a long press or hover shows the core's own text.
     final failure = failing ? failureText(l, proxy, test) : null;
     // The last connect was given up: why, until the next one.
-    final gaveUp = !_xray && !on && status.connectFailure.isNotEmpty;
+    final gaveUp = !_engine && !on && status.connectFailure.isNotEmpty;
     // WARP still looking is a wait; a connect through it that was given
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
-    final connected = _xray
+    final connected = _engine
         ? phase == ConnectionPhase.connected
         : on && _running && !confirming;
-    final accent = _xray
+    final accent = _engine
         ? (!on
               ? p.idle
               : connected
@@ -681,10 +692,12 @@ class _DesktopHome extends StatelessWidget {
         : status.exit?.ipv4.isNotEmpty == true
         ? status.exit!.ipv4
         : status.exit?.ipv6 ?? '';
-    final place = _xray
+    final place = _aether
+        ? _psiphonPlace(l)
+        : _xray
         ? _xrayPlace(l, profiles)
         : homeLocation(l, status, connected: connected);
-    final mismatch = _xray ? null : exitMismatchText(l, status);
+    final mismatch = _engine ? null : exitMismatchText(l, status);
     final cards = [
       _PlaceCard(
         palette: p,
@@ -692,9 +705,11 @@ class _DesktopHome extends StatelessWidget {
         place: place,
         onTap: _xray
             ? _openProfilesFor(profiles, onOpenProfiles)
+            : _aether
+            ? null
             : onOpenServers,
       ),
-      _xray
+      _engine
           ? _BlueGateAccountCard(
               profiles: profiles,
               palette: p,
@@ -732,6 +747,8 @@ class _DesktopHome extends StatelessWidget {
                     profiles,
                     onOpenProfiles: onOpenProfiles,
                   )
+                : _aether
+                ? runShowingErrors(context, () => _power())
                 : status.totalAccounts == 0
                 ? _openAccounts(
                     context,
@@ -751,7 +768,7 @@ class _DesktopHome extends StatelessWidget {
               ? l.stateConnecting
               : connected
               ? l.stateConnected
-              : _xray
+              : _engine
               ? l.stateOff
               : look.label,
           textAlign: TextAlign.center,
@@ -963,7 +980,7 @@ class _DesktopHome extends StatelessWidget {
         const SizedBox(height: 24),
         _UdpNotice(status: status, settings: settings, palette: p),
         _Notices(notices: homeNotices(status.notices)),
-        if (!_xray)
+        if (!_engine)
           _LowQuotaNotice(
             core: core,
             status: status,
@@ -1486,8 +1503,10 @@ class _PhoneHome extends StatelessWidget {
     // Connecting, or connected but still waiting on a passing test: the
     // same connecting state the label shows, so the ring moves with it.
     final xray = profiles.mode == EngineMode.xray;
+    final aether = profiles.mode == EngineMode.aether;
+    final engine = xray || aether;
     final phase = connectionPhase(core, profiles);
-    final connecting = xray
+    final connecting = engine
         ? phase == ConnectionPhase.connecting ||
               phase == ConnectionPhase.disconnecting
         : status.connectPending ||
@@ -1515,7 +1534,7 @@ class _PhoneHome extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: boxSide),
       child: box,
     );
-    final on = xray
+    final on = engine
         ? phase == ConnectionPhase.connected ||
               phase == ConnectionPhase.connecting
         : status.proxyOn;
@@ -1523,7 +1542,7 @@ class _PhoneHome extends StatelessWidget {
     // The phone's VPN is "Connecting" until a test confirms it
     // works (the controller tests again meanwhile): with no internet it
     // does not claim to be connected.
-    final confirming = xray
+    final confirming = engine
         ? phase == ConnectionPhase.connecting
         : status.connectPending ||
               (on &&
@@ -1533,19 +1552,19 @@ class _PhoneHome extends StatelessWidget {
     final test = status.isCurrentTest(core.lastTest) ? core.lastTest : null;
     final noNetwork = !status.connectPending && status.noNetwork && on;
     final failing =
-        !xray &&
+        !engine &&
         !status.connectPending &&
         confirming &&
         ((proxy?.wakeError.isNotEmpty ?? false) || test?.ok == false);
     // The real reason; a long press or hover shows the core's own text.
     final failure = failing ? failureText(l, proxy, test) : null;
     // The last connect was given up: why, until the next one.
-    final gaveUp = !xray && !on && status.connectFailure.isNotEmpty;
+    final gaveUp = !engine && !on && status.connectFailure.isNotEmpty;
     // WARP still looking is a wait; a connect through it that was given
     // up is said as such.
     final warpWait = !noNetwork && failure?.code == Failure.warp;
     final warpBusy = on && !noNetwork && status.warpSearching;
-    final connected = xray
+    final connected = engine
         ? phase == ConnectionPhase.connected
         : on &&
               running &&
@@ -1557,7 +1576,7 @@ class _PhoneHome extends StatelessWidget {
         ? status.exit!.ipv4
         : status.exit?.ipv6 ?? '';
     final proxyOnly = Platform.isAndroid && AndroidCore.mode.value == 'proxy';
-    final accent = xray
+    final accent = engine
         ? (!on && !confirming
               ? p.idle
               : confirming
@@ -1578,7 +1597,7 @@ class _PhoneHome extends StatelessWidget {
         ? l.stateDisconnecting
         : confirming
         ? l.stateConnecting
-        : xray
+        : engine
         ? (connected ? l.stateConnected : l.stateOff)
         : look.label;
     // A TV's remote presses OK; a phone is tapped.
@@ -1586,10 +1605,12 @@ class _PhoneHome extends StatelessWidget {
     final press = on
         ? (tv ? l.tapToDisconnectTv : l.tapToDisconnectPhone)
         : (tv ? l.tapToConnectTv : l.tapToConnectPhone);
-    final place = xray
+    final place = aether
+        ? _psiphonPlace(l)
+        : xray
         ? _xrayPlace(l, profiles)
         : homeLocation(l, status, connected: connected);
-    final mismatch = xray ? null : exitMismatchText(l, status);
+    final mismatch = engine ? null : exitMismatchText(l, status);
     final top = MediaQuery.paddingOf(context).top;
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1627,7 +1648,7 @@ class _PhoneHome extends StatelessWidget {
                     status,
                     core.lastTest,
                     phoneLayout: true,
-                    xrayMode: xray,
+                    xrayMode: engine,
                     xrayOn: xrayState.on,
                     xrayConnecting: xrayState.connecting,
                     xrayDisconnecting: xrayState.disconnecting,
@@ -1668,6 +1689,8 @@ class _PhoneHome extends StatelessWidget {
                       profiles,
                       onOpenProfiles: onOpenProfiles,
                     )
+                  : aether
+                  ? runShowingErrors(context, () => _toggle())
                   : status.totalAccounts == 0
                   ? _openAccounts(
                       context,
@@ -2120,7 +2143,7 @@ class _PhoneHome extends StatelessWidget {
           SizedBox(height: short ? 12 : 20),
           _UdpNotice(status: status, settings: settings, palette: p),
           _Notices(notices: homeNotices(status.notices)),
-          if (!xray)
+          if (!engine)
             _LowQuotaNotice(
               core: core,
               status: status,
@@ -2140,13 +2163,15 @@ class _PhoneHome extends StatelessWidget {
                       place: place,
                       onTap: xray
                           ? _openProfilesFor(profiles, onOpenProfiles)
+                          : aether
+                          ? null
                           : onOpenServers,
                       compact: true,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: xray
+                    child: engine
                         ? _BlueGateAccountCard(
                             profiles: profiles,
                             palette: p,
@@ -2169,10 +2194,12 @@ class _PhoneHome extends StatelessWidget {
               place: place,
               onTap: xray
                   ? _openProfilesFor(profiles, onOpenProfiles)
+                  : aether
+                  ? null
                   : onOpenServers,
             ),
             const SizedBox(height: 12),
-            xray
+            engine
                 ? _BlueGateAccountCard(
                     profiles: profiles,
                     palette: p,

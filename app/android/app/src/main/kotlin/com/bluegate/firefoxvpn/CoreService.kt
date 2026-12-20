@@ -379,7 +379,7 @@ class CoreService : VpnService() {
             completeXrayStart(null)
             return START_STICKY
         }
-        if (!entitlementAllowed(this, ENGINE_MOZILLA)) {
+        if (!entitlementAllowed(this, engineMode(this))) {
             turnOff(this)
             return START_NOT_STICKY
         }
@@ -665,8 +665,12 @@ class CoreService : VpnService() {
 
         /** The Xray engine with a stored profile link (docs/xray-engine.md). */
         const val ENGINE_XRAY = "xray"
+
+        /** The Psiphon (Aether) engine, run by the core like Mozilla. */
+        const val ENGINE_AETHER = "aether"
         private const val GATE_MOZILLA = "entitlement_mozilla"
         private const val GATE_XRAY = "entitlement_xray"
+        private const val GATE_AETHER = "entitlement_aether"
         private const val GATE_VALID_UNTIL = "entitlement_valid_until"
         private val expiryHandler = Handler(Looper.getMainLooper())
 
@@ -675,16 +679,23 @@ class CoreService : VpnService() {
             context: Context,
             mozillaAllowed: Boolean,
             xrayAllowed: Boolean,
+            aetherAllowed: Boolean,
             validUntil: Long,
             clearXrayLink: Boolean,
         ) {
             val edit = prefs(context).edit()
                 .putBoolean(GATE_MOZILLA, mozillaAllowed)
                 .putBoolean(GATE_XRAY, xrayAllowed)
+                .putBoolean(GATE_AETHER, aetherAllowed)
                 .putLong(GATE_VALID_UNTIL, validUntil)
             if (clearXrayLink) {
                 edit.remove(XRAY_LINK).remove(XRAY_OPTIONS)
-                    .putString(ENGINE, ENGINE_MOZILLA)
+                // Only an Xray selection falls back to Mozilla; a
+                // Psiphon selection keeps its engine (its own gate
+                // above decides whether it may run).
+                if (engineMode(context) == ENGINE_XRAY) {
+                    edit.putString(ENGINE, ENGINE_MOZILLA)
+                }
             }
             edit.apply()
             // Native expiry: stop a running service at validUntil even
@@ -700,7 +711,9 @@ class CoreService : VpnService() {
             } else if (on) {
                 turnOff(context)
             }
-            if (clearXrayLink && on) turnOff(context)
+            if (clearXrayLink && on && engineMode(context) == ENGINE_XRAY) {
+                turnOff(context)
+            }
             QuickTile.refresh(context)
             ConnectWidget.updateAll(context)
         }
@@ -708,7 +721,14 @@ class CoreService : VpnService() {
         fun entitlementAllowed(context: Context, engine: String): Boolean {
             val p = prefs(context)
             if (p.getLong(GATE_VALID_UNTIL, 0) <= System.currentTimeMillis()) return false
-            return p.getBoolean(if (engine == ENGINE_XRAY) GATE_XRAY else GATE_MOZILLA, false)
+            return p.getBoolean(
+                when (engine) {
+                    ENGINE_XRAY -> GATE_XRAY
+                    ENGINE_AETHER -> GATE_AETHER
+                    else -> GATE_MOZILLA
+                },
+                false,
+            )
         }
 
         /** Tile/widget reconnect the stored engine, never force Mozilla. */
@@ -728,7 +748,7 @@ class CoreService : VpnService() {
                 ConnectWidget.updateAll(context)
                 return true
             }
-            return turnOn(context)
+            return turnOn(context, engine)
         }
 
         fun engineMode(context: Context): String =
@@ -1085,9 +1105,15 @@ class CoreService : VpnService() {
          * not let the service start now (from the background on Android 12
          * and later).
          */
-        fun turnOn(context: Context): Boolean {
-            if (!entitlementAllowed(context, ENGINE_MOZILLA)) return false
-            prefs(context).edit().putString(ENGINE, ENGINE_MOZILLA).apply()
+        fun turnOn(context: Context, engine: String? = null): Boolean {
+            val chosen = when (engine) {
+                ENGINE_AETHER -> ENGINE_AETHER
+                ENGINE_MOZILLA -> ENGINE_MOZILLA
+                else -> engineMode(context).takeIf { it != ENGINE_XRAY }
+                    ?: ENGINE_MOZILLA
+            }
+            if (!entitlementAllowed(context, chosen)) return false
+            prefs(context).edit().putString(ENGINE, chosen).apply()
             mobile.Mobile.stopXray()
             val intent = Intent(context, CoreService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

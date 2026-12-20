@@ -1,0 +1,843 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/core_api.dart';
+import '../core/core_controller.dart';
+import '../core/engine_actions.dart';
+import '../core/license.dart';
+import '../core/xray_profiles.dart';
+import '../l10n/app_localizations.dart';
+import 'country_choice.dart';
+import 'design.dart';
+import 'entitlement_gate.dart';
+import 'widgets.dart';
+
+/// The Psiphon tab: route (WARP, Psiphon, WARP+Psiphon), exit
+/// country, and WARP protocol, over the core's Aether engine.
+/// Settings save through the core, which switches a live session
+/// with rollback; the pencil (advanced settings) arrives in the
+/// next package and is shown disabled, never faked.
+class PsiphonPage extends StatefulWidget {
+  const PsiphonPage({super.key, required this.core, required this.store});
+
+  final CoreController core;
+  final XrayProfileStore store;
+
+  @override
+  State<PsiphonPage> createState() => _PsiphonPageState();
+}
+
+/// Routes in display order, as the core names them.
+const psiphonRoutes = ['warp', 'psiphon', 'warp-psiphon'];
+
+/// Protocols in display order, as the core names them. GOOL is the
+/// classic WG-in-WG; `gool` on the wire is WG-over-MASQUE.
+const psiphonProtocols = ['masque', 'wg', 'gool-classic', 'mim', 'gool'];
+
+String psiphonRouteLabel(AppLocalizations l, String route) => switch (route) {
+  'warp' => l.warp,
+  'psiphon' => l.psiphonRoutePsiphon,
+  'warp-psiphon' => l.psiphonRouteWarpPsiphon,
+  _ => route,
+};
+
+String psiphonProtocolLabel(String protocol) => switch (protocol) {
+  'masque' => 'MASQUE',
+  'wg' => 'WG',
+  'gool-classic' => 'GOOL',
+  'mim' => 'MIM',
+  'gool' => 'WG-over-MASQUE',
+  _ => protocol,
+};
+
+/// A core Aether error code (or a `code: message` error) in the
+/// user's words. Unknown codes read as a plain failure, never as
+/// the core's English.
+String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
+  final code = codeOrMessage.split(':').first.trim();
+  return switch (code) {
+    'entitlement_closed' => l.lockedHint,
+    'aether_busy' => l.psiphonErrorBusy,
+    'aether_connected' => l.psiphonErrorConnected,
+    'engine_missing' ||
+    'psiphon_helper_missing' ||
+    'psiphon_capability_missing' ||
+    'psiphon_capability_invalid' => l.psiphonErrorEngineMissing,
+    'authorized_config_missing' ||
+    'authorized_config_invalid' ||
+    'authorized_config_expired' ||
+    'dedicated_broken' => l.psiphonErrorConfig,
+    'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
+    'engine_start_failed' => l.psiphonErrorStart,
+    _ => l.psiphonErrorGeneric,
+  };
+}
+
+class _PsiphonPageState extends State<PsiphonPage> {
+  AetherStatus? _status;
+
+  /// The settings being saved, shown until the core answers: on
+  /// success they are the saved ones, on failure the core's stored
+  /// (rolled-back) ones replace them.
+  AetherSettings? _saving;
+
+  bool _busy = false;
+  String? _error;
+  Timer? _poll;
+  bool _fetching = false;
+
+  CoreController get _core => widget.core;
+  XrayProfileStore get _store => widget.store;
+  bool get _allowed => psiphonAllowed(_store);
+
+  AetherSettings? get _settings => _saving ?? _status?.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _core.addListener(_changed);
+    _store.addListener(_changed);
+    _fetch();
+    _schedulePoll();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _core.removeListener(_changed);
+    _store.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    // Became entitled while the tab is open: load the settings.
+    if (_allowed && _status == null && !_fetching) _fetch();
+  }
+
+  /// Faster while the tab is open, fastest while something is
+  /// connecting or switching: Psiphon can take a while to come up
+  /// and the phase must move as it does.
+  void _schedulePoll() {
+    _poll?.cancel();
+    final busy = _busy || (_status?.busy ?? false);
+    _poll = Timer(Duration(milliseconds: busy ? 400 : 1000), () async {
+      await _fetch();
+      if (mounted) _schedulePoll();
+    });
+  }
+
+  Future<void> _fetch() async {
+    if (!_allowed || _fetching) return;
+    _fetching = true;
+    try {
+      final status = await _core.call((api) => api.aetherStatus());
+      if (mounted) setState(() => _status = status);
+    } on Object {
+      // The shell shows a lost core; a passing failure keeps the
+      // last status and the next poll retries.
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  /// Saves [next] through the core. Returns an error text, or null
+  /// on success. A live Psiphon session switches with the core's
+  /// rollback, so a failure leaves the previous settings running
+  /// and stored.
+  Future<String?> _save(AetherSettings next) async {
+    final l = AppLocalizations.of(context);
+    if (_busy) return l.psiphonErrorBusy;
+    setState(() {
+      _busy = true;
+      _saving = next;
+      _error = null;
+    });
+    _schedulePoll();
+    try {
+      if (_store.mode == EngineMode.aether) {
+        await reportConnectCurrent(_core, _store);
+      }
+      AetherStatus status;
+      try {
+        status = await _core.call((api) => api.saveAetherSettings(next));
+      } on CoreApiException catch (e) {
+        // The core gates saving on connectCurrent+connectPsiphon.
+        // With another engine selected whose own gate is closed,
+        // connectCurrent is false even for an entitled Psiphon
+        // user; selecting Psiphon (stopped) makes it true. Only
+        // when nothing is connected: a live connection is never
+        // moved by a settings edit.
+        final nothingOn =
+            !connectionMachine.desiredOn && !engineOn(_core, _store);
+        if (!e.message.startsWith('entitlement_closed') ||
+            !_allowed ||
+            _store.mode == EngineMode.aether ||
+            !nothingOn) {
+          rethrow;
+        }
+        await switchEngineMode(_core, _store, EngineMode.aether);
+        await reportConnectCurrent(_core, _store);
+        status = await _core.call((api) => api.saveAetherSettings(next));
+      }
+      if (mounted) setState(() => _status = status);
+      return null;
+    } on CoreApiException catch (e) {
+      await _fetch();
+      return psiphonErrorText(l, e.message);
+    } on EntitlementLockedException {
+      return l.lockedHint;
+    } on CoreUnavailable catch (e) {
+      return describeProblem(l, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _saving = null;
+        });
+        _schedulePoll();
+      }
+    }
+  }
+
+  Future<void> _saveShowingError(AetherSettings next) async {
+    final error = await _save(next);
+    if (error != null && mounted) {
+      setState(() => _error = error);
+      showError(context, error);
+    }
+  }
+
+  bool get _aetherOn =>
+      _store.mode == EngineMode.aether &&
+      (engineOn(_core, _store) || (_status?.connected ?? false));
+
+  Future<void> _toggle() async {
+    final l = AppLocalizations.of(context);
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    _schedulePoll();
+    try {
+      if (_aetherOn) {
+        await setEngineOn(_core, _store, false);
+      } else {
+        // Selecting Psiphon first moves a live connection onto it;
+        // stopped, it only chooses the engine, and power follows.
+        if (_store.mode != EngineMode.aether) {
+          connectionPhase(_core, _store);
+          await switchEngineMode(_core, _store, EngineMode.aether);
+        }
+        await setEngineOn(_core, _store, true);
+      }
+      await _fetch();
+    } on CoreApiException catch (e) {
+      final text = psiphonErrorText(l, e.message);
+      if (mounted) {
+        setState(() => _error = text);
+        showError(context, text);
+      }
+    } on EntitlementLockedException {
+      if (mounted) showError(context, l.lockedHint);
+    } on CoreUnavailable catch (e) {
+      if (mounted) showError(context, describeProblem(l, e));
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _schedulePoll();
+      }
+      unawaited(_fetch());
+    }
+  }
+
+  Future<void> _openCountries() async {
+    final status = _status;
+    final settings = _settings;
+    if (status == null || settings == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: Text(AppLocalizations.of(context).psiphonCountry),
+          ),
+          body: SafeArea(
+            top: false,
+            child: OwnTopBar(
+              child: PsiphonCountryPage(
+                status: status,
+                selectedRegion: settings.psiphonRegion,
+                onChoose: (region) =>
+                    _save(settings.copyWith(psiphonRegion: region)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    unawaited(_fetch());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    if (!_allowed) {
+      // No license, or no Psiphon in it: the clean locked card.
+      // Saved settings stay in the core, untouched.
+      return ListView(
+        padding: pagePadding(context),
+        children: [
+          PageTitle(l.navPsiphon),
+          const SizedBox(height: 12),
+          LockedCard(core: _core, store: _store),
+        ],
+      );
+    }
+    final status = _status;
+    final settings = _settings;
+    if (status == null || settings == null) {
+      return ListView(
+        padding: pagePadding(context),
+        children: [
+          PageTitle(l.navPsiphon),
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
+    }
+    final route = psiphonRoutes.contains(settings.route)
+        ? settings.route
+        : 'warp-psiphon';
+    final protocol = psiphonProtocols.contains(settings.protocol)
+        ? settings.protocol
+        : 'masque';
+    final busy = _busy || status.busy;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final region = settings.psiphonRegion;
+    final countryTitle = region == 'auto' || region.isEmpty
+        ? l.autoSection
+        : countryName(l, region);
+    return ListView(
+      padding: pagePadding(context),
+      children: [
+        PageTitle(l.navPsiphon),
+        const SizedBox(height: 12),
+        _StatusCard(
+          status: status,
+          settings: settings,
+          on: _aetherOn,
+          busy: busy,
+          error: _error,
+          onToggle: _busy ? null : _toggle,
+        ),
+        const SizedBox(height: 20),
+        CountrySectionHeader(title: l.psiphonRoute),
+        _Segmented(
+          values: psiphonRoutes,
+          selected: route,
+          label: (v) => psiphonRouteLabel(l, v),
+          icon: (v) => switch (v) {
+            'warp' => Icons.cloud_outlined,
+            'psiphon' => Icons.public_rounded,
+            _ => Icons.alt_route_rounded,
+          },
+          onSelected: busy
+              ? null
+              : (v) => _saveShowingError(settings.copyWith(route: v)),
+        ),
+        if (route != 'warp') ...[
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(child: Text(l.psiphonUdpNote, style: muted)),
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        CountrySectionHeader(title: l.psiphonCountry),
+        CountryChoiceCard(
+          children: [
+            CountryChoiceRow(
+              leading: CountryFlag(
+                code: region == 'auto' || region.isEmpty ? 'REC' : region,
+                width: 36,
+              ),
+              title: countryTitle,
+              subtitle:
+                  route != 'warp' && status.actualRegion.isNotEmpty && _aetherOn
+                  ? l.psiphonActualExit(countryName(l, status.actualRegion))
+                  : null,
+              selected: false,
+              busy: _busy,
+              enabled: route != 'warp' && !busy,
+              onTap: _openCountries,
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        CountrySectionHeader(
+          title: l.psiphonProtocol,
+          action: IconButton(
+            // The pencil (advanced settings) is the next package:
+            // shown disabled, not faked.
+            onPressed: null,
+            tooltip: l.psiphonAdvanced,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+        ),
+        _ProtocolSelector(
+          selected: protocol,
+          enabled: route != 'psiphon' && !busy,
+          onSelected: (v) => _saveShowingError(settings.copyWith(protocol: v)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The connection state, in the home cards' style: headline, capsule,
+/// what it runs, and the connect/disconnect button.
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.status,
+    required this.settings,
+    required this.on,
+    required this.busy,
+    required this.error,
+    required this.onToggle,
+  });
+
+  final AetherStatus status;
+  final AetherSettings settings;
+  final bool on;
+  final bool busy;
+  final String? error;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final phase = status.phase;
+    final connecting =
+        busy && !on ||
+        phase == 'starting' ||
+        phase == 'probing' ||
+        phase == 'rolling-back';
+    final label = on
+        ? l.stateConnected
+        : connecting
+        ? l.stateConnecting
+        : phase == 'error'
+        ? l.stateError
+        : l.stateOff;
+    final kind = on
+        ? BgStatusKind.connected
+        : connecting
+        ? BgStatusKind.busy
+        : phase == 'error'
+        ? BgStatusKind.error
+        : BgStatusKind.idle;
+    final region = settings.psiphonRegion;
+    final detail = [
+      psiphonRouteLabel(l, settings.route),
+      if (settings.route != 'psiphon') psiphonProtocolLabel(settings.protocol),
+      if (settings.route != 'warp')
+        region == 'auto' || region.isEmpty
+            ? l.autoSection
+            : countryName(l, region),
+    ].join(' · ');
+    final errorText =
+        error ??
+        (status.errorCode.isEmpty
+            ? null
+            : psiphonErrorText(l, status.errorCode));
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BgRadius.lg),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: on
+                          ? BgColors.statusGreen
+                          : phase == 'error' && !connecting
+                          ? BgColors.statusRed
+                          : scheme.onSurface,
+                    ),
+                  ),
+                ),
+                BgStatusCapsule(label: label, kind: kind),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              detail,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (on &&
+                status.actualRegion.isNotEmpty &&
+                settings.route != 'warp') ...[
+              const SizedBox(height: 4),
+              Text(
+                l.psiphonActualExit(countryName(l, status.actualRegion)),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (errorText != null && !on) ...[
+              const SizedBox(height: 8),
+              Text(
+                errorText,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: BgColors.statusRed,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: on
+                  ? OutlinedButton.icon(
+                      onPressed: onToggle,
+                      icon: const Icon(Icons.power_settings_new_rounded),
+                      label: Text(l.psiphonDisconnect),
+                    )
+                  : FilledButton.icon(
+                      onPressed: onToggle,
+                      icon: busy
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.power_settings_new_rounded),
+                      label: Text(
+                        connecting ? l.stateConnecting : l.psiphonConnect,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The route choice as one rounded track with a sliding pill: the
+/// overview mode switch's pattern, in the page theme.
+class _Segmented extends StatelessWidget {
+  const _Segmented({
+    required this.values,
+    required this.selected,
+    required this.label,
+    required this.icon,
+    required this.onSelected,
+  });
+
+  final List<String> values;
+  final String selected;
+  final String Function(String) label;
+  final IconData Function(String) icon;
+
+  /// Null while a change is under way.
+  final ValueChanged<String>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final n = values.length;
+    final index = values.indexOf(selected);
+    final still = MediaQuery.of(context).disableAnimations;
+    Widget option(String v) {
+      final chosen = v == selected;
+      final color = chosen ? scheme.surface : scheme.onSurfaceVariant;
+      return Semantics(
+        button: true,
+        selected: chosen,
+        enabled: onSelected != null,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onSelected == null || chosen ? null : () => onSelected!(v),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon(v), size: 18, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  label(v),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: color,
+                    fontWeight: chosen ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // FittedBox + IntrinsicWidth, as the overview switch: every
+    // mode is as wide as the widest label, and the whole track
+    // shrinks to fit a narrow phone instead of truncating a label.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: AnimatedOpacity(
+        opacity: onSelected == null ? 0.6 : 1,
+        duration: const Duration(milliseconds: 150),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: scheme.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: IntrinsicWidth(
+              child: Stack(
+                children: [
+                  if (index >= 0)
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        alignment: AlignmentDirectional(
+                          n == 1 ? 0 : -1 + 2 * index / (n - 1),
+                          0,
+                        ),
+                        duration: still
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / n,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: scheme.onSurface,
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: Row(
+                      children: [
+                        for (final v in values) Expanded(child: option(v)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The WARP protocol choices as chips; disabled on the Psiphon-only
+/// route, where no WARP protocol is used.
+class _ProtocolSelector extends StatelessWidget {
+  const _ProtocolSelector({
+    required this.selected,
+    required this.enabled,
+    required this.onSelected,
+  });
+
+  final String selected;
+  final bool enabled;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final v in psiphonProtocols)
+            ChoiceChip(
+              label: Text(psiphonProtocolLabel(v)),
+              selected: v == selected,
+              onSelected: enabled
+                  ? (_) {
+                      if (v != selected) onSelected(v);
+                    }
+                  : null,
+              selectedColor: scheme.onSurface,
+              labelStyle: theme.textTheme.labelLarge?.copyWith(
+                color: v == selected ? scheme.surface : scheme.onSurfaceVariant,
+                fontWeight: v == selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+              showCheckmark: false,
+              side: BorderSide(color: scheme.outlineVariant),
+              shape: const StadiumBorder(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Psiphon exit-country list, in the Firefox server list's
+/// design: Automatic first, then the locations Psiphon reported,
+/// alphabetical in the app's language. The actual exit carries a
+/// badge where the server list shows a delay. A selected country
+/// Psiphon no longer offers stays, marked unavailable; before the
+/// first connect the list is empty and says so, with the saved
+/// country still selected.
+class PsiphonCountryPage extends StatefulWidget {
+  const PsiphonCountryPage({
+    super.key,
+    required this.status,
+    required this.selectedRegion,
+    required this.onChoose,
+  });
+
+  final AetherStatus status;
+
+  /// `auto` or a country code, as saved.
+  final String selectedRegion;
+
+  /// Saves the choice; returns an error text, or null on success
+  /// (the page then closes).
+  final Future<String?> Function(String region) onChoose;
+
+  @override
+  State<PsiphonCountryPage> createState() => _PsiphonCountryPageState();
+}
+
+class _PsiphonCountryPageState extends State<PsiphonCountryPage> {
+  String? _busy;
+
+  Future<void> _choose(String region) async {
+    if (_busy != null || region == widget.selectedRegion) return;
+    setState(() => _busy = region);
+    final error = await widget.onChoose(region);
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (error == null) {
+      Navigator.of(context).pop();
+    } else {
+      showError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final selected = widget.selectedRegion.toUpperCase();
+    final available = {
+      for (final r in widget.status.availableRegions) r.toUpperCase(),
+    };
+    final actual = widget.status.actualRegion.toUpperCase();
+    // The selected country stays even when Psiphon does not offer
+    // it now, and the actual exit shows even if the reported list
+    // somehow lacks it.
+    final codes = {
+      ...available,
+      if (selected.length == 2) selected,
+      if (actual.length == 2) actual,
+    }.toList();
+    codes.sort(
+      (a, b) => nameSortKey(
+        l.localeName,
+        countryName(l, a),
+      ).compareTo(nameSortKey(l.localeName, countryName(l, b))),
+    );
+    return ListView(
+      padding: pagePadding(context),
+      children: [
+        PageTitle(l.psiphonCountry),
+        CountrySectionHeader(title: l.autoSection),
+        CountryChoiceCard(
+          children: [
+            CountryChoiceRow(
+              leading: const CountryFlag(code: 'REC', width: 36),
+              title: l.autoSection,
+              subtitle: l.psiphonAutomaticHint,
+              selected: selected == 'AUTO' || selected.isEmpty,
+              busy: _busy == 'auto',
+              onTap: () => _choose('auto'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        CountrySectionHeader(title: l.locationsSection),
+        if (codes.isNotEmpty)
+          CountryChoiceCard(
+            children: [
+              for (final code in codes)
+                CountryChoiceRow(
+                  key: ValueKey(code),
+                  leading: CountryFlag(code: code, width: 36),
+                  title: countryName(l, code),
+                  subtitle: code == selected && !available.contains(code)
+                      ? l.psiphonCountryUnavailable
+                      : null,
+                  trailing: code == actual && widget.status.connected
+                      ? Pill(l.psiphonExitBadge, color: StatusColors.good)
+                      : null,
+                  selected: code == selected,
+                  busy: _busy == code,
+                  onTap: () => _choose(code),
+                ),
+            ],
+          ),
+        if (available.isEmpty) ...[
+          if (codes.isNotEmpty) const SizedBox(height: 12),
+          Panel(
+            child: BgEmptyState(
+              icon: Icons.public_rounded,
+              title: l.psiphonNoCountries,
+              subtitle: l.psiphonNoCountriesHint,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

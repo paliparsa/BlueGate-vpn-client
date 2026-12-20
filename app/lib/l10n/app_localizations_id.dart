@@ -2709,4 +2709,83 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Rute';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Negara';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'Psiphon memilih negara keluar untuk Anda.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Tidak tersedia sekarang';
+
+  @override
+  String get psiphonExitBadge => 'Keluar';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Keluar sebenarnya: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Belum ada negara';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Hubungkan sekali dan negara yang tersedia akan muncul di sini.';
+
+  @override
+  String get psiphonProtocol => 'Protokol';
+
+  @override
+  String get psiphonConnect => 'Hubungkan';
+
+  @override
+  String get psiphonDisconnect => 'Putuskan';
+
+  @override
+  String get psiphonAdvanced => 'Pengaturan lanjutan';
+
+  @override
+  String get psiphonUdpNote =>
+      'Di rute Psiphon hanya DNS yang memakai UDP; UDP lain (panggilan, game, QUIC) diblokir dan tidak pernah dikirim langsung.';
+
+  @override
+  String get psiphonErrorBusy => 'Operasi Psiphon lain sudah berjalan.';
+
+  @override
+  String get psiphonErrorConnected => 'Putuskan koneksi sebelum tindakan ini.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Mesin Psiphon tidak ada di build ini.';
+
+  @override
+  String get psiphonErrorConfig => 'Konfigurasi Psiphon tidak tersedia.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Koneksi tidak membawa lalu lintas. Coba negara atau protokol lain.';
+
+  @override
+  String get psiphonErrorStart => 'Mesin koneksi tidak dapat dimulai.';
+
+  @override
+  String get psiphonErrorGeneric => 'Terjadi kesalahan. Coba lagi.';
 }

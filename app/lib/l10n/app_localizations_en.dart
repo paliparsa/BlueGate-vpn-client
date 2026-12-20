@@ -2716,4 +2716,84 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Route';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Country';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon picks the exit country for you.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Not available now';
+
+  @override
+  String get psiphonExitBadge => 'Exit';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Actual exit: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'No countries yet';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Connect once and the available countries will appear here.';
+
+  @override
+  String get psiphonProtocol => 'Protocol';
+
+  @override
+  String get psiphonConnect => 'Connect';
+
+  @override
+  String get psiphonDisconnect => 'Disconnect';
+
+  @override
+  String get psiphonAdvanced => 'Advanced settings';
+
+  @override
+  String get psiphonUdpNote =>
+      'On Psiphon routes only DNS uses UDP; other UDP (calls, games, QUIC) is blocked and never sent direct.';
+
+  @override
+  String get psiphonErrorBusy =>
+      'Another Psiphon operation is already running.';
+
+  @override
+  String get psiphonErrorConnected => 'Disconnect before this action.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'The Psiphon engine is not available in this build.';
+
+  @override
+  String get psiphonErrorConfig =>
+      'The Psiphon configuration is not available.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'The connection did not carry traffic. Try another country or protocol.';
+
+  @override
+  String get psiphonErrorStart => 'The connection engine could not start.';
+
+  @override
+  String get psiphonErrorGeneric => 'Something went wrong. Please try again.';
 }

@@ -2713,4 +2713,81 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Rota';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Ülke';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon çıkış ülkesini sizin için seçer.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Şu anda kullanılamıyor';
+
+  @override
+  String get psiphonExitBadge => 'Çıkış';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Gerçek çıkış: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Henüz ülke yok';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Bir kez bağlanın, kullanılabilir ülkeler burada görünsün.';
+
+  @override
+  String get psiphonProtocol => 'Protokol';
+
+  @override
+  String get psiphonConnect => 'Bağlan';
+
+  @override
+  String get psiphonDisconnect => 'Bağlantıyı kes';
+
+  @override
+  String get psiphonAdvanced => 'Gelişmiş ayarlar';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon rotalarında yalnızca DNS UDP kullanır; diğer UDP (aramalar, oyunlar, QUIC) engellenir ve asla doğrudan gönderilmez.';
+
+  @override
+  String get psiphonErrorBusy => 'Başka bir Psiphon işlemi zaten çalışıyor.';
+
+  @override
+  String get psiphonErrorConnected => 'Bu işlemden önce bağlantıyı kesin.';
+
+  @override
+  String get psiphonErrorEngineMissing => 'Psiphon motoru bu sürümde yok.';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon yapılandırması kullanılamıyor.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Bağlantı trafik taşımadı. Başka bir ülke veya protokol deneyin.';
+
+  @override
+  String get psiphonErrorStart => 'Bağlantı motoru başlatılamadı.';
+
+  @override
+  String get psiphonErrorGeneric => 'Bir şeyler ters gitti. Tekrar deneyin.';
 }

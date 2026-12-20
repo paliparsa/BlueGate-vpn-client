@@ -1,4 +1,4 @@
-/// Dart contract for the future Psiphon tab (core `/api/aether*`).
+/// Dart contract for the Psiphon tab (core `/api/aether*`).
 ///
 /// The hidden default preset and the Psiphon config values never reach
 /// Dart: settings carry only route/protocol/region and pencil fields,

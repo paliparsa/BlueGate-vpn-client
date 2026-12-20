@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -56,5 +57,28 @@ func TestAetherModeConfigValid(t *testing.T) {
 	}
 	if err := view.Aether.Validate(); err != nil {
 		t.Fatalf("redacted browser aether placeholder invalid: %v", err)
+	}
+}
+
+func TestSetAetherSettingsRollsBackStoredConfigOnSwitchFailure(t *testing.T) {
+	// No engine binary: the live switch fails at once, like a
+	// candidate that cannot start.
+	warp.SetBinary(filepath.Join(t.TempDir(), "no-aether-here"))
+	defer warp.SetBinary("")
+	dir := t.TempDir()
+	d := &Daemon{paths: DataPaths{Dir: dir, Config: filepath.Join(dir, "config.json")}}
+	d.cfg = config.Default()
+	d.cfg.Engine.Mode = config.EngineAether
+	d.cfg.Aether = warp.DefaultAetherConfig()
+	next := warp.DefaultAetherConfig()
+	next.Route = warp.RouteWarp
+	next.PsiphonRegion = "DE"
+	if _, err := d.SetAetherSettings(next); err == nil {
+		t.Fatal("switch without engine accepted")
+	}
+	// Stored settings rolled back with the session: the tab, the
+	// traffic, and the next connect all keep the previous config.
+	if got := d.config().Aether; got.Route != warp.RouteWarpPsiphon || got.PsiphonRegion != "RO" {
+		t.Fatalf("stored aether after failed switch: %+v", got)
 	}
 }

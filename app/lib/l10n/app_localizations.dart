@@ -4844,6 +4844,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is an old unencrypted backup. Anyone with this file can use these accounts.'**
   String get backupLegacyWarning;
+
+  /// No description provided for @navPsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get navPsiphon;
+
+  /// No description provided for @enginePsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get enginePsiphon;
+
+  /// No description provided for @psiphonRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get psiphonRoute;
+
+  /// No description provided for @psiphonRoutePsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get psiphonRoutePsiphon;
+
+  /// No description provided for @psiphonRouteWarpPsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP + Psiphon'**
+  String get psiphonRouteWarpPsiphon;
+
+  /// No description provided for @psiphonCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get psiphonCountry;
+
+  /// No description provided for @psiphonAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon picks the exit country for you.'**
+  String get psiphonAutomaticHint;
+
+  /// No description provided for @psiphonCountryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available now'**
+  String get psiphonCountryUnavailable;
+
+  /// No description provided for @psiphonExitBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get psiphonExitBadge;
+
+  /// No description provided for @psiphonActualExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual exit: {country}'**
+  String psiphonActualExit(String country);
+
+  /// No description provided for @psiphonNoCountries.
+  ///
+  /// In en, this message translates to:
+  /// **'No countries yet'**
+  String get psiphonNoCountries;
+
+  /// No description provided for @psiphonNoCountriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect once and the available countries will appear here.'**
+  String get psiphonNoCountriesHint;
+
+  /// No description provided for @psiphonProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get psiphonProtocol;
+
+  /// No description provided for @psiphonConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get psiphonConnect;
+
+  /// No description provided for @psiphonDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get psiphonDisconnect;
+
+  /// No description provided for @psiphonAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get psiphonAdvanced;
+
+  /// No description provided for @psiphonUdpNote.
+  ///
+  /// In en, this message translates to:
+  /// **'On Psiphon routes only DNS uses UDP; other UDP (calls, games, QUIC) is blocked and never sent direct.'**
+  String get psiphonUdpNote;
+
+  /// No description provided for @psiphonErrorBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Psiphon operation is already running.'**
+  String get psiphonErrorBusy;
+
+  /// No description provided for @psiphonErrorConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect before this action.'**
+  String get psiphonErrorConnected;
+
+  /// No description provided for @psiphonErrorEngineMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The Psiphon engine is not available in this build.'**
+  String get psiphonErrorEngineMissing;
+
+  /// No description provided for @psiphonErrorConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'The Psiphon configuration is not available.'**
+  String get psiphonErrorConfig;
+
+  /// No description provided for @psiphonErrorProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection did not carry traffic. Try another country or protocol.'**
+  String get psiphonErrorProbe;
+
+  /// No description provided for @psiphonErrorStart.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection engine could not start.'**
+  String get psiphonErrorStart;
+
+  /// No description provided for @psiphonErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get psiphonErrorGeneric;
 }
 
 class _AppLocalizationsDelegate

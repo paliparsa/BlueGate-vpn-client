@@ -2710,4 +2710,82 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Tuyến';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Quốc gia';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon chọn quốc gia thoát cho bạn.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Hiện không khả dụng';
+
+  @override
+  String get psiphonExitBadge => 'Thoát';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Thoát thực tế: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Chưa có quốc gia';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Kết nối một lần và các quốc gia khả dụng sẽ hiện ở đây.';
+
+  @override
+  String get psiphonProtocol => 'Giao thức';
+
+  @override
+  String get psiphonConnect => 'Kết nối';
+
+  @override
+  String get psiphonDisconnect => 'Ngắt kết nối';
+
+  @override
+  String get psiphonAdvanced => 'Cài đặt nâng cao';
+
+  @override
+  String get psiphonUdpNote =>
+      'Trên tuyến Psiphon chỉ DNS dùng UDP; UDP còn lại (cuộc gọi, trò chơi, QUIC) bị chặn và không bao giờ gửi trực tiếp.';
+
+  @override
+  String get psiphonErrorBusy => 'Một thao tác Psiphon khác đang chạy.';
+
+  @override
+  String get psiphonErrorConnected => 'Ngắt kết nối trước thao tác này.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Công cụ Psiphon không có trong bản dựng này.';
+
+  @override
+  String get psiphonErrorConfig => 'Cấu hình Psiphon không khả dụng.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Kết nối không truyền được lưu lượng. Thử quốc gia hoặc giao thức khác.';
+
+  @override
+  String get psiphonErrorStart => 'Công cụ kết nối không khởi động được.';
+
+  @override
+  String get psiphonErrorGeneric => 'Đã xảy ra lỗi. Hãy thử lại.';
 }

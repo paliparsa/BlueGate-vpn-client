@@ -2721,4 +2721,85 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Rota';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'País';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'O Psiphon escolhe o país de saída por você.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Indisponível agora';
+
+  @override
+  String get psiphonExitBadge => 'Saída';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Saída real: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Ainda sem países';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Conecte-se uma vez e os países disponíveis aparecerão aqui.';
+
+  @override
+  String get psiphonProtocol => 'Protocolo';
+
+  @override
+  String get psiphonConnect => 'Conectar';
+
+  @override
+  String get psiphonDisconnect => 'Desconectar';
+
+  @override
+  String get psiphonAdvanced => 'Configurações avançadas';
+
+  @override
+  String get psiphonUdpNote =>
+      'Nas rotas Psiphon só o DNS usa UDP; o restante do UDP (chamadas, jogos, QUIC) é bloqueado e nunca enviado direto.';
+
+  @override
+  String get psiphonErrorBusy =>
+      'Outra operação do Psiphon já está em andamento.';
+
+  @override
+  String get psiphonErrorConnected => 'Desconecte-se antes desta ação.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'O motor Psiphon não está nesta versão.';
+
+  @override
+  String get psiphonErrorConfig =>
+      'A configuração do Psiphon não está disponível.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'A conexão não transportou tráfego. Tente outro país ou protocolo.';
+
+  @override
+  String get psiphonErrorStart => 'O motor de conexão não pôde iniciar.';
+
+  @override
+  String get psiphonErrorGeneric => 'Algo deu errado. Tente novamente.';
 }

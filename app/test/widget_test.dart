@@ -1890,6 +1890,9 @@ void main() {
       );
       core.start();
       await tester.pumpAndSettle();
+      // The sidebar scrolls at this height now that Psiphon sits in it.
+      await tester.ensureVisible(find.text('Settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Relay server'));
@@ -2148,6 +2151,9 @@ void main() {
         VpnApp(core: core, settings: AppSettings(), profiles: _mozillaStore()),
       );
       core.start();
+      await tester.pumpAndSettle();
+      // The sidebar scrolls at this height now that Psiphon sits in it.
+      await tester.ensureVisible(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();

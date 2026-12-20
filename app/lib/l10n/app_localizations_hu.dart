@@ -2726,4 +2726,83 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Útvonal';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Ország';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'A Psiphon választja ki helyetted a kilépési országot.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Most nem érhető el';
+
+  @override
+  String get psiphonExitBadge => 'Kilépés';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Tényleges kilépés: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Még nincsenek országok';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Csatlakozz egyszer, és az elérhető országok itt jelennek meg.';
+
+  @override
+  String get psiphonProtocol => 'Protokoll';
+
+  @override
+  String get psiphonConnect => 'Csatlakozás';
+
+  @override
+  String get psiphonDisconnect => 'Leválasztás';
+
+  @override
+  String get psiphonAdvanced => 'Speciális beállítások';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon útvonalakon csak a DNS használ UDP-t; a többi UDP (hívások, játékok, QUIC) blokkolva van, és soha nem megy közvetlenül.';
+
+  @override
+  String get psiphonErrorBusy => 'Már fut egy másik Psiphon-művelet.';
+
+  @override
+  String get psiphonErrorConnected => 'E művelet előtt válassz le.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'A Psiphon-motor nincs ebben a verzióban.';
+
+  @override
+  String get psiphonErrorConfig => 'A Psiphon-konfiguráció nem érhető el.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'A kapcsolat nem vitt forgalmat. Próbálj másik országot vagy protokollt.';
+
+  @override
+  String get psiphonErrorStart => 'A kapcsolati motor nem tudott elindulni.';
+
+  @override
+  String get psiphonErrorGeneric => 'Valami hiba történt. Próbáld újra.';
 }

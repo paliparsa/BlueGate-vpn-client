@@ -60,12 +60,15 @@ class EntitlementSync {
           !store.hasLicense ||
           !store.licenseActive ||
           !store.can(Entitlement.connectBlueGate);
-      final native = '$mozillaAllowed:$xrayAllowed:${report.validUntil}:$clear';
+      final aetherAllowed = psiphonAllowed(store);
+      final native =
+          '$mozillaAllowed:$xrayAllowed:$aetherAllowed:${report.validUntil}:$clear';
       if (native != _sentNative) {
         unawaited(
           AndroidCore.reportEntitlementGate(
                 mozillaAllowed: mozillaAllowed,
                 xrayAllowed: xrayAllowed,
+                aetherAllowed: aetherAllowed,
                 validUntil: report.validUntil,
                 clearXrayLink: clear,
               )

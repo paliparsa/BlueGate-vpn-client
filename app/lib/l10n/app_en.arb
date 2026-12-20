@@ -1598,5 +1598,36 @@
   "backupPassphraseHint": "At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.",
   "backupPassphraseConfirm": "Repeat passphrase",
   "backupPassphraseMismatch": "Passphrases do not match or are too short.",
-  "backupLegacyWarning": "This is an old unencrypted backup. Anyone with this file can use these accounts."
+  "backupLegacyWarning": "This is an old unencrypted backup. Anyone with this file can use these accounts.",
+  "navPsiphon": "Psiphon",
+  "enginePsiphon": "Psiphon",
+  "psiphonRoute": "Route",
+  "psiphonRoutePsiphon": "Psiphon",
+  "psiphonRouteWarpPsiphon": "WARP + Psiphon",
+  "psiphonCountry": "Country",
+  "psiphonAutomaticHint": "Psiphon picks the exit country for you.",
+  "psiphonCountryUnavailable": "Not available now",
+  "psiphonExitBadge": "Exit",
+  "psiphonActualExit": "Actual exit: {country}",
+  "@psiphonActualExit": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonNoCountries": "No countries yet",
+  "psiphonNoCountriesHint": "Connect once and the available countries will appear here.",
+  "psiphonProtocol": "Protocol",
+  "psiphonConnect": "Connect",
+  "psiphonDisconnect": "Disconnect",
+  "psiphonAdvanced": "Advanced settings",
+  "psiphonUdpNote": "On Psiphon routes only DNS uses UDP; other UDP (calls, games, QUIC) is blocked and never sent direct.",
+  "psiphonErrorBusy": "Another Psiphon operation is already running.",
+  "psiphonErrorConnected": "Disconnect before this action.",
+  "psiphonErrorEngineMissing": "The Psiphon engine is not available in this build.",
+  "psiphonErrorConfig": "The Psiphon configuration is not available.",
+  "psiphonErrorProbe": "The connection did not carry traffic. Try another country or protocol.",
+  "psiphonErrorStart": "The connection engine could not start.",
+  "psiphonErrorGeneric": "Something went wrong. Please try again."
 }

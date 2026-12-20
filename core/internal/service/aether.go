@@ -98,6 +98,7 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 		return d.AetherStatus(), errors.New("aether_busy: another Aether operation is already running")
 	}
 	d.mu.Lock()
+	previous := d.cfg
 	next := d.cfg
 	next.Aether = normalized
 	d.mu.Unlock()
@@ -114,6 +115,15 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 		if err := d.aetherManager().Switch(ctx, normalized); err != nil {
+			// The session rolled back to the previous config; the
+			// stored settings roll back with it, so what the tab
+			// shows, what carries traffic, and what the next
+			// connect uses stay the same config.
+			if config.Save(d.paths.Config, previous) == nil {
+				d.mu.Lock()
+				d.cfg = previous
+				d.mu.Unlock()
+			}
 			return d.AetherStatus(), err
 		}
 	}

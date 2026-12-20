@@ -2705,4 +2705,82 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'রুট';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'দেশ';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'Psiphon আপনার জন্য প্রস্থান দেশ বেছে নেয়।';
+
+  @override
+  String get psiphonCountryUnavailable => 'এখন উপলব্ধ নয়';
+
+  @override
+  String get psiphonExitBadge => 'প্রস্থান';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'প্রকৃত প্রস্থান: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'এখনো কোনো দেশ নেই';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'একবার সংযোগ করুন, উপলব্ধ দেশগুলো এখানে দেখা যাবে।';
+
+  @override
+  String get psiphonProtocol => 'প্রোটোকল';
+
+  @override
+  String get psiphonConnect => 'সংযোগ করুন';
+
+  @override
+  String get psiphonDisconnect => 'সংযোগ বিচ্ছিন্ন করুন';
+
+  @override
+  String get psiphonAdvanced => 'উন্নত সেটিংস';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon রুটে শুধু DNS UDP ব্যবহার করে; অন্য UDP (কল, গেম, QUIC) ব্লক করা হয় এবং কখনো সরাসরি পাঠানো হয় না।';
+
+  @override
+  String get psiphonErrorBusy => 'আরেকটি Psiphon অপারেশন ইতিমধ্যে চলছে।';
+
+  @override
+  String get psiphonErrorConnected => 'এই কাজের আগে সংযোগ বিচ্ছিন্ন করুন।';
+
+  @override
+  String get psiphonErrorEngineMissing => 'এই বিল্ডে Psiphon ইঞ্জিন নেই।';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon কনফিগারেশন উপলব্ধ নয়।';
+
+  @override
+  String get psiphonErrorProbe =>
+      'সংযোগটি ট্রাফিক বহন করেনি। অন্য দেশ বা প্রোটোকল চেষ্টা করুন।';
+
+  @override
+  String get psiphonErrorStart => 'সংযোগ ইঞ্জিন শুরু হতে পারেনি।';
+
+  @override
+  String get psiphonErrorGeneric => 'কিছু ভুল হয়েছে। আবার চেষ্টা করুন।';
 }

@@ -180,9 +180,12 @@ class AndroidCore {
 
   /// Turns the VPN on (asking the user for the VPN permission the first
   /// time) or off. It throws [VpnNotAllowed] when the user refuses.
-  static Future<void> setOn(bool on) async {
+  /// [engine] names which core engine the VPN service gates and
+  /// remembers for tile/widget reconnect: 'mozilla' or 'aether'
+  /// (Xray has its own start). Null keeps the remembered engine.
+  static Future<void> setOn(bool on, {String? engine}) async {
     try {
-      await _channel.invokeMethod<void>('setOn', {'on': on});
+      await _channel.invokeMethod<void>('setOn', {'on': on, 'engine': ?engine});
     } on PlatformException catch (e) {
       if (e.code == 'vpn_denied') throw const VpnNotAllowed();
       throw CoreApiException(0, e.message ?? e.code);
@@ -232,12 +235,14 @@ class AndroidCore {
   static Future<void> reportEntitlementGate({
     required bool mozillaAllowed,
     required bool xrayAllowed,
+    required bool aetherAllowed,
     required int validUntil,
     required bool clearXrayLink,
   }) async {
     await _channel.invokeMethod<void>('reportEntitlementGate', {
       'mozillaAllowed': mozillaAllowed,
       'xrayAllowed': xrayAllowed,
+      'aetherAllowed': aetherAllowed,
       'validUntil': validUntil,
       'clearXrayLink': clearXrayLink,
     });

@@ -2722,4 +2722,81 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Маршрут';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + Psiphon';
+
+  @override
+  String get psiphonCountry => 'Страна';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon сам выбирает страну выхода.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Сейчас недоступна';
+
+  @override
+  String get psiphonExitBadge => 'Выход';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Фактический выход: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Стран пока нет';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Подключитесь один раз, и доступные страны появятся здесь.';
+
+  @override
+  String get psiphonProtocol => 'Протокол';
+
+  @override
+  String get psiphonConnect => 'Подключиться';
+
+  @override
+  String get psiphonDisconnect => 'Отключиться';
+
+  @override
+  String get psiphonAdvanced => 'Расширенные настройки';
+
+  @override
+  String get psiphonUdpNote =>
+      'На маршрутах Psiphon UDP использует только DNS; остальной UDP (звонки, игры, QUIC) блокируется и никогда не идёт напрямую.';
+
+  @override
+  String get psiphonErrorBusy => 'Другая операция Psiphon уже выполняется.';
+
+  @override
+  String get psiphonErrorConnected => 'Отключитесь перед этим действием.';
+
+  @override
+  String get psiphonErrorEngineMissing => 'Движка Psiphon нет в этой сборке.';
+
+  @override
+  String get psiphonErrorConfig => 'Конфигурация Psiphon недоступна.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Соединение не пропустило трафик. Попробуйте другую страну или протокол.';
+
+  @override
+  String get psiphonErrorStart => 'Движок соединения не смог запуститься.';
+
+  @override
+  String get psiphonErrorGeneric => 'Что-то пошло не так. Попробуйте ещё раз.';
 }

@@ -2696,4 +2696,81 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'این بکاپ قدیمی و رمزنگاری‌نشده است. هرکس این فایل را داشته باشد می‌تواند از حساب‌ها استفاده کند.';
+
+  @override
+  String get navPsiphon => 'سایفون';
+
+  @override
+  String get enginePsiphon => 'سایفون';
+
+  @override
+  String get psiphonRoute => 'مسیر';
+
+  @override
+  String get psiphonRoutePsiphon => 'سایفون';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP + سایفون';
+
+  @override
+  String get psiphonCountry => 'کشور';
+
+  @override
+  String get psiphonAutomaticHint => 'سایفون کشور خروجی را خودش انتخاب می‌کند.';
+
+  @override
+  String get psiphonCountryUnavailable => 'الان در دسترس نیست';
+
+  @override
+  String get psiphonExitBadge => 'خروجی';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'خروجی واقعی: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'هنوز کشوری نیست';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'یک بار وصل شو تا کشورهای در دسترس اینجا بیایند.';
+
+  @override
+  String get psiphonProtocol => 'پروتکل';
+
+  @override
+  String get psiphonConnect => 'اتصال';
+
+  @override
+  String get psiphonDisconnect => 'قطع اتصال';
+
+  @override
+  String get psiphonAdvanced => 'تنظیمات پیشرفته';
+
+  @override
+  String get psiphonUdpNote =>
+      'در مسیرهای سایفون فقط DNS با UDP می‌رود؛ بقیه UDP (تماس، بازی، QUIC) بسته می‌شود و هیچ‌وقت مستقیم نمی‌رود.';
+
+  @override
+  String get psiphonErrorBusy => 'یک عملیات سایفون دیگر در حال اجراست.';
+
+  @override
+  String get psiphonErrorConnected => 'قبل از این کار اتصال را قطع کن.';
+
+  @override
+  String get psiphonErrorEngineMissing => 'موتور سایفون در این نسخه نیست.';
+
+  @override
+  String get psiphonErrorConfig => 'پیکربندی سایفون در دسترس نیست.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'اتصال ترافیک را رد نکرد. کشور یا پروتکل دیگری را امتحان کن.';
+
+  @override
+  String get psiphonErrorStart => 'موتور اتصال شروع نشد.';
+
+  @override
+  String get psiphonErrorGeneric => 'مشکلی پیش آمد. دوباره امتحان کن.';
 }
