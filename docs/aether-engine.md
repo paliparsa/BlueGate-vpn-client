@@ -8,14 +8,23 @@ no new core connection mode**: nothing starts the helper yet.
 
 - Source: `paliparsa/BlueGate-WARP`, release **`bluegate-v2.5.0-1`**
   (`.github/actions/warp-engine/action.yml`).
-- **TODO before CI can pass:** when that release is published, fill every
-  pinned SHA-256 in the action from its `SHA256SUMS`, verifying the sums
-  against the release assets by hand once. Until then every pinned value is
-  empty on purpose and the action refuses to download or extract anything,
-  so no unverified engine bytes can be packaged.
-- Once pinned, an archive must match **both** the hash pinned in the action
-  and the release's `SHA256SUMS` entry. The sums file alone is never
-  trusted, and no checksum is ever invented in this repository.
+- The release is published. The eight SHA-256 values below are pinned in
+  the action; the release's `SHA256SUMS` entries were verified against
+  GitHub's per-asset digests. An archive must match **both** the hash
+  pinned in the action and the release's `SHA256SUMS` entry. The sums file
+  alone is never trusted, and no checksum is ever invented in this
+  repository.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `aether-android-arm64-v8a.tar.gz` | `08e8d90ef1c036f40d4940f94bd522e5f1b1bfb2788293b9680438768bfc5167` |
+| `aether-android-armeabi-v7a.tar.gz` | `96765d8bff0cd628e632cc285b0d8c5305c3c96ecbd55105bfe6269e84986d0a` |
+| `aether-android-x86_64.tar.gz` | `551be917b5172bba85162cceba14c9c02b782a363c4d39c4d3ca853eb5254de1` |
+| `aether-linux-arm64.tar.gz` | `ac188cdfc912f738d74f454386d7a3774b526ddf431c252805d7e93c49d47baa` |
+| `aether-linux-x86_64.tar.gz` | `f4dfc8a9c3e0b29f1c625e8ae4170e787b27c301990e088560a2f88352df0996` |
+| `aether-macos-arm64.tar.gz` | `7b2b19e57a389e5c04381e055c84b7837d0457ad9f5179533f4c66769d1e43e1` |
+| `aether-macos-x86_64.tar.gz` | `b1099c50c6deccd8d084bfd0bc072c75548de4ef8de2d2f4b574c2ce5d778957` |
+| `aether-windows-x86_64.zip` | `1954b022b131758112c0beacdd88fb442fc9708b15b50c3f69cf281cd24d1914` |
 
 ## Archive allowlist
 
