@@ -11,13 +11,14 @@ import '../l10n/app_localizations.dart';
 import 'country_choice.dart';
 import 'design.dart';
 import 'entitlement_gate.dart';
+import 'psiphon_pencil_page.dart';
 import 'widgets.dart';
 
 /// The Psiphon tab: route (WARP, Psiphon, WARP+Psiphon), exit
 /// country, and WARP protocol, over the core's Aether engine.
 /// Settings save through the core, which switches a live session
-/// with rollback; the pencil (advanced settings) arrives in the
-/// next package and is shown disabled, never faked.
+/// with rollback; the pencil opens the advanced settings for the
+/// selected protocol.
 class PsiphonPage extends StatefulWidget {
   const PsiphonPage({super.key, required this.core, required this.store});
 
@@ -55,6 +56,34 @@ String psiphonProtocolLabel(String protocol) => switch (protocol) {
 /// user's words. Unknown codes read as a plain failure, never as
 /// the core's English.
 String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
+  // The core's Normalize is authoritative; its field errors arrive
+  // as `aether config: <field> ...` and read in the user's words,
+  // never as the core's English.
+  if (codeOrMessage.startsWith('aether config:')) {
+    final message = codeOrMessage;
+    if (message.contains('common.dns')) return l.psiphonPencilErrorDns;
+    if (message.contains('common.reconnectDelaySeconds')) {
+      return l.psiphonPencilErrorReconnectDelay;
+    }
+    if (message.contains('must differ')) {
+      return l.psiphonPencilErrorEndpointsDiffer;
+    }
+    if (message.contains('is not IP:port')) {
+      return l.psiphonPencilErrorEndpoint;
+    }
+    if (message.contains('.sni')) return l.psiphonPencilErrorSni;
+    if (message.contains('keepaliveSeconds')) {
+      return l.psiphonPencilErrorKeepalive;
+    }
+    if (message.contains('.nat64')) return l.psiphonPencilErrorNat64;
+    if (message.contains('psiphon.cdnSets')) {
+      return l.psiphonPencilErrorCdnSets;
+    }
+    if (message.contains('psiphon.readyTimeoutSeconds')) {
+      return l.psiphonPencilErrorReadyTimeout;
+    }
+    return l.psiphonErrorInvalidSettings;
+  }
   final code = codeOrMessage.split(':').first.trim();
   return switch (code) {
     'entitlement_closed' => l.lockedHint,
@@ -208,6 +237,33 @@ class _PsiphonPageState extends State<PsiphonPage> {
       setState(() => _error = error);
       showError(context, error);
     }
+  }
+
+  /// The pencil page's save: the same core save as the tab's own
+  /// controls, with whether a live session was switched (and
+  /// probed, or rolled back) so the page can say so honestly.
+  Future<PsiphonPencilSaveOutcome> _savePencil(AetherSettings next) async {
+    final live = _aetherOn;
+    final error = await _save(next);
+    return PsiphonPencilSaveOutcome(error: error, live: live);
+  }
+
+  Future<void> _openPencil() async {
+    final settings = _settings;
+    if (settings == null) return;
+    final protocol = psiphonProtocols.contains(settings.protocol)
+        ? settings.protocol
+        : 'masque';
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PsiphonPencilPage(
+          settings: settings,
+          protocolLabel: psiphonProtocolLabel(protocol),
+          onSave: _savePencil,
+        ),
+      ),
+    );
+    unawaited(_fetch());
   }
 
   bool get _aetherOn =>
@@ -393,9 +449,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
         CountrySectionHeader(
           title: l.psiphonProtocol,
           action: IconButton(
-            // The pencil (advanced settings) is the next package:
-            // shown disabled, not faked.
-            onPressed: null,
+            onPressed: busy ? null : _openPencil,
             tooltip: l.psiphonAdvanced,
             icon: const Icon(Icons.edit_outlined),
           ),

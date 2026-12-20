@@ -1,10 +1,17 @@
 /// Dart contract for the Psiphon tab (core `/api/aether*`).
 ///
-/// The hidden default preset and the Psiphon config values never reach
-/// Dart: settings carry only route/protocol/region and pencil fields,
-/// status carries only the config source name, and there is no
-/// copyable/shareable config or link anywhere in this contract.
+/// The Psiphon config values never reach Dart: settings carry only
+/// route/protocol/region and pencil fields (the default preset's
+/// endpoint is one of those fields and may be shown and edited in
+/// the pencil page), status carries only the config source name,
+/// and there is no copyable/shareable config or link anywhere in
+/// this contract. The core's Normalize is authoritative; the
+/// defaults, enums, bounds and validators below mirror
+/// `core/internal/warp/aether_config.go` exactly so the pencil page
+/// can validate quickly and reset faithfully.
 library;
+
+import 'dart:io' show InternetAddress;
 
 String _str(Object? v) => v is String ? v : '';
 int _int(Object? v) => v is num ? v.toInt() : 0;
@@ -26,7 +33,7 @@ class AetherSettings {
   Map<String, Object?> get common => _map(json['common']);
   Map<String, Object?> get psiphon => _map(json['psiphon']);
   Map<String, Object?> protocolSettings([String? name]) =>
-      _map(json[name ?? protocol]);
+      _map(json[aetherProtocolKey(name ?? protocol)]);
 
   AetherSettings copyWith({
     String? route,
@@ -43,12 +50,219 @@ class AetherSettings {
     if (common != null) next['common'] = common;
     if (psiphon != null) next['psiphon'] = psiphon;
     if (protocolSettings != null) {
-      next[protocol ?? this.protocol] = protocolSettings;
+      next[aetherProtocolKey(protocol ?? this.protocol)] = protocolSettings;
     }
     return AetherSettings(next);
   }
 
   Map<String, Object?> toJson() => json;
+}
+
+/// Protocol name to its settings key in the schema-v2 map. Only
+/// GOOL (classic WG-in-WG) differs: `gool-classic` on the wire,
+/// `goolClassic` as the settings key, as the core names them.
+const aetherProtocolKeys = {
+  'masque': 'masque',
+  'wg': 'wg',
+  'gool-classic': 'goolClassic',
+  'mim': 'mim',
+  'gool': 'gool',
+};
+
+String aetherProtocolKey(String protocol) =>
+    aetherProtocolKeys[protocol] ?? protocol;
+
+/// The pencil enums, exactly as the core accepts them.
+const aetherScans = ['turbo', 'balanced', 'thorough', 'verified', 'ironclad'];
+const aetherObfuscations = [
+  'auto',
+  'off',
+  'light',
+  'firewall',
+  'balanced',
+  'gfw',
+  'aggressive',
+];
+const aetherIpVersions = ['v4', 'v6', 'both'];
+const aetherMasqueTransports = ['h2', 'h3'];
+const aetherSniPresets = [
+  'auto',
+  'www.cloudflare.com',
+  'consumer-masque.cloudflareclient.com',
+];
+const aetherEchValues = ['auto', 'off'];
+const aetherOpeners = ['auto', 'stun', 'quic-v2', 'off'];
+const aetherPsiphonConnections = ['auto', 'cdn', 'direct'];
+const aetherCdnSets = ['cloudflare', 'fastly', 'akamai', 'azure', 'google'];
+
+/// Protocols with a MASQUE layer (transport/SNI/fragment/ECH/opener).
+bool aetherHasMasqueLayer(String protocol) =>
+    protocol == 'masque' || protocol == 'mim' || protocol == 'gool';
+
+/// Protocols with outer/inner endpoints instead of a single one.
+bool aetherIsDoubleLayer(String protocol) =>
+    protocol == 'gool-classic' || protocol == 'mim' || protocol == 'gool';
+
+/// The default preset's MASQUE endpoint, as the core's
+/// DefaultAetherConfig sets it. It is a pencil field like any
+/// other: visible and editable in the pencil page, never offered
+/// for copying or sharing.
+const aetherDefaultMasqueEndpoint = '162.159.198.60:500';
+
+/// Common defaults (core DefaultAetherConfig).
+Map<String, Object?> aetherDefaultCommon() => {
+  'scan': 'balanced',
+  'obfuscation': 'auto',
+  'ipVersion': 'v4',
+  'dns': <String>[],
+  'exitLoc': 'auto',
+  'quickReconnect': true,
+  'reconnectDelaySeconds': 0,
+};
+
+/// One protocol's defaults (core defaultProtocolSettings, in
+/// normalized form). Resetting MASQUE alone clears its endpoint to
+/// automatic; only reset-all restores the preset endpoint, exactly
+/// as the core's ResetProtocol/ResetAll do.
+Map<String, Object?> aetherDefaultProtocolSettings(String protocol) {
+  final masque = aetherHasMasqueLayer(protocol);
+  return {
+    'transport': masque ? 'h2' : 'udp',
+    'endpoint': '',
+    'outerEndpoint': '',
+    'innerEndpoint': '',
+    'sni': masque ? 'auto' : '',
+    'fragment': false,
+    'fragmentSize': 0,
+    'fragmentDelayMs': 0,
+    'ech': 'off',
+    'opener': 'auto',
+    'keepaliveSeconds': 0,
+    'nat64': 'auto',
+  };
+}
+
+/// Psiphon-leg defaults (core DefaultAetherConfig).
+Map<String, Object?> aetherDefaultPsiphon() => {
+  'connection': 'direct',
+  'cdnSets': ['cloudflare'],
+  'readyTimeoutSeconds': 180,
+};
+
+Map<String, Object?> _merged(
+  Map<String, Object?> defaults,
+  Map<String, Object?> stored,
+) => {...defaults, ...stored};
+
+/// [settings] with every pencil section present: stored values
+/// over the core defaults, so a partial map (or one from an older
+/// core) still edits and saves as a complete schema-v2 config.
+/// Other protocols' stored sections pass through untouched.
+AetherSettings aetherCompleteSettings(AetherSettings settings) {
+  final next = Map<String, Object?>.of(settings.json);
+  next['schemaVersion'] = 2;
+  if ((next['route'] as String? ?? '').isEmpty) next['route'] = 'warp-psiphon';
+  if ((next['protocol'] as String? ?? '').isEmpty) next['protocol'] = 'masque';
+  if ((next['psiphonRegion'] as String? ?? '').isEmpty) {
+    next['psiphonRegion'] = 'auto';
+  }
+  next['common'] = _merged(aetherDefaultCommon(), settings.common);
+  next['psiphon'] = _merged(aetherDefaultPsiphon(), settings.psiphon);
+  for (final protocol in aetherProtocolKeys.keys) {
+    final defaults = aetherDefaultProtocolSettings(protocol);
+    if (protocol == 'masque') {
+      // The core parses over DefaultAetherConfig, so a missing
+      // MASQUE section (or endpoint) keeps the preset endpoint;
+      // a stored empty endpoint still means automatic.
+      defaults['endpoint'] = aetherDefaultMasqueEndpoint;
+    }
+    next[aetherProtocolKey(protocol)] = _merged(
+      defaults,
+      settings.protocolSettings(protocol),
+    );
+  }
+  return AetherSettings(next);
+}
+
+/// Core ResetProtocol: one protocol's pencil settings to defaults,
+/// everything else untouched.
+AetherSettings aetherResetProtocol(AetherSettings settings, String protocol) {
+  final complete = aetherCompleteSettings(settings);
+  final next = Map<String, Object?>.of(complete.json);
+  next[aetherProtocolKey(protocol)] = aetherDefaultProtocolSettings(protocol);
+  return AetherSettings(next);
+}
+
+/// Core ResetAll: every pencil setting to the default preset,
+/// keeping route, protocol and Psiphon region.
+AetherSettings aetherResetAll(AetherSettings settings) {
+  final complete = aetherCompleteSettings(settings);
+  final next = Map<String, Object?>.of(complete.json);
+  next['common'] = aetherDefaultCommon();
+  next['psiphon'] = aetherDefaultPsiphon();
+  for (final protocol in aetherProtocolKeys.keys) {
+    next[aetherProtocolKey(protocol)] = aetherDefaultProtocolSettings(protocol);
+  }
+  (next['masque'] as Map<String, Object?>)['endpoint'] =
+      aetherDefaultMasqueEndpoint;
+  return AetherSettings(next);
+}
+
+/// A valid IP address, v4 or v6 (core `net.ParseIP`).
+bool aetherValidIp(String value) =>
+    InternetAddress.tryParse(value.trim()) != null;
+
+/// A valid endpoint: empty (automatic) or IP:port, IPv6 bracketed
+/// (core `validEndpoint`).
+bool aetherValidEndpoint(String value) {
+  final s = value.trim();
+  if (s.isEmpty) return true;
+  final String host;
+  final String portText;
+  if (s.startsWith('[')) {
+    final close = s.indexOf(']');
+    if (close < 0 || close + 1 >= s.length || s[close + 1] != ':') {
+      return false;
+    }
+    host = s.substring(1, close);
+    portText = s.substring(close + 2);
+  } else {
+    final colon = s.lastIndexOf(':');
+    if (colon <= 0) return false;
+    host = s.substring(0, colon);
+    portText = s.substring(colon + 1);
+    if (host.contains(':')) return false; // unbracketed IPv6
+  }
+  if (!aetherValidIp(host)) return false;
+  final port = int.tryParse(portText);
+  return port != null && port >= 1 && port <= 65535;
+}
+
+/// A valid SNI hostname (core `validHostname`): lowercase labels
+/// with a dot, no leading/trailing hyphen per label.
+bool aetherValidHostname(String value) {
+  final s = value.trim().toLowerCase();
+  if (s.isEmpty || s.length > 253 || !s.contains('.')) return false;
+  if (RegExp(r'[\s/\\:@_]').hasMatch(s)) return false;
+  for (final label in s.split('.')) {
+    if (label.isEmpty || label.length > 63) return false;
+    if (label.startsWith('-') || label.endsWith('-')) return false;
+    if (!RegExp(r'^[a-z0-9-]+$').hasMatch(label)) return false;
+  }
+  return true;
+}
+
+/// A valid SNI value: a preset or a hostname (empty means auto).
+bool aetherValidSni(String value) {
+  final s = value.trim().toLowerCase();
+  return s.isEmpty || aetherSniPresets.contains(s) || aetherValidHostname(s);
+}
+
+/// A valid NAT64 country list: two-letter codes, comma separated.
+bool aetherValidNat64List(String value) {
+  final parts = value.split(',');
+  if (parts.isEmpty) return false;
+  return parts.every((p) => RegExp(r'^[A-Za-z]{2}$').hasMatch(p.trim()));
 }
 
 class AetherEndpointCandidate {

@@ -2803,4 +2803,222 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'Algo salió mal. Inténtalo de nuevo.';
+
+  @override
+  String get psiphonPencilCommon => 'Común';
+
+  @override
+  String get psiphonPencilScan => 'Modo de escaneo';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Equilibrado';
+
+  @override
+  String get psiphonScanThorough => 'Exhaustivo';
+
+  @override
+  String get psiphonScanVerified => 'Verificado';
+
+  @override
+  String get psiphonScanIronclad => 'Blindado';
+
+  @override
+  String get psiphonPencilObfuscation => 'Ofuscación';
+
+  @override
+  String get psiphonValueAuto => 'Auto';
+
+  @override
+  String get psiphonValueOff => 'Desactivado';
+
+  @override
+  String get psiphonObfuscationLight => 'Ligero';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Cortafuegos';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresivo';
+
+  @override
+  String get psiphonPencilIpVersion => 'Versión IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS dentro del túnel';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Hasta 4 direcciones IP, separadas por comas. Vacío: predeterminado.';
+
+  @override
+  String get psiphonPencilExitCountry => 'País de salida WARP';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP elige el país de salida por ti.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Reconexión rápida';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Reconectar rápido tras una caída.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'Retraso de reconexión (segundos)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 o vacío: predeterminado.';
+
+  @override
+  String get psiphonPencilTransport => 'Transporte';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Endpoint externo';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Endpoint interno';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:puerto. Vacío: automático.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Un preajuste o un nombre de host, p. ej. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'Fragmentación TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Tamaño del fragmento (bytes)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Retraso del fragmento (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (segundos)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Lista de países';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Códigos de país separados por comas, p. ej. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Conexión';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Directo';
+
+  @override
+  String get psiphonPencilCdnSets => 'Conjuntos CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'Elige al menos uno.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Tiempo de espera listo (segundos)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 a 600. Predeterminado: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'Restablecer $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Restablecer todos los ajustes avanzados';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Los ajustes avanzados de este protocolo vuelven a sus valores predeterminados. Nada se guarda hasta que pulses Guardar.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Todos los ajustes avanzados vuelven a sus valores predeterminados. La ruta, el protocolo y el país se quedan. Nada se guarda hasta que pulses Guardar.';
+
+  @override
+  String get psiphonPencilSaved => 'Ajustes avanzados guardados.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Guardado y aplicado. Los nuevos ajustes pasaron tráfico, así que se quedan.';
+
+  @override
+  String get psiphonPencilRolledBack => 'Tus ajustes anteriores siguen en uso.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'Introduce hasta 4 direcciones IP DNS válidas.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'El retraso de reconexión debe ser de 0 a 120 segundos.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Introduce un endpoint como IP:puerto o déjalo vacío.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Los endpoints externo e interno deben ser diferentes.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Introduce un preajuste o un nombre de host válido para SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'El tamaño del fragmento debe ser de 0 a 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'El retraso del fragmento debe ser de 0 a 1000 ms.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'Keepalive debe ser de 0 a 120 segundos.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Introduce códigos de país separados por comas, p. ej. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Elige al menos un conjunto CDN.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'El tiempo de espera listo debe ser de 10 a 600 segundos.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Algunos ajustes no son válidos. Revísalos e inténtalo de nuevo.';
 }

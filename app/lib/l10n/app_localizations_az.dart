@@ -2791,4 +2791,222 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'Nəsə səhv getdi. Yenidən sınayın.';
+
+  @override
+  String get psiphonPencilCommon => 'Ümumi';
+
+  @override
+  String get psiphonPencilScan => 'Skan rejimi';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Balanslı';
+
+  @override
+  String get psiphonScanThorough => 'Ətraflı';
+
+  @override
+  String get psiphonScanVerified => 'Yoxlanılmış';
+
+  @override
+  String get psiphonScanIronclad => 'Zirehli';
+
+  @override
+  String get psiphonPencilObfuscation => 'Qarışdırma';
+
+  @override
+  String get psiphonValueAuto => 'Avto';
+
+  @override
+  String get psiphonValueOff => 'Söndür';
+
+  @override
+  String get psiphonObfuscationLight => 'Yüngül';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Firewall';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Aqressiv';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP versiyası';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'Tunel daxilində DNS';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Vergüllə ayrılmış 4-ə qədər IP ünvanı. Boş: standart.';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP çıxış ölkəsi';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP çıxış ölkəsini sizin üçün seçir.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Sürətli yenidən qoşulma';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Kəsildikdən sonra sürətlə yenidən qoşul.';
+
+  @override
+  String get psiphonPencilReconnectDelay =>
+      'Yenidən qoşulma gecikməsi (saniyə)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 və ya boş: standart.';
+
+  @override
+  String get psiphonPencilTransport => 'Nəqliyyat';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Xarici endpoint';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Daxili endpoint';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Boş: avtomatik.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Hazır variant və ya host adı, məs. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'TLS parçalama';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Parça ölçüsü (bayt)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Parça gecikməsi (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (saniyə)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Ölkə siyahısı';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Vergüllə ayrılmış ölkə kodları, məs. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Bağlantı';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Birbaşa';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN dəstləri';
+
+  @override
+  String get psiphonPencilCdnHint => 'Ən azı birini seçin.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Hazır olma vaxtı (saniyə)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10-dan 600-ə. Standart: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '$protocol sıfırla';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Bütün ətraflı parametrləri sıfırla';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Bu protokolun ətraflı parametrləri standarta qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Bütün ətraflı parametrlər standarta qayıdır. Marşrut, protokol və ölkə qalır. Saxla düyməsini basana qədər heç nə saxlanılmır.';
+
+  @override
+  String get psiphonPencilSaved => 'Ətraflı parametrlər saxlanıldı.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Saxlanıldı və tətbiq olundu. Yeni parametrlər trafiki keçirdi, ona görə qalır.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'Əvvəlki parametrləriniz hələ də istifadə olunur.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      '4-ə qədər etibarlı DNS IP ünvanı daxil edin.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Yenidən qoşulma gecikməsi 0-120 saniyə olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Endpointi IP:port kimi daxil edin və ya boş qoyun.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Xarici və daxili endpoint fərqli olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'SNI üçün hazır variant və ya etibarlı host adı daxil edin.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => 'Parça ölçüsü 0-512 olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'Parça gecikməsi 0-1000 ms olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorKeepalive => 'Keepalive 0-120 saniyə olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Ölkə kodlarını vergüllə daxil edin, məs. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Ən azı bir CDN dəsti seçin.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'Hazır olma vaxtı 10-600 saniyə olmalıdır.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Bəzi parametrlər etibarlı deyil. Yoxlayıb yenidən sınayın.';
 }

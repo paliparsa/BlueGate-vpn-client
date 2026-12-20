@@ -2783,4 +2783,220 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'কিছু ভুল হয়েছে। আবার চেষ্টা করুন।';
+
+  @override
+  String get psiphonPencilCommon => 'সাধারণ';
+
+  @override
+  String get psiphonPencilScan => 'স্ক্যান মোড';
+
+  @override
+  String get psiphonScanTurbo => 'টার্বো';
+
+  @override
+  String get psiphonValueBalanced => 'ভারসাম্যপূর্ণ';
+
+  @override
+  String get psiphonScanThorough => 'পুঙ্খানুপুঙ্খ';
+
+  @override
+  String get psiphonScanVerified => 'যাচাইকৃত';
+
+  @override
+  String get psiphonScanIronclad => 'আয়রনক্ল্যাড';
+
+  @override
+  String get psiphonPencilObfuscation => 'অস্পষ্টকরণ';
+
+  @override
+  String get psiphonValueAuto => 'অটো';
+
+  @override
+  String get psiphonValueOff => 'বন্ধ';
+
+  @override
+  String get psiphonObfuscationLight => 'হালকা';
+
+  @override
+  String get psiphonObfuscationFirewall => 'ফায়ারওয়াল';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'আক্রমণাত্মক';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP সংস্করণ';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'টানেলের ভিতরে DNS';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'কমা দিয়ে আলাদা করা সর্বোচ্চ 4টি IP ঠিকানা। খালি: ডিফল্ট।';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP প্রস্থান দেশ';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP আপনার জন্য প্রস্থান দেশ বেছে নেয়।';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'দ্রুত পুনঃসংযোগ';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'সংযোগ বিচ্ছিন্ন হলে দ্রুত আবার সংযোগ করুন।';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'পুনঃসংযোগ বিলম্ব (সেকেন্ড)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 বা খালি: ডিফল্ট।';
+
+  @override
+  String get psiphonPencilTransport => 'পরিবহন';
+
+  @override
+  String get psiphonPencilEndpoint => 'এন্ডপয়েন্ট';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'বাইরের এন্ডপয়েন্ট';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'ভিতরের এন্ডপয়েন্ট';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port। খালি: স্বয়ংক্রিয়।';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'একটি প্রিসেট বা হোস্টনেম, যেমন example.com।';
+
+  @override
+  String get psiphonPencilFragment => 'TLS ফ্র্যাগমেন্টেশন';
+
+  @override
+  String get psiphonPencilFragmentSize => 'ফ্র্যাগমেন্ট আকার (বাইট)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'ফ্র্যাগমেন্ট বিলম্ব (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'কিপঅ্যালাইভ (সেকেন্ড)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'দেশের তালিকা';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'কমা দিয়ে আলাদা দেশের কোড, যেমন DE, NL।';
+
+  @override
+  String get psiphonPencilConnection => 'সংযোগ';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'সরাসরি';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN সেট';
+
+  @override
+  String get psiphonPencilCdnHint => 'অন্তত একটি বেছে নিন।';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'প্রস্তুতির সময়সীমা (সেকেন্ড)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 থেকে 600। ডিফল্ট: 180।';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '$protocol রিসেট করুন';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'সব উন্নত সেটিংস রিসেট করুন';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'এই প্রোটোকলের উন্নত সেটিংস ডিফল্টে ফিরে যাবে। সেভ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'সব উন্নত সেটিংস ডিফল্টে ফিরে যাবে। রুট, প্রোটোকল ও দেশ থাকবে। সেভ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।';
+
+  @override
+  String get psiphonPencilSaved => 'উন্নত সেটিংস সংরক্ষিত হয়েছে।';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'সংরক্ষিত ও প্রয়োগ হয়েছে। নতুন সেটিংস ট্রাফিক পাস করেছে, তাই থাকবে।';
+
+  @override
+  String get psiphonPencilRolledBack => 'আপনার আগের সেটিংস এখনও ব্যবহৃত হচ্ছে।';
+
+  @override
+  String get psiphonPencilErrorDns => 'সর্বোচ্চ 4টি বৈধ DNS IP ঠিকানা দিন।';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'পুনঃসংযোগ বিলম্ব 0 থেকে 120 সেকেন্ড হতে হবে।';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'এন্ডপয়েন্ট IP:port হিসেবে দিন, বা খালি রাখুন।';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'বাইরের ও ভিতরের এন্ডপয়েন্ট আলাদা হতে হবে।';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'SNI-এর জন্য একটি প্রিসেট বা বৈধ হোস্টনেম দিন।';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'ফ্র্যাগমেন্ট আকার 0 থেকে 512 হতে হবে।';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'ফ্র্যাগমেন্ট বিলম্ব 0 থেকে 1000 ms হতে হবে।';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'কিপঅ্যালাইভ 0 থেকে 120 সেকেন্ড হতে হবে।';
+
+  @override
+  String get psiphonPencilErrorNat64 => 'কমা দিয়ে দেশের কোড দিন, যেমন DE, NL।';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'অন্তত একটি CDN সেট বেছে নিন।';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'প্রস্তুতির সময়সীমা 10 থেকে 600 সেকেন্ড হতে হবে।';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'কিছু সেটিংস বৈধ নয়। যাচাই করে আবার চেষ্টা করুন।';
 }

@@ -2706,6 +2706,208 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => '出错了，请重试。';
+
+  @override
+  String get psiphonPencilCommon => '通用';
+
+  @override
+  String get psiphonPencilScan => '扫描模式';
+
+  @override
+  String get psiphonScanTurbo => '极速';
+
+  @override
+  String get psiphonValueBalanced => '均衡';
+
+  @override
+  String get psiphonScanThorough => '彻底';
+
+  @override
+  String get psiphonScanVerified => '已验证';
+
+  @override
+  String get psiphonScanIronclad => '铁壁';
+
+  @override
+  String get psiphonPencilObfuscation => '混淆';
+
+  @override
+  String get psiphonValueAuto => '自动';
+
+  @override
+  String get psiphonValueOff => '关闭';
+
+  @override
+  String get psiphonObfuscationLight => '轻度';
+
+  @override
+  String get psiphonObfuscationFirewall => '防火墙';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => '激进';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP 版本';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => '隧道内 DNS';
+
+  @override
+  String get psiphonPencilDnsHint => '最多 4 个 IP 地址，用逗号分隔。留空：默认。';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP 出口国家';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP 会为您选择出口国家。';
+
+  @override
+  String get psiphonPencilQuickReconnect => '快速重连';
+
+  @override
+  String get psiphonPencilQuickReconnectHint => '断开后快速重新连接。';
+
+  @override
+  String get psiphonPencilReconnectDelay => '重连延迟（秒）';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 或留空：默认。';
+
+  @override
+  String get psiphonPencilTransport => '传输';
+
+  @override
+  String get psiphonPencilEndpoint => '端点';
+
+  @override
+  String get psiphonPencilOuterEndpoint => '外层端点';
+
+  @override
+  String get psiphonPencilInnerEndpoint => '内层端点';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:端口。留空：自动。';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => '预设或主机名，例如 example.com。';
+
+  @override
+  String get psiphonPencilFragment => 'TLS 分片';
+
+  @override
+  String get psiphonPencilFragmentSize => '分片大小（字节）';
+
+  @override
+  String get psiphonPencilFragmentDelay => '分片延迟（毫秒）';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => '保活（秒）';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => '国家列表';
+
+  @override
+  String get psiphonPencilNat64Hint => '用逗号分隔的国家代码，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilConnection => '连接';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => '直连';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN 集合';
+
+  @override
+  String get psiphonPencilCdnHint => '至少选择一个。';
+
+  @override
+  String get psiphonPencilReadyTimeout => '就绪超时（秒）';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 到 600。默认：180。';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '重置 $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => '重置所有高级设置';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      '此协议的高级设置将恢复默认。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      '所有高级设置将恢复默认。路由、协议和国家保持不变。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonPencilSaved => '高级设置已保存。';
+
+  @override
+  String get psiphonPencilSavedLive => '已保存并应用。新设置已通过流量，因此保留。';
+
+  @override
+  String get psiphonPencilRolledBack => '您之前的设置仍在使用。';
+
+  @override
+  String get psiphonPencilErrorDns => '请输入最多 4 个有效的 DNS IP 地址。';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay => '重连延迟必须为 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorEndpoint => '请以 IP:端口 形式输入端点，或留空。';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer => '外层和内层端点必须不同。';
+
+  @override
+  String get psiphonPencilErrorSni => '请为 SNI 输入预设或有效主机名。';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => '分片大小必须为 0 到 512。';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay => '分片延迟必须为 0 到 1000 毫秒。';
+
+  @override
+  String get psiphonPencilErrorKeepalive => '保活必须为 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorNat64 => '请输入用逗号分隔的国家代码，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilErrorCdnSets => '至少选择一个 CDN 集合。';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout => '就绪超时必须为 10 到 600 秒。';
+
+  @override
+  String get psiphonErrorInvalidSettings => '某些设置无效。请检查后重试。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5410,4 +5612,206 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get psiphonErrorGeneric => '發生錯誤，請重試。';
+
+  @override
+  String get psiphonPencilCommon => '通用';
+
+  @override
+  String get psiphonPencilScan => '掃描模式';
+
+  @override
+  String get psiphonScanTurbo => '極速';
+
+  @override
+  String get psiphonValueBalanced => '均衡';
+
+  @override
+  String get psiphonScanThorough => '徹底';
+
+  @override
+  String get psiphonScanVerified => '已驗證';
+
+  @override
+  String get psiphonScanIronclad => '鐵壁';
+
+  @override
+  String get psiphonPencilObfuscation => '混淆';
+
+  @override
+  String get psiphonValueAuto => '自動';
+
+  @override
+  String get psiphonValueOff => '關閉';
+
+  @override
+  String get psiphonObfuscationLight => '輕度';
+
+  @override
+  String get psiphonObfuscationFirewall => '防火牆';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => '激進';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP 版本';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => '通道內 DNS';
+
+  @override
+  String get psiphonPencilDnsHint => '最多 4 個 IP 位址，以逗號分隔。留空：預設。';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP 出口國家';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP 會為您選擇出口國家。';
+
+  @override
+  String get psiphonPencilQuickReconnect => '快速重新連線';
+
+  @override
+  String get psiphonPencilQuickReconnectHint => '中斷後快速重新連線。';
+
+  @override
+  String get psiphonPencilReconnectDelay => '重新連線延遲（秒）';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 或留空：預設。';
+
+  @override
+  String get psiphonPencilTransport => '傳輸';
+
+  @override
+  String get psiphonPencilEndpoint => '端點';
+
+  @override
+  String get psiphonPencilOuterEndpoint => '外層端點';
+
+  @override
+  String get psiphonPencilInnerEndpoint => '內層端點';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:連接埠。留空：自動。';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => '預設或主機名稱，例如 example.com。';
+
+  @override
+  String get psiphonPencilFragment => 'TLS 分片';
+
+  @override
+  String get psiphonPencilFragmentSize => '分片大小（位元組）';
+
+  @override
+  String get psiphonPencilFragmentDelay => '分片延遲（毫秒）';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => '保活（秒）';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => '國家清單';
+
+  @override
+  String get psiphonPencilNat64Hint => '以逗號分隔的國家代碼，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilConnection => '連線';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => '直連';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN 集合';
+
+  @override
+  String get psiphonPencilCdnHint => '至少選擇一個。';
+
+  @override
+  String get psiphonPencilReadyTimeout => '就緒逾時（秒）';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 到 600。預設：180。';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '重設 $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => '重設所有進階設定';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      '此協定的進階設定將恢復預設。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      '所有進階設定將恢復預設。路由、協定和國家保持不變。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonPencilSaved => '進階設定已儲存。';
+
+  @override
+  String get psiphonPencilSavedLive => '已儲存並套用。新設定已通過流量，因此保留。';
+
+  @override
+  String get psiphonPencilRolledBack => '您之前的設定仍在使用。';
+
+  @override
+  String get psiphonPencilErrorDns => '請輸入最多 4 個有效的 DNS IP 位址。';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay => '重新連線延遲必須為 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorEndpoint => '請以 IP:連接埠 形式輸入端點，或留空。';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer => '外層和內層端點必須不同。';
+
+  @override
+  String get psiphonPencilErrorSni => '請為 SNI 輸入預設或有效主機名稱。';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => '分片大小必須為 0 到 512。';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay => '分片延遲必須為 0 到 1000 毫秒。';
+
+  @override
+  String get psiphonPencilErrorKeepalive => '保活必須為 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorNat64 => '請輸入以逗號分隔的國家代碼，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilErrorCdnSets => '至少選擇一個 CDN 集合。';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout => '就緒逾時必須為 10 到 600 秒。';
+
+  @override
+  String get psiphonErrorInvalidSettings => '某些設定無效。請檢查後重試。';
 }

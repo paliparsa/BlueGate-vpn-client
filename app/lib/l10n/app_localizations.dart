@@ -4988,6 +4988,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get psiphonErrorGeneric;
+
+  /// No description provided for @psiphonPencilCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'Common'**
+  String get psiphonPencilCommon;
+
+  /// No description provided for @psiphonPencilScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan mode'**
+  String get psiphonPencilScan;
+
+  /// No description provided for @psiphonScanTurbo.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo'**
+  String get psiphonScanTurbo;
+
+  /// No description provided for @psiphonValueBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get psiphonValueBalanced;
+
+  /// No description provided for @psiphonScanThorough.
+  ///
+  /// In en, this message translates to:
+  /// **'Thorough'**
+  String get psiphonScanThorough;
+
+  /// No description provided for @psiphonScanVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get psiphonScanVerified;
+
+  /// No description provided for @psiphonScanIronclad.
+  ///
+  /// In en, this message translates to:
+  /// **'Ironclad'**
+  String get psiphonScanIronclad;
+
+  /// No description provided for @psiphonPencilObfuscation.
+  ///
+  /// In en, this message translates to:
+  /// **'Obfuscation'**
+  String get psiphonPencilObfuscation;
+
+  /// No description provided for @psiphonValueAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get psiphonValueAuto;
+
+  /// No description provided for @psiphonValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get psiphonValueOff;
+
+  /// No description provided for @psiphonObfuscationLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get psiphonObfuscationLight;
+
+  /// No description provided for @psiphonObfuscationFirewall.
+  ///
+  /// In en, this message translates to:
+  /// **'Firewall'**
+  String get psiphonObfuscationFirewall;
+
+  /// No description provided for @psiphonObfuscationGfw.
+  ///
+  /// In en, this message translates to:
+  /// **'GFW'**
+  String get psiphonObfuscationGfw;
+
+  /// No description provided for @psiphonObfuscationAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggressive'**
+  String get psiphonObfuscationAggressive;
+
+  /// No description provided for @psiphonPencilIpVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'IP version'**
+  String get psiphonPencilIpVersion;
+
+  /// No description provided for @psiphonIpBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv4 + IPv6'**
+  String get psiphonIpBoth;
+
+  /// No description provided for @psiphonPencilDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS inside the tunnel'**
+  String get psiphonPencilDns;
+
+  /// No description provided for @psiphonPencilDnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 4 IP addresses, separated by commas. Empty: default.'**
+  String get psiphonPencilDnsHint;
+
+  /// No description provided for @psiphonPencilExitCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP exit country'**
+  String get psiphonPencilExitCountry;
+
+  /// No description provided for @psiphonPencilExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP picks the exit country for you.'**
+  String get psiphonPencilExitHint;
+
+  /// No description provided for @psiphonPencilQuickReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick reconnect'**
+  String get psiphonPencilQuickReconnect;
+
+  /// No description provided for @psiphonPencilQuickReconnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect quickly after a drop.'**
+  String get psiphonPencilQuickReconnectHint;
+
+  /// No description provided for @psiphonPencilReconnectDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect delay (seconds)'**
+  String get psiphonPencilReconnectDelay;
+
+  /// No description provided for @psiphonPencilZeroDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'0 or empty: default.'**
+  String get psiphonPencilZeroDefault;
+
+  /// No description provided for @psiphonPencilTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get psiphonPencilTransport;
+
+  /// No description provided for @psiphonPencilEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint'**
+  String get psiphonPencilEndpoint;
+
+  /// No description provided for @psiphonPencilOuterEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer endpoint'**
+  String get psiphonPencilOuterEndpoint;
+
+  /// No description provided for @psiphonPencilInnerEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inner endpoint'**
+  String get psiphonPencilInnerEndpoint;
+
+  /// No description provided for @psiphonPencilEndpointHint.
+  ///
+  /// In en, this message translates to:
+  /// **'IP:port. Empty: automatic.'**
+  String get psiphonPencilEndpointHint;
+
+  /// No description provided for @psiphonPencilSni.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI'**
+  String get psiphonPencilSni;
+
+  /// No description provided for @psiphonPencilSniHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A preset or a hostname, e.g. example.com.'**
+  String get psiphonPencilSniHint;
+
+  /// No description provided for @psiphonPencilFragment.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS fragmentation'**
+  String get psiphonPencilFragment;
+
+  /// No description provided for @psiphonPencilFragmentSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment size (bytes)'**
+  String get psiphonPencilFragmentSize;
+
+  /// No description provided for @psiphonPencilFragmentDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment delay (ms)'**
+  String get psiphonPencilFragmentDelay;
+
+  /// No description provided for @psiphonPencilEch.
+  ///
+  /// In en, this message translates to:
+  /// **'ECH'**
+  String get psiphonPencilEch;
+
+  /// No description provided for @psiphonPencilOpener.
+  ///
+  /// In en, this message translates to:
+  /// **'Opener'**
+  String get psiphonPencilOpener;
+
+  /// No description provided for @psiphonPencilKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Keepalive (seconds)'**
+  String get psiphonPencilKeepalive;
+
+  /// No description provided for @psiphonPencilNat64.
+  ///
+  /// In en, this message translates to:
+  /// **'NAT64'**
+  String get psiphonPencilNat64;
+
+  /// No description provided for @psiphonPencilNat64Custom.
+  ///
+  /// In en, this message translates to:
+  /// **'Country list'**
+  String get psiphonPencilNat64Custom;
+
+  /// No description provided for @psiphonPencilNat64Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Country codes separated by commas, e.g. DE, NL.'**
+  String get psiphonPencilNat64Hint;
+
+  /// No description provided for @psiphonPencilConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get psiphonPencilConnection;
+
+  /// No description provided for @psiphonConnectionCdn.
+  ///
+  /// In en, this message translates to:
+  /// **'CDN'**
+  String get psiphonConnectionCdn;
+
+  /// No description provided for @psiphonConnectionDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get psiphonConnectionDirect;
+
+  /// No description provided for @psiphonPencilCdnSets.
+  ///
+  /// In en, this message translates to:
+  /// **'CDN sets'**
+  String get psiphonPencilCdnSets;
+
+  /// No description provided for @psiphonPencilCdnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one.'**
+  String get psiphonPencilCdnHint;
+
+  /// No description provided for @psiphonPencilReadyTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready timeout (seconds)'**
+  String get psiphonPencilReadyTimeout;
+
+  /// No description provided for @psiphonPencilReadyTimeoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'10 to 600. Default: 180.'**
+  String get psiphonPencilReadyTimeoutHint;
+
+  /// No description provided for @psiphonPencilResetProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset {protocol}'**
+  String psiphonPencilResetProtocol(String protocol);
+
+  /// No description provided for @psiphonPencilResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all advanced settings'**
+  String get psiphonPencilResetAll;
+
+  /// No description provided for @psiphonPencilResetProtocolBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This protocol\'s advanced settings go back to their defaults. Nothing is saved until you tap Save.'**
+  String get psiphonPencilResetProtocolBody;
+
+  /// No description provided for @psiphonPencilResetAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All advanced settings go back to their defaults. Route, protocol and country stay. Nothing is saved until you tap Save.'**
+  String get psiphonPencilResetAllBody;
+
+  /// No description provided for @psiphonPencilSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings saved.'**
+  String get psiphonPencilSaved;
+
+  /// No description provided for @psiphonPencilSavedLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved and applied. The new settings carried traffic, so they stay.'**
+  String get psiphonPencilSavedLive;
+
+  /// No description provided for @psiphonPencilRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Your previous settings are still in use.'**
+  String get psiphonPencilRolledBack;
+
+  /// No description provided for @psiphonPencilErrorDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter up to 4 valid DNS IP addresses.'**
+  String get psiphonPencilErrorDns;
+
+  /// No description provided for @psiphonPencilErrorReconnectDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect delay must be 0 to 120 seconds.'**
+  String get psiphonPencilErrorReconnectDelay;
+
+  /// No description provided for @psiphonPencilErrorEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an endpoint as IP:port, or leave it empty.'**
+  String get psiphonPencilErrorEndpoint;
+
+  /// No description provided for @psiphonPencilErrorEndpointsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer and inner endpoints must be different.'**
+  String get psiphonPencilErrorEndpointsDiffer;
+
+  /// No description provided for @psiphonPencilErrorSni.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a preset or a valid hostname for SNI.'**
+  String get psiphonPencilErrorSni;
+
+  /// No description provided for @psiphonPencilErrorFragmentSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment size must be 0 to 512.'**
+  String get psiphonPencilErrorFragmentSize;
+
+  /// No description provided for @psiphonPencilErrorFragmentDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment delay must be 0 to 1000 ms.'**
+  String get psiphonPencilErrorFragmentDelay;
+
+  /// No description provided for @psiphonPencilErrorKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Keepalive must be 0 to 120 seconds.'**
+  String get psiphonPencilErrorKeepalive;
+
+  /// No description provided for @psiphonPencilErrorNat64.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter country codes separated by commas, e.g. DE, NL.'**
+  String get psiphonPencilErrorNat64;
+
+  /// No description provided for @psiphonPencilErrorCdnSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one CDN set.'**
+  String get psiphonPencilErrorCdnSets;
+
+  /// No description provided for @psiphonPencilErrorReadyTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready timeout must be 10 to 600 seconds.'**
+  String get psiphonPencilErrorReadyTimeout;
+
+  /// No description provided for @psiphonErrorInvalidSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Some settings are not valid. Check them and try again.'**
+  String get psiphonErrorInvalidSettings;
 }
 
 class _AppLocalizationsDelegate

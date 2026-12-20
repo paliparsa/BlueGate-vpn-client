@@ -218,14 +218,29 @@ void main() {
     expect(find.text('WARP + Psiphon'), findsWidgets);
     expect(find.text('Romania'), findsWidgets);
     expect(find.text('MASQUE'), findsOneWidget);
-    // The pencil is disabled, not faked.
+    // The pencil opens the advanced settings for the protocol.
     final pencil = tester.widget<IconButton>(
       find.ancestor(
         of: find.byIcon(Icons.edit_outlined),
         matching: find.byType(IconButton),
       ),
     );
-    expect(pencil.onPressed, isNull);
+    expect(pencil.onPressed, isNotNull);
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Advanced settings'), findsWidgets);
+    expect(find.text('Scan mode'), findsOneWidget);
+    // Saving disconnected just saves through the core and closes.
+    // The top-bar save check, as in the profile editor.
+    await tester.tap(find.byIcon(Icons.check_rounded).first);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.saves, 1);
+    expect(api.aetherSettings['common'], isA<Map<String, Object?>>());
+    expect(find.text('Advanced settings saved.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
 
     await tester.tap(find.text('Connect'));
     await tester.pump();

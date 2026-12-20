@@ -2796,4 +2796,222 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get psiphonPencilCommon => 'Common';
+
+  @override
+  String get psiphonPencilScan => 'Scan mode';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Balanced';
+
+  @override
+  String get psiphonScanThorough => 'Thorough';
+
+  @override
+  String get psiphonScanVerified => 'Verified';
+
+  @override
+  String get psiphonScanIronclad => 'Ironclad';
+
+  @override
+  String get psiphonPencilObfuscation => 'Obfuscation';
+
+  @override
+  String get psiphonValueAuto => 'Auto';
+
+  @override
+  String get psiphonValueOff => 'Off';
+
+  @override
+  String get psiphonObfuscationLight => 'Light';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Firewall';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Aggressive';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP version';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS inside the tunnel';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Up to 4 IP addresses, separated by commas. Empty: default.';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP exit country';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP picks the exit country for you.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Quick reconnect';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Reconnect quickly after a drop.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'Reconnect delay (seconds)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 or empty: default.';
+
+  @override
+  String get psiphonPencilTransport => 'Transport';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Outer endpoint';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Inner endpoint';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Empty: automatic.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'A preset or a hostname, e.g. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'TLS fragmentation';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Fragment size (bytes)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Fragment delay (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (seconds)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Country list';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Country codes separated by commas, e.g. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Connection';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Direct';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN sets';
+
+  @override
+  String get psiphonPencilCdnHint => 'Choose at least one.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Ready timeout (seconds)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 to 600. Default: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'Reset $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Reset all advanced settings';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'This protocol\'s advanced settings go back to their defaults. Nothing is saved until you tap Save.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'All advanced settings go back to their defaults. Route, protocol and country stay. Nothing is saved until you tap Save.';
+
+  @override
+  String get psiphonPencilSaved => 'Advanced settings saved.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Saved and applied. The new settings carried traffic, so they stay.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'Your previous settings are still in use.';
+
+  @override
+  String get psiphonPencilErrorDns => 'Enter up to 4 valid DNS IP addresses.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Reconnect delay must be 0 to 120 seconds.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Enter an endpoint as IP:port, or leave it empty.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Outer and inner endpoints must be different.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Enter a preset or a valid hostname for SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'Fragment size must be 0 to 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'Fragment delay must be 0 to 1000 ms.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'Keepalive must be 0 to 120 seconds.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Enter country codes separated by commas, e.g. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Choose at least one CDN set.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'Ready timeout must be 10 to 600 seconds.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Some settings are not valid. Check them and try again.';
 }

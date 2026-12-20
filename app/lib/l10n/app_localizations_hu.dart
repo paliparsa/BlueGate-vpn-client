@@ -2805,4 +2805,226 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'Valami hiba történt. Próbáld újra.';
+
+  @override
+  String get psiphonPencilCommon => 'Általános';
+
+  @override
+  String get psiphonPencilScan => 'Szkennelési mód';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Kiegyensúlyozott';
+
+  @override
+  String get psiphonScanThorough => 'Alapos';
+
+  @override
+  String get psiphonScanVerified => 'Ellenőrzött';
+
+  @override
+  String get psiphonScanIronclad => 'Páncélozott';
+
+  @override
+  String get psiphonPencilObfuscation => 'Obfuszkáció';
+
+  @override
+  String get psiphonValueAuto => 'Auto';
+
+  @override
+  String get psiphonValueOff => 'Ki';
+
+  @override
+  String get psiphonObfuscationLight => 'Enyhe';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Tűzfal';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresszív';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP-verzió';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS az alagútban';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Legfeljebb 4 IP-cím, vesszővel elválasztva. Üres: alapértelmezett.';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP kilépő ország';
+
+  @override
+  String get psiphonPencilExitHint =>
+      'A WARP választja ki helyetted a kilépő országot.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Gyors újracsatlakozás';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Szakadás után gyors újracsatlakozás.';
+
+  @override
+  String get psiphonPencilReconnectDelay =>
+      'Újracsatlakozási késleltetés (másodperc)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 vagy üres: alapértelmezett.';
+
+  @override
+  String get psiphonPencilTransport => 'Szállítás';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Külső endpoint';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Belső endpoint';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Üres: automatikus.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Előbeállítás vagy hosztnév, pl. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'TLS-töredezettség';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Töredék mérete (bájt)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Töredék késleltetése (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (másodperc)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Országlista';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Országkódok vesszővel elválasztva, pl. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Kapcsolat';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Közvetlen';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN-készletek';
+
+  @override
+  String get psiphonPencilCdnHint => 'Válassz legalább egyet.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Készültségi időkorlát (másodperc)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint =>
+      '10 és 600 között. Alapértelmezett: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '$protocol visszaállítása';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Minden haladó beállítás visszaállítása';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Ennek a protokollnak a haladó beállításai alapértelmezetté válnak. Semmi nem mentődik, amíg meg nem nyomod a Mentést.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Minden haladó beállítás alapértelmezetté válik. Az útvonal, a protokoll és az ország marad. Semmi nem mentődik, amíg meg nem nyomod a Mentést.';
+
+  @override
+  String get psiphonPencilSaved => 'Haladó beállítások mentve.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Mentve és alkalmazva. Az új beállítások átengedték a forgalmat, így maradnak.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'A korábbi beállításaid vannak továbbra is használatban.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'Adj meg legfeljebb 4 érvényes DNS IP-címet.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Az újracsatlakozási késleltetés 0 és 120 másodperc között legyen.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Add meg az endpointot IP:port formában, vagy hagyd üresen.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'A külső és belső endpointnak különböznie kell.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Adj meg előbeállítást vagy érvényes hosztnevet az SNI-hez.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'A töredék mérete 0 és 512 között legyen.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'A töredék késleltetése 0 és 1000 ms között legyen.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'A keepalive 0 és 120 másodperc között legyen.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Add meg az országkódokat vesszővel elválasztva, pl. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Válassz legalább egy CDN-készletet.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'A készültségi időkorlát 10 és 600 másodperc között legyen.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Néhány beállítás érvénytelen. Ellenőrizd őket, és próbáld újra.';
 }

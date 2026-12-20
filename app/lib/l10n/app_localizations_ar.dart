@@ -2795,4 +2795,221 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
+
+  @override
+  String get psiphonPencilCommon => 'عام';
+
+  @override
+  String get psiphonPencilScan => 'وضع الفحص';
+
+  @override
+  String get psiphonScanTurbo => 'توربو';
+
+  @override
+  String get psiphonValueBalanced => 'متوازن';
+
+  @override
+  String get psiphonScanThorough => 'شامل';
+
+  @override
+  String get psiphonScanVerified => 'مُتحقق منه';
+
+  @override
+  String get psiphonScanIronclad => 'مدرّع';
+
+  @override
+  String get psiphonPencilObfuscation => 'التمويه';
+
+  @override
+  String get psiphonValueAuto => 'تلقائي';
+
+  @override
+  String get psiphonValueOff => 'إيقاف';
+
+  @override
+  String get psiphonObfuscationLight => 'خفيف';
+
+  @override
+  String get psiphonObfuscationFirewall => 'جدار ناري';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'عدواني';
+
+  @override
+  String get psiphonPencilIpVersion => 'إصدار IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS داخل النفق';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'حتى 4 عناوين IP، مفصولة بفواصل. فارغ: الافتراضي.';
+
+  @override
+  String get psiphonPencilExitCountry => 'بلد خروج WARP';
+
+  @override
+  String get psiphonPencilExitHint => 'يختار WARP بلد الخروج عنك.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'إعادة اتصال سريعة';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'إعادة الاتصال بسرعة بعد الانقطاع.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'تأخير إعادة الاتصال (ثوانٍ)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 أو فارغ: الافتراضي.';
+
+  @override
+  String get psiphonPencilTransport => 'النقل';
+
+  @override
+  String get psiphonPencilEndpoint => 'نقطة النهاية';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'نقطة النهاية الخارجية';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'نقطة النهاية الداخلية';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. فارغ: تلقائي.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => 'إعداد مسبق أو اسم مضيف، مثل example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'تجزئة TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'حجم الجزء (بايت)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'تأخير الجزء (مللي ثانية)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'إبقاء الاتصال (ثوانٍ)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'قائمة البلدان';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'رموز البلدان مفصولة بفواصل، مثل DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'الاتصال';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'مباشر';
+
+  @override
+  String get psiphonPencilCdnSets => 'مجموعات CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'اختر واحدة على الأقل.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'مهلة الجاهزية (ثوانٍ)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 إلى 600. الافتراضي: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'إعادة تعيين $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'إعادة تعيين كل الإعدادات المتقدمة';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'تعود الإعدادات المتقدمة لهذا البروتوكول إلى الافتراضي. لا يُحفظ شيء حتى تضغط حفظ.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'تعود كل الإعدادات المتقدمة إلى الافتراضي. يبقى المسار والبروتوكول والبلد. لا يُحفظ شيء حتى تضغط حفظ.';
+
+  @override
+  String get psiphonPencilSaved => 'حُفظت الإعدادات المتقدمة.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'حُفظ وطُبّق. الإعدادات الجديدة مرّرت الحركة، لذا تبقى.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'إعداداتك السابقة ما زالت قيد الاستخدام.';
+
+  @override
+  String get psiphonPencilErrorDns => 'أدخل حتى 4 عناوين IP صالحة لـ DNS.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'يجب أن يكون تأخير إعادة الاتصال من 0 إلى 120 ثانية.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'أدخل نقطة نهاية بصيغة IP:port أو اتركها فارغة.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'يجب أن تختلف نقطتا النهاية الخارجية والداخلية.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'أدخل إعدادًا مسبقًا أو اسم مضيف صالحًا لـ SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'يجب أن يكون حجم الجزء من 0 إلى 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'يجب أن يكون تأخير الجزء من 0 إلى 1000 مللي ثانية.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'يجب أن يكون إبقاء الاتصال من 0 إلى 120 ثانية.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'أدخل رموز البلدان مفصولة بفواصل، مثل DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'اختر مجموعة CDN واحدة على الأقل.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'يجب أن تكون مهلة الجاهزية من 10 إلى 600 ثانية.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'بعض الإعدادات غير صالحة. تحقق منها وحاول مرة أخرى.';
 }

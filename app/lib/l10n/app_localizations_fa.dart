@@ -2773,4 +2773,221 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get psiphonErrorGeneric => 'مشکلی پیش آمد. دوباره امتحان کن.';
+
+  @override
+  String get psiphonPencilCommon => 'عمومی';
+
+  @override
+  String get psiphonPencilScan => 'حالت اسکن';
+
+  @override
+  String get psiphonScanTurbo => 'توربو';
+
+  @override
+  String get psiphonValueBalanced => 'متعادل';
+
+  @override
+  String get psiphonScanThorough => 'دقیق';
+
+  @override
+  String get psiphonScanVerified => 'تاییدشده';
+
+  @override
+  String get psiphonScanIronclad => 'زرهی';
+
+  @override
+  String get psiphonPencilObfuscation => 'مبهم‌سازی';
+
+  @override
+  String get psiphonValueAuto => 'خودکار';
+
+  @override
+  String get psiphonValueOff => 'خاموش';
+
+  @override
+  String get psiphonObfuscationLight => 'سبک';
+
+  @override
+  String get psiphonObfuscationFirewall => 'فایروال';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'تهاجمی';
+
+  @override
+  String get psiphonPencilIpVersion => 'نسخه IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS داخل تونل';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'حداکثر ۴ آدرس IP، با ویرگول جدا کن. خالی: پیش‌فرض.';
+
+  @override
+  String get psiphonPencilExitCountry => 'کشور خروجی WARP';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP کشور خروجی را خودش انتخاب می‌کند.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'اتصال مجدد سریع';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'بعد از قطع شدن، سریع دوباره وصل شو.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'تاخیر اتصال مجدد (ثانیه)';
+
+  @override
+  String get psiphonPencilZeroDefault => '۰ یا خالی: پیش‌فرض.';
+
+  @override
+  String get psiphonPencilTransport => 'انتقال';
+
+  @override
+  String get psiphonPencilEndpoint => 'اندپوینت';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'اندپوینت بیرونی';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'اندپوینت داخلی';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. خالی: خودکار.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'یک پیش‌فرض یا نام میزبان، مثل example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'تکه‌تکه‌سازی TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'اندازه تکه (بایت)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'تاخیر تکه (میلی‌ثانیه)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'نگه‌داری اتصال (ثانیه)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'فهرست کشورها';
+
+  @override
+  String get psiphonPencilNat64Hint => 'کد کشورها با ویرگول، مثل DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'نوع اتصال';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'مستقیم';
+
+  @override
+  String get psiphonPencilCdnSets => 'مجموعه‌های CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'حداقل یکی را انتخاب کن.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'مهلت آماده‌شدن (ثانیه)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '۱۰ تا ۶۰۰. پیش‌فرض: ۱۸۰.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'بازنشانی $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'بازنشانی همه تنظیمات پیشرفته';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'تنظیمات پیشرفته این پروتکل به پیش‌فرض برمی‌گردد. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'همه تنظیمات پیشرفته به پیش‌فرض برمی‌گردد. مسیر، پروتکل و کشور می‌مانند. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.';
+
+  @override
+  String get psiphonPencilSaved => 'تنظیمات پیشرفته ذخیره شد.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'ذخیره و اعمال شد. تنظیمات جدید ترافیک را رد کردند، پس می‌مانند.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'تنظیمات قبلی‌ات هنوز در حال استفاده است.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'حداکثر ۴ آدرس IP معتبر برای DNS وارد کن.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'تاخیر اتصال مجدد باید ۰ تا ۱۲۰ ثانیه باشد.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'اندپوینت را به شکل IP:port وارد کن یا خالی بگذار.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'اندپوینت بیرونی و داخلی باید متفاوت باشند.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'برای SNI یک پیش‌فرض یا نام میزبان معتبر وارد کن.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => 'اندازه تکه باید ۰ تا ۵۱۲ باشد.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'تاخیر تکه باید ۰ تا ۱۰۰۰ میلی‌ثانیه باشد.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'نگه‌داری اتصال باید ۰ تا ۱۲۰ ثانیه باشد.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'کد کشورها را با ویرگول وارد کن، مثل DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'حداقل یک مجموعه CDN انتخاب کن.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'مهلت آماده‌شدن باید ۱۰ تا ۶۰۰ ثانیه باشد.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'بعضی تنظیمات معتبر نیستند. بررسی‌شان کن و دوباره امتحان کن.';
 }
