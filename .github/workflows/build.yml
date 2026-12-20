@@ -216,15 +216,27 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
-          cache-dependency-path: |
-            app/android/**/*.gradle*
-            app/android/**/gradle-wrapper.properties
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # Dependencies only: no build outputs, daemon state, locks, signing
+      # files, APKs, or core.aar. Saved explicitly after Build below, even
+      # when Maven rate-limits the job, so partial downloads are reused.
+      - name: Restore Android dependency cache
+        id: android-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*/descriptors
+            ~/.gradle/wrapper/dists
+            ~/.pub-cache/hosted
+            ~/.pub-cache/hosted-hashes
+          key: android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/**/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: |
+            android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
       - name: Cache gomobile
         id: gomobile-cache
         uses: actions/cache@v4
@@ -333,12 +345,47 @@ jobs:
           cd app
           flutter pub get --enforce-lockfile
           mkdir -p ../out
-          flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk"
+          build_apks() {
+            flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v &&
+            for abi in arm64-v8a armeabi-v7a x86_64; do
+              cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk" || return
+            done &&
+            flutter build apk --release --dart-define=APP_VERSION=$v &&
+            cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
+          }
+          attempt=1
+          while true; do
+            log="$RUNNER_TEMP/android-build-$attempt.log"
+            if build_apks 2>&1 | tee "$log"; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ] || ! grep -Eiq '429|Too Many Requests|Could not GET|Connection reset|timed out|Temporary failure|Network is unreachable' "$log"; then
+              exit 1
+            fi
+            if [ "$attempt" -eq 1 ]; then delay=60; else delay=180; fi
+            echo "Android dependency download hit a network/rate-limit error; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+            sleep "$delay"
+            attempt=$((attempt + 1))
           done
-          flutter build apk --release --dart-define=APP_VERSION=$v
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
+      - name: Prepare Android dependency cache paths
+        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.gradle/caches/modules-2/files-2.1
+          mkdir -p ~/.gradle/caches/modules-2/metadata-cache/descriptors
+          mkdir -p ~/.gradle/wrapper/dists
+          mkdir -p ~/.pub-cache/hosted ~/.pub-cache/hosted-hashes
+          du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists ~/.pub-cache 2>/dev/null || true
+      - name: Save Android dependency cache
+        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*/descriptors
+            ~/.gradle/wrapper/dists
+            ~/.pub-cache/hosted
+            ~/.pub-cache/hosted-hashes
+          key: ${{ steps.android-cache.outputs.cache-primary-key }}
       - name: Verify APKs
         run: |
           ls out/*.apk | sort > "$RUNNER_TEMP/apks.txt"
