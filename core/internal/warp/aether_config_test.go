@@ -45,7 +45,7 @@ func TestParseAetherConfigDefaultsAndNormalization(t *testing.T) {
 	cfg, err := ParseAetherConfig([]byte(`{
 		"schemaVersion": 1,
 		"protocol": " GOOL ",
-		"transport": "UDP",
+		"transport": "H2",
 		"placement": "psiphon-first",
 		"region": "Europe",
 		"exitLoc": "de",
@@ -54,10 +54,10 @@ func TestParseAetherConfigDefaultsAndNormalization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Protocol != ProtocolGool || cfg.Transport != TransportUDP || cfg.Region != "europe" || cfg.ExitLoc != "DE" {
+	if cfg.Protocol != ProtocolGool || cfg.Transport != TransportH2 || cfg.Region != "europe" || cfg.ExitLoc != "DE" {
 		t.Fatalf("not normalized: %+v", cfg)
 	}
-	if cfg.Mode != ModeAuto || cfg.Scan != ScanTurbo || cfg.IPVersion != IPVersionAuto {
+	if cfg.Mode != ModeAuto || cfg.Scan != ScanTurbo || cfg.IPVersion != IPVersionIPv4 {
 		t.Fatalf("defaults not applied: %+v", cfg)
 	}
 	if len(cfg.Advanced.PsiphonProtocols) != 2 || cfg.Advanced.PsiphonProtocols[0] != "quic" {
@@ -79,10 +79,9 @@ func TestParseAetherConfigRejects(t *testing.T) {
 		"not object":             `[]`,
 		"bad protocol":           `{"schemaVersion":1,"protocol":"tor"}`,
 		"wg h2":                  `{"schemaVersion":1,"protocol":"wg","transport":"h2"}`,
-		"masque placement":       `{"schemaVersion":1,"protocol":"masque","placement":"psiphon-first"}`,
-		"gool placement":         `{"schemaVersion":1,"protocol":"gool","placement":"none"}`,
-		"mim placement":          `{"schemaVersion":1,"protocol":"mim","placement":"psiphon-first"}`,
-		"masque exitLoc":         `{"schemaVersion":1,"protocol":"masque","exitLoc":"DE"}`,
+		"masque reverse h3":      `{"schemaVersion":1,"protocol":"masque","placement":"psiphon-first","transport":"h3"}`,
+		"wg reverse":             `{"schemaVersion":1,"protocol":"wg","placement":"psiphon-first","transport":"udp"}`,
+		"mim reverse h3":         `{"schemaVersion":1,"protocol":"mim","placement":"psiphon-first","transport":"h3"}`,
 		"bad exitLoc":            `{"schemaVersion":1,"protocol":"gool","placement":"psiphon-first","exitLoc":"DEU"}`,
 		"bad region":             `{"schemaVersion":1,"region":"moon"}`,
 		"fast full scan":         `{"schemaVersion":1,"mode":"fast","scan":"full"}`,
@@ -115,11 +114,11 @@ func TestParseAetherConfigRejects(t *testing.T) {
 
 func TestAetherConfigValidShapes(t *testing.T) {
 	for name, data := range map[string]string{
-		"wg manual scan off": `{"schemaVersion":1,"protocol":"wg","transport":"udp","mode":"manual","scan":"off","advanced":{"mtu":1280,"endpointPort":51820}}`,
-		"wg-over-masque h3":  `{"schemaVersion":1,"protocol":"wg-over-masque","transport":"h3","ipVersion":"ipv6","advanced":{"endpointPort":8443,"mtu":1500}}`,
-		"mim stealth":        `{"schemaVersion":1,"protocol":"mim","placement":"warp-first","mode":"stealth","exitLoc":"NL","obfuscation":{"profile":"strong","noize":{"enabled":true,"packets":64,"minBytes":64,"maxBytes":1400,"intervalMs":1000}},"advanced":{"psiphonProtocols":["fronted-meek"]}}`,
+		"wg direct":          `{"schemaVersion":1,"protocol":"wg","transport":"udp","mode":"direct","scan":"balanced","advanced":{"mtu":1280,"endpointPort":51820}}`,
+		"gool h3":            `{"schemaVersion":1,"protocol":"gool","transport":"h3","ipVersion":"v6","advanced":{"endpointPort":8443,"mtu":1420}}`,
+		"mim aggressive":     `{"schemaVersion":1,"protocol":"mim","placement":"warp-first","mode":"cdn","exitLoc":"NL","obfuscation":{"profile":"aggressive","noize":{"enabled":true,"packets":64,"minBytes":64,"maxBytes":1400,"intervalMs":1000}},"advanced":{"psiphonProtocols":["fronted-meek"]}}`,
 		"reconnect disabled": `{"schemaVersion":1,"advanced":{"reconnect":{"enabled":false,"initialBackoffMs":2000,"maxBackoffMs":60000}}}`,
-		"gool fast":          `{"schemaVersion":1,"protocol":"gool","placement":"psiphon-first","mode":"fast","scan":"quick","exitLoc":"auto"}`,
+		"gool chain":         `{"schemaVersion":1,"protocol":"gool","placement":"psiphon-first","transport":"h2","mode":"auto","scan":"turbo","exitLoc":"auto"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg, err := ParseAetherConfig([]byte(data))
@@ -166,7 +165,7 @@ func TestCapabilityContract(t *testing.T) {
 		"protocol extra transport": func(c *Capability) {
 			c.Protocols[1].Transports = append(c.Protocols[1].Transports, "h2")
 		},
-		"exitLoc flag":      func(c *Capability) { c.Protocols[0].SupportsExitLoc = true },
+		"exitLoc flag":      func(c *Capability) { c.Protocols[0].SupportsExitLoc = false },
 		"baked identity":    func(c *Capability) { c.Psiphon.BakedIdentity = true },
 		"baked server list": func(c *Capability) { c.Psiphon.BakedServerList = true },
 		"authorized config optional": func(c *Capability) {

@@ -435,7 +435,19 @@ func engineEnv(extra ...string) []string {
 	// (capability.json runtime.staticCpp, checked by the warp-engine action
 	// and warp.ParseCapability), so no libc++_shared.so is expected beside
 	// libaether.so/libpsiphon.so on Android.
-	env := append(os.Environ(), "NO_COLOR=1")
+	// Scrub inherited AETHER_*/RUST_LOG: the new engine reads ~100 such
+	// variables, and an inherited AETHER_PSIPHON/AETHER_TOR must never start
+	// the helper or change the tunnel. Only explicit extra/tuning values,
+	// appended after, may set them; Psiphon/Tor stay off in package 1.
+	env := []string{}
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "AETHER_") || name == "RUST_LOG" {
+			continue
+		}
+		env = append(env, kv)
+	}
+	env = append(env, "NO_COLOR=1", "AETHER_PSIPHON=off", "AETHER_TOR=off")
 	return append(env, extra...)
 }
 

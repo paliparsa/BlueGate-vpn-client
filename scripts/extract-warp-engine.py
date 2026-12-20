@@ -106,7 +106,7 @@ fields = ["schemaVersion", "protocol", "transport", "placement", "region", "mode
 if sorted(cap["configFields"]) != sorted(fields) or len(cap["configFields"]) != len(fields):
     fail(f"configFields {cap['configFields']!r} do not match schema v1")
 protocols = {p.get("name") for p in cap["protocols"]}
-if protocols != {"masque", "wg", "gool", "mim", "wg-over-masque"} or len(cap["protocols"]) != 5:
+if protocols != {"masque", "wg", "gool", "mim", "gool-classic"} or len(cap["protocols"]) != 5:
     fail(f"protocols {sorted(str(p) for p in protocols)} are not the schema v1 set")
 
 for name, data in files.items():

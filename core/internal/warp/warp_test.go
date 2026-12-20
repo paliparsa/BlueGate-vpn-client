@@ -101,3 +101,21 @@ func TestColo(t *testing.T) {
 		t.Fatalf("%+v", info)
 	}
 }
+
+func TestEngineEnvScrubsInheritedAetherVars(t *testing.T) {
+	t.Setenv("AETHER_PSIPHON", "only")
+	t.Setenv("AETHER_TOR", "1")
+	t.Setenv("RUST_LOG", "debug")
+	env := engineEnv("AETHER_SCAN=turbo")
+	joined := "\n" + strings.Join(env, "\n") + "\n"
+	for _, bad := range []string{"\nAETHER_PSIPHON=only\n", "\nAETHER_TOR=1\n", "\nRUST_LOG=debug\n"} {
+		if strings.Contains(joined, bad) {
+			t.Fatalf("inherited %q survived engineEnv", bad)
+		}
+	}
+	for _, want := range []string{"\nAETHER_PSIPHON=off\n", "\nAETHER_TOR=off\n", "\nAETHER_SCAN=turbo\n"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("engineEnv missing %q", want)
+		}
+	}
+}

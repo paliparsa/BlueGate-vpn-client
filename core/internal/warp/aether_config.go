@@ -39,11 +39,11 @@ const (
 
 // Aether protocols.
 const (
-	ProtocolMASQUE       = "masque"
-	ProtocolWG           = "wg"
-	ProtocolGool         = "gool"
-	ProtocolMim          = "mim"
-	ProtocolWGOverMASQUE = "wg-over-masque"
+	ProtocolMASQUE      = "masque"
+	ProtocolWG          = "wg"
+	ProtocolGool        = "gool"
+	ProtocolMim         = "mim"
+	ProtocolGoolClassic = "gool-classic"
 )
 
 // Aether transports. "auto" lets the engine choose among the transports the
@@ -63,36 +63,38 @@ const (
 	PlacementNone         = "none"
 	PlacementPsiphonFirst = "psiphon-first"
 	PlacementWarpFirst    = "warp-first"
+	PlacementPsiphonOnly  = "psiphon-only"
 )
 
 // Aether modes and scan policies.
 const (
-	ModeAuto    = "auto"
-	ModeManual  = "manual"
-	ModeFast    = "fast"
-	ModeStable  = "stable"
-	ModeStealth = "stealth"
+	ModeAuto   = "auto"
+	ModeCDN    = "cdn"
+	ModeDirect = "direct"
 
-	ScanOff   = "off"
-	ScanQuick = "quick"
-	ScanTurbo = "turbo"
-	ScanFull  = "full"
+	ScanTurbo    = "turbo"
+	ScanBalanced = "balanced"
+	ScanThorough = "thorough"
+	ScanVerified = "verified"
+	ScanIronclad = "ironclad"
 )
 
 // Aether IP versions.
 const (
-	IPVersionAuto = "auto"
-	IPVersionIPv4 = "ipv4"
-	IPVersionIPv6 = "ipv6"
-	IPVersionDual = "dual"
+	IPVersionIPv4 = "v4"
+	IPVersionIPv6 = "v6"
+	IPVersionBoth = "both"
 )
 
 // Obfuscation profiles.
 const (
-	ObfuscationOff      = "off"
-	ObfuscationLight    = "light"
-	ObfuscationBalanced = "balanced"
-	ObfuscationStrong   = "strong"
+	ObfuscationAuto       = "auto"
+	ObfuscationOff        = "off"
+	ObfuscationLight      = "light"
+	ObfuscationFirewall   = "firewall"
+	ObfuscationBalanced   = "balanced"
+	ObfuscationGFW        = "gfw"
+	ObfuscationAggressive = "aggressive"
 )
 
 // AetherConfig is schema version 1 of the user-level Aether settings.
@@ -158,16 +160,16 @@ func DefaultAetherConfig() AetherConfig {
 	return AetherConfig{
 		SchemaVersion: AetherConfigSchemaVersion,
 		Protocol:      ProtocolMASQUE,
-		Transport:     TransportAuto,
+		Transport:     TransportH2,
 		Placement:     PlacementNone,
 		Region:        "auto",
 		Mode:          ModeAuto,
 		Scan:          ScanTurbo,
 		Obfuscation: Obfuscation{
-			Profile: ObfuscationOff,
+			Profile: ObfuscationAuto,
 			Noize:   Noize{},
 		},
-		IPVersion: IPVersionAuto,
+		IPVersion: IPVersionIPv4,
 		ExitLoc:   "auto",
 		Advanced: Advanced{
 			HandshakeTimeoutSeconds: 30,
@@ -184,7 +186,7 @@ func DefaultAetherConfig() AetherConfig {
 
 type protocolSpec struct {
 	transports    []string
-	placement     string
+	placements    []string
 	exitLoc       bool
 	psiphon       bool
 	maxMTU        int
@@ -194,35 +196,40 @@ type protocolSpec struct {
 var protocolSpecs = map[string]protocolSpec{
 	ProtocolMASQUE: {
 		transports:    []string{TransportAuto, TransportH2, TransportH3},
-		placement:     PlacementNone,
+		placements:    []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
+		exitLoc:       true,
+		psiphon:       true,
 		maxMTU:        1500,
 		endpointPorts: []int{443, 8443},
 	},
 	ProtocolWG: {
 		transports: []string{TransportAuto, TransportUDP},
-		placement:  PlacementNone,
+		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst},
+		exitLoc:    true,
+		psiphon:    true,
 		maxMTU:     1420,
 	},
 	ProtocolGool: {
-		transports: []string{TransportAuto, TransportUDP, TransportH2, TransportH3},
-		placement:  PlacementPsiphonFirst,
+		transports: []string{TransportAuto, TransportH2, TransportH3},
+		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
 		exitLoc:    true,
 		psiphon:    true,
 		maxMTU:     1420,
 	},
 	ProtocolMim: {
 		transports:    []string{TransportAuto, TransportH2, TransportH3},
-		placement:     PlacementWarpFirst,
+		placements:    []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst, PlacementPsiphonFirst},
 		exitLoc:       true,
 		psiphon:       true,
 		maxMTU:        1500,
 		endpointPorts: []int{443, 8443},
 	},
-	ProtocolWGOverMASQUE: {
-		transports:    []string{TransportAuto, TransportH2, TransportH3},
-		placement:     PlacementNone,
-		maxMTU:        1500,
-		endpointPorts: []int{443, 8443},
+	ProtocolGoolClassic: {
+		transports: []string{TransportAuto, TransportUDP},
+		placements: []string{PlacementNone, PlacementPsiphonOnly, PlacementWarpFirst},
+		exitLoc:    true,
+		psiphon:    true,
+		maxMTU:     1420,
 	},
 }
 
@@ -233,7 +240,7 @@ var ProtocolOrder = []string{
 	ProtocolWG,
 	ProtocolGool,
 	ProtocolMim,
-	ProtocolWGOverMASQUE,
+	ProtocolGoolClassic,
 }
 
 var (
@@ -241,10 +248,10 @@ var (
 		"auto", "africa", "asia", "europe", "middle-east", "north-america",
 		"oceania", "south-america",
 	}
-	aetherModes     = []string{ModeAuto, ModeManual, ModeFast, ModeStable, ModeStealth}
-	aetherScans     = []string{ScanOff, ScanQuick, ScanTurbo, ScanFull}
-	aetherIPVers    = []string{IPVersionAuto, IPVersionIPv4, IPVersionIPv6, IPVersionDual}
-	obfuscationProf = []string{ObfuscationOff, ObfuscationLight, ObfuscationBalanced, ObfuscationStrong}
+	aetherModes     = []string{ModeAuto, ModeCDN, ModeDirect}
+	aetherScans     = []string{ScanTurbo, ScanBalanced, ScanThorough, ScanVerified, ScanIronclad}
+	aetherIPVers    = []string{IPVersionIPv4, IPVersionIPv6, IPVersionBoth}
+	obfuscationProf = []string{ObfuscationAuto, ObfuscationOff, ObfuscationLight, ObfuscationFirewall, ObfuscationBalanced, ObfuscationGFW, ObfuscationAggressive}
 	psiphonProtos   = []string{
 		"ssh", "obfuscated-ssh", "quic", "tls", "https", "meek",
 		"fronted-meek", "unfronted-meek", "conjure",
@@ -372,8 +379,11 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 	if !slices.Contains(spec.transports, out.Transport) {
 		return AetherConfig{}, fmt.Errorf("aether config: transport %q is not valid for protocol %q (want %s)", out.Transport, out.Protocol, strings.Join(spec.transports, ", "))
 	}
-	if out.Placement != spec.placement {
-		return AetherConfig{}, fmt.Errorf("aether config: placement %q is not valid for protocol %q (want %q)", out.Placement, out.Protocol, spec.placement)
+	if !slices.Contains(spec.placements, out.Placement) {
+		return AetherConfig{}, fmt.Errorf("aether config: placement %q is not valid for protocol %q (want %s)", out.Placement, out.Protocol, strings.Join(spec.placements, ", "))
+	}
+	if out.Placement == PlacementPsiphonFirst && out.Transport != TransportH2 {
+		return AetherConfig{}, errors.New("aether config: placement psiphon-first requires transport h2")
 	}
 	if !slices.Contains(aetherRegions, out.Region) {
 		return AetherConfig{}, fmt.Errorf("aether config: region %q is not one of %s", out.Region, strings.Join(aetherRegions, ", "))
@@ -392,33 +402,8 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 			return AetherConfig{}, fmt.Errorf("aether config: exitLoc %q is not \"auto\" or a two-letter country code", out.ExitLoc)
 		}
 		if !spec.exitLoc {
-			return AetherConfig{}, fmt.Errorf("aether config: exitLoc is only selectable for gool and mim, not %q", out.Protocol)
+			return AetherConfig{}, fmt.Errorf("aether config: exitLoc is not selectable for this protocol, not %q", out.Protocol)
 		}
-	}
-
-	// Mode/scan dependencies.
-	switch out.Mode {
-	case ModeFast:
-		if out.Scan != ScanQuick && out.Scan != ScanTurbo {
-			return AetherConfig{}, fmt.Errorf("aether config: mode %q requires scan quick or turbo, not %q", out.Mode, out.Scan)
-		}
-	case ModeStable:
-		if out.Scan != ScanTurbo && out.Scan != ScanFull {
-			return AetherConfig{}, fmt.Errorf("aether config: mode %q requires scan turbo or full, not %q", out.Mode, out.Scan)
-		}
-	case ModeStealth:
-		if out.Obfuscation.Profile != ObfuscationBalanced && out.Obfuscation.Profile != ObfuscationStrong {
-			return AetherConfig{}, fmt.Errorf("aether config: mode %q requires obfuscation profile balanced or strong, not %q", out.Mode, out.Obfuscation.Profile)
-		}
-		if !out.Obfuscation.Noize.Enabled {
-			return AetherConfig{}, fmt.Errorf("aether config: mode %q requires obfuscation.noize.enabled", out.Mode)
-		}
-	}
-	if out.Scan == ScanOff && out.Mode != ModeManual {
-		return AetherConfig{}, fmt.Errorf("aether config: scan off requires mode manual, not %q", out.Mode)
-	}
-	if out.IPVersion == IPVersionDual && out.Scan == ScanOff {
-		return AetherConfig{}, errors.New("aether config: ipVersion dual requires a scan policy other than off")
 	}
 
 	// Obfuscation / noize.
@@ -434,7 +419,7 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 			return AetherConfig{}, errors.New("aether config: disabled obfuscation.noize must carry zero packets/minBytes/maxBytes/intervalMs")
 		}
 	} else {
-		maxPackets := map[string]int{ObfuscationLight: 8, ObfuscationBalanced: 24, ObfuscationStrong: 64}[out.Obfuscation.Profile]
+		maxPackets := map[string]int{ObfuscationAuto: 24, ObfuscationLight: 8, ObfuscationFirewall: 16, ObfuscationBalanced: 24, ObfuscationGFW: 48, ObfuscationAggressive: 64}[out.Obfuscation.Profile]
 		if noize.Packets < 1 || noize.Packets > maxPackets {
 			return AetherConfig{}, fmt.Errorf("aether config: obfuscation.noize.packets %d is outside 1..%d for profile %q", noize.Packets, maxPackets, out.Obfuscation.Profile)
 		}
@@ -469,9 +454,6 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 	if adv.ScanTimeoutSeconds < 5 || adv.ScanTimeoutSeconds > 300 {
 		return AetherConfig{}, fmt.Errorf("aether config: advanced.scanTimeoutSeconds %d is outside 5..300", adv.ScanTimeoutSeconds)
 	}
-	if out.Scan == ScanOff && adv.ScanConcurrency != 0 {
-		return AetherConfig{}, errors.New("aether config: advanced.scanConcurrency must be 0 while scan is off")
-	}
 	if adv.Reconnect.Enabled {
 		r := adv.Reconnect
 		if r.MaxAttempts < 0 || r.MaxAttempts > 100 {
@@ -484,12 +466,12 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 			return AetherConfig{}, fmt.Errorf("aether config: advanced.reconnect.maxBackoffMs %d must be at least initialBackoffMs and at most 600000", r.MaxBackoffMs)
 		}
 	}
-	if !spec.psiphon {
+	if out.Placement == PlacementNone {
 		if len(adv.PsiphonProtocols) > 0 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonProtocols is only valid for gool and mim, not %q", out.Protocol)
+			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonProtocols requires a Psiphon placement, not %q", out.Protocol)
 		}
 		if adv.PsiphonTimeoutSeconds != 0 {
-			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonTimeoutSeconds is only valid for gool and mim, not %q", out.Protocol)
+			return AetherConfig{}, fmt.Errorf("aether config: advanced.psiphonTimeoutSeconds requires a Psiphon placement, not %q", out.Protocol)
 		}
 	} else {
 		if adv.PsiphonTimeoutSeconds < 0 || adv.PsiphonTimeoutSeconds > 300 {
@@ -579,7 +561,7 @@ func RequiredCapability() Capability {
 		protocols = append(protocols, ProtocolCapability{
 			Name:                name,
 			Transports:          slices.Clone(spec.transports),
-			Placements:          []string{spec.placement},
+			Placements:          slices.Clone(spec.placements),
 			ScanModes:           slices.Clone(aetherScans),
 			IPVersions:          slices.Clone(aetherIPVers),
 			SupportsExitLoc:     spec.exitLoc,

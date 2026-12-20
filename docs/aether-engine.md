@@ -70,7 +70,7 @@ config schema and rejected if present.
 
 `core/internal/warp/aether_config.go` defines the versioned user-level
 schema persisted as `aether` in `config.json`: `schemaVersion`, `protocol`
-(`masque`/`wg`/`gool`/`mim`/`wg-over-masque`), `transport`, `placement`,
+(`masque`/`wg`/`gool` (WG-in-MASQUE)/`mim`/`gool-classic` (WG-in-WG)), `transport`, `placement`,
 `region`, `mode`, `scan`, `obfuscation` (with nested `noize`),
 `ipVersion`, `exitLoc`, and bounded `advanced` fields. Parsing is strict:
 unknown/locked fields, nulls, wrong schema version, and cross-field
