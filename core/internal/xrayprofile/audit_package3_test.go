@@ -188,7 +188,7 @@ func TestAuditParserMinor(t *testing.T) {
 
 	socks := mustParse(t, "socks://:onlypass@a.example.com:1080#A")
 	proxy := proxyOutbound(t, buildMap(t, socks, ConfigOptions{}))
-	user := proxy["settings"].(map[string]any)["servers"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)
+	user := proxy["settings"].(map[string]any)
 	if user["user"] != "" || user["pass"] != "onlypass" {
 		t.Fatalf("password-only socks user = %v", user)
 	}

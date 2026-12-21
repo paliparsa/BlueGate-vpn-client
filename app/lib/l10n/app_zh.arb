@@ -993,5 +993,14 @@
   "psiphonSettings": "Psiphon 设置",
   "psiphonConnectedTo": "已连接到{country}",
   "psiphonCountryWarpOnly": "仅 WARP 路线不使用。",
-  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country.",
+  "sniSpoofing": "SNI Spoofing",
+  "sniSpoofingDirect": "Direct",
+  "sniSpoofingOn": "Direct + SNI Spoofing",
+  "sniSpoofingFallback": "SNI Spoofing failed; connected normally",
+  "sniSpoofingUnsupportedMacos": "Not available on macOS",
+  "sniSpoofingUnsupportedKernel": "Needs kernel 4.19 or newer",
+  "sniSpoofingUnsupportedWindows": "Needs Windows 11 (64-bit)",
+  "sniSpoofingWindowsAdmin": "Run as Administrator for the reliable method",
+  "sniSpoofingUnsupported": "Not available on this platform"
 }

@@ -12,7 +12,7 @@ The profile system is our own implementation
 (`core/internal/xrayprofile`); the engine binary is Xray-core
 (MPL-2.0), using the **patterniha/Xray-core** fork build because it
 carries the extras above. Pinned version and fetching:
-`scripts/fetch-xray-core.sh` (currently v26.9.27).
+`scripts/fetch-xray-core.sh` (currently v26.12.20).
 
 ## Package plan
 
@@ -27,7 +27,7 @@ carries the extras above. Pinned version and fetching:
    127.0.0.1:10808). Outbound sockets are protected via Xray's dialer
    controller calling `VpnService.protect` (the app is also excluded
    from its own VPN, as the Mozilla core already relies on). The fork is
-   pinned by a `replace` to the patterniha v26.9.27 commit, since its
+   pinned by a `replace` to the patterniha v26.12.20 commit, since its
    tag is not a valid module version; the module path stays
    `github.com/xtls/xray-core`. Android uses global routing for now, so
    no geoip/geosite files are needed. Per-app bypass reuses the current

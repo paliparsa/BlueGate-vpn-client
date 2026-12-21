@@ -645,6 +645,7 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 		// The user's raw outbound, verbatim except the tag routing
 		// and delay tests address it by.
 		raw, _ := parseCustomOutbound(p.CustomJSON)
+		flattenLegacyOutbound(raw)
 		raw["tag"] = tag
 		out := []outbound{
 			{Tag: tag, Protocol: raw["protocol"].(string), Settings: raw["settings"], raw: raw},
@@ -716,6 +717,7 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 				!strings.HasPrefix(tag, "proxy") {
 				proxy.StreamSettings.TLSSettings.EchSockopt =
 					&sockoptSettings{DialerProxy: tag}
+				flattenLegacyOutbound(raw)
 				outbounds = append(outbounds, outbound{
 					Tag: tag, Protocol: proto, Settings: raw["settings"], raw: raw,
 				})
@@ -730,7 +732,10 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 // without a TCP dial (WireGuard, mKCP, xdrive) are skipped.
 func applyGlobalFragment(proxy *outbound, p *Profile, opts ConfigOptions) {
 	if !opts.Fragment || p.Protocol == ProtocolWireGuard ||
-		p.Transport == "kcp" || p.Transport == "xdrive" {
+		p.Transport == "kcp" || p.Transport == "xdrive" ||
+		strings.Contains(strings.ToLower(p.DialMode), "decoy222") {
+		// Decoy222 must see one unsplit ClientHello; the global
+		// fragment finalmask would chop it before the decoy.
 		return
 	}
 	if strings.TrimSpace(p.FinalMask) != "" && json.Valid([]byte(p.FinalMask)) {
@@ -815,42 +820,37 @@ func outboundSettings(p *Profile) any {
 			// value is kept in the link, unused here.
 			flow = ""
 		}
-		return map[string]any{"vnext": []any{map[string]any{
-			"address": p.Address,
-			"port":    p.Port,
-			"users": []any{map[string]any{
-				"id":         p.UUID,
-				"encryption": encryption,
-				"flow":       flow,
-			}},
-		}}}
+		return map[string]any{
+			"address":    p.Address,
+			"port":       p.Port,
+			"id":         p.UUID,
+			"encryption": encryption,
+			"flow":       flow,
+		}
 	case ProtocolVMess:
 		cipher := p.SecurityCipher
 		if cipher == "" {
 			cipher = "auto"
 		}
-		return map[string]any{"vnext": []any{map[string]any{
-			"address": p.Address,
-			"port":    p.Port,
-			"users": []any{map[string]any{
-				"id":       p.UUID,
-				"alterId":  p.AlterID,
-				"security": cipher,
-			}},
-		}}}
+		return map[string]any{
+			"address":  p.Address,
+			"port":     p.Port,
+			"id":       p.UUID,
+			"security": cipher,
+		}
 	case ProtocolTrojan:
-		return map[string]any{"servers": []any{map[string]any{
+		return map[string]any{
 			"address":  p.Address,
 			"port":     p.Port,
 			"password": p.Password,
-		}}}
+		}
 	case ProtocolShadowsocks:
-		return map[string]any{"servers": []any{map[string]any{
+		return map[string]any{
 			"address":  p.Address,
 			"port":     p.Port,
 			"method":   p.Method,
 			"password": p.Password,
-		}}}
+		}
 	case ProtocolWireGuard:
 		addresses := splitList(p.WgInterfaceAddress)
 		if len(addresses) == 0 {
@@ -881,16 +881,65 @@ func outboundSettings(p *Profile) any {
 		}
 		return settings
 	case ProtocolSocks, ProtocolHTTP:
-		server := map[string]any{"address": p.Address, "port": p.Port}
+		settings := map[string]any{"address": p.Address, "port": p.Port}
 		if p.Username != "" || p.Password != "" {
-			server["users"] = []any{map[string]any{
-				"user": p.Username,
-				"pass": p.Password,
-			}}
+			settings["user"] = p.Username
+			settings["pass"] = p.Password
 		}
-		return map[string]any{"servers": []any{server}}
+		return settings
 	}
 	return nil
+}
+
+// flattenLegacyOutbound migrates a user-supplied custom/ECH outbound
+// from the removed nested vnext/servers settings shape to the flat
+// shape required by the pinned Xray core. Unknown protocols and
+// already-flat settings are left untouched.
+func flattenLegacyOutbound(raw map[string]any) {
+	protocol, _ := raw["protocol"].(string)
+	settings, _ := raw["settings"].(map[string]any)
+	if settings == nil {
+		return
+	}
+	key := ""
+	switch strings.ToLower(protocol) {
+	case "vless", "vmess":
+		key = "vnext"
+	case "trojan", "shadowsocks", "socks", "http":
+		key = "servers"
+	default:
+		return
+	}
+	list, _ := settings[key].([]any)
+	if len(list) == 0 {
+		return
+	}
+	first, _ := list[0].(map[string]any)
+	if first == nil {
+		return
+	}
+	delete(settings, key)
+	for name, value := range first {
+		if name == "users" {
+			continue
+		}
+		if _, exists := settings[name]; !exists {
+			settings[name] = value
+		}
+	}
+	users, _ := first["users"].([]any)
+	if len(users) == 0 {
+		return
+	}
+	user, _ := users[0].(map[string]any)
+	for name, value := range user {
+		if name == "alterId" {
+			continue
+		}
+		if _, exists := settings[name]; !exists {
+			settings[name] = value
+		}
+	}
 }
 
 type streamSettings struct {

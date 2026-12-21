@@ -8,7 +8,7 @@
 #   arch: amd64 | arm64 | 386 | armv7
 #   sha256 (required): the pinned expected SHA256 of the downloaded zip.
 #
-# Pinned version: v26.9.27 of patterniha/Xray-core (verified to exist
+# Pinned version: v26.12.20 of patterniha/Xray-core (verified to exist
 # 2026-12-06; asset naming Xray-<os>-<arch>.zip verified for
 # linux-64, linux-arm64-v8a, macos-64, macos-arm64-v8a; windows-64
 # follows the same upstream naming but was not individually verified).
@@ -16,7 +16,7 @@
 # same release as the archive is not a pin (audit minor 17).
 set -euo pipefail
 
-XRAY_VERSION="${XRAY_VERSION:-v26.9.27}"
+XRAY_VERSION="${XRAY_VERSION:-v26.12.20}"
 XRAY_REPO="${XRAY_REPO:-patterniha/Xray-core}"
 
 os="${1:?usage: fetch-xray-core.sh <os> <arch> <target-dir> [sha256]}"

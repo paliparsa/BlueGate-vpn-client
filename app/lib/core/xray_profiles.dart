@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'aether.dart';
 import 'connection.dart';
+import 'decoy222.dart';
 import 'license.dart';
 import 'profile_editor.dart';
 import 'secure_store.dart';
@@ -1321,6 +1322,53 @@ class XrayProfileStore extends ChangeNotifier {
   bool licensePolicyEnabled = false;
   PolicyStrategy licensePolicyStrategy = PolicyStrategy.leastPing;
 
+  /// License profile ids with SNI Spoofing (Decoy222) switched on.
+  /// Persisted only inside the sealed license section; the derived
+  /// variant link itself is never stored anywhere.
+  Set<String> decoy222EnabledIds = {};
+
+  bool decoy222EligibleProfile(XrayProfile profile) =>
+      profile.subscriptionId == licenseSubscriptionId &&
+      decoy222Eligible(profile.link);
+
+  bool decoy222Enabled(XrayProfile profile) =>
+      decoy222EnabledIds.contains(profile.id) &&
+      decoy222EligibleProfile(profile);
+
+  void setDecoy222(XrayProfile profile, bool enabled) {
+    if (!decoy222EligibleProfile(profile)) return;
+    final changed = enabled
+        ? decoy222EnabledIds.add(profile.id)
+        : decoy222EnabledIds.remove(profile.id);
+    if (changed) _changed();
+  }
+
+  /// The internal Decoy222 variant for [profile] when switched on,
+  /// else null. Never shown or copied.
+  String? decoy222VariantFor(XrayProfile profile) =>
+      decoy222Enabled(profile) ? decoy222Variant(profile.link) : null;
+
+  /// Transient Decoy222 connection state for status surfaces:
+  /// whether the running connection is the decoy variant, whether
+  /// it fell back to the normal config, and a notice code
+  /// ('unsupported', 'windows-admin', 'fallback') for the UI.
+  bool decoy222Active = false;
+  bool decoy222FellBack = false;
+  String decoy222Notice = '';
+
+  void noteDecoy222State({bool? active, bool? fellBack, String? notice}) {
+    if (active != null) decoy222Active = active;
+    if (fellBack != null) decoy222FellBack = fellBack;
+    if (notice != null) decoy222Notice = notice;
+    notifyListeners();
+  }
+
+  void _pruneDecoy222() {
+    decoy222EnabledIds.removeWhere(
+      (id) => !profiles.any((p) => p.id == id && decoy222EligibleProfile(p)),
+    );
+  }
+
   /// The active policy group's member profiles and strategy, or
   /// null when a single profile is selected / the group has fewer
   /// than two live members.
@@ -1587,6 +1635,20 @@ class XrayProfileStore extends ChangeNotifier {
   };
 
   String get engineOptionsJson => jsonEncode(engineOptions);
+
+  /// Engine options for one connect attempt. A Decoy222 attempt is
+  /// a single config with the global fragment off (fragmenting
+  /// would split the ClientHello the decoy rides on); policy-group
+  /// and chain links are cleared so they cannot take over.
+  Map<String, Object?> engineOptionsFor({required bool decoy}) => decoy
+      ? {
+          ...engineOptions,
+          'fragment': false,
+          'policy_links': const <String>[],
+          'policy_strategy': '',
+          'chain_links': const <String>[],
+        }
+      : engineOptions;
 
   /// Every persisted setting as one map: the saved file and a
   /// profile backup share this shape.
@@ -2157,6 +2219,13 @@ class XrayProfileStore extends ChangeNotifier {
         for (final p in sealedProfiles) ?XrayProfile.fromJson(p),
       ]);
     }
+    final decoyIds = license['decoy222_enabled_ids'];
+    decoy222EnabledIds = {
+      if (decoyIds is List)
+        for (final id in decoyIds.take(100))
+          if (id is String && id.length <= 64) id,
+    };
+    _pruneDecoy222();
     final sealedSub = XraySubscription.fromJson(license['subscription']);
     if (sealedSub != null &&
         !subscriptions.any((s) => s.id == licenseSubscriptionId)) {
@@ -2733,7 +2802,10 @@ class XrayProfileStore extends ChangeNotifier {
     if (selectFirst && brought.isNotEmpty) {
       selectedId = brought.first.id;
       selectedGroupId = licensePolicyEnabled ? licensePolicyGroupId : null;
-    } else if (!profiles.any((p) => p.id == selectedId)) {
+    }
+    _pruneDecoy222();
+    if (!(selectFirst && brought.isNotEmpty) &&
+        !profiles.any((p) => p.id == selectedId)) {
       final again = profiles.where((p) => p.link == beforeLink);
       selectedId = again.isNotEmpty
           ? again.first.id
@@ -2796,6 +2868,7 @@ class XrayProfileStore extends ChangeNotifier {
     aetherCatalogSelectedId = null;
     aetherCatalogOverrides = {};
     aetherCatalogInitialized = false;
+    decoy222EnabledIds = {};
     const id = licenseSubscriptionId;
     final gone = profiles
         .where((p) => p.subscriptionId == id)
@@ -3107,6 +3180,7 @@ class XrayProfileStore extends ChangeNotifier {
             'aether_catalog_selected_id': aetherCatalogSelectedId,
             'aether_catalog_overrides': aetherCatalogOverrides,
             'aether_catalog_initialized': aetherCatalogInitialized,
+            'decoy222_enabled_ids': decoy222EnabledIds.toList(),
             'profiles': [
               for (final p in profiles)
                 if (p.subscriptionId == licenseSubscriptionId) p.toJson(),

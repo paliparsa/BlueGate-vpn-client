@@ -3133,4 +3133,32 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get psiphonErrorExitUnavailable =>
       'کشور درخواستی WARP روی این شبکه پیدا نشد. برای همان کشور WARP + Psiphon را امتحان کن.';
+
+  @override
+  String get sniSpoofing => 'SNI Spoofing';
+
+  @override
+  String get sniSpoofingDirect => 'مستقیم';
+
+  @override
+  String get sniSpoofingOn => 'مستقیم + SNI Spoofing';
+
+  @override
+  String get sniSpoofingFallback => 'SNI Spoofing نشد؛ عادی وصل شد';
+
+  @override
+  String get sniSpoofingUnsupportedMacos => 'روی macOS در دسترس نیست';
+
+  @override
+  String get sniSpoofingUnsupportedKernel => 'کرنل 4.19 یا جدیدتر لازم است';
+
+  @override
+  String get sniSpoofingUnsupportedWindows => 'ویندوز ۱۱ (۶۴ بیتی) لازم است';
+
+  @override
+  String get sniSpoofingWindowsAdmin =>
+      'برای روش مطمئن، با Administrator اجرا کن';
+
+  @override
+  String get sniSpoofingUnsupported => 'روی این پلتفرم در دسترس نیست';
 }

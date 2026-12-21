@@ -326,6 +326,7 @@ class BgConfigCard extends StatelessWidget {
     this.menu,
     this.checked,
     this.onLongPress,
+    this.footer,
   });
 
   final String name;
@@ -339,6 +340,10 @@ class BgConfigCard extends StatelessWidget {
   /// Non-null in multi-select mode: shows a checkbox disc.
   final bool? checked;
   final VoidCallback? onLongPress;
+
+  /// Optional strip under the row (the SNI Spoofing toggle on an
+  /// eligible license config).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -357,71 +362,84 @@ class BgConfigCard extends StatelessWidget {
             BgSpacing.sm,
             BgSpacing.sm,
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: (checked ?? selected)
-                      ? scheme.primary
-                      : scheme.surfaceContainerLow,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: SizedBox.square(
-                  dimension: 36,
-                  child: Icon(
-                    checked != null
-                        ? (checked!
-                              ? Icons.check_rounded
-                              : Icons.circle_outlined)
-                        : selected
-                        ? Icons.check_rounded
-                        : Icons.vpn_lock_outlined,
-                    size: 18,
-                    color: (checked ?? selected)
-                        ? scheme.onPrimary
-                        : scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: BgSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: selected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: BgSpacing.sm),
-                        BgProtocolBadge(protocol),
-                      ],
+              Row(
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: (checked ?? selected)
+                          ? scheme.primary
+                          : scheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      server,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    child: SizedBox.square(
+                      dimension: 36,
+                      child: Icon(
+                        checked != null
+                            ? (checked!
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined)
+                            : selected
+                            ? Icons.check_rounded
+                            : Icons.vpn_lock_outlined,
+                        size: 18,
+                        color: (checked ?? selected)
+                            ? scheme.onPrimary
+                            : scheme.onSurface,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: BgSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: BgSpacing.sm),
+                            BgProtocolBadge(protocol),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          server,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: BgSpacing.sm),
+                  ping,
+                  ?menu,
+                ],
               ),
-              const SizedBox(width: BgSpacing.sm),
-              ping,
-              ?menu,
+              if (footer != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 52,
+                    top: BgSpacing.xs,
+                  ),
+                  child: footer,
+                ),
             ],
           ),
         ),

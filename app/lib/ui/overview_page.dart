@@ -434,6 +434,13 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
                     : l.engineBlueGate)),
     [
       l.engineBlueGate,
+      if (profiles.selected != null &&
+          profiles.decoy222EligibleProfile(profiles.selected!))
+        profiles.decoy222FellBack
+            ? l.sniSpoofingFallback
+            : profiles.decoy222Enabled(profiles.selected!)
+            ? l.sniSpoofingOn
+            : l.sniSpoofingDirect,
       if (profiles.selected != null) profiles.selected!.displayServer,
       if (renewal) l.licenseHomeRenewHint,
     ].join(' · '),

@@ -734,6 +734,10 @@ func parseCustomOutbound(raw string) (map[string]any, error) {
 
 func customAddress(outbound map[string]any) (string, int) {
 	settings, _ := outbound["settings"].(map[string]any)
+	if address, _ := settings["address"].(string); address != "" {
+		port, _ := settings["port"].(float64)
+		return address, int(port)
+	}
 	for _, key := range []string{"servers", "vnext"} {
 		list, _ := settings[key].([]any)
 		if len(list) == 0 {

@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/transport/internet"
+	"github.com/xtls/xray-core/transport/internet/decoy"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/egress"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
@@ -35,6 +37,8 @@ type egressDialer struct {
 	tunOn    func() bool
 	lookup   func(ctx context.Context, host string) ([]netip.Addr, error)
 	control  func(network, address string, c syscall.RawConn) error
+	// decoyWrap is injectable for tests; nil uses decoy.NewConn.
+	decoyWrap func(ctx context.Context, conn net.Conn, opt *decoy.Option, controllers []decoy.Controller) (net.Conn, error)
 }
 
 var (
@@ -66,8 +70,19 @@ func (d *egressDialer) Dial(ctx context.Context, src xnet.Address, dest xnet.Des
 	if !d.tunOn() || dest.Network == xnet.Network_UNIX {
 		return d.delegate.Dial(ctx, src, dest, sockopt)
 	}
+	var decoyOpt *decoy.Option
 	if sockopt != nil && sockopt.DialMode != "" {
-		return nil, fmt.Errorf("unsupported dialMode: %s", sockopt.DialMode)
+		opt, err := internet.CheckDialMode(sockopt.DialMode)
+		if err != nil {
+			return nil, fmt.Errorf("decoy222_invalid_dial_mode: %w", err)
+		}
+		if opt == nil {
+			return nil, fmt.Errorf("dial_mode_unsupported_in_tun: %s", sockopt.DialMode)
+		}
+		if opt.Embedded() {
+			return nil, fmt.Errorf("decoy222_embed_unsupported_in_tun")
+		}
+		decoyOpt = opt
 	}
 	addrs, err := d.resolve(ctx, dest.Address)
 	if err != nil {
@@ -82,6 +97,29 @@ func (d *egressDialer) Dial(ctx context.Context, src xnet.Address, dest xnet.Des
 			conn, err = d.dialTCP(ctx, src, addr, dest.Port, sockopt)
 		}
 		if err == nil {
+			if decoyOpt != nil && dest.Network == xnet.Network_TCP {
+				target := netip.AddrPortFrom(addr, uint16(dest.Port)).String()
+				wrap := d.decoyWrap
+				if wrap == nil {
+					wrap = decoy.NewConn
+				}
+				// Hop probes get the same physical-interface
+				// control as the main socket, so no probe can
+				// enter the TUN and loop or leak.
+				wrapped, werr := wrap(ctx, conn, decoyOpt, []decoy.Controller{d.controlFor(target, sockopt)})
+				if werr != nil {
+					conn.Close()
+					if strings.Contains(strings.ToLower(werr.Error()), "not supported") ||
+						strings.Contains(strings.ToLower(werr.Error()), "unsupported") {
+						return nil, fmt.Errorf("decoy222_unsupported_platform: %w", werr)
+					}
+					return nil, fmt.Errorf("decoy222_handshake_failed: %w", werr)
+				}
+				return wrapped, nil
+			}
+			if decoyOpt != nil && dest.Network == xnet.Network_UDP {
+				logx.Warn("decoy222: UDP dial sent without decoy (TCP only), still bound outside TUN")
+			}
 			return conn, nil
 		}
 		lastErr = err
@@ -178,7 +216,7 @@ func (d *egressDialer) dialUDP(ctx context.Context, src xnet.Address, addr netip
 	if err != nil {
 		return nil, err
 	}
-	return &internet.PacketConnWrapper{
+	return &xnet.PacketConnWrapper{
 		PacketConn: pc,
 		Dest:       &net.UDPAddr{IP: addr.AsSlice(), Port: int(port)},
 	}, nil

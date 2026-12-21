@@ -66,7 +66,7 @@ func TestBuildConfigVLESSReality(t *testing.T) {
 		t.Fatalf("protocol = %v", proxy["protocol"])
 	}
 	settings := proxy["settings"].(map[string]any)
-	user := settings["vnext"].([]any)[0].(map[string]any)["users"].([]any)[0].(map[string]any)
+	user := settings
 	if user["id"] != testUUID || user["flow"] != "xtls-rprx-vision" || user["encryption"] != "none" {
 		t.Fatalf("user = %v", user)
 	}

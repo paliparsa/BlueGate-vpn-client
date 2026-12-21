@@ -3167,4 +3167,32 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get psiphonErrorExitUnavailable =>
       'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
+
+  @override
+  String get sniSpoofing => 'SNI Spoofing';
+
+  @override
+  String get sniSpoofingDirect => 'Direct';
+
+  @override
+  String get sniSpoofingOn => 'Direct + SNI Spoofing';
+
+  @override
+  String get sniSpoofingFallback => 'SNI Spoofing failed; connected normally';
+
+  @override
+  String get sniSpoofingUnsupportedMacos => 'Not available on macOS';
+
+  @override
+  String get sniSpoofingUnsupportedKernel => 'Needs kernel 4.19 or newer';
+
+  @override
+  String get sniSpoofingUnsupportedWindows => 'Needs Windows 11 (64-bit)';
+
+  @override
+  String get sniSpoofingWindowsAdmin =>
+      'Run as Administrator for the reliable method';
+
+  @override
+  String get sniSpoofingUnsupported => 'Not available on this platform';
 }

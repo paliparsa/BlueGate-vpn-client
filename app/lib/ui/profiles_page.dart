@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
 import '../core/core_controller.dart';
+import '../core/decoy222.dart';
 import '../core/engine_actions.dart';
 import '../core/license.dart';
 import '../core/xray_android.dart';
@@ -2217,6 +2218,75 @@ class _ProfilesPageState extends State<ProfilesPage> {
     );
   }
 
+  /// The SNI Spoofing toggle, only beside an eligible license
+  /// config. Unsupported platforms show it greyed with the reason;
+  /// the raw variant is never shown or copyable.
+  Widget? _decoyFooter(XrayProfile profile) {
+    if (!_store.decoy222EligibleProfile(profile)) return null;
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final platform = currentDecoy222Platform();
+    final enabled = _store.decoy222Enabled(profile);
+    final selected = _store.selected?.id == profile.id;
+    final status = !platform.supported
+        ? switch (platform.block) {
+            Decoy222Block.macos => l.sniSpoofingUnsupportedMacos,
+            Decoy222Block.kernelTooOld ||
+            Decoy222Block.kernelUnknown => l.sniSpoofingUnsupportedKernel,
+            Decoy222Block.windowsTooOld ||
+            Decoy222Block.windowsArch => l.sniSpoofingUnsupportedWindows,
+            _ => l.sniSpoofingUnsupported,
+          }
+        : enabled
+        ? (selected && _store.decoy222FellBack
+              ? l.sniSpoofingFallback
+              : l.sniSpoofingOn)
+        : l.sniSpoofingDirect;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l.sniSpoofing,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: platform.supported
+                      ? null
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                platform.warnWindowsAdmin && enabled
+                    ? l.sniSpoofingWindowsAdmin
+                    : status,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: enabled,
+          onChanged: platform.supported
+              ? (value) async {
+                  _store.setDecoy222(profile, value);
+                  if (_store.selected?.id == profile.id &&
+                      _store.mode == EngineMode.xray) {
+                    await runShowingErrors(
+                      context,
+                      () => applySelectedProfile(_core, _store),
+                    );
+                  }
+                }
+              : null,
+        ),
+      ],
+    );
+  }
+
   Widget _row(XrayProfile profile, {bool dragging = false}) {
     final l = AppLocalizations.of(context);
     final isLicense =
@@ -2250,6 +2320,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
             ? null
             : () => _ping(profile),
       ),
+      footer: _decoyFooter(profile),
       // License configs get no menu at all: non-copyable,
       // non-editable. Personal profiles get the full menu.
       menu: isLicense

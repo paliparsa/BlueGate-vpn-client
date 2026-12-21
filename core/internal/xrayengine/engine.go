@@ -25,12 +25,10 @@ import (
 	"time"
 
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/transport/internet"
 
 	// Register all proxy/transport handlers and the JSON config loader.
 	_ "github.com/xtls/xray-core/main/distro/all"
-	_ "github.com/xtls/xray-core/main/json"
 
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/xrayprofile"
@@ -468,7 +466,7 @@ func (e *Engine) Stats() (up, down int64) {
 	if inst == nil {
 		return 0, 0
 	}
-	mgr, _ := inst.GetFeature(stats.ManagerType()).(stats.Manager)
+	mgr := inst.Stats
 	if mgr == nil {
 		return 0, 0
 	}

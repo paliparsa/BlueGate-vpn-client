@@ -5630,6 +5630,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.'**
   String get psiphonErrorExitUnavailable;
+
+  /// No description provided for @sniSpoofing.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI Spoofing'**
+  String get sniSpoofing;
+
+  /// No description provided for @sniSpoofingDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get sniSpoofingDirect;
+
+  /// No description provided for @sniSpoofingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct + SNI Spoofing'**
+  String get sniSpoofingOn;
+
+  /// No description provided for @sniSpoofingFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI Spoofing failed; connected normally'**
+  String get sniSpoofingFallback;
+
+  /// No description provided for @sniSpoofingUnsupportedMacos.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on macOS'**
+  String get sniSpoofingUnsupportedMacos;
+
+  /// No description provided for @sniSpoofingUnsupportedKernel.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs kernel 4.19 or newer'**
+  String get sniSpoofingUnsupportedKernel;
+
+  /// No description provided for @sniSpoofingUnsupportedWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Windows 11 (64-bit)'**
+  String get sniSpoofingUnsupportedWindows;
+
+  /// No description provided for @sniSpoofingWindowsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Run as Administrator for the reliable method'**
+  String get sniSpoofingWindowsAdmin;
+
+  /// No description provided for @sniSpoofingUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this platform'**
+  String get sniSpoofingUnsupported;
 }
 
 class _AppLocalizationsDelegate

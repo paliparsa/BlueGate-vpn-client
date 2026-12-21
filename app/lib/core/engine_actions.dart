@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'android_core.dart';
 import 'connection.dart';
 import 'core_api.dart';
 import 'core_controller.dart';
+import 'decoy222.dart';
 import 'license.dart';
 import 'models.dart';
 import 'xray_android.dart';
@@ -439,6 +441,101 @@ Future<void> reportConnectCurrent(
   );
 }
 
+/// The Decoy222 variant to try for [profile], or null for a normal
+/// connect: single selected eligible license config only (never a
+/// policy group or chain), switched on, on a supported platform.
+/// An unsupported platform connects normally with a notice, never
+/// silently pretending the decoy is on.
+String? _decoyVariant(XrayProfileStore store, XrayProfile profile) {
+  if (!store.decoy222Enabled(profile)) return null;
+  if (store.activePolicyGroup != null || store.activeChain != null) {
+    return null;
+  }
+  final platform = currentDecoy222Platform();
+  if (!platform.supported) {
+    store.noteDecoy222State(active: false, notice: 'unsupported');
+    return null;
+  }
+  return store.decoy222VariantFor(profile);
+}
+
+Future<void> _warnWindowsAdmin(XrayProfileStore store) async {
+  if (!Platform.isWindows) return;
+  final admin = await windowsIsAdmin();
+  if (admin != true) {
+    store.noteDecoy222State(notice: 'windows-admin');
+  }
+}
+
+/// One Android Xray connect attempt with [link]; throws on failure
+/// after stopping whatever started, so a fallback attempt begins
+/// from a fully stopped, fail-closed state.
+Future<void> _androidAttempt(
+  XrayProfileStore store,
+  String link,
+  String optionsJson,
+) async {
+  if (store.xrayOn) {
+    await XrayAndroid.stop();
+    if (!await store.settleAndroidState(false)) {
+      throw const CoreApiException(
+        0,
+        'Could not stop the previous connection. Please try again.',
+      );
+    }
+  }
+  final error = await XrayAndroid.start(link, options: optionsJson);
+  if (error != null) {
+    await XrayAndroid.stop();
+    await store.settleAndroidState(false);
+  }
+  if (error == 'vpn_denied') {
+    throw const VpnNotAllowed();
+  } else if (error != null) {
+    throw CoreApiException(0, error);
+  }
+  if (!await store.settleAndroidState(true)) {
+    await XrayAndroid.stop();
+    await store.settleAndroidState(false);
+    throw const CoreApiException(
+      0,
+      'Connection failed: the engine did not start. Please try again.',
+    );
+  }
+}
+
+/// One desktop Xray connect attempt; on failure the proxy is turned
+/// off before throwing, so traffic never goes direct between the
+/// Decoy222 attempt and its one normal-config fallback.
+Future<void> _desktopAttempt(
+  CoreController core,
+  XrayProfileStore store,
+  String link,
+  Map<String, Object?> options,
+) async {
+  if (engineOn(core, store)) await core.setOn(false);
+  try {
+    final desired = await core.call(
+      (api) => api.setEngine('xray', link: link, options: options),
+    );
+    await core.setOn(true);
+    if (!await _waitEngineApplied(core, desired, requireRunning: true)) {
+      throw const CoreApiException(
+        0,
+        'Connection failed: the selected config did not start. '
+        'Please try again.',
+      );
+    }
+  } on Object {
+    try {
+      await core.setOn(false);
+    } on Object {
+      // The fallback/disconnect path retries turning it off.
+    }
+    rethrow;
+  }
+}
+
 Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
@@ -517,73 +614,66 @@ Future<void> _setEngineOnNow(
   if (on && profile == null) {
     throw const CoreApiException(0, 'no-profile');
   }
-  if (Platform.isAndroid) {
-    if (on) {
-      // A running engine keeps its old config until fully stopped:
-      // stop first so the new selection is what actually connects.
-      if (store.xrayOn) {
-        await XrayAndroid.stop();
-        if (!await store.settleAndroidState(false)) {
-          throw const CoreApiException(
-            0,
-            'Could not stop the previous connection. Please try again.',
-          );
-        }
-      }
-      final error = await XrayAndroid.start(
-        profile!.link,
-        options: store.engineOptionsJson,
-      );
-      if (error == 'vpn_denied') {
-        throw const VpnNotAllowed();
-      } else if (error != null) {
-        throw CoreApiException(0, error);
+  if (!on) {
+    store.noteDecoy222State(active: false, fellBack: false, notice: '');
+    if (Platform.isAndroid) {
+      await XrayAndroid.stop();
+      if (!await store.settleAndroidState(false)) {
+        throw const CoreApiException(
+          0,
+          'Disconnect failed: the engine did not stop. Please try again.',
+        );
       }
     } else {
-      await XrayAndroid.stop();
-    }
-    // The service starts/stops the engine asynchronously: wait for
-    // it to report the new state instead of reading "off" at once.
-    // A timeout is a clear failure, not a silent disconnected.
-    if (!await store.settleAndroidState(on)) {
-      throw CoreApiException(
-        0,
-        on
-            ? 'Connection failed: the engine did not start. '
-                  'Please try again.'
-            : 'Disconnect failed: the engine did not stop. '
-                  'Please try again.',
-      );
+      await core.setOn(false);
     }
     return;
   }
-  if (on) {
-    // Desktop: stop the running engine completely before handing
-    // the core the new selection. Merely storing the new link and
-    // turning an already-on proxy "on" again could leave the old
-    // config connected while the UI showed the new one.
-    if (engineOn(core, store)) await core.setOn(false);
-    final desired = await core.call(
-      (api) => api.setEngine(
-        'xray',
-        link: profile!.link,
-        options: store.engineOptions,
-      ),
-    );
-    await core.setOn(true);
-    // Verify the running engine is this selection, by identity and
-    // generation; "an Xray is running" used to claim connected on
-    // the previous config while the UI showed the new one.
-    if (!await _waitEngineApplied(core, desired, requireRunning: true)) {
-      throw const CoreApiException(
-        0,
-        'Connection failed: the selected config did not start. '
-        'Please try again.',
+  final variant = _decoyVariant(store, profile!);
+  if (variant != null) await _warnWindowsAdmin(store);
+  // Decoy222 first when switched on, then exactly one fallback to
+  // the original normal config. Never a direct no-VPN connection.
+  final attempts = <({String link, bool decoy})>[
+    if (variant != null) (link: variant, decoy: true),
+    (link: profile.link, decoy: false),
+  ];
+  Object? lastError;
+  for (var i = 0; i < attempts.length; i++) {
+    final attempt = attempts[i];
+    try {
+      if (Platform.isAndroid) {
+        await _androidAttempt(
+          store,
+          attempt.link,
+          jsonEncode(store.engineOptionsFor(decoy: attempt.decoy)),
+        );
+      } else {
+        await _desktopAttempt(
+          core,
+          store,
+          attempt.link,
+          store.engineOptionsFor(decoy: attempt.decoy),
+        );
+      }
+      store.noteDecoy222State(
+        active: attempt.decoy,
+        fellBack: variant != null && !attempt.decoy,
+        notice: variant != null && !attempt.decoy
+            ? 'fallback'
+            : store.decoy222Notice,
       );
+      return;
+    } on Object catch (e) {
+      lastError = e;
+      if (attempt.decoy) {
+        store.noteDecoy222State(active: false, notice: 'fallback');
+      }
+      // A denied VPN permission will not heal on the fallback.
+      if (e is VpnNotAllowed) rethrow;
     }
-  } else {
-    await core.setOn(false);
   }
+  store.noteDecoy222State(active: false, fellBack: false);
+  throw lastError ?? const CoreApiException(0, 'Connection failed.');
 }
 
 /// Waits until the core reports the desired engine identity applied
@@ -722,15 +812,16 @@ Future<void> _switchEngineModeNow(
     // running proxy restarts on the other engine by itself. Wait for
     // the applied identity to prove the other engine is what runs;
     // a bare refresh used to report connected on the old engine.
+    if (next == EngineMode.xray) {
+      // Through the same Decoy222/fallback-aware connect path as
+      // the power button, from a fully stopped proxy.
+      await core.setOn(false);
+      await _setEngineOnNow(core, store, true);
+      return;
+    }
     if (next == EngineMode.aether) await reportConnectCurrent(core, store);
     final desired = switch (next) {
-      EngineMode.xray => await core.call(
-        (api) => api.setEngine(
-          'xray',
-          link: store.selected!.link,
-          options: store.engineOptions,
-        ),
-      ),
+      EngineMode.xray => throw StateError('unreachable'),
       EngineMode.aether => await core.call((api) => api.setEngine('aether')),
       EngineMode.mozilla => await core.call((api) => api.setEngine('mozilla')),
     };
@@ -827,6 +918,8 @@ Future<void> testAllProfiles(CoreController core, XrayProfileStore store) {
 }
 
 /// A profile's real delay in milliseconds; -1 when it cannot connect.
+/// Ping always measures the normal config, never the Decoy222
+/// variant, so the number is never claimed as a decoy delay.
 Future<int> profileDelay(CoreController core, XrayProfile profile) async {
   try {
     final delay = Platform.isAndroid

@@ -1003,5 +1003,14 @@
   "psiphonSettings": "تنظیمات سایفون",
   "psiphonConnectedTo": "متصل به {country}",
   "psiphonCountryWarpOnly": "در مسیر فقط WARP استفاده نمی‌شود.",
-  "psiphonErrorExitUnavailable": "کشور درخواستی WARP روی این شبکه پیدا نشد. برای همان کشور WARP + Psiphon را امتحان کن."
+  "psiphonErrorExitUnavailable": "کشور درخواستی WARP روی این شبکه پیدا نشد. برای همان کشور WARP + Psiphon را امتحان کن.",
+  "sniSpoofing": "SNI Spoofing",
+  "sniSpoofingDirect": "مستقیم",
+  "sniSpoofingOn": "مستقیم + SNI Spoofing",
+  "sniSpoofingFallback": "SNI Spoofing نشد؛ عادی وصل شد",
+  "sniSpoofingUnsupportedMacos": "روی macOS در دسترس نیست",
+  "sniSpoofingUnsupportedKernel": "کرنل 4.19 یا جدیدتر لازم است",
+  "sniSpoofingUnsupportedWindows": "ویندوز ۱۱ (۶۴ بیتی) لازم است",
+  "sniSpoofingWindowsAdmin": "برای روش مطمئن، با Administrator اجرا کن",
+  "sniSpoofingUnsupported": "روی این پلتفرم در دسترس نیست"
 }
