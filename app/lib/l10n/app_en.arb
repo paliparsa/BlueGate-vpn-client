@@ -635,7 +635,7 @@
   "tlsFragmentRecord": "TLS record",
   "tlsFragmentRecordHint": "Splits the server name (SNI) across two TLS records",
   "tlsFragmentOffHint": "Normal TLS connection",
-  "sectionBypass": "If Mozilla is blocked",
+  "sectionBypass": "Mozilla settings",
   "sharedRelay": "Shared relay",
   "sharedRelayHint": "Use the app's shared relays if Mozilla blocks your region. An enabled personal relay takes priority.",
   "personalRelay": "Personal relay",
@@ -1607,7 +1607,13 @@
   "psiphonRoutePsiphonWarp": "Psiphon -> WARP",
   "psiphonStartCountry": "Psiphon start country",
   "psiphonFinalWarpExit": "Final WARP exit: {country}",
-  "@psiphonFinalWarpExit": {"placeholders": {"country": {"type": "String"}}},
+  "@psiphonFinalWarpExit": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
   "psiphonWarpCountryAuto": "WARP country: automatic",
   "psiphonReverseProtocolNote": "Psiphon → WARP needs a MASQUE-layer protocol; switched to MASQUE.",
   "psiphonCountry": "Country",
@@ -1781,5 +1787,28 @@
   "sniSpoofingUnsupportedKernel": "Needs kernel 4.19 or newer",
   "sniSpoofingUnsupportedWindows": "Needs Windows 11 (64-bit)",
   "sniSpoofingWindowsAdmin": "Run as Administrator for the reliable method",
-  "sniSpoofingUnsupported": "Not available on this platform"
+  "sniSpoofingUnsupported": "Not available on this platform",
+  "groupConnectionNetwork": "Connection & network",
+  "groupAppAdvanced": "App & advanced",
+  "mozillaSettingsSubtitle": "These settings only affect the Mozilla connection.",
+  "settingsStatusOn": "On",
+  "settingsStatusOff": "Off",
+  "settingsStatusAuto": "Auto",
+  "settingsGeneralSubtitle": "Language, theme and app behavior",
+  "settingsServersSubtitle": "Mozilla server locations",
+  "settingsProfilesSubtitle": "BlueGate and personal profiles",
+  "settingsAccountsSubtitle": "Accounts and licenses",
+  "settingsConnectionSubtitle": "Connection mode and local proxy",
+  "settingsRoutingSubtitle": "Choose what goes through the VPN",
+  "settingsDnsSubtitle": "Name resolution inside the tunnel",
+  "settingsTunSubtitle": "Programs that skip the VPN",
+  "settingsUsageSubtitle": "Traffic used by the app",
+  "settingsWarpSubtitle": "Alternate route to Mozilla",
+  "settingsRelaySubtitle": "Reach Mozilla through a relay",
+  "settingsFragmentSubtitle": "Split the first TLS handshake",
+  "settingsUpstreamProxySubtitle": "Send Mozilla traffic through a proxy",
+  "settingsLogsSubtitle": "Connection and app messages",
+  "settingsAboutSubtitle": "Version and app information",
+  "settingsAdvancedSubtitle": "Ports, dashboard and technical options",
+  "settingsResetSubtitle": "Restore the default settings"
 }

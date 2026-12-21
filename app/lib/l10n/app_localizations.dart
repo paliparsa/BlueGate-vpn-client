@@ -1950,7 +1950,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionBypass.
   ///
   /// In en, this message translates to:
-  /// **'If Mozilla is blocked'**
+  /// **'Mozilla settings'**
   String get sectionBypass;
 
   /// No description provided for @sharedRelay.
@@ -5684,6 +5684,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not available on this platform'**
   String get sniSpoofingUnsupported;
+
+  /// No description provided for @groupConnectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection & network'**
+  String get groupConnectionNetwork;
+
+  /// No description provided for @groupAppAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'App & advanced'**
+  String get groupAppAdvanced;
+
+  /// No description provided for @mozillaSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings only affect the Mozilla connection.'**
+  String get mozillaSettingsSubtitle;
+
+  /// No description provided for @settingsStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get settingsStatusOn;
+
+  /// No description provided for @settingsStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsStatusOff;
+
+  /// No description provided for @settingsStatusAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get settingsStatusAuto;
+
+  /// No description provided for @settingsGeneralSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, theme and app behavior'**
+  String get settingsGeneralSubtitle;
+
+  /// No description provided for @settingsServersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mozilla server locations'**
+  String get settingsServersSubtitle;
+
+  /// No description provided for @settingsProfilesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate and personal profiles'**
+  String get settingsProfilesSubtitle;
+
+  /// No description provided for @settingsAccountsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts and licenses'**
+  String get settingsAccountsSubtitle;
+
+  /// No description provided for @settingsConnectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection mode and local proxy'**
+  String get settingsConnectionSubtitle;
+
+  /// No description provided for @settingsRoutingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what goes through the VPN'**
+  String get settingsRoutingSubtitle;
+
+  /// No description provided for @settingsDnsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name resolution inside the tunnel'**
+  String get settingsDnsSubtitle;
+
+  /// No description provided for @settingsTunSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs that skip the VPN'**
+  String get settingsTunSubtitle;
+
+  /// No description provided for @settingsUsageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic used by the app'**
+  String get settingsUsageSubtitle;
+
+  /// No description provided for @settingsWarpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate route to Mozilla'**
+  String get settingsWarpSubtitle;
+
+  /// No description provided for @settingsRelaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach Mozilla through a relay'**
+  String get settingsRelaySubtitle;
+
+  /// No description provided for @settingsFragmentSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split the first TLS handshake'**
+  String get settingsFragmentSubtitle;
+
+  /// No description provided for @settingsUpstreamProxySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Mozilla traffic through a proxy'**
+  String get settingsUpstreamProxySubtitle;
+
+  /// No description provided for @settingsLogsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection and app messages'**
+  String get settingsLogsSubtitle;
+
+  /// No description provided for @settingsAboutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Version and app information'**
+  String get settingsAboutSubtitle;
+
+  /// No description provided for @settingsAdvancedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports, dashboard and technical options'**
+  String get settingsAdvancedSubtitle;
+
+  /// No description provided for @settingsResetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the default settings'**
+  String get settingsResetSubtitle;
 }
 
 class _AppLocalizationsDelegate

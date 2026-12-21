@@ -1053,7 +1053,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tlsFragmentOffHint => 'اتصال TLS عادي';
 
   @override
-  String get sectionBypass => 'إذا كانت Mozilla محجوبة';
+  String get sectionBypass => 'Mozilla settings';
 
   @override
   String get sharedRelay => 'الترحيل المشترك';
@@ -3185,4 +3185,76 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sniSpoofingUnsupported => 'Not available on this platform';
+
+  @override
+  String get groupConnectionNetwork => 'Connection & network';
+
+  @override
+  String get groupAppAdvanced => 'App & advanced';
+
+  @override
+  String get mozillaSettingsSubtitle =>
+      'These settings only affect the Mozilla connection.';
+
+  @override
+  String get settingsStatusOn => 'On';
+
+  @override
+  String get settingsStatusOff => 'Off';
+
+  @override
+  String get settingsStatusAuto => 'Auto';
+
+  @override
+  String get settingsGeneralSubtitle => 'Language, theme and app behavior';
+
+  @override
+  String get settingsServersSubtitle => 'Mozilla server locations';
+
+  @override
+  String get settingsProfilesSubtitle => 'BlueGate and personal profiles';
+
+  @override
+  String get settingsAccountsSubtitle => 'Accounts and licenses';
+
+  @override
+  String get settingsConnectionSubtitle => 'Connection mode and local proxy';
+
+  @override
+  String get settingsRoutingSubtitle => 'Choose what goes through the VPN';
+
+  @override
+  String get settingsDnsSubtitle => 'Name resolution inside the tunnel';
+
+  @override
+  String get settingsTunSubtitle => 'Programs that skip the VPN';
+
+  @override
+  String get settingsUsageSubtitle => 'Traffic used by the app';
+
+  @override
+  String get settingsWarpSubtitle => 'Alternate route to Mozilla';
+
+  @override
+  String get settingsRelaySubtitle => 'Reach Mozilla through a relay';
+
+  @override
+  String get settingsFragmentSubtitle => 'Split the first TLS handshake';
+
+  @override
+  String get settingsUpstreamProxySubtitle =>
+      'Send Mozilla traffic through a proxy';
+
+  @override
+  String get settingsLogsSubtitle => 'Connection and app messages';
+
+  @override
+  String get settingsAboutSubtitle => 'Version and app information';
+
+  @override
+  String get settingsAdvancedSubtitle =>
+      'Ports, dashboard and technical options';
+
+  @override
+  String get settingsResetSubtitle => 'Restore the default settings';
 }

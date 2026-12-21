@@ -1047,7 +1047,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get tlsFragmentOffHint => 'اتصال عادی TLS';
 
   @override
-  String get sectionBypass => 'اگر موزیلا مسدود است';
+  String get sectionBypass => 'تنظیمات Mozilla';
 
   @override
   String get sharedRelay => 'رله اشتراکی';
@@ -3161,4 +3161,75 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get sniSpoofingUnsupported => 'روی این پلتفرم در دسترس نیست';
+
+  @override
+  String get groupConnectionNetwork => 'اتصال و شبکه';
+
+  @override
+  String get groupAppAdvanced => 'برنامه و پیشرفته';
+
+  @override
+  String get mozillaSettingsSubtitle =>
+      'این تنظیمات فقط روی اتصال Mozilla اثر دارند.';
+
+  @override
+  String get settingsStatusOn => 'روشن';
+
+  @override
+  String get settingsStatusOff => 'خاموش';
+
+  @override
+  String get settingsStatusAuto => 'خودکار';
+
+  @override
+  String get settingsGeneralSubtitle => 'زبان، ظاهر و رفتار برنامه';
+
+  @override
+  String get settingsServersSubtitle => 'موقعیت‌های سرور Mozilla';
+
+  @override
+  String get settingsProfilesSubtitle => 'پروفایل‌های BlueGate و شخصی';
+
+  @override
+  String get settingsAccountsSubtitle => 'حساب‌ها و لایسنس‌ها';
+
+  @override
+  String get settingsConnectionSubtitle => 'حالت اتصال و پروکسی محلی';
+
+  @override
+  String get settingsRoutingSubtitle => 'مشخص کن چه چیزی از VPN رد شود';
+
+  @override
+  String get settingsDnsSubtitle => 'تبدیل نام دامنه داخل تونل';
+
+  @override
+  String get settingsTunSubtitle => 'برنامه‌هایی که از VPN رد نمی‌شوند';
+
+  @override
+  String get settingsUsageSubtitle => 'ترافیک مصرف‌شده برنامه';
+
+  @override
+  String get settingsWarpSubtitle => 'مسیر جایگزین برای رسیدن به Mozilla';
+
+  @override
+  String get settingsRelaySubtitle => 'رسیدن به Mozilla از راه سرور رله';
+
+  @override
+  String get settingsFragmentSubtitle => 'تکه‌تکه‌کردن شروع اتصال TLS';
+
+  @override
+  String get settingsUpstreamProxySubtitle =>
+      'فرستادن ترافیک Mozilla از راه پروکسی';
+
+  @override
+  String get settingsLogsSubtitle => 'پیام‌های اتصال و برنامه';
+
+  @override
+  String get settingsAboutSubtitle => 'نسخه و اطلاعات برنامه';
+
+  @override
+  String get settingsAdvancedSubtitle => 'پورت‌ها، داشبورد و گزینه‌های فنی';
+
+  @override
+  String get settingsResetSubtitle => 'برگرداندن تنظیمات به حالت پیش‌فرض';
 }

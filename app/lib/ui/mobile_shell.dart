@@ -276,6 +276,9 @@ class _SettingsList extends StatefulWidget {
 }
 
 class _SettingsListState extends State<_SettingsList> {
+  /// The core config, read only for reliable status chips.
+  Map<String, Object?>? _config;
+
   /// What was typed, folded for matching; empty shows the whole list.
   String _query = '';
   final _search = TextEditingController();
@@ -288,7 +291,24 @@ class _SettingsListState extends State<_SettingsList> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    widget.core.addListener(_loadConfig);
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final config = await widget.core.settings();
+      if (mounted) setState(() => _config = config);
+    } catch (_) {
+      // Status chips simply stay hidden until the core answers.
+    }
+  }
+
+  @override
   void dispose() {
+    widget.core.removeListener(_loadConfig);
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -307,22 +327,37 @@ class _SettingsListState extends State<_SettingsList> {
         _query.isEmpty || foldForSearch(name).contains(_query);
     // A group keeps only the rows whose name matches, and goes away itself
     // when none of them does.
-    Widget? group(String title, List<(String, Widget)> tiles) {
+    Widget? group(
+      String title,
+      List<(String, Widget)> tiles, {
+      String? subtitle,
+      bool muted = false,
+    }) {
       final kept = [
         for (final (name, tile) in tiles)
           if (matches(name)) tile,
       ];
-      return kept.isEmpty ? null : SettingsGroup(title: title, tiles: kept);
+      return kept.isEmpty
+          ? null
+          : SettingsGroup(
+              title: title,
+              subtitle: subtitle,
+              muted: muted,
+              tiles: kept,
+            );
     }
 
-    Widget tile(IconData icon, String title, VoidCallback onTap) => ListTile(
-      leading: BgIconTile(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      // Mirrors itself in right-to-left languages.
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
+    Widget tile(
+      IconData icon,
+      String title,
+      VoidCallback onTap, {
+      required String subtitle,
+      String? status,
+    }) => SettingsNavTile(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      status: status,
       onTap: onTap,
     );
     void open(SettingsSection section, String name) => push(
@@ -333,9 +368,22 @@ class _SettingsListState extends State<_SettingsList> {
       SettingsSection section,
       IconData icon,
       String name,
-    ) => (name, tile(icon, name, () => open(section, name)));
-    (String, Widget) row(IconData icon, String name, VoidCallback onTap) =>
-        (name, tile(icon, name, onTap));
+    ) => (
+      name,
+      tile(
+        icon,
+        name,
+        () => open(section, name),
+        subtitle: settingsSectionSubtitle(l, section),
+        status: settingsSectionStatus(l, section, _config),
+      ),
+    );
+    (String, Widget) row(
+      IconData icon,
+      String name,
+      VoidCallback onTap, {
+      required String subtitle,
+    }) => (name, tile(icon, name, onTap, subtitle: subtitle));
     // The sections this list opens: TUN is not among them, and the app's
     // port and web dashboard are a computer's.
     final offered = {
@@ -363,15 +411,27 @@ class _SettingsListState extends State<_SettingsList> {
           ];
     final groups = [
       ?group(l.sectionGeneral, [
-        // Language and theme first, what someone looks for before anything
-        // else, with which country and account; then how the traffic goes,
-        // what helps when Mozilla is blocked, and the app itself.
         section(SettingsSection.general, Icons.tune_rounded, l.sectionGeneral),
-        row(Icons.public_rounded, l.navServers, onOpenServers),
-        row(Icons.list_alt_rounded, l.navProfiles, onOpenProfiles),
-        row(Icons.people_outline_rounded, l.navAccounts, onOpenAccounts),
+        row(
+          Icons.public_rounded,
+          l.navServers,
+          onOpenServers,
+          subtitle: l.settingsServersSubtitle,
+        ),
+        row(
+          Icons.list_alt_rounded,
+          l.navProfiles,
+          onOpenProfiles,
+          subtitle: l.settingsProfilesSubtitle,
+        ),
+        row(
+          Icons.people_outline_rounded,
+          l.navAccounts,
+          onOpenAccounts,
+          subtitle: l.settingsAccountsSubtitle,
+        ),
       ]),
-      ?group(l.groupNetwork, [
+      ?group(l.groupConnectionNetwork, [
         section(
           SettingsSection.connection,
           Icons.vpn_lock_outlined,
@@ -383,6 +443,7 @@ class _SettingsListState extends State<_SettingsList> {
           l.sectionRouting,
         ),
         section(SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
+        section(SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
       ]),
       ?group(l.sectionBypass, [
         section(SettingsSection.warp, Icons.cloud_outlined, l.warp),
@@ -397,18 +458,19 @@ class _SettingsListState extends State<_SettingsList> {
           Icons.lan_outlined,
           l.upstreamProxy,
         ),
-      ]),
-      ?group(l.groupApp, [
-        section(SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
+      ], subtitle: l.mozillaSettingsSubtitle),
+      ?group(l.groupAppAdvanced, [
         row(
           Icons.receipt_long_outlined,
           l.navLogs,
           () => push(l.navLogs, () => LogsPage(core: core)),
+          subtitle: l.settingsLogsSubtitle,
         ),
         row(
           Icons.info_outline_rounded,
           l.navAbout,
           () => push(l.navAbout, () => AboutPage(core: core)),
+          subtitle: l.settingsAboutSubtitle,
         ),
         // The app's port and the web dashboard: computers only (a narrow
         // window shows this layout too); last of all.
@@ -420,7 +482,7 @@ class _SettingsListState extends State<_SettingsList> {
           ),
         // The way back for someone whose changes broke the connection.
         (l.resetSettings, ResetSettingsTile(core: core)),
-      ]),
+      ], muted: true),
     ];
     return ListView(
       padding: pagePadding(context),
@@ -506,7 +568,8 @@ class _SettingsListState extends State<_SettingsList> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    settingsSectionName(l, section),
+                    '${settingsSectionName(l, section)} · '
+                    '${settingsSectionGroupName(l, section)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

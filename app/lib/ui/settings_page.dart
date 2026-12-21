@@ -93,44 +93,123 @@ enum SettingsSection {
 /// A section's icon and name.
 typedef SettingsEntry = (SettingsSection, IconData, String);
 
-/// The sections in the order a computer's list shows them, by group with its
-/// title; TUN settings where the computer has the TUN mode ([tun]). Servers,
-/// accounts, logs, and About are in the side menu there; the phone's list has
-/// them among these groups.
-List<(String, List<SettingsEntry>)> settingsGroups(
+/// One settings group: title, optional plain subtitle, its rows, and
+/// whether it is the visually quieter app/advanced group.
+typedef SettingsGroupData = (String, String?, List<SettingsEntry>, bool);
+
+/// The sections in the order a computer's list shows them, by group.
+/// TUN settings where the computer has the TUN mode ([tun]). Servers,
+/// accounts, logs, and About are in the side menu there; the phone's list
+/// has them among these groups.
+List<SettingsGroupData> settingsGroups(
   AppLocalizations l, {
   bool tun = false,
 }) => [
   (
     l.sectionGeneral,
+    null,
+    [(SettingsSection.general, Icons.tune_rounded, l.sectionGeneral)],
+    false,
+  ),
+  (
+    l.groupConnectionNetwork,
+    null,
     [
-      (SettingsSection.general, Icons.tune_rounded, l.sectionGeneral),
       (SettingsSection.connection, Icons.computer_rounded, l.sectionConnection),
       (SettingsSection.routing, Icons.alt_route_rounded, l.sectionRouting),
       (SettingsSection.dns, Icons.dns_rounded, l.sectionDns),
       if (tun) (SettingsSection.tun, Icons.vpn_lock_rounded, l.sectionTun),
+      (SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
     ],
+    false,
   ),
   (
     l.sectionBypass,
+    l.mozillaSettingsSubtitle,
     [
       (SettingsSection.warp, Icons.cloud_outlined, l.warp),
       (SettingsSection.relay, Icons.cloud_sync_outlined, l.apiRelay),
       (SettingsSection.fragment, Icons.content_cut_rounded, l.tlsFragment),
       (SettingsSection.upstreamProxy, Icons.lan_outlined, l.upstreamProxy),
     ],
+    false,
   ),
   (
-    l.groupApp,
+    l.groupAppAdvanced,
+    null,
     [
-      (SettingsSection.usage, Icons.data_usage_rounded, l.dataUsage),
       // The app's port and the web dashboard: computers only; last of all,
       // after the logs the computer's list adds.
       if (!Platform.isAndroid)
         (SettingsSection.advanced, Icons.build_outlined, l.sectionAdvanced),
     ],
+    true,
   ),
 ];
+
+/// The short plain explanation under a section's name in the list.
+String settingsSectionSubtitle(AppLocalizations l, SettingsSection section) =>
+    switch (section) {
+      SettingsSection.general => l.settingsGeneralSubtitle,
+      SettingsSection.connection => l.settingsConnectionSubtitle,
+      SettingsSection.routing => l.settingsRoutingSubtitle,
+      SettingsSection.dns => l.settingsDnsSubtitle,
+      SettingsSection.tun => l.settingsTunSubtitle,
+      SettingsSection.usage => l.settingsUsageSubtitle,
+      SettingsSection.warp => l.settingsWarpSubtitle,
+      SettingsSection.relay => l.settingsRelaySubtitle,
+      SettingsSection.fragment => l.settingsFragmentSubtitle,
+      SettingsSection.upstreamProxy => l.settingsUpstreamProxySubtitle,
+      SettingsSection.advanced => l.settingsAdvancedSubtitle,
+    };
+
+Object? _configValue(Map<String, Object?>? config, List<String> path) {
+  Object? node = config;
+  for (final key in path) {
+    if (node is! Map<String, Object?>) return null;
+    node = node[key];
+  }
+  return node;
+}
+
+/// A reliable on/off/auto state for a section, or null when the loaded
+/// config does not establish one. This only reads; it never changes a value.
+String? settingsSectionStatus(
+  AppLocalizations l,
+  SettingsSection section,
+  Map<String, Object?>? config,
+) {
+  if (config == null) return null;
+  bool flag(List<String> path) => _configValue(config, path) == true;
+  String text(List<String> path) => _configValue(config, path) as String? ?? '';
+  return switch (section) {
+    SettingsSection.routing =>
+      flag(['routing', 'enabled']) ? l.settingsStatusOn : l.settingsStatusOff,
+    SettingsSection.warp =>
+      !flag(['network', 'warp_enabled'])
+          ? l.settingsStatusOff
+          : flag(['network', 'warp_always']) || flag(['network', 'warp_only'])
+          ? l.settingsStatusOn
+          : l.settingsStatusAuto,
+    SettingsSection.relay =>
+      flag(['network', 'shared_relay_enabled']) ||
+              (flag(['network', 'api_relay_enabled']) &&
+                  text(['network', 'api_relay']).isNotEmpty)
+          ? l.settingsStatusOn
+          : l.settingsStatusOff,
+    SettingsSection.fragment => switch (text(['network', 'hello_split'])) {
+      'off' => l.settingsStatusOff,
+      '' || 'auto' => l.settingsStatusAuto,
+      _ => l.settingsStatusOn,
+    },
+    SettingsSection.upstreamProxy =>
+      flag(['network', 'upstream_proxy_enabled']) &&
+              text(['network', 'upstream_proxy']).isNotEmpty
+          ? l.settingsStatusOn
+          : l.settingsStatusOff,
+    _ => null,
+  };
+}
 
 /// Whether a setting the search found is on this platform at all. The
 /// index is shared, but a computer's settings are not on a phone and the
@@ -158,10 +237,18 @@ bool settingOnThisPlatform(AppLocalizations l, String name) {
 /// A section's name as the list shows it, for saying where a setting that
 /// a search found lives.
 String settingsSectionName(AppLocalizations l, SettingsSection section) {
-  for (final (_, entries) in settingsGroups(l, tun: true)) {
+  for (final (_, _, entries, _) in settingsGroups(l, tun: true)) {
     for (final (which, _, name) in entries) {
       if (which == section) return name;
     }
+  }
+  return l.settingsTitle;
+}
+
+/// The group a section belongs to, for search results.
+String settingsSectionGroupName(AppLocalizations l, SettingsSection section) {
+  for (final (title, _, entries, _) in settingsGroups(l, tun: true)) {
+    if (entries.any((entry) => entry.$1 == section)) return title;
   }
   return l.settingsTitle;
 }
@@ -228,30 +315,121 @@ List<(SettingsSection, String)> settingsIndex(AppLocalizations l) => [
 
 /// A group in a list of settings: its title over a card of its rows.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.title, required this.tiles});
+  const SettingsGroup({
+    super.key,
+    required this.title,
+    required this.tiles,
+    this.subtitle,
+    this.muted = false,
+  });
 
   final String title;
+  final String? subtitle;
+  final bool muted;
   final List<Widget> tiles;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BgSectionHeader(title),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < tiles.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 68),
-                tiles[i],
-              ],
-            ],
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BgSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BgSectionHeader(title),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                BgSpacing.sm,
+                0,
+                BgSpacing.sm,
+                BgSpacing.sm,
+              ),
+              child: Text(
+                subtitle!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          Opacity(
+            opacity: muted ? 0.82 : 1,
+            child: Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < tiles.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: 68),
+                    tiles[i],
+                  ],
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One row in the settings list: icon, name, plain subtitle, an optional
+/// reliable status chip, and the chevron.
+class SettingsNavTile extends StatelessWidget {
+  const SettingsNavTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.status,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return ListTile(
+      leading: BgIconTile(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(
+        subtitle,
+        style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != null) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(BgRadius.pill),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Text(
+                  status!,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          // Mirrors itself in right-to-left languages.
+          Icon(Icons.chevron_right_rounded, color: muted),
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }
@@ -455,7 +633,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = Theme.of(context);
     final s = widget.settings;
     final groups = settingsGroups(l, tun: _hasTunSection);
-    final sections = [for (final group in groups) ...group.$2];
+    final sections = [for (final group in groups) ...group.$3];
     // A page of its own shows its section. The TUN mode went away (another
     // core): back to the list.
     final open =
@@ -473,36 +651,39 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, _) {
         if (open == null) {
           final onOpenLogs = widget.onOpenLogs;
-          Widget row(IconData icon, String name, VoidCallback onTap) =>
-              ListTile(
-                leading: BgIconTile(icon),
-                title: Text(
-                  name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                // Mirrors itself in right-to-left languages.
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                onTap: onTap,
-              );
+          Widget row(
+            IconData icon,
+            String name,
+            VoidCallback onTap, {
+            required String subtitle,
+            String? status,
+          }) => SettingsNavTile(
+            icon: icon,
+            title: name,
+            subtitle: subtitle,
+            status: status,
+            onTap: onTap,
+          );
           // A section is shown when its name matches what was typed; an
           // empty search shows them all.
           bool matches(String name) =>
               _query.isEmpty || foldForSearch(name).contains(_query);
           final shown = [
-            for (final (title, entries) in groups)
+            for (final (title, subtitle, entries, muted) in groups)
               (
                 title,
+                subtitle,
                 [
                   for (final entry in entries)
                     if (matches(entry.$3)) entry,
                 ],
-                onOpenLogs != null && title == l.groupApp && matches(l.navLogs),
-                title == l.groupApp && matches(l.resetSettings),
+                muted,
+                onOpenLogs != null &&
+                    title == l.groupAppAdvanced &&
+                    matches(l.navLogs),
+                title == l.groupAppAdvanced && matches(l.resetSettings),
               ),
-          ].where((g) => g.$2.isNotEmpty || g.$3 || g.$4).toList();
+          ].where((g) => g.$3.isNotEmpty || g.$5 || g.$6).toList();
           // The settings themselves, when something was typed: the name of
           // each, under the section that holds it, so one tap opens it.
           final hits = _query.isEmpty
@@ -513,7 +694,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         sections.any((e) => e.$1 == entry.$1) &&
                         settingOnThisPlatform(l, entry.$2) &&
                         !shown.any(
-                          (g) => g.$2.any(
+                          (g) => g.$3.any(
                             (e) => e.$1 == entry.$1 && e.$3 == entry.$2,
                           ),
                         ))
@@ -559,19 +740,38 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ),
-              for (final (title, entries, logs, reset) in shown)
+              for (final (title, subtitle, entries, muted, logs, reset)
+                  in shown)
                 SettingsGroup(
                   title: title,
+                  subtitle: subtitle,
+                  muted: muted,
                   tiles: [
                     // Advanced after the logs; the reset last of all.
                     for (final (section, icon, name) in entries)
                       if (section != SettingsSection.advanced)
-                        row(icon, name, () => setState(() => _open = section)),
+                        row(
+                          icon,
+                          name,
+                          () => setState(() => _open = section),
+                          subtitle: settingsSectionSubtitle(l, section),
+                          status: settingsSectionStatus(l, section, _config),
+                        ),
                     if (logs)
-                      row(Icons.receipt_long_outlined, l.navLogs, onOpenLogs!),
+                      row(
+                        Icons.receipt_long_outlined,
+                        l.navLogs,
+                        onOpenLogs!,
+                        subtitle: l.settingsLogsSubtitle,
+                      ),
                     for (final (section, icon, name) in entries)
                       if (section == SettingsSection.advanced)
-                        row(icon, name, () => setState(() => _open = section)),
+                        row(
+                          icon,
+                          name,
+                          () => setState(() => _open = section),
+                          subtitle: settingsSectionSubtitle(l, section),
+                        ),
                     if (reset) ResetSettingsTile(core: _core, onReset: _load),
                   ],
                 ),
@@ -587,7 +787,8 @@ class _SettingsPageState extends State<SettingsPage> {
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          settingsSectionName(l, section),
+                          '${settingsSectionName(l, section)} · '
+                          '${settingsSectionGroupName(l, section)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

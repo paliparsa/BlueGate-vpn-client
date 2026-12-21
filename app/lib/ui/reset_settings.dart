@@ -30,6 +30,7 @@ class ResetSettingsTile extends StatelessWidget {
         l.resetSettings,
         style: TextStyle(color: error, fontWeight: FontWeight.w700),
       ),
+      subtitle: Text(l.settingsResetSubtitle),
       onTap: () => _confirm(context),
     );
   }

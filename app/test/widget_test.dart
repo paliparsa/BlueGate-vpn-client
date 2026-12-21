@@ -1632,16 +1632,17 @@ void main() {
         'General',
         'Servers',
         'Accounts',
-        'Network',
+        'Connection & network',
         'Connection',
         'Routing',
         'DNS',
-        'If Mozilla is blocked',
+        'Data usage',
+        'Mozilla settings',
         'WARP',
         'Relay server',
         'TLS fragmentation',
         'Upstream proxy',
-        'App',
+        'App & advanced',
         'Logs',
         'About',
       ])
@@ -1793,24 +1794,39 @@ void main() {
     await tester.pumpAndSettle();
 
     final list = find.byType(SettingsGroup);
-    expect(list, findsNWidgets(3));
+    expect(list, findsNWidgets(4));
     String texts(int i) => tester
         .widgetList<Text>(
           find.descendant(of: list.at(i), matching: find.byType(Text)),
         )
         .map((t) => t.data)
         .join(', ');
-    expect(texts(0), 'General, General, Connection, Routing, DNS');
+    expect(texts(0), 'General, General, Language, theme and app behavior');
     expect(
       texts(1),
-      'If Mozilla is blocked, WARP, Relay server, TLS fragmentation, '
-      'Upstream proxy',
+      'Connection & network, Connection, Connection mode and local proxy, '
+      'Routing, Choose what goes through the VPN, Off, DNS, '
+      'Name resolution inside the tunnel, Data usage, '
+      'Traffic used by the app',
     );
-    expect(texts(2), 'App, Data usage, Logs, Advanced, Reset settings');
+    expect(
+      texts(2),
+      'Mozilla settings, These settings only affect the Mozilla connection., '
+      'WARP, Alternate route to Mozilla, Off, Relay server, '
+      'Reach Mozilla through a relay, Off, TLS fragmentation, '
+      'Split the first TLS handshake, Auto, Upstream proxy, '
+      'Send Mozilla traffic through a proxy, Off',
+    );
+    expect(
+      texts(3),
+      'App & advanced, Logs, Connection and app messages, Advanced, '
+      'Ports, dashboard and technical options, Reset settings, '
+      'Restore the default settings',
+    );
 
     // Logs, in the side menu too, open that same page.
     await tester.tap(
-      find.descendant(of: list.at(2), matching: find.text('Logs')),
+      find.descendant(of: list.at(3), matching: find.text('Logs')),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('proxy started'), findsOneWidget);
@@ -1820,9 +1836,7 @@ void main() {
     core.dispose();
   });
 
-  testWidgets('the relay server is under If Mozilla is blocked', (
-    tester,
-  ) async {
+  testWidgets('the relay server is under Mozilla settings', (tester) async {
     stillMotion(tester);
     tester.view.physicalSize = const Size(1200, 1400);
     tester.view.devicePixelRatio = 1;
@@ -1894,6 +1908,8 @@ void main() {
       await tester.ensureVisible(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Relay server'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Relay server'));
       await tester.pumpAndSettle();
@@ -2156,6 +2172,8 @@ void main() {
       await tester.ensureVisible(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Relay server'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Relay server'));
       await tester.pumpAndSettle();
@@ -2816,7 +2834,13 @@ void main() {
     // row, sits under it.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Advanced'));
+    await tester.scrollUntilVisible(
+      find.text('Advanced'),
+      300,
+      scrollable: find
+          .ancestor(of: find.text('DNS'), matching: find.byType(Scrollable))
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
@@ -2982,13 +3006,13 @@ void main() {
     expect(find.text('alice@example.com'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Network'), findsOneWidget);
+    expect(find.text('Connection & network'), findsOneWidget);
 
     // Back on the Settings tab goes Home rather than out of the app.
     final popped = await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(popped, isTrue);
-    expect(find.text('Network'), findsNothing);
+    expect(find.text('Connection & network'), findsNothing);
     expect(find.text('Data used'), findsOneWidget);
 
     // Logs cleared stay cleared when the page opens again.
@@ -2998,7 +3022,7 @@ void main() {
       find.text('Logs'),
       300,
       scrollable: find
-          .ancestor(of: find.text('Network'), matching: find.byType(Scrollable))
+          .ancestor(of: find.text('Connection & network'), matching: find.byType(Scrollable))
           .first,
     );
     await tester.pumpAndSettle();
@@ -3009,6 +3033,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('proxy started'), findsNothing);
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Logs'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Logs'));
     await tester.pumpAndSettle();
@@ -3058,6 +3088,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('سرور رله'));
     await tester.pumpAndSettle();
     // A text setting's Save goes under its field, which keeps the width.
@@ -3593,6 +3625,12 @@ void main() {
       await tester.pumpAndSettle();
       // Out of the way: in the Advanced settings, not with TUN mode's.
       expect(find.text('TUN settings'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Advanced'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Advanced'));
       await tester.pumpAndSettle();
       expect(find.text('Remove the TUN service'), findsOneWidget);
