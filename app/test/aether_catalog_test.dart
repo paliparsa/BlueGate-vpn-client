@@ -667,6 +667,57 @@ void main() {
       await unpumpCatalog(tester, core);
     });
 
+    testWidgets('scan found endpoint becomes override; reset restores base', (
+      tester,
+    ) async {
+      final s = catalogStore();
+      s.applyAetherCatalog(signedCatalog());
+      s.markAetherCatalogInitialized();
+      // The core auto-saved the found endpoint into the stored
+      // settings (cat-a base endpoint is 203.0.113.7:500).
+      final api = FakeCatalogApi()
+        ..aetherSettings = catalogConfig(
+          'warp-psiphon',
+          'masque',
+          'DE',
+          '162.159.197.2:443',
+        )
+        ..actions = {
+          'scan_endpoints': {
+            'state': 'found',
+            'endpoint': '162.159.197.2:443',
+            'started_at': 4242,
+            'elapsed_ms': 65000,
+          },
+        };
+      final core = await pumpCatalogPage(tester, s, api);
+      final item = s.selectedAetherCatalogItem!;
+      // Recorded as the override; reconcile did not overwrite it.
+      expect(api.saves, 0);
+      expect(s.aetherCatalogOverride('cat-a'), isNotEmpty);
+      expect(
+        s.aetherCatalogEffectiveSettings(item).protocolSettings()['endpoint'],
+        '162.159.197.2:443',
+      );
+      // Reset to the admin original: override clears, and a later
+      // refresh does not re-record the old scan.
+      final l = AppLocalizations.of(tester.element(find.byType(PsiphonPage)));
+      final failure = await catalogController.saveCatalogAware(
+        l,
+        item.baseSettings,
+      );
+      expect(failure, isNull);
+      expect(s.aetherCatalogOverride('cat-a'), isNull);
+      await catalogController.refresh();
+      await tester.pump();
+      expect(s.aetherCatalogOverride('cat-a'), isNull);
+      expect(
+        s.aetherCatalogEffectiveSettings(item).protocolSettings()['endpoint'],
+        '203.0.113.7:500',
+      );
+      await unpumpCatalog(tester, core);
+    });
+
     testWidgets('first catalog captures custom settings as override', (
       tester,
     ) async {
@@ -700,6 +751,7 @@ class FakeCatalogApi implements CoreApi {
   int generation = 1;
   int saves = 0;
   bool failSaves = false;
+  Map<String, Object?> actions = {};
   Map<String, Object?> aetherSettings = {
     'schemaVersion': 2,
     'route': 'warp-psiphon',
@@ -716,7 +768,7 @@ class FakeCatalogApi implements CoreApi {
     'actual_region': '',
     'error_code': '',
     'settings': aetherSettings,
-    'actions': const {},
+    'actions': actions,
   });
 
   @override

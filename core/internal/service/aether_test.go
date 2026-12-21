@@ -92,3 +92,34 @@ func TestSetAetherSettingsRollsBackStoredConfigOnSwitchFailure(t *testing.T) {
 		t.Fatalf("stored aether after failed switch: %+v", got)
 	}
 }
+
+// A found scan endpoint auto-saves while disconnected and is refused
+// while the core is on, keeping the previous endpoint.
+func TestSaveScannedAetherSettings(t *testing.T) {
+	dir := t.TempDir()
+	d := &Daemon{paths: DataPaths{Dir: dir, Config: filepath.Join(dir, "config.json")}}
+	d.cfg = config.Default()
+	d.cfg.Aether = warp.DefaultAetherConfig()
+	d.off = true
+	next := warp.DefaultAetherConfig()
+	next.Masque.Endpoint = "162.159.197.2:443"
+	if err := d.saveScannedAetherSettings(next); err != nil {
+		t.Fatal(err)
+	}
+	if d.config().Aether.Masque.Endpoint != "162.159.197.2:443" {
+		t.Fatalf("saved endpoint: %+v", d.config().Aether.Masque)
+	}
+	loaded, _, err := config.Load(d.paths.Config)
+	if err != nil || loaded.Aether.Masque.Endpoint != "162.159.197.2:443" {
+		t.Fatalf("persisted endpoint: %+v %v", loaded.Aether.Masque, err)
+	}
+	d.off = false
+	next.Masque.Endpoint = "162.159.196.1:443"
+	if err := d.saveScannedAetherSettings(next); err == nil ||
+		!strings.Contains(err.Error(), "aether_connected") {
+		t.Fatalf("save while on: %v", err)
+	}
+	if d.config().Aether.Masque.Endpoint != "162.159.197.2:443" {
+		t.Fatal("previous endpoint not kept")
+	}
+}

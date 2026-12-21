@@ -74,8 +74,7 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -83,8 +82,7 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -96,13 +94,12 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -120,7 +117,7 @@ abstract class AppLocalizations {
     Locale('tr'),
     Locale('vi'),
     Locale('zh'),
-    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
   /// No description provided for @appTitle.
@@ -5496,7 +5493,7 @@ abstract class AppLocalizations {
   /// No description provided for @psiphonScanHint.
   ///
   /// In en, this message translates to:
-  /// **'Tests endpoints one by one with real WARP traffic, so it can take a while.'**
+  /// **'The engine scans for the best endpoint itself and saves it automatically. It can take a few minutes.'**
   String get psiphonScanHint;
 
   /// No description provided for @psiphonScanStart.
@@ -5511,22 +5508,28 @@ abstract class AppLocalizations {
   /// **'Cancel scan'**
   String get psiphonScanCancel;
 
-  /// No description provided for @psiphonScanProgress.
+  /// No description provided for @psiphonScanRunning.
   ///
   /// In en, this message translates to:
-  /// **'Tested {done} of {total}'**
-  String psiphonScanProgress(int done, int total);
+  /// **'Scanning… {elapsed}'**
+  String psiphonScanRunning(String elapsed);
 
-  /// No description provided for @psiphonScanDone.
+  /// No description provided for @psiphonScanFound.
   ///
   /// In en, this message translates to:
-  /// **'Scan finished.'**
-  String get psiphonScanDone;
+  /// **'Endpoint found and saved ({elapsed}).'**
+  String psiphonScanFound(String elapsed);
+
+  /// No description provided for @psiphonScanNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No endpoint found ({elapsed}). Your previous endpoint is kept.'**
+  String psiphonScanNotFound(String elapsed);
 
   /// No description provided for @psiphonScanCancelled.
   ///
   /// In en, this message translates to:
-  /// **'Scan cancelled. Results so far are kept.'**
+  /// **'Scan cancelled. Your previous endpoint is kept.'**
   String get psiphonScanCancelled;
 
   /// No description provided for @psiphonScanFailed.
@@ -5534,42 +5537,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The scan could not finish.'**
   String get psiphonScanFailed;
-
-  /// No description provided for @psiphonScanApply.
-  ///
-  /// In en, this message translates to:
-  /// **'Apply'**
-  String get psiphonScanApply;
-
-  /// No description provided for @psiphonScanApplied.
-  ///
-  /// In en, this message translates to:
-  /// **'Endpoint applied to the advanced settings.'**
-  String get psiphonScanApplied;
-
-  /// No description provided for @psiphonScanSlotOuter.
-  ///
-  /// In en, this message translates to:
-  /// **'Outer'**
-  String get psiphonScanSlotOuter;
-
-  /// No description provided for @psiphonScanSlotInner.
-  ///
-  /// In en, this message translates to:
-  /// **'Inner'**
-  String get psiphonScanSlotInner;
-
-  /// No description provided for @psiphonScanLatency.
-  ///
-  /// In en, this message translates to:
-  /// **'{ms} ms'**
-  String psiphonScanLatency(int ms);
-
-  /// No description provided for @psiphonScanNoResults.
-  ///
-  /// In en, this message translates to:
-  /// **'No results yet.'**
-  String get psiphonScanNoResults;
 
   /// No description provided for @psiphonActionsDisconnectedOnly.
   ///
@@ -5626,8 +5593,7 @@ abstract class AppLocalizations {
   String get psiphonCountryWarpOnly;
 }
 
-class _AppLocalizationsDelegate
-    extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -5636,76 +5602,46 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) => <String>[
-    'ar',
-    'az',
-    'bn',
-    'en',
-    'es',
-    'fa',
-    'fr',
-    'hu',
-    'id',
-    'pt',
-    'ru',
-    'tr',
-    'vi',
-    'zh',
-  ].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['ar', 'az', 'bn', 'en', 'es', 'fa', 'fr', 'hu', 'id', 'pt', 'ru', 'tr', 'vi', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
   // Lookup logic when language+script codes are specified.
   switch (locale.languageCode) {
-    case 'zh':
-      {
-        switch (locale.scriptCode) {
-          case 'Hant':
-            return AppLocalizationsZhHant();
-        }
-        break;
-      }
+    case 'zh': {
+  switch (locale.scriptCode) {
+    case 'Hant': return AppLocalizationsZhHant();
+   }
+  break;
+   }
   }
 
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'ar':
-      return AppLocalizationsAr();
-    case 'az':
-      return AppLocalizationsAz();
-    case 'bn':
-      return AppLocalizationsBn();
-    case 'en':
-      return AppLocalizationsEn();
-    case 'es':
-      return AppLocalizationsEs();
-    case 'fa':
-      return AppLocalizationsFa();
-    case 'fr':
-      return AppLocalizationsFr();
-    case 'hu':
-      return AppLocalizationsHu();
-    case 'id':
-      return AppLocalizationsId();
-    case 'pt':
-      return AppLocalizationsPt();
-    case 'ru':
-      return AppLocalizationsRu();
-    case 'tr':
-      return AppLocalizationsTr();
-    case 'vi':
-      return AppLocalizationsVi();
-    case 'zh':
-      return AppLocalizationsZh();
+    case 'ar': return AppLocalizationsAr();
+    case 'az': return AppLocalizationsAz();
+    case 'bn': return AppLocalizationsBn();
+    case 'en': return AppLocalizationsEn();
+    case 'es': return AppLocalizationsEs();
+    case 'fa': return AppLocalizationsFa();
+    case 'fr': return AppLocalizationsFr();
+    case 'hu': return AppLocalizationsHu();
+    case 'id': return AppLocalizationsId();
+    case 'pt': return AppLocalizationsPt();
+    case 'ru': return AppLocalizationsRu();
+    case 'tr': return AppLocalizationsTr();
+    case 'vi': return AppLocalizationsVi();
+    case 'zh': return AppLocalizationsZh();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

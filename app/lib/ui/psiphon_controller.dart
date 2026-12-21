@@ -85,7 +85,10 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     'engine_start_failed' => l.psiphonErrorStart,
     'warp_key_register_failed' ||
     'warp_key_swap_failed' => l.psiphonRenewFailed,
-    'scan_slot_invalid' || 'scan_result_unknown' => l.psiphonScanFailed,
+    'scan_timeout' ||
+    'scan_not_found' ||
+    'scan_exit_loc_mismatch' ||
+    'scan_save_failed' => l.psiphonScanFailed,
     _ => l.psiphonErrorGeneric,
   };
 }
@@ -138,7 +141,6 @@ class PsiphonController extends ChangeNotifier {
   /// settings page until dismissed or a later action succeeds.
   String? error;
   String? actionMessage;
-  String scanSlot = 'outer';
 
   Timer? _poll;
   bool _fetching = false;
@@ -157,6 +159,10 @@ class PsiphonController extends ChangeNotifier {
   String? _catalogKey;
   String? _catalogFailedKey;
   bool _reconciling = false;
+
+  /// The scan (by start stamp) whose found endpoint was already
+  /// recorded as the selected catalog config's override.
+  int _recordedScanStartedAt = 0;
 
   bool get allowed => psiphonAllowed(store);
   AetherSettings? get settings => _saving ?? status?.settings;
@@ -177,12 +183,6 @@ class PsiphonController extends ChangeNotifier {
   void clearError() {
     if (error == null) return;
     error = null;
-    _notify();
-  }
-
-  void setScanSlot(String slot) {
-    if (scanSlot == slot) return;
-    scanSlot = slot;
     _notify();
   }
 
@@ -253,6 +253,7 @@ class PsiphonController extends ChangeNotifier {
       final next = await core.call((api) => api.aetherStatus());
       if (_disposed) return;
       status = next;
+      _recordScanFoundOverride();
       _notify();
       final l = _l;
       if (active && l != null) unawaited(reconcileCatalog(l));
@@ -463,6 +464,42 @@ class PsiphonController extends ChangeNotifier {
     return null;
   }
 
+  /// A scan found an endpoint and the core auto-saved it into the
+  /// stored settings. Record it as the selected catalog config's
+  /// override (once per scan), so a later reconcile — an admin base
+  /// update, or the forced reconcile before connecting — keeps it
+  /// instead of restoring the old endpoint. Resetting the config
+  /// still returns the admin original: the override is only a diff,
+  /// and once reset the core settings no longer carry the found
+  /// endpoint, so this never re-records it.
+  void _recordScanFoundOverride() {
+    final scan = status?.actions.scan;
+    final current = status?.settings;
+    final item = store.selectedAetherCatalogItem;
+    if (scan == null || !scan.found || current == null || item == null) {
+      return;
+    }
+    if (scan.startedAtMs != 0 && scan.startedAtMs == _recordedScanStartedAt) {
+      return;
+    }
+    final settings = current.protocolSettings();
+    final carries = switch (current.protocol) {
+      'gool-classic' || 'mim' =>
+        settings['outerEndpoint'] == scan.outerEndpoint &&
+            settings['innerEndpoint'] == scan.innerEndpoint,
+      'gool' => settings['outerEndpoint'] == scan.outerEndpoint,
+      _ => settings['endpoint'] == scan.endpoint,
+    };
+    if (!carries) return;
+    _recordedScanStartedAt = scan.startedAtMs;
+    final effective = store.aetherCatalogEffectiveSettings(item);
+    if (!aetherSettingsEqual(effective, current)) {
+      store.saveAetherCatalogOverride(item, current);
+      store.markAetherCatalogInitialized();
+      _catalogKey = _currentCatalogKey(item);
+    }
+  }
+
   /// Brings the core's settings in line with the selected catalog
   /// config when the catalog or selection moved: first delivery, an
   /// admin update, a deleted pick falling back. The very first
@@ -603,12 +640,12 @@ class PsiphonController extends ChangeNotifier {
     return null;
   }
 
+  /// Starts the one pinned scan run. The core auto-saves a found
+  /// endpoint; [refresh] records it as the catalog override.
   Future<String?> startScan(AppLocalizations l) async {
-    final protocol = settings?.protocol ?? 'masque';
-    final slot = aetherIsDoubleLayer(protocol) ? scanSlot : 'endpoint';
     final failure = await _runAction(
       l,
-      (api) => api.scanEndpoints(settings: settings, slot: slot),
+      (api) => api.scanEndpoints(settings: settings),
     );
     if (failure != null) {
       error = failure;
@@ -628,30 +665,5 @@ class PsiphonController extends ChangeNotifier {
       _notify();
     }
     return failure;
-  }
-
-  Future<String?> applyEndpoint(
-    AppLocalizations l,
-    AetherEndpointCandidate result,
-  ) async {
-    final failure = await _runAction(
-      l,
-      (api) => api.applyScannedEndpoint(result.slot, result.endpoint),
-      doneMessage: l.psiphonScanApplied,
-    );
-    if (failure != null) {
-      error = failure;
-      _notify();
-      return failure;
-    }
-    // The scanned endpoint is a user edit like any other: it
-    // becomes part of the selected config's override.
-    final item = store.selectedAetherCatalogItem;
-    final current = status?.settings;
-    if (item != null && current != null) {
-      store.saveAetherCatalogOverride(item, current);
-      _catalogKey = _currentCatalogKey(item);
-    }
-    return null;
   }
 }

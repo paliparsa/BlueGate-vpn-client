@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -34,12 +33,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get stateWaiting => 'Aguardando';
 
   @override
-  String get waitingForAccount =>
-      'Adicione uma Firefox Account na página Contas para conectar.';
+  String get waitingForAccount => 'Adicione uma Firefox Account na página Contas para conectar.';
 
   @override
-  String get waitingForEnabledAccount =>
-      'Todas as contas estão desativadas. Ative uma na página Contas.';
+  String get waitingForEnabledAccount => 'Todas as contas estão desativadas. Ative uma na página Contas.';
 
   @override
   String get stateError => 'Erro';
@@ -154,8 +151,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get accountsGuideUnlimited =>
-      'As contas Firefox têm dados ilimitados no momento.';
+  String get accountsGuideUnlimited => 'As contas Firefox têm dados ilimitados no momento.';
 
   @override
   String accountsOrderNote(int percent) {
@@ -177,8 +173,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get noAccountsHint => 'Adicione uma Firefox Account para conectar.';
 
   @override
-  String get delayTestFailed =>
-      'Não foi possível medir o atraso dos servidores. Verifique sua internet.';
+  String get delayTestFailed => 'Não foi possível medir o atraso dos servidores. Verifique sua internet.';
 
   @override
   String get delayFromLastTest => 'Do teste anterior';
@@ -187,8 +182,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get createAccountTitle => 'Não tem uma Firefox Account?';
 
   @override
-  String get createAccountHint =>
-      'Crie uma grátis em accounts.firefox.com, depois volte e toque em Adicionar conta.';
+  String get createAccountHint => 'Crie uma grátis em accounts.firefox.com, depois volte e toque em Adicionar conta.';
 
   @override
   String get moveUp => 'Mover para cima';
@@ -234,15 +228,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get reasonQuotaExhausted =>
-      'A franquia deste mês acabou; volta a ser usada após a renovação mensal.';
+  String get reasonQuotaExhausted => 'A franquia deste mês acabou; volta a ser usada após a renovação mensal.';
 
   @override
   String get reasonSignInRequired => 'Entre de novo para usar esta conta.';
 
   @override
-  String get reasonSignInConfirm =>
-      'A Mozilla pede para confirmar o login: toque em «Entrar novamente» (só o código é necessário).';
+  String get reasonSignInConfirm => 'A Mozilla pede para confirmar o login: toque em «Entrar novamente» (só o código é necessário).';
 
   @override
   String reasonSignInFailed(String detail) {
@@ -260,8 +252,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get reasonNotEntitled =>
-      'A Mozilla recusou esta conta; nova tentativa mais tarde.';
+  String get reasonNotEntitled => 'A Mozilla recusou esta conta; nova tentativa mais tarde.';
 
   @override
   String get more => 'Mais';
@@ -323,8 +314,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get noBrowserTitle => 'Não há navegador neste dispositivo';
 
   @override
-  String get noBrowserText =>
-      'Abra este endereço no seu celular ou computador:';
+  String get noBrowserText => 'Abra este endereço no seu celular ou computador:';
 
   @override
   String get cancel => 'Cancelar';
@@ -384,8 +374,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get signInNoAccount => 'Não existe Firefox Account com este e-mail.';
 
   @override
-  String get signInNoAccountHint =>
-      'Confira o e-mail, ou crie com ele uma Firefox Account gratuita no site da Mozilla, confirme-a pela sua caixa de entrada e depois adicione-a aqui.';
+  String get signInNoAccountHint => 'Confira o e-mail, ou crie com ele uma Firefox Account gratuita no site da Mozilla, confirme-a pela sua caixa de entrada e depois adicione-a aqui.';
 
   @override
   String get createAccountButton => 'Criar uma Firefox Account';
@@ -394,49 +383,40 @@ class AppLocalizationsPt extends AppLocalizations {
   String get signInWrongPassword => 'Senha incorreta.';
 
   @override
-  String get signInNoPassword =>
-      'Esta conta não tem senha: foi criada com o login do Google ou da Apple. Defina uma senha e depois entre aqui com ela.';
+  String get signInNoPassword => 'Esta conta não tem senha: foi criada com o login do Google ou da Apple. Defina uma senha e depois entre aqui com ela.';
 
   @override
   String get setPasswordButton => 'Definir senha';
 
   @override
-  String get signInTooManyAttempts =>
-      'Tentativas demais. Aguarde um pouco e tente de novo.';
+  String get signInTooManyAttempts => 'Tentativas demais. Aguarde um pouco e tente de novo.';
 
   @override
-  String get signInUnblockRejected =>
-      'O código de desbloqueio não foi aceito. Use o código do e-mail mais recente da Mozilla.';
+  String get signInUnblockRejected => 'O código de desbloqueio não foi aceito. Use o código do e-mail mais recente da Mozilla.';
 
   @override
-  String get signInWrongCode =>
-      'Código errado ou expirado. Use o código do e-mail mais recente da Mozilla; um código antigo para de funcionar quando um novo é enviado.';
+  String get signInWrongCode => 'Código errado ou expirado. Use o código do e-mail mais recente da Mozilla; um código antigo para de funcionar quando um novo é enviado.';
 
   @override
-  String get signInWrongTotp =>
-      'Código errado. Digite o código que o app autenticador mostra agora.';
+  String get signInWrongTotp => 'Código errado. Digite o código que o app autenticador mostra agora.';
 
   @override
-  String get signInTooManyCodes =>
-      'Códigos errados demais. Comece a entrada de novo.';
+  String get signInTooManyCodes => 'Códigos errados demais. Comece a entrada de novo.';
 
   @override
   String get signInTimedOut => 'A entrada demorou demais. Comece de novo.';
 
   @override
-  String get signInNetwork =>
-      'Não foi possível alcançar a Mozilla. Verifique sua internet e tente de novo.';
+  String get signInNetwork => 'Não foi possível alcançar a Mozilla. Verifique sua internet e tente de novo.';
 
   @override
-  String get signInDns =>
-      'O DNS não respondeu. Ative o DNS do sistema nas configurações, ou redefina as configurações.';
+  String get signInDns => 'O DNS não respondeu. Ative o DNS do sistema nas configurações, ou redefina as configurações.';
 
   @override
   String get coreConnecting => 'Conectando ao núcleo…';
 
   @override
-  String get coreLost =>
-      'A conexão com o núcleo foi perdida. Tentando novamente…';
+  String get coreLost => 'A conexão com o núcleo foi perdida. Tentando novamente…';
 
   @override
   String get cantReachCore => 'Não foi possível conectar ao núcleo';
@@ -461,8 +441,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get errNotAnswering => 'O núcleo não está respondendo.';
 
   @override
-  String get errRefused =>
-      'O núcleo recusou a conexão; talvez ele pertença a outra cópia do app.';
+  String get errRefused => 'O núcleo recusou a conexão; talvez ele pertença a outra cópia do app.';
 
   @override
   String get settingsTitle => 'Configurações';
@@ -519,8 +498,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routingDirect => 'Conexão direta para sites locais';
 
   @override
-  String get routingDirectHint =>
-      'Sites e IPs do país escolhido não passam pela VPN: abrem mais rápido e não gastam a franquia.';
+  String get routingDirectHint => 'Sites e IPs do país escolhido não passam pela VPN: abrem mais rápido e não gastam a franquia.';
 
   @override
   String get region => 'País';
@@ -559,15 +537,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get openFolder => 'Abrir pasta';
 
   @override
-  String get unofficialNote =>
-      'Cliente não oficial. Sem vínculo com a Mozilla.';
+  String get unofficialNote => 'Cliente não oficial. Sem vínculo com a Mozilla.';
 
   @override
   String get closeTitle => 'Fechar a janela?';
 
   @override
-  String get closeBody =>
-      'Minimizada na bandeja, a VPN continua conectada. Ao sair, ela é desligada.';
+  String get closeBody => 'Minimizada na bandeja, a VPN continua conectada. Ao sair, ela é desligada.';
 
   @override
   String get rememberChoice => 'Lembrar minha escolha';
@@ -612,8 +588,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get portChangeBody =>
-      'Os apps se conectam a esta porta. Escolha uma entre 1024 e 65535.';
+  String get portChangeBody => 'Os apps se conectam a esta porta. Escolha uma entre 1024 e 65535.';
 
   @override
   String get portLabel => 'Porta';
@@ -640,8 +615,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get welcomeTitle => 'Boas-vindas';
 
   @override
-  String get welcomeBody =>
-      'Escolha seu idioma e seu país. Os sites do seu país abrem diretamente, sem a VPN: mais rápido e sem gastar a franquia.';
+  String get welcomeBody => 'Escolha seu idioma e seu país. Os sites do seu país abrem diretamente, sem a VPN: mais rápido e sem gastar a franquia.';
 
   @override
   String get start => 'Começar';
@@ -677,8 +651,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get noticeCommand =>
-      'Este tipo de conexão não é compatível com a VPN.';
+  String get noticeCommand => 'Este tipo de conexão não é compatível com a VPN.';
 
   @override
   String noticeTimes(int count, String time) {
@@ -713,8 +686,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get noAnswer => 'Sem resposta';
 
   @override
-  String get noLocationAnswered =>
-      'Os servidores estão bloqueados nesta internet. Toque no botão de conectar na página inicial; o app encontra sozinho um caminho para contornar o bloqueio. Depois teste de novo.';
+  String get noLocationAnswered => 'Os servidores estão bloqueados nesta internet. Toque no botão de conectar na página inicial; o app encontra sozinho um caminho para contornar o bloqueio. Depois teste de novo.';
 
   @override
   String get dataUsage => 'Uso de dados';
@@ -747,8 +719,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get usageResetTitle => 'Zerar o uso de dados';
 
   @override
-  String get usageResetBody =>
-      'As estatísticas de uso de todos os dias serão apagadas, e isso não pode ser desfeito.';
+  String get usageResetBody => 'As estatísticas de uso de todos os dias serão apagadas, e isso não pode ser desfeito.';
 
   @override
   String get usageResetConfirm => 'Zerar';
@@ -795,8 +766,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get noServers =>
-      'Nenhum servidor ainda. Eles aparecem assim que o núcleo se conectar à Mozilla.';
+  String get noServers => 'Nenhum servidor ainda. Eles aparecem assim que o núcleo se conectar à Mozilla.';
 
   @override
   String get levelAll => 'Todos';
@@ -826,8 +796,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get switchThreshold => 'Trocar de conta em';
 
   @override
-  String get switchThresholdHint =>
-      'A próxima conta assume quando esta porcentagem da franquia for consumida.';
+  String get switchThresholdHint => 'A próxima conta assume quando esta porcentagem da franquia for consumida.';
 
   @override
   String get signInMethod => 'Método de login';
@@ -842,8 +811,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get browserSignInBroken => 'Não foi possível abrir a página de login.';
 
   @override
-  String get browserSignInBlocked =>
-      'A Mozilla não concluiu a última etapa para adicionar a conta (HTTP 406).';
+  String get browserSignInBlocked => 'A Mozilla não concluiu a última etapa para adicionar a conta (HTTP 406).';
 
   @override
   String get browserSignInFallback => 'Entrar com e-mail e senha';
@@ -895,8 +863,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get dnsCustom => 'Personalizado';
 
   @override
-  String get dnsCustomHint =>
-      'Um por linha: https://…/dns-query, tls://… ou um endereço IP.';
+  String get dnsCustomHint => 'Um por linha: https://…/dns-query, tls://… ou um endereço IP.';
 
   @override
   String get dnsFallback => 'Usar o DNS do sistema como alternativa';
@@ -932,8 +899,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tunMtu => 'MTU';
 
   @override
-  String get tunMtuHint =>
-      'Tamanho do pacote da interface VPN, de 1280 a 9000. Vazio: automático.';
+  String get tunMtuHint => 'Tamanho do pacote da interface VPN, de 1280 a 9000. Vazio: automático.';
 
   @override
   String get tunMtuInvalid => 'Um número de 1280 a 9000, ou vazio';
@@ -948,8 +914,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get directRules => 'Direto';
 
   @override
-  String get directRulesHint =>
-      'Os sites e endereços desta lista abrem sem a VPN, direto pela sua própria internet. As regras do país escolhido já estão aqui: adicione, altere ou remova linhas. Escolher outro país as substitui pelas dele.';
+  String get directRulesHint => 'Os sites e endereços desta lista abrem sem a VPN, direto pela sua própria internet. As regras do país escolhido já estão aqui: adicione, altere ou remova linhas. Escolher outro país as substitui pelas dele.';
 
   @override
   String get restoreRegionRules => 'Restaurar as regras do país';
@@ -958,8 +923,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get blockRules => 'Bloquear';
 
   @override
-  String get blockRulesHint =>
-      'Os sites e endereços desta lista não abrem de jeito nenhum, nem direto nem pela VPN: para anúncios ou sites que você nunca quer acessar.';
+  String get blockRulesHint => 'Os sites e endereços desta lista não abrem de jeito nenhum, nem direto nem pela VPN: para anúncios ou sites que você nunca quer acessar.';
 
   @override
   String get rulesTitle => 'Regras';
@@ -1014,8 +978,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get portRefusedNote =>
-      'O proxy da Mozilla não se conecta a esta porta.';
+  String get portRefusedNote => 'O proxy da Mozilla não se conecta a esta porta.';
 
   @override
   String get sectionAdvanced => 'Avançado';
@@ -1027,8 +990,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tlsFragmentAuto => 'Automático';
 
   @override
-  String get tlsFragmentAutoHint =>
-      'Testa outros métodos se a conexão normal falhar.';
+  String get tlsFragmentAutoHint => 'Testa outros métodos se a conexão normal falhar.';
 
   @override
   String get tlsFragmentOff => 'Desativado';
@@ -1040,19 +1002,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tlsFragmentSni => 'Nome do servidor (SNI)';
 
   @override
-  String get tlsFragmentFirstByteHint =>
-      'Divide o cabeçalho TLS no primeiro byte (0x16)';
+  String get tlsFragmentFirstByteHint => 'Divide o cabeçalho TLS no primeiro byte (0x16)';
 
   @override
-  String get tlsFragmentSniHint =>
-      'Divide o nome do servidor (SNI) em vários pacotes TCP';
+  String get tlsFragmentSniHint => 'Divide o nome do servidor (SNI) em vários pacotes TCP';
 
   @override
   String get tlsFragmentRecord => 'Registro TLS';
 
   @override
-  String get tlsFragmentRecordHint =>
-      'Divide o nome do servidor (SNI) em dois registros TLS';
+  String get tlsFragmentRecordHint => 'Divide o nome do servidor (SNI) em dois registros TLS';
 
   @override
   String get tlsFragmentOffHint => 'Conexão TLS normal';
@@ -1064,8 +1023,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sharedRelay => 'Relay compartilhado';
 
   @override
-  String get sharedRelayHint =>
-      'Usar os relays compartilhados do aplicativo se a Mozilla bloquear sua região. Um relay pessoal ativado tem prioridade.';
+  String get sharedRelayHint => 'Usar os relays compartilhados do aplicativo se a Mozilla bloquear sua região. Um relay pessoal ativado tem prioridade.';
 
   @override
   String get personalRelay => 'Relay pessoal';
@@ -1077,8 +1035,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get apiRelayUse => 'Usar o servidor de retransmissão';
 
   @override
-  String get apiRelayHint =>
-      'Seu próprio Cloudflare Worker, ou relay.php na sua própria hospedagem.\nUsado só quando a Mozilla não responde diretamente: o login, as contas e a lista de servidores passam por ele, não o tráfego da VPN.';
+  String get apiRelayHint => 'Seu próprio Cloudflare Worker, ou relay.php na sua própria hospedagem.\nUsado só quando a Mozilla não responde diretamente: o login, as contas e a lista de servidores passam por ele, não o tráfego da VPN.';
 
   @override
   String get upstreamProxy => 'Proxy upstream';
@@ -1093,19 +1050,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get upstreamProxyPort => 'Porta';
 
   @override
-  String get upstreamProxyHint =>
-      'A conexão com a Mozilla passa por este proxy, para redes que bloqueiam ou deixam a Mozilla lenta.\nSe o proxy roda neste dispositivo, deixe-o fora da VPN.';
+  String get upstreamProxyHint => 'A conexão com a Mozilla passa por este proxy, para redes que bloqueiam ou deixam a Mozilla lenta.\nSe o proxy roda neste dispositivo, deixe-o fora da VPN.';
 
   @override
-  String get upstreamProxyInvalid =>
-      'Digite o endereço do proxy, como 127.0.0.1.';
+  String get upstreamProxyInvalid => 'Digite o endereço do proxy, como 127.0.0.1.';
 
   @override
   String get upstreamProxyInvalidPort => 'Digite uma porta de 1 a 65535.';
 
   @override
-  String get upstreamProxyOwn =>
-      'Esse é o proxy do próprio aplicativo. Digite outro.';
+  String get upstreamProxyOwn => 'Esse é o proxy do próprio aplicativo. Digite outro.';
 
   @override
   String get apiRelayInvalid => 'Deve ser um endereço https://.';
@@ -1126,8 +1080,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get proxyPassword => 'Senha do proxy';
 
   @override
-  String get proxyLoginHint =>
-      'Os apps terão que usar este usuário e senha. Deixe os dois em branco para não exigir senha.';
+  String get proxyLoginHint => 'Os apps terão que usar este usuário e senha. Deixe os dois em branco para não exigir senha.';
 
   @override
   String get loginBothOrNone => 'Preencha os dois ou deixe os dois vazios.';
@@ -1193,8 +1146,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get notifySignInTitle => 'Login necessário';
 
   @override
-  String get notifySignInBody =>
-      'Uma conta precisa fazer login novamente. Abra a página Contas.';
+  String get notifySignInBody => 'Uma conta precisa fazer login novamente. Abra a página Contas.';
 
   @override
   String get navAbout => 'Sobre';
@@ -1233,8 +1185,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get updateCheckNoNetwork =>
-      'Não foi possível acessar o BlueGate. Verifique sua conexão com a internet e tente novamente.';
+  String get updateCheckNoNetwork => 'Não foi possível acessar o BlueGate. Verifique sua conexão com a internet e tente novamente.';
 
   @override
   String get updateNow => 'Atualizar';
@@ -1331,8 +1282,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get connectedTo => 'Conectado a';
 
   @override
-  String get vpnNotAllowed =>
-      'A VPN precisa da sua permissão. Toque no botão de novo e permita.';
+  String get vpnNotAllowed => 'A VPN precisa da sua permissão. Toque no botão de novo e permita.';
 
   @override
   String get dataUsedTitle => 'Dados usados';
@@ -1350,12 +1300,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get appClipboardExport => 'Exportar para a área de transferência';
 
   @override
-  String get appClipboardUnavailable =>
-      'Não foi possível acessar a área de transferência.';
+  String get appClipboardUnavailable => 'Não foi possível acessar a área de transferência.';
 
   @override
-  String get appClipboardNoMatches =>
-      'Nenhum app instalado corresponde aos nomes de pacote na área de transferência.';
+  String get appClipboardNoMatches => 'Nenhum app instalado corresponde aos nomes de pacote na área de transferência.';
 
   @override
   String get appClipboardMerge => 'Mesclar';
@@ -1368,8 +1316,7 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Correspondências entre os apps instalados: $count. Quer adicioná-las à seleção atual ou substituir a seleção?',
+      other: 'Correspondências entre os apps instalados: $count. Quer adicioná-las à seleção atual ou substituir a seleção?',
     );
     return '$_temp0';
   }
@@ -1395,27 +1342,22 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get connectRetrying =>
-      'Não foi possível conectar. Verifique sua internet.';
+  String get connectRetrying => 'Não foi possível conectar. Verifique sua internet.';
 
   @override
-  String get failUnreachable =>
-      'Não foi possível alcançar os servidores da Mozilla. Tente outra conexão de internet.';
+  String get failUnreachable => 'Não foi possível alcançar os servidores da Mozilla. Tente outra conexão de internet.';
 
   @override
-  String get failUpstreamProxy =>
-      'Não foi possível alcançar a Mozilla pelo proxy upstream. Verifique se ele está em execução.';
+  String get failUpstreamProxy => 'Não foi possível alcançar a Mozilla pelo proxy upstream. Verifique se ele está em execução.';
 
   @override
   String get failInsideVpn => 'Esta internet já passa por uma VPN. Desative-a.';
 
   @override
-  String get failRefused =>
-      'O servidor da Mozilla recusou a conexão. Tente de novo em alguns minutos.';
+  String get failRefused => 'O servidor da Mozilla recusou a conexão. Tente de novo em alguns minutos.';
 
   @override
-  String get failLocationRefused =>
-      'Este país não está disponível para sua conta. Escolha outro país.';
+  String get failLocationRefused => 'Este país não está disponível para sua conta. Escolha outro país.';
 
   @override
   String get useRecommendedLocation => 'Usar o local recomendado';
@@ -1426,37 +1368,31 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get failSignIn =>
-      'O login desta conta expirou. Entre novamente na página Contas.';
+  String get failSignIn => 'O login desta conta expirou. Entre novamente na página Contas.';
 
   @override
   String get failQuota => 'Os dados deste mês acabaram. Adicione outra conta.';
 
   @override
-  String get failNotEntitled =>
-      'A Mozilla não permite que esta conta use a VPN. Adicione outra conta.';
+  String get failNotEntitled => 'A Mozilla não permite que esta conta use a VPN. Adicione outra conta.';
 
   @override
   String get failRegion => 'A Mozilla não oferece o serviço no seu país.';
 
   @override
-  String get failServer =>
-      'O serviço da Mozilla está com um problema temporário. O app tentará de novo sozinho.';
+  String get failServer => 'O serviço da Mozilla está com um problema temporário. O app tentará de novo sozinho.';
 
   @override
-  String get failNoAccount =>
-      'Nenhuma conta está pronta. Abra a página Contas.';
+  String get failNoAccount => 'Nenhuma conta está pronta. Abra a página Contas.';
 
   @override
-  String get failTestSite =>
-      'Conectado ao servidor, mas os sites não abrem. Tente outro país.';
+  String get failTestSite => 'Conectado ao servidor, mas os sites não abrem. Tente outro país.';
 
   @override
   String get failOther => 'Não foi possível conectar. Tente de novo.';
 
   @override
-  String get failNoInternet =>
-      'Sem internet. Verifique o Wi-Fi ou os dados móveis.';
+  String get failNoInternet => 'Sem internet. Verifique o Wi-Fi ou os dados móveis.';
 
   @override
   String get waitingForNetwork => 'Aguardando conexão com a internet…';
@@ -1476,12 +1412,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get appModeInclude => 'Somente apps selecionados';
 
   @override
-  String get appModeExcludeHint =>
-      'Os apps selecionados se conectam diretamente, sem a VPN: por exemplo, apps de banco que recusam endereços estrangeiros.';
+  String get appModeExcludeHint => 'Os apps selecionados se conectam diretamente, sem a VPN: por exemplo, apps de banco que recusam endereços estrangeiros.';
 
   @override
-  String get appModeIncludeHint =>
-      'Apenas os apps selecionados passam pela VPN; os outros se conectam diretamente.';
+  String get appModeIncludeHint => 'Apenas os apps selecionados passam pela VPN; os outros se conectam diretamente.';
 
   @override
   String get modeAllApps => 'Todos os apps';
@@ -1501,8 +1435,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get allTrafficThroughVpn =>
-      'Todo o tráfego do telefone passa pela VPN.';
+  String get allTrafficThroughVpn => 'Todo o tráfego do telefone passa pela VPN.';
 
   @override
   String fromRegionList(String region) {
@@ -1516,16 +1449,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get connectionMode => 'Modo de conexão';
 
   @override
-  String get modeProxyHint =>
-      'Apenas os apps configurados para usar o proxy passam por ele.';
+  String get modeProxyHint => 'Apenas os apps configurados para usar o proxy passam por ele.';
 
   @override
-  String get modeSystemProxyHint =>
-      'O Windows e a maioria dos apps passam pelo proxy.';
+  String get modeSystemProxyHint => 'O Windows e a maioria dos apps passam pelo proxy.';
 
   @override
-  String get modeSystemProxyHintOther =>
-      'Os navegadores e a maioria dos apps passam pelo proxy.';
+  String get modeSystemProxyHintOther => 'Os navegadores e a maioria dos apps passam pelo proxy.';
 
   @override
   String get suggestedApps => 'Apps sugeridos';
@@ -1575,8 +1505,7 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'O DNS da sua rede respondeu $count nomes com um endereço de bloqueio. Este app não usa esse DNS para eles.',
+      other: 'O DNS da sua rede respondeu $count nomes com um endereço de bloqueio. Este app não usa esse DNS para eles.',
       one: 'O DNS da sua rede respondeu 1 nome com um endereço de bloqueio. Este app não usa esse DNS para ele.',
     );
     return '$_temp0';
@@ -1619,8 +1548,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get modeProxyOnly => 'Somente proxy';
 
   @override
-  String get noNetwork =>
-      'Sem conexão com a internet. Ative o Wi-Fi ou os dados móveis.';
+  String get noNetwork => 'Sem conexão com a internet. Ative o Wi-Fi ou os dados móveis.';
 
   @override
   String get blockAds => 'Bloquear anúncios';
@@ -1631,8 +1559,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get systemProxyTakenOff =>
-      'Outro programa desativou o proxy do sistema, então o tráfego não passa pela VPN.';
+  String get systemProxyTakenOff => 'Outro programa desativou o proxy do sistema, então o tráfego não passa pela VPN.';
 
   @override
   String get setSystemProxyAgain => 'Configurar de novo';
@@ -1655,12 +1582,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get osMacos => 'macOS';
 
   @override
-  String get tunInstallWaiting =>
-      'Aguardando permissão para instalar o serviço TUN…';
+  String get tunInstallWaiting => 'Aguardando permissão para instalar o serviço TUN…';
 
   @override
-  String get tunInstallCancelled =>
-      'O modo TUN precisa de permissão de administrador uma vez. Ela não foi dada, então o modo não mudou.';
+  String get tunInstallCancelled => 'O modo TUN precisa de permissão de administrador uma vez. Ela não foi dada, então o modo não mudou.';
 
   @override
   String tunInstallFailed(String error) {
@@ -1677,26 +1602,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tunLost => 'O modo TUN parou inesperadamente. Tentando de novo…';
 
   @override
-  String get tunNotRunning =>
-      'O serviço TUN não está em execução. Tentando de novo…';
+  String get tunNotRunning => 'O serviço TUN não está em execução. Tentando de novo…';
 
   @override
   String get tunMissing => 'O serviço TUN não está instalado.';
 
   @override
-  String get tunOutdated =>
-      'O serviço TUN é mais antigo que este app. Instale-o de novo para usar o modo TUN.';
+  String get tunOutdated => 'O serviço TUN é mais antigo que este app. Instale-o de novo para usar o modo TUN.';
 
   @override
-  String get tunAppOutdated =>
-      'O serviço TUN é mais novo que este app. Atualize o app para usar o modo TUN.';
+  String get tunAppOutdated => 'O serviço TUN é mais novo que este app. Atualize o app para usar o modo TUN.';
 
   @override
   String get tunBusy => 'Outra cópia do BlueGate VPN está usando o modo TUN.';
 
   @override
-  String get tunNoDriver =>
-      'O driver TUN do sistema não está disponível. Reinicie o computador e tente novamente.';
+  String get tunNoDriver => 'O driver TUN do sistema não está disponível. Reinicie o computador e tente novamente.';
 
   @override
   String get tunInstall => 'Instalar';
@@ -1711,19 +1632,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get removeTunService => 'Remover o serviço TUN';
 
   @override
-  String get removeTunServiceHint =>
-      'Remove o serviço do sistema que o modo TUN usa. Escolher TUN de novo o instala outra vez.';
+  String get removeTunServiceHint => 'Remove o serviço do sistema que o modo TUN usa. Escolher TUN de novo o instala outra vez.';
 
   @override
   String get tunServiceRemoved => 'O serviço TUN foi removido.';
 
   @override
-  String get tunInstallPrompt =>
-      'O BlueGate VPN quer instalar o serviço do modo TUN.';
+  String get tunInstallPrompt => 'O BlueGate VPN quer instalar o serviço do modo TUN.';
 
   @override
-  String get tunRemovePrompt =>
-      'O BlueGate VPN quer remover o serviço do modo TUN.';
+  String get tunRemovePrompt => 'O BlueGate VPN quer remover o serviço do modo TUN.';
 
   @override
   String tunRemoveFailed(String error) {
@@ -1737,8 +1655,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tunPrograms => 'Programas fora da VPN';
 
   @override
-  String get tunProgramsHint =>
-      'Eles se conectam diretamente, não pela Mozilla. Só para programas que funcionam sem VPN.';
+  String get tunProgramsHint => 'Eles se conectam diretamente, não pela Mozilla. Só para programas que funcionam sem VPN.';
 
   @override
   String get tunProgramsEmpty => 'Nenhum programa ainda.';
@@ -1759,8 +1676,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get tunProgramUdp => 'Só UDP';
 
   @override
-  String get tunProgramUdpHint =>
-      'Só o UDP dele se conecta diretamente; o resto passa pela VPN.';
+  String get tunProgramUdpHint => 'Só o UDP dele se conecta diretamente; o resto passa pela VPN.';
 
   @override
   String get udpNoticeSetting => 'Aviso de UDP bloqueado';
@@ -1783,8 +1699,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get addProgramName => 'Digitar um nome…';
 
   @override
-  String get programNameHint =>
-      'O nome do arquivo de um programa, como steam.exe; * significa qualquer texto (steam* são todos os programas do Steam).';
+  String get programNameHint => 'O nome do arquivo de um programa, como steam.exe; * significa qualquer texto (steam* são todos os programas do Steam).';
 
   @override
   String get runningProgramsEmpty => 'Nenhum outro programa está em execução.';
@@ -1849,8 +1764,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get relayTestTitle => 'Teste do relé';
 
   @override
-  String get relayTestHint =>
-      'Verifica apenas o relé. Não envia pedidos à Mozilla nem dados da conta.';
+  String get relayTestHint => 'Verifica apenas o relé. Não envia pedidos à Mozilla nem dados da conta.';
 
   @override
   String get relayTestPassed => 'O relé está pronto';
@@ -1862,15 +1776,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get relayTestCopy => 'Copiar relatório';
 
   @override
-  String get relayTestInterrupted =>
-      'O teste terminou antes de receber um resultado completo.';
+  String get relayTestInterrupted => 'O teste terminou antes de receber um resultado completo.';
 
   @override
   String get warp => 'WARP';
 
   @override
-  String get warpHint =>
-      'Quando sua rede bloqueia a Mozilla, a conexão passa pelo WARP da Cloudflare.';
+  String get warpHint => 'Quando sua rede bloqueia a Mozilla, a conexão passa pelo WARP da Cloudflare.';
 
   @override
   String get warpUnavailable => 'WARP não está incluído nesta versão.';
@@ -1918,15 +1830,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get warpOnlyWarnTitle => 'Usar só o WARP?';
 
   @override
-  String get warpOnlyWarn =>
-      'A Mozilla não será usada, e todas as conexões passarão pelo WARP. Tem certeza?';
+  String get warpOnlyWarn => 'A Mozilla não será usada, e todas as conexões passarão pelo WARP. Tem certeza?';
 
   @override
   String get warpOnlyConfirm => 'Ativar';
 
   @override
-  String get failWarp =>
-      'O WARP está procurando um caminho para conectar. Aguarde.';
+  String get failWarp => 'O WARP está procurando um caminho para conectar. Aguarde.';
 
   @override
   String get upstreamProxyTest => 'Testar';
@@ -1935,8 +1845,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get upstreamProxyWorks => 'O proxy funciona';
 
   @override
-  String get upstreamProxyNoAnswer =>
-      'Nenhuma resposta voltou por este proxy. Verifique o endereço, a porta e o login.';
+  String get upstreamProxyNoAnswer => 'Nenhuma resposta voltou por este proxy. Verifique o endereço, a porta e o login.';
 
   @override
   String get warpMode => 'Modo WARP';
@@ -1945,22 +1854,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get warpModeAuto => 'Automático';
 
   @override
-  String get warpModeAutoHint =>
-      'Conecta-se à Mozilla diretamente primeiro e, se falhar, pelo WARP.';
+  String get warpModeAutoHint => 'Conecta-se à Mozilla diretamente primeiro e, se falhar, pelo WARP.';
 
   @override
   String get warpModeAlways => 'Sempre pelo WARP';
 
   @override
-  String get warpModeAlwaysHint =>
-      'A conexão com a Mozilla sempre passa pelo WARP.';
+  String get warpModeAlwaysHint => 'A conexão com a Mozilla sempre passa pelo WARP.';
 
   @override
   String get warpModeOnly => 'Só WARP';
 
   @override
-  String get warpModeOnlyHint =>
-      'A Mozilla fica de fora e tudo passa pelo WARP.';
+  String get warpModeOnlyHint => 'A Mozilla fica de fora e tudo passa pelo WARP.';
 
   @override
   String get warpModeOff => 'Desativado';
@@ -1969,15 +1875,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get warpModeOffHint => 'O WARP não é usado.';
 
   @override
-  String get failWarpGaveUp =>
-      'O WARP não conseguiu conectar. Tente novamente.';
+  String get failWarpGaveUp => 'O WARP não conseguiu conectar. Tente novamente.';
 
   @override
   String get resetSettings => 'Redefinir configurações';
 
   @override
-  String get resetSettingsText =>
-      'Tem certeza de que quer voltar às configurações padrão?';
+  String get resetSettingsText => 'Tem certeza de que quer voltar às configurações padrão?';
 
   @override
   String get reset => 'Redefinir';
@@ -1998,8 +1902,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profilesEmpty => 'No profiles yet';
 
   @override
-  String get profilesEmptyHint =>
-      'Add a profile link or a subscription to connect with BlueGate.';
+  String get profilesEmptyHint => 'Add a profile link or a subscription to connect with BlueGate.';
 
   @override
   String get addProfile => 'Add profile';
@@ -2008,8 +1911,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get addSubscription => 'Add subscription';
 
   @override
-  String get profileLinksHint =>
-      'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
+  String get profileLinksHint => 'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
 
   @override
   String get subscriptionName => 'Name';
@@ -2087,8 +1989,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
 
   @override
-  String get licenseHint =>
-      'Enter the code from the BlueGateShop bot to bring in your configs.';
+  String get licenseHint => 'Enter the code from the BlueGateShop bot to bring in your configs.';
 
   @override
   String get licenseActive => 'Active';
@@ -2124,8 +2025,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get licenseDeactivate => 'Deactivate this device';
 
   @override
-  String get licenseDeactivateConfirm =>
-      'Deactivate the license on this device? Its configs will be removed.';
+  String get licenseDeactivateConfirm => 'Deactivate the license on this device? Its configs will be removed.';
 
   @override
   String get licenseActivated => 'License activated';
@@ -2140,38 +2040,31 @@ class AppLocalizationsPt extends AppLocalizations {
   String get licenseErrRevoked => 'This license was revoked. Contact support.';
 
   @override
-  String get licenseErrExpired =>
-      'Your subscription has expired. Renew it in the shop to reconnect.';
+  String get licenseErrExpired => 'Your subscription has expired. Renew it in the shop to reconnect.';
 
   @override
-  String get licenseErrDepleted =>
-      'Your traffic is used up. Renew or add traffic in the shop.';
+  String get licenseErrDepleted => 'Your traffic is used up. Renew or add traffic in the shop.';
 
   @override
-  String get licenseErrDisabled =>
-      'This subscription is disabled. Contact support.';
+  String get licenseErrDisabled => 'This subscription is disabled. Contact support.';
 
   @override
-  String get licenseErrDeviceLimit =>
-      'Device limit reached. Remove a device from the bot or panel, then try again.';
+  String get licenseErrDeviceLimit => 'Device limit reached. Remove a device from the bot or panel, then try again.';
 
   @override
   String get licenseErrRate => 'Too many tries. Wait a bit and try again.';
 
   @override
-  String get licenseErrUpstream =>
-      'The shop could not fetch your configs right now. Try again soon.';
+  String get licenseErrUpstream => 'The shop could not fetch your configs right now. Try again soon.';
 
   @override
   String get licenseErrBusy => 'The shop is busy. Try again in a moment.';
 
   @override
-  String get licenseErrUnauthorized =>
-      'This device is no longer authorized. Activate the license again.';
+  String get licenseErrUnauthorized => 'This device is no longer authorized. Activate the license again.';
 
   @override
-  String get licenseErrNetwork =>
-      'No connection to the shop. Check your internet and try again.';
+  String get licenseErrNetwork => 'No connection to the shop. Check your internet and try again.';
 
   @override
   String get licenseErrUnknown => 'Something went wrong. Try again.';
@@ -2195,8 +2088,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get xrayRemoteDns => 'Remote DNS';
 
   @override
-  String get xrayRemoteDnsHint =>
-      'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
+  String get xrayRemoteDnsHint => 'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
 
   @override
   String get xrayRemoteDnsInvalid => 'That DNS server is not usable.';
@@ -2205,8 +2097,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get xraySniffing => 'Sniffing';
 
   @override
-  String get xraySniffingHint =>
-      'Read the real destination from the traffic (needed for bypass rules).';
+  String get xraySniffingHint => 'Read the real destination from the traffic (needed for bypass rules).';
 
   @override
   String get xrayMux => 'Mux';
@@ -2264,8 +2155,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get qrScanFailed => 'No usable profile in that QR code.';
 
   @override
-  String get licenseStorefrontHint =>
-      'Get BlueGate configs ready to use — no links to copy or update by hand.';
+  String get licenseStorefrontHint => 'Get BlueGate configs ready to use — no links to copy or update by hand.';
 
   @override
   String get licenseBenefitAuto => 'Configs update automatically';
@@ -2292,12 +2182,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get licenseRenew => 'Renew';
 
   @override
-  String get licenseRenewSoon =>
-      'Your subscription is ending soon. Renew now to stay connected.';
+  String get licenseRenewSoon => 'Your subscription is ending soon. Renew now to stay connected.';
 
   @override
-  String get licenseQuotaAlmost =>
-      'Your traffic is almost used up. Renew or add traffic to stay connected.';
+  String get licenseQuotaAlmost => 'Your traffic is almost used up. Renew or add traffic to stay connected.';
 
   @override
   String get licenseBotOpenFailed => 'Could not open the bot. Try again.';
@@ -2318,12 +2206,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get importFromClipboard => 'Import from clipboard';
 
   @override
-  String get clipboardEmpty =>
-      'The clipboard is empty. Copy a subscription link or config links first.';
+  String get clipboardEmpty => 'The clipboard is empty. Copy a subscription link or config links first.';
 
   @override
-  String get clipboardIncompatible =>
-      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+  String get clipboardIncompatible => 'Nothing importable in the clipboard. Copy a subscription link or config links first.';
 
   @override
   String importReport(int added, int skipped) {
@@ -2331,8 +2217,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get licenseErrServer =>
-      'The shop server answered unexpectedly. Try again later, or contact support.';
+  String get licenseErrServer => 'The shop server answered unexpectedly. Try again later, or contact support.';
 
   @override
   String get addBlueGateLicense => 'Add BlueGate license';
@@ -2505,8 +2390,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get editorErrorFinalMask => 'Final mask must be valid JSON.';
 
   @override
-  String get editorErrorTcpUserTimeout =>
-      'TCP user timeout cannot be negative.';
+  String get editorErrorTcpUserTimeout => 'TCP user timeout cannot be negative.';
 
   @override
   String licenseDaysLeft(int days) {
@@ -2537,8 +2421,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get linkPreview => 'Link preview';
 
   @override
-  String get linkPreviewInvalid =>
-      'Complete the required fields to preview the link.';
+  String get linkPreviewInvalid => 'Complete the required fields to preview the link.';
 
   @override
   String get addCustomJsonProfile => 'Custom JSON profile';
@@ -2556,8 +2439,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionFilter => 'Name filter (regex)';
 
   @override
-  String get subscriptionFilterHint =>
-      'Only configs whose name matches stay after an update';
+  String get subscriptionFilterHint => 'Only configs whose name matches stay after an update';
 
   @override
   String get subscriptionUserAgent => 'Custom User-Agent';
@@ -2566,8 +2448,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionHeaders => 'Custom headers';
 
   @override
-  String get subscriptionHeadersHint =>
-      'One header per line: Name: value. Sent only to this subscription link';
+  String get subscriptionHeadersHint => 'One header per line: Name: value. Sent only to this subscription link';
 
   @override
   String get subscriptionAutoTest => 'Test automatically after update';
@@ -2579,8 +2460,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subscriptionOverridePort => 'Override port';
 
   @override
-  String get subscriptionOverrideWarning =>
-      'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
+  String get subscriptionOverrideWarning => 'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
 
   @override
   String subscriptionOverridePreview(String from, String to) {
@@ -2631,8 +2511,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get policyAutoFailover => 'Auto failover';
 
   @override
-  String get policyAutoFailoverHint =>
-      'All BlueGate configs run as one group; a dead config switches automatically.';
+  String get policyAutoFailoverHint => 'All BlueGate configs run as one group; a dead config switches automatically.';
 
   @override
   String policyMembers(int count) {
@@ -2652,8 +2531,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get proxyChainName => 'Chain name';
 
   @override
-  String get proxyChainHint =>
-      'Traffic goes through these in order; tap to add, arrows to reorder.';
+  String get proxyChainHint => 'Traffic goes through these in order; tap to add, arrows to reorder.';
 
   @override
   String get proxyChainNeedsTwo => 'Pick at least two profiles.';
@@ -2662,8 +2540,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get loginTitle => 'Sign in to BlueGate';
 
   @override
-  String get loginHint =>
-      'Sign in with Telegram to activate your free trial, or enter a license code.';
+  String get loginHint => 'Sign in with Telegram to activate your free trial, or enter a license code.';
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
@@ -2681,19 +2558,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get loginExpired => 'The sign-in request expired. Try again.';
 
   @override
-  String get loginTrialUsed =>
-      'Your free trial was already used. Buy a subscription to continue.';
+  String get loginTrialUsed => 'Your free trial was already used. Buy a subscription to continue.';
 
   @override
-  String get loginTrialDisabled =>
-      'Free trials are off right now. Buy a subscription or enter a code.';
+  String get loginTrialDisabled => 'Free trials are off right now. Buy a subscription or enter a code.';
 
   @override
   String get lockedTitle => 'Locked';
 
   @override
-  String get lockedHint =>
-      'This area needs an active license with access. Your data is kept.';
+  String get lockedHint => 'This area needs an active license with access. Your data is kept.';
 
   @override
   String get licenseTrial => 'Free trial';
@@ -2708,19 +2582,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get backupPassphraseTitle => 'Backup passphrase';
 
   @override
-  String get backupPassphraseHint =>
-      'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
+  String get backupPassphraseHint => 'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
 
   @override
   String get backupPassphraseConfirm => 'Repeat passphrase';
 
   @override
-  String get backupPassphraseMismatch =>
-      'Passphrases do not match or are too short.';
+  String get backupPassphraseMismatch => 'Passphrases do not match or are too short.';
 
   @override
-  String get backupLegacyWarning =>
-      'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+  String get backupLegacyWarning => 'This is an old unencrypted backup. Anyone with this file can use these accounts.';
 
   @override
   String get navPsiphon => 'Psiphon';
@@ -2741,8 +2612,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonCountry => 'País';
 
   @override
-  String get psiphonAutomaticHint =>
-      'O Psiphon escolhe o país de saída por você.';
+  String get psiphonAutomaticHint => 'O Psiphon escolhe o país de saída por você.';
 
   @override
   String get psiphonCountryUnavailable => 'Indisponível agora';
@@ -2759,8 +2629,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonNoCountries => 'Ainda sem países';
 
   @override
-  String get psiphonNoCountriesHint =>
-      'Conecte-se uma vez e os países disponíveis aparecerão aqui.';
+  String get psiphonNoCountriesHint => 'Conecte-se uma vez e os países disponíveis aparecerão aqui.';
 
   @override
   String get psiphonProtocol => 'Protocolo';
@@ -2790,8 +2659,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonDetailProbing => 'Testing the connection…';
 
   @override
-  String get psiphonDetailRollingBack =>
-      'That did not work; returning to the previous settings…';
+  String get psiphonDetailRollingBack => 'That did not work; returning to the previous settings…';
 
   @override
   String get psiphonDetailCancelling => 'Cancelling…';
@@ -2806,27 +2674,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonAdvanced => 'Configurações avançadas';
 
   @override
-  String get psiphonUdpNote =>
-      'Nas rotas Psiphon só o DNS usa UDP; o restante do UDP (chamadas, jogos, QUIC) é bloqueado e nunca enviado direto.';
+  String get psiphonUdpNote => 'Nas rotas Psiphon só o DNS usa UDP; o restante do UDP (chamadas, jogos, QUIC) é bloqueado e nunca enviado direto.';
 
   @override
-  String get psiphonErrorBusy =>
-      'Outra operação do Psiphon já está em andamento.';
+  String get psiphonErrorBusy => 'Outra operação do Psiphon já está em andamento.';
 
   @override
   String get psiphonErrorConnected => 'Desconecte-se antes desta ação.';
 
   @override
-  String get psiphonErrorEngineMissing =>
-      'O motor Psiphon não está nesta versão.';
+  String get psiphonErrorEngineMissing => 'O motor Psiphon não está nesta versão.';
 
   @override
-  String get psiphonErrorConfig =>
-      'A configuração do Psiphon não está disponível.';
+  String get psiphonErrorConfig => 'A configuração do Psiphon não está disponível.';
 
   @override
-  String get psiphonErrorProbe =>
-      'A conexão não transportou tráfego. Tente outro país ou protocolo.';
+  String get psiphonErrorProbe => 'A conexão não transportou tráfego. Tente outro país ou protocolo.';
 
   @override
   String get psiphonErrorStart => 'O motor de conexão não pôde iniciar.';
@@ -2886,22 +2749,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonPencilDns => 'DNS dentro do túnel';
 
   @override
-  String get psiphonPencilDnsHint =>
-      'Até 4 endereços IP, separados por vírgulas. Vazio: padrão.';
+  String get psiphonPencilDnsHint => 'Até 4 endereços IP, separados por vírgulas. Vazio: padrão.';
 
   @override
   String get psiphonPencilExitCountry => 'País de saída WARP';
 
   @override
-  String get psiphonPencilExitHint =>
-      'O WARP escolhe o país de saída para você.';
+  String get psiphonPencilExitHint => 'O WARP escolhe o país de saída para você.';
 
   @override
   String get psiphonPencilQuickReconnect => 'Reconexão rápida';
 
   @override
-  String get psiphonPencilQuickReconnectHint =>
-      'Reconectar rapidamente após uma queda.';
+  String get psiphonPencilQuickReconnectHint => 'Reconectar rapidamente após uma queda.';
 
   @override
   String get psiphonPencilReconnectDelay => 'Atraso de reconexão (segundos)';
@@ -2928,8 +2788,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonPencilSni => 'SNI';
 
   @override
-  String get psiphonPencilSniHint =>
-      'Uma predefinição ou um nome de host, ex. example.com.';
+  String get psiphonPencilSniHint => 'Uma predefinição ou um nome de host, ex. example.com.';
 
   @override
   String get psiphonPencilFragment => 'Fragmentação TLS';
@@ -2956,8 +2815,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonPencilNat64Custom => 'Lista de países';
 
   @override
-  String get psiphonPencilNat64Hint =>
-      'Códigos de país separados por vírgulas, ex. DE, NL.';
+  String get psiphonPencilNat64Hint => 'Códigos de país separados por vírgulas, ex. DE, NL.';
 
   @override
   String get psiphonPencilConnection => 'Conexão';
@@ -2975,8 +2833,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonPencilCdnHint => 'Escolha pelo menos um.';
 
   @override
-  String get psiphonPencilReadyTimeout =>
-      'Tempo limite de prontidão (segundos)';
+  String get psiphonPencilReadyTimeout => 'Tempo limite de prontidão (segundos)';
 
   @override
   String get psiphonPencilReadyTimeoutHint => '10 a 600. Padrão: 180.';
@@ -2987,74 +2844,58 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get psiphonPencilResetAll =>
-      'Redefinir todas as configurações avançadas';
+  String get psiphonPencilResetAll => 'Redefinir todas as configurações avançadas';
 
   @override
-  String get psiphonPencilResetProtocolBody =>
-      'As configurações avançadas deste protocolo voltam aos padrões. Nada é salvo até você tocar em Salvar.';
+  String get psiphonPencilResetProtocolBody => 'As configurações avançadas deste protocolo voltam aos padrões. Nada é salvo até você tocar em Salvar.';
 
   @override
-  String get psiphonPencilResetAllBody =>
-      'Todas as configurações avançadas voltam aos padrões. Rota, protocolo e país permanecem. Nada é salvo até você tocar em Salvar.';
+  String get psiphonPencilResetAllBody => 'Todas as configurações avançadas voltam aos padrões. Rota, protocolo e país permanecem. Nada é salvo até você tocar em Salvar.';
 
   @override
   String get psiphonPencilSaved => 'Configurações avançadas salvas.';
 
   @override
-  String get psiphonPencilSavedLive =>
-      'Salvo e aplicado. As novas configurações passaram tráfego, então permanecem.';
+  String get psiphonPencilSavedLive => 'Salvo e aplicado. As novas configurações passaram tráfego, então permanecem.';
 
   @override
-  String get psiphonPencilRolledBack =>
-      'Suas configurações anteriores ainda estão em uso.';
+  String get psiphonPencilRolledBack => 'Suas configurações anteriores ainda estão em uso.';
 
   @override
-  String get psiphonPencilErrorDns =>
-      'Insira até 4 endereços IP de DNS válidos.';
+  String get psiphonPencilErrorDns => 'Insira até 4 endereços IP de DNS válidos.';
 
   @override
-  String get psiphonPencilErrorReconnectDelay =>
-      'O atraso de reconexão deve ser de 0 a 120 segundos.';
+  String get psiphonPencilErrorReconnectDelay => 'O atraso de reconexão deve ser de 0 a 120 segundos.';
 
   @override
-  String get psiphonPencilErrorEndpoint =>
-      'Insira um endpoint como IP:porta ou deixe vazio.';
+  String get psiphonPencilErrorEndpoint => 'Insira um endpoint como IP:porta ou deixe vazio.';
 
   @override
-  String get psiphonPencilErrorEndpointsDiffer =>
-      'Os endpoints externo e interno devem ser diferentes.';
+  String get psiphonPencilErrorEndpointsDiffer => 'Os endpoints externo e interno devem ser diferentes.';
 
   @override
-  String get psiphonPencilErrorSni =>
-      'Insira uma predefinição ou um nome de host válido para SNI.';
+  String get psiphonPencilErrorSni => 'Insira uma predefinição ou um nome de host válido para SNI.';
 
   @override
-  String get psiphonPencilErrorFragmentSize =>
-      'O tamanho do fragmento deve ser de 0 a 512.';
+  String get psiphonPencilErrorFragmentSize => 'O tamanho do fragmento deve ser de 0 a 512.';
 
   @override
-  String get psiphonPencilErrorFragmentDelay =>
-      'O atraso do fragmento deve ser de 0 a 1000 ms.';
+  String get psiphonPencilErrorFragmentDelay => 'O atraso do fragmento deve ser de 0 a 1000 ms.';
 
   @override
-  String get psiphonPencilErrorKeepalive =>
-      'Keepalive deve ser de 0 a 120 segundos.';
+  String get psiphonPencilErrorKeepalive => 'Keepalive deve ser de 0 a 120 segundos.';
 
   @override
-  String get psiphonPencilErrorNat64 =>
-      'Insira códigos de país separados por vírgulas, ex. DE, NL.';
+  String get psiphonPencilErrorNat64 => 'Insira códigos de país separados por vírgulas, ex. DE, NL.';
 
   @override
   String get psiphonPencilErrorCdnSets => 'Escolha pelo menos um conjunto CDN.';
 
   @override
-  String get psiphonPencilErrorReadyTimeout =>
-      'O tempo limite de prontidão deve ser de 10 a 600 segundos.';
+  String get psiphonPencilErrorReadyTimeout => 'O tempo limite de prontidão deve ser de 10 a 600 segundos.';
 
   @override
-  String get psiphonErrorInvalidSettings =>
-      'Algumas configurações não são válidas. Verifique e tente novamente.';
+  String get psiphonErrorInvalidSettings => 'Algumas configurações não são válidas. Verifique e tente novamente.';
 
   @override
   String get psiphonActions => 'Actions';
@@ -3063,29 +2904,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonRenewKey => 'New WARP key';
 
   @override
-  String get psiphonRenewKeyHint =>
-      'Registers a fresh WARP identity. The key is never shown.';
+  String get psiphonRenewKeyHint => 'Registers a fresh WARP identity. The key is never shown.';
 
   @override
   String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
 
   @override
-  String get psiphonRenewConfirmBody =>
-      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+  String get psiphonRenewConfirmBody => 'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
 
   @override
   String get psiphonRenewDone => 'New WARP key is ready.';
 
   @override
-  String get psiphonRenewFailed =>
-      'Could not get a new WARP key. Your old key still works.';
+  String get psiphonRenewFailed => 'Could not get a new WARP key. Your old key still works.';
 
   @override
   String get psiphonScanEndpoints => 'Scan endpoints';
 
   @override
-  String get psiphonScanHint =>
-      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+  String get psiphonScanHint => 'O motor procura o melhor endpoint por conta própria e guarda-o automaticamente. Pode demorar alguns minutos.';
 
   @override
   String get psiphonScanStart => 'Start scan';
@@ -3094,60 +2931,43 @@ class AppLocalizationsPt extends AppLocalizations {
   String get psiphonScanCancel => 'Cancel scan';
 
   @override
-  String psiphonScanProgress(int done, int total) {
-    return 'Tested $done of $total';
+  String psiphonScanRunning(String elapsed) {
+    return 'A verificar… $elapsed';
   }
 
   @override
-  String get psiphonScanDone => 'Scan finished.';
+  String psiphonScanFound(String elapsed) {
+    return 'Endpoint encontrado e guardado ($elapsed).';
+  }
 
   @override
-  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+  String psiphonScanNotFound(String elapsed) {
+    return 'Nenhum endpoint encontrado ($elapsed). O endpoint anterior foi mantido.';
+  }
+
+  @override
+  String get psiphonScanCancelled => 'Verificação cancelada. O endpoint anterior foi mantido.';
 
   @override
   String get psiphonScanFailed => 'The scan could not finish.';
 
   @override
-  String get psiphonScanApply => 'Apply';
-
-  @override
-  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
-
-  @override
-  String get psiphonScanSlotOuter => 'Outer';
-
-  @override
-  String get psiphonScanSlotInner => 'Inner';
-
-  @override
-  String psiphonScanLatency(int ms) {
-    return '$ms ms';
-  }
-
-  @override
-  String get psiphonScanNoResults => 'No results yet.';
-
-  @override
-  String get psiphonActionsDisconnectedOnly =>
-      'Disconnect before using these actions.';
+  String get psiphonActionsDisconnectedOnly => 'Disconnect before using these actions.';
 
   @override
   String get psiphonCatalogConfig => 'Configuração';
 
   @override
-  String get psiphonCatalogHint =>
-      'Fornecida pelo seu serviço. As suas alterações são guardadas separadamente para cada configuração.';
+  String get psiphonCatalogHint => 'Fornecida pelo seu serviço. As suas alterações são guardadas separadamente para cada configuração.';
 
   @override
   String get psiphonCatalogEdited => 'Editada';
 
   @override
-  String get psiphonCatalogResetProtocolBody =>
-      'As definições deste protocolo voltam à configuração fornecida. Nada é guardado até tocar em Guardar.';
+  String get psiphonCatalogResetProtocolBody => 'As definições deste protocolo voltam à configuração fornecida. Nada é guardado até tocar em Guardar.';
 
   @override
-  String get psiphonCatalogResetAllBody =>
-      'Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar.';
+  String get psiphonCatalogResetAllBody => 'Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar.';
 
   @override
   String get psiphonSettings => 'Definições do Psiphon';

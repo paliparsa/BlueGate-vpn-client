@@ -15,20 +15,11 @@ void main() {
       'actions': {
         'renew_warp_key': {'state': 'done'},
         'scan_endpoints': {
-          'state': 'done',
-          'done': 2,
-          'total': 2,
-          'results': [
-            {
-              'endpoint': '162.159.198.2:443',
-              'latency_ms': 120,
-              'success': true,
-              'protocol': 'masque',
-              'transport': 'h2',
-              'ip_version': 'v4',
-              'slot': 'endpoint',
-            },
-          ],
+          'state': 'found',
+          'endpoint': '162.159.198.2:443',
+          'started_at': 1000,
+          'updated_at': 66000,
+          'elapsed_ms': 65000,
         },
       },
       'settings': {
@@ -40,8 +31,15 @@ void main() {
       },
     });
     expect(status.psiphonConfigSource, 'public-bootstrap');
-    expect(status.actions.scan.results.single.success, isTrue);
-    expect(status.actions.scan.progress, 1);
+    expect(status.actions.scan.found, isTrue);
+    expect(status.actions.scan.endpoint, '162.159.198.2:443');
+    expect(status.actions.scan.elapsedMs, 65000);
+    expect(
+      status.actions.scan.elapsedAt(
+        DateTime.fromMillisecondsSinceEpoch(999999),
+      ),
+      const Duration(seconds: 65),
+    );
     expect(status.settings.route, 'warp-psiphon');
     expect(status.settings.protocolSettings()['endpoint'], isNotEmpty);
     expect(status.busy, isFalse);

@@ -182,8 +182,8 @@ type SessionManager struct {
 	probeTimeout time.Duration // test override; 0 = route default
 	killWait     time.Duration // test override; 0 = processKillWait
 	registerFn   func(ctx context.Context, dir string) error
-	scanProbeFn  func(ctx context.Context, cfg AetherConfig, endpoint string) (int64, error)
-	candidatesFn func(cfg AetherConfig, slot string, limit int) []string
+	scanTimeout  time.Duration // test override; 0 = scanTimeoutCap
+	scanSaveFn   func(cfg AetherConfig) error
 
 	generation uint64
 	applied    *AetherConfig
@@ -212,8 +212,6 @@ func NewSessionManager(dir string, provider AuthorizedProvider) *SessionManager 
 	m.status.UpdatedAt = time.Now().UnixMilli()
 	m.publishLocked()
 	m.registerFn = m.registerAllIdentities
-	m.scanProbeFn = m.probeEndpointCandidate
-	m.candidatesFn = endpointCandidates
 	return m
 }
 

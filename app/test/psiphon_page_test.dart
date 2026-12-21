@@ -33,7 +33,6 @@ class FakeAetherApi implements CoreApi {
   int renewals = 0;
   int scans = 0;
   int cancels = 0;
-  String? appliedEndpoint;
   Map<String, Object?> actions = const {};
   Map<String, bool>? reportedOpen;
 
@@ -91,38 +90,17 @@ class FakeAetherApi implements CoreApi {
   }
 
   @override
-  Future<AetherStatus> scanEndpoints({
-    AetherSettings? settings,
-    String slot = '',
-    int limit = 12,
-    int timeoutSeconds = 12,
-  }) async {
+  Future<AetherStatus> scanEndpoints({AetherSettings? settings}) async {
     scans++;
+    // The core auto-saves a found endpoint; the status only reports
+    // the outcome and elapsed time.
     actions = {
       'scan_endpoints': {
-        'state': 'done',
-        'done': 2,
-        'total': 2,
-        'results': [
-          {
-            'endpoint': '162.159.198.60:500',
-            'latency_ms': 42,
-            'success': true,
-            'protocol': 'masque',
-            'transport': 'h2',
-            'ip_version': 'v4',
-            'slot': slot,
-          },
-          {
-            'endpoint': '162.159.198.61:500',
-            'latency_ms': 0,
-            'success': false,
-            'protocol': 'masque',
-            'transport': 'h2',
-            'ip_version': 'v4',
-            'slot': slot,
-          },
-        ],
+        'state': 'found',
+        'endpoint': '162.159.197.2:443',
+        'started_at': 1000,
+        'updated_at': 66000,
+        'elapsed_ms': 65000,
       },
     };
     return _aether;
@@ -132,17 +110,8 @@ class FakeAetherApi implements CoreApi {
   Future<AetherStatus> cancelAetherScan() async {
     cancels++;
     actions = {
-      'scan_endpoints': {'state': 'cancelled', 'done': 1, 'total': 12},
+      'scan_endpoints': {'state': 'cancelled', 'elapsed_ms': 5000},
     };
-    return _aether;
-  }
-
-  @override
-  Future<AetherStatus> applyScannedEndpoint(
-    String slot,
-    String endpoint,
-  ) async {
-    appliedEndpoint = endpoint;
     return _aether;
   }
 
@@ -351,7 +320,7 @@ void main() {
     await unpump(tester, core);
   });
 
-  testWidgets('actions: renew confirm, scan results, apply success only', (
+  testWidgets('actions: renew confirm, scan found auto-saved, no apply', (
     tester,
   ) async {
     final (core, api) = await pumpPage(tester, store());
@@ -369,13 +338,13 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(api.scans, 1);
-    expect(find.text('162.159.198.60:500'), findsOneWidget);
-    expect(find.text('42 ms'), findsOneWidget);
-    expect(find.text('Apply'), findsOneWidget);
-    await tester.tap(find.text('Apply'));
-    await tester.pump();
-    await tester.pump();
-    expect(api.appliedEndpoint, '162.159.198.60:500');
+    expect(find.text('Endpoint found and saved (1:05).'), findsOneWidget);
+    // No candidate list, no Apply, no slot chips, no done/total.
+    expect(find.text('Apply'), findsNothing);
+    expect(find.text('162.159.197.2:443'), findsNothing);
+    expect(find.textContaining('Tested'), findsNothing);
+    expect(find.text('Outer'), findsNothing);
+    expect(find.text('Inner'), findsNothing);
     await unpump(tester, core);
   });
 
@@ -388,7 +357,7 @@ void main() {
       ..engineMode = 'aether'
       ..phase = 'connected'
       ..actions = {
-        'scan_endpoints': {'state': 'running', 'done': 3, 'total': 12},
+        'scan_endpoints': {'state': 'running', 'elapsed_ms': 65000},
       };
     final (core, _) = await pumpPage(tester, s, api: api);
     await tester.scrollUntilVisible(find.text('New WARP key'), 200);
@@ -399,11 +368,40 @@ void main() {
       ),
     );
     expect(renew.onPressed, isNull);
-    expect(find.text('Tested 3 of 12'), findsOneWidget);
+    expect(find.text('Scanning… 1:05'), findsOneWidget);
     await tester.tap(find.text('Cancel scan'));
     await tester.pump();
     await tester.pump();
     expect(api.cancels, 1);
+    await unpump(tester, core);
+  });
+
+  testWidgets('scan not-found keeps previous; double layer has no slots', (
+    tester,
+  ) async {
+    final api = FakeAetherApi()
+      ..aetherSettings = {
+        'schemaVersion': 2,
+        'route': 'warp-psiphon',
+        'protocol': 'mim',
+        'psiphonRegion': 'RO',
+      }
+      ..actions = {
+        'scan_endpoints': {
+          'state': 'not-found',
+          'error_code': 'scan_not_found',
+          'elapsed_ms': 125000,
+        },
+      };
+    final (core, _) = await pumpPage(tester, store(), api: api);
+    await tester.scrollUntilVisible(find.text('Start scan'), 200);
+    expect(
+      find.text('No endpoint found (2:05). Your previous endpoint is kept.'),
+      findsOneWidget,
+    );
+    expect(find.text('Outer'), findsNothing);
+    expect(find.text('Inner'), findsNothing);
+    expect(find.text('Apply'), findsNothing);
     await unpump(tester, core);
   });
 }

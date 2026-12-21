@@ -971,37 +971,15 @@
   "psiphonRenewDone": "New WARP key is ready.",
   "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
   "psiphonScanEndpoints": "Scan endpoints",
-  "psiphonScanHint": "Tests endpoints one by one with real WARP traffic, so it can take a while.",
+  "psiphonScanHint": "ইঞ্জিন নিজেই সেরা endpoint খুঁজে স্বয়ংক্রিয়ভাবে সংরক্ষণ করে। কয়েক মিনিট লাগতে পারে।",
   "psiphonScanStart": "Start scan",
   "psiphonScanCancel": "Cancel scan",
-  "psiphonScanProgress": "Tested {done} of {total}",
-  "psiphonScanDone": "Scan finished.",
-  "psiphonScanCancelled": "Scan cancelled. Results so far are kept.",
+  "psiphonScanRunning": "স্ক্যান চলছে… {elapsed}",
+  "psiphonScanFound": "endpoint পাওয়া গেছে এবং সংরক্ষিত হয়েছে ({elapsed})।",
+  "psiphonScanNotFound": "কোনো endpoint পাওয়া যায়নি ({elapsed})। আগের endpoint রাখা হয়েছে।",
+  "psiphonScanCancelled": "স্ক্যান বাতিল হয়েছে। আগের endpoint রাখা হয়েছে।",
   "psiphonScanFailed": "The scan could not finish.",
-  "psiphonScanApply": "Apply",
-  "psiphonScanApplied": "Endpoint applied to the advanced settings.",
-  "psiphonScanSlotOuter": "Outer",
-  "psiphonScanSlotInner": "Inner",
-  "psiphonScanLatency": "{ms} ms",
-  "psiphonScanNoResults": "No results yet.",
   "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
-  "@psiphonScanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@psiphonScanLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "psiphonCatalogConfig": "কনফিগ",
   "psiphonCatalogHint": "আপনার পরিষেবা থেকে দেওয়া। আপনার পরিবর্তন প্রতিটি কনফিগের জন্য আলাদাভাবে সংরক্ষিত হয়।",
   "psiphonCatalogEdited": "সম্পাদিত",

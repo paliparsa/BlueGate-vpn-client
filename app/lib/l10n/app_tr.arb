@@ -971,37 +971,15 @@
   "psiphonRenewDone": "New WARP key is ready.",
   "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
   "psiphonScanEndpoints": "Scan endpoints",
-  "psiphonScanHint": "Tests endpoints one by one with real WARP traffic, so it can take a while.",
+  "psiphonScanHint": "Motor en iyi endpoint'i kendisi tarar ve otomatik kaydeder. Birkaç dakika sürebilir.",
   "psiphonScanStart": "Start scan",
   "psiphonScanCancel": "Cancel scan",
-  "psiphonScanProgress": "Tested {done} of {total}",
-  "psiphonScanDone": "Scan finished.",
-  "psiphonScanCancelled": "Scan cancelled. Results so far are kept.",
+  "psiphonScanRunning": "Taranıyor… {elapsed}",
+  "psiphonScanFound": "Endpoint bulundu ve kaydedildi ({elapsed}).",
+  "psiphonScanNotFound": "Endpoint bulunamadı ({elapsed}). Önceki endpoint korundu.",
+  "psiphonScanCancelled": "Tarama iptal edildi. Önceki endpoint korundu.",
   "psiphonScanFailed": "The scan could not finish.",
-  "psiphonScanApply": "Apply",
-  "psiphonScanApplied": "Endpoint applied to the advanced settings.",
-  "psiphonScanSlotOuter": "Outer",
-  "psiphonScanSlotInner": "Inner",
-  "psiphonScanLatency": "{ms} ms",
-  "psiphonScanNoResults": "No results yet.",
   "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
-  "@psiphonScanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@psiphonScanLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "psiphonCatalogConfig": "Yapılandırma",
   "psiphonCatalogHint": "Hizmetiniz tarafından sağlanır. Değişiklikleriniz her yapılandırma için ayrı kaydedilir.",
   "psiphonCatalogEdited": "Düzenlendi",

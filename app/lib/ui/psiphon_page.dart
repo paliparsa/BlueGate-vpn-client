@@ -137,12 +137,6 @@ class _PsiphonPageState extends State<PsiphonPage> {
     if (failure != null && mounted) showError(context, failure);
   }
 
-  Future<void> _applyEndpoint(AetherEndpointCandidate result) async {
-    final l = AppLocalizations.of(context);
-    final failure = await _c.applyEndpoint(l, result);
-    if (failure != null && mounted) showError(context, failure);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -299,49 +293,45 @@ class _PsiphonPageState extends State<PsiphonPage> {
         CountrySectionHeader(title: l.psiphonActions),
         _ActionsCard(
           status: status,
-          protocol: protocol,
           enabled: _c.nothingOn && !busy,
-          scanSlot: _c.scanSlot,
           message: _c.actionMessage,
-          onSlot: _c.setScanSlot,
           onRenew: _renewKey,
           onScan: _startScan,
           onCancelScan: _cancelScan,
-          onApply: _applyEndpoint,
         ),
       ],
     );
   }
 }
 
-/// Renew-WARP-key and endpoint scanner. Both run only while
-/// disconnected; the core enforces that too. Scan results are real
-/// engine probes, ranked by the core; only a successful result from
-/// the same scan can be applied.
+/// Renew-WARP-key and the endpoint scanner. Both run only while
+/// disconnected; the core enforces that too. The scan is one pinned
+/// engine run with the endpoint(s) blanked, so the engine scans and
+/// selects itself; a found endpoint is auto-saved by the core, and
+/// failure/cancel/not-found keeps the previous endpoint. There is
+/// no candidate list and nothing to apply by hand.
 class _ActionsCard extends StatelessWidget {
   const _ActionsCard({
     required this.status,
-    required this.protocol,
     required this.enabled,
-    required this.scanSlot,
     required this.message,
-    required this.onSlot,
     required this.onRenew,
     required this.onScan,
     required this.onCancelScan,
-    required this.onApply,
   });
 
   final AetherStatus status;
-  final String protocol;
   final bool enabled;
-  final String scanSlot;
   final String? message;
-  final ValueChanged<String> onSlot;
   final VoidCallback onRenew;
   final VoidCallback onScan;
   final VoidCallback onCancelScan;
-  final ValueChanged<AetherEndpointCandidate> onApply;
+
+  static String _elapsed(Duration d) {
+    final minutes = d.inMinutes;
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -352,7 +342,18 @@ class _ActionsCard extends StatelessWidget {
     );
     final renew = status.actions.renewWarpKey;
     final scan = status.actions.scan;
-    final doubleLayer = aetherIsDoubleLayer(protocol);
+    final scanStatus = switch (scan.state) {
+      'running' => l.psiphonScanRunning(
+        _elapsed(scan.elapsedAt(DateTime.now())),
+      ),
+      'found' => l.psiphonScanFound(_elapsed(scan.elapsedAt(DateTime.now()))),
+      'not-found' => l.psiphonScanNotFound(
+        _elapsed(scan.elapsedAt(DateTime.now())),
+      ),
+      'cancelled' => l.psiphonScanCancelled,
+      'error' => l.psiphonScanFailed,
+      _ => null,
+    };
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -404,42 +405,13 @@ class _ActionsCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(l.psiphonActionsDisconnectedOnly, style: muted),
             ],
-            if (doubleLayer) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final slot in ['outer', 'inner'])
-                    ChoiceChip(
-                      label: Text(
-                        slot == 'outer'
-                            ? l.psiphonScanSlotOuter
-                            : l.psiphonScanSlotInner,
-                      ),
-                      selected: scanSlot == slot,
-                      onSelected: enabled && !scan.busy
-                          ? (_) => onSlot(slot)
-                          : null,
-                    ),
-                ],
-              ),
-            ],
-            if (scan.busy || scan.total > 0) ...[
+            if (scan.busy) ...[
               const SizedBox(height: 14),
-              LinearProgressIndicator(
-                value: scan.total > 0 ? scan.progress : null,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                scan.busy
-                    ? l.psiphonScanProgress(scan.done, scan.total)
-                    : scan.state == 'cancelled'
-                    ? l.psiphonScanCancelled
-                    : scan.state == 'error'
-                    ? l.psiphonScanFailed
-                    : l.psiphonScanDone,
-                style: muted,
-              ),
+              const LinearProgressIndicator(),
+            ],
+            if (scanStatus != null) ...[
+              const SizedBox(height: 8),
+              Text(scanStatus, style: muted),
             ],
             if (renew.state == 'done') ...[
               const SizedBox(height: 8),
@@ -451,42 +423,6 @@ class _ActionsCard extends StatelessWidget {
             if (message != null) ...[
               const SizedBox(height: 8),
               Text(message!, style: muted),
-            ],
-            if (scan.results.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final r in scan.results)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    r.success
-                        ? Icons.check_circle_rounded
-                        : Icons.cancel_rounded,
-                    color: r.success
-                        ? BgColors.statusGreen
-                        : BgColors.statusRed,
-                  ),
-                  title: Text(
-                    r.endpoint,
-                    style: const TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${psiphonProtocolLabel(r.protocol)} · ${r.transport} · ${r.ipVersion}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (r.success) Text(l.psiphonScanLatency(r.latencyMs)),
-                      if (r.success)
-                        TextButton(
-                          onPressed: enabled ? () => onApply(r) : null,
-                          child: Text(l.psiphonScanApply),
-                        ),
-                    ],
-                  ),
-                ),
             ],
           ],
         ),

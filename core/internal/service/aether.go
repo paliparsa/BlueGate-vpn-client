@@ -35,6 +35,7 @@ func (d *Daemon) aetherManager() *warp.SessionManager {
 	defer d.aetherMu.Unlock()
 	if d.aether == nil {
 		d.aether = warp.NewSessionManager(filepath.Join(d.paths.Dir, "aether"), nil)
+		d.aether.SetScanSaver(d.saveScannedAetherSettings)
 		if d.entitlementGate.Load() {
 			d.aether.SetEntitled(d.entitlementOpen("connectCurrent") && d.entitlementOpen("connectPsiphon"))
 		}
@@ -59,7 +60,7 @@ func (d *Daemon) AetherStatus() warp.SessionStatus {
 	if m == nil {
 		return warp.SessionStatus{Phase: "stopped", Preset: warp.DefaultPresetName, Actions: warp.ActionStatus{
 			RenewWarpKey:  warp.RenewalStatus{State: "idle"},
-			ScanEndpoints: warp.ScanStatus{State: "idle", Results: []warp.EndpointCandidate{}},
+			ScanEndpoints: warp.ScanStatus{State: "idle"},
 		}}
 	}
 	return m.Status()
@@ -196,7 +197,9 @@ func (d *Daemon) RenewWarpKey(ctx context.Context, confirm bool) (AetherView, er
 	return d.AetherView(), nil
 }
 
-// StartEndpointScan is the future tab's endpoint scanner button.
+// StartEndpointScan is the settings page's endpoint scanner button:
+// one pinned engine run with the endpoint(s) blanked; a found
+// endpoint auto-saves through saveScannedAetherSettings.
 func (d *Daemon) StartEndpointScan(req warp.ScanRequest) (AetherView, error) {
 	if !d.aetherEntitled() {
 		return d.AetherView(), errAetherEntitlement
@@ -249,23 +252,38 @@ func (d *Daemon) aetherStop() {
 	}
 }
 
-// ApplyScannedEndpoint saves a successful scan result into the pencil
-// settings. Disconnected only, so applying never yanks a live tunnel.
-func (d *Daemon) ApplyScannedEndpoint(slot, endpoint string) (AetherView, error) {
+// saveScannedAetherSettings auto-saves a found scan endpoint into
+// the stored pencil settings. The scan holds the session operation
+// lock and only runs disconnected, so this bypasses the busy check
+// in SetAetherSettings and never live-switches; if the core came on
+// meanwhile the save is refused and the previous endpoint stays.
+func (d *Daemon) saveScannedAetherSettings(cfg warp.AetherConfig) error {
+	normalized, err := cfg.Normalize()
+	if err != nil {
+		return err
+	}
 	if !d.aetherEntitled() {
-		return d.AetherView(), errAetherEntitlement
+		return errAetherEntitlement
 	}
 	if !d.isOff() {
-		return d.AetherView(), errAetherConnected
+		return errAetherConnected
 	}
-	cfg, err := d.aetherManager().ApplyScannedEndpoint(d.config().Aether, slot, endpoint)
-	if err != nil {
-		return d.AetherView(), err
+	d.aetherSettingsMu.Lock()
+	defer d.aetherSettingsMu.Unlock()
+	d.mu.Lock()
+	next := d.cfg
+	next.Aether = normalized
+	d.mu.Unlock()
+	if err := next.Validate(); err != nil {
+		return err
 	}
-	if _, err := d.SetAetherSettings(cfg); err != nil {
-		return d.AetherView(), err
+	if err := config.Save(d.paths.Config, next); err != nil {
+		return err
 	}
-	return d.AetherView(), nil
+	d.mu.Lock()
+	d.cfg.Aether = normalized
+	d.mu.Unlock()
+	return nil
 }
 
 func (d *Daemon) startAetherEngine(cfg config.Config, ln net.Listener) (*proxyEngine, error) {
@@ -466,19 +484,15 @@ func (s *dashboardServer) handleAether(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.d.AetherView())
 }
 
-// handleAetherAction runs the tab actions: renew-warp-key,
-// scan-endpoints, cancel-scan, cancel-operation, apply-endpoint.
-// Local token only via
-// entitlementArea; entitlement is re-checked in the daemon methods.
+// handleAetherAction runs the settings actions: renew-warp-key,
+// scan-endpoints, cancel-scan, cancel-operation. Local token only
+// via entitlementArea; entitlement is re-checked in the daemon
+// methods.
 func (s *dashboardServer) handleAetherAction(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Action         string            `json:"action"`
-		Confirm        bool              `json:"confirm"`
-		Config         warp.AetherConfig `json:"config"`
-		Slot           string            `json:"slot"`
-		Endpoint       string            `json:"endpoint"`
-		Limit          int               `json:"limit"`
-		TimeoutSeconds int               `json:"timeout_seconds"`
+		Action  string            `json:"action"`
+		Confirm bool              `json:"confirm"`
+		Config  warp.AetherConfig `json:"config"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -491,15 +505,11 @@ func (s *dashboardServer) handleAetherAction(w http.ResponseWriter, r *http.Requ
 		defer cancel()
 		view, err = s.d.RenewWarpKey(ctx, in.Confirm)
 	case "scan-endpoints":
-		view, err = s.d.StartEndpointScan(warp.ScanRequest{
-			Config: in.Config, Slot: in.Slot, Limit: in.Limit, TimeoutSeconds: in.TimeoutSeconds,
-		})
+		view, err = s.d.StartEndpointScan(warp.ScanRequest{Config: in.Config})
 	case "cancel-scan", "cancel-action":
 		view = s.d.CancelAetherAction()
 	case "cancel-operation":
 		view = s.d.CancelAetherOperation()
-	case "apply-endpoint":
-		view, err = s.d.ApplyScannedEndpoint(in.Slot, in.Endpoint)
 	default:
 		writeError(w, http.StatusBadRequest, "unknown Aether action")
 		return

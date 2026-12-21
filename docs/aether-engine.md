@@ -131,12 +131,31 @@ PattNG-like actions are core/API/Dart contract only in this package
 (no visible tab yet): `POST /api/aether/actions` with
 `renew-warp-key` (explicit confirm, disconnected, fresh identities
 registered in a private temp folder and swapped with rollback,
-lastconn cleared, key never exposed), `scan-endpoints` (bounded,
-cancellable, serial real-traffic verification per candidate, ranked
-results/progress in status), `cancel-scan`, and `apply-endpoint`
-(successful scan results only, into pencil settings). All Aether API
-routes are app/local-token only and re-check
-`connectCurrent+connectPsiphon`.
+lastconn cleared, key never exposed), `scan-endpoints`, and
+`cancel-scan`. All Aether API routes are app/local-token only and
+re-check `connectCurrent+connectPsiphon`.
+
+The endpoint scanner (client 1.81.0) is the PattNG model, replacing
+the earlier handmade serial candidate scanner: one pinned engine run
+with the endpoint(s) blanked, quick-reconnect off, route warp (no
+Psiphon chain), and every other pencil value preserved (scan mode,
+IP version, obfuscation, DNS, exit location, SNI, fragment, ECH,
+opener, NAT64, keepalive). MASQUE/WG scan one endpoint;
+GOOL-classic/MIM scan both hops; WG-over-MASQUE scans the outer hop
+and keeps the inner endpoint. Disconnected and entitled only, one
+scan at a time, 8-minute outer cap, cancel kills the engine tree.
+The selected endpoint/pair is parsed from sanitized engine output
+(selection lines only, strict IP:port, hop named for two-hop
+protocols — ambiguous lines are never guessed), accepted only after
+real traffic probes through the scan SOCKS and the probed exit
+country satisfies the saved exit-location filter, then auto-saved
+into the protocol settings (and recorded as the selected catalog
+config's override by the app; reset still returns the admin
+original). Failure, cancel, timeout, engine exit, or an
+exit-location mismatch keeps the previous endpoint. Status is
+`idle|running|found|not-found|cancelled|error` plus elapsed; there
+is no candidate list, progress count, slot, or apply step. No
+PattNG/Aether candidate list or code is copied.
 
 ## Branch builds are artifact-only
 

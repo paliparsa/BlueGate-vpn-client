@@ -971,37 +971,15 @@
   "psiphonRenewDone": "New WARP key is ready.",
   "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
   "psiphonScanEndpoints": "Scan endpoints",
-  "psiphonScanHint": "Tests endpoints one by one with real WARP traffic, so it can take a while.",
+  "psiphonScanHint": "A motor maga keresi meg a legjobb endpointot, és automatikusan elmenti. Néhány percig is eltarthat.",
   "psiphonScanStart": "Start scan",
   "psiphonScanCancel": "Cancel scan",
-  "psiphonScanProgress": "Tested {done} of {total}",
-  "psiphonScanDone": "Scan finished.",
-  "psiphonScanCancelled": "Scan cancelled. Results so far are kept.",
+  "psiphonScanRunning": "Keresés… {elapsed}",
+  "psiphonScanFound": "Endpoint megtalálva és elmentve ({elapsed}).",
+  "psiphonScanNotFound": "Nem található endpoint ({elapsed}). Az előző endpoint megmarad.",
+  "psiphonScanCancelled": "A keresés megszakítva. Az előző endpoint megmarad.",
   "psiphonScanFailed": "The scan could not finish.",
-  "psiphonScanApply": "Apply",
-  "psiphonScanApplied": "Endpoint applied to the advanced settings.",
-  "psiphonScanSlotOuter": "Outer",
-  "psiphonScanSlotInner": "Inner",
-  "psiphonScanLatency": "{ms} ms",
-  "psiphonScanNoResults": "No results yet.",
   "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
-  "@psiphonScanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@psiphonScanLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "psiphonCatalogConfig": "Konfiguráció",
   "psiphonCatalogHint": "A szolgáltatója adja. A módosításai minden konfigurációhoz külön mentődnek.",
   "psiphonCatalogEdited": "Módosítva",

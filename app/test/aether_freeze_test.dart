@@ -20,7 +20,7 @@ void main() {
       'detail': 'exit-loc',
       'actions': {
         'renew_warp_key': {'state': 'idle'},
-        'scan_endpoints': {'state': 'idle', 'results': <Object?>[]},
+        'scan_endpoints': {'state': 'idle'},
       },
       'settings': <String, Object?>{},
     });
@@ -47,7 +47,7 @@ void main() {
       'error_code': 'cancelled',
       'actions': {
         'renew_warp_key': {'state': 'idle'},
-        'scan_endpoints': {'state': 'idle', 'results': <Object?>[]},
+        'scan_endpoints': {'state': 'idle'},
       },
       'settings': <String, Object?>{},
     });

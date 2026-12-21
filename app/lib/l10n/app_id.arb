@@ -971,37 +971,15 @@
   "psiphonRenewDone": "New WARP key is ready.",
   "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
   "psiphonScanEndpoints": "Scan endpoints",
-  "psiphonScanHint": "Tests endpoints one by one with real WARP traffic, so it can take a while.",
+  "psiphonScanHint": "Mesin memindai endpoint terbaik sendiri dan menyimpannya secara otomatis. Ini bisa memakan waktu beberapa menit.",
   "psiphonScanStart": "Start scan",
   "psiphonScanCancel": "Cancel scan",
-  "psiphonScanProgress": "Tested {done} of {total}",
-  "psiphonScanDone": "Scan finished.",
-  "psiphonScanCancelled": "Scan cancelled. Results so far are kept.",
+  "psiphonScanRunning": "Memindai… {elapsed}",
+  "psiphonScanFound": "Endpoint ditemukan dan disimpan ({elapsed}).",
+  "psiphonScanNotFound": "Tidak ada endpoint ditemukan ({elapsed}). Endpoint sebelumnya tetap dipakai.",
+  "psiphonScanCancelled": "Pemindaian dibatalkan. Endpoint sebelumnya tetap dipakai.",
   "psiphonScanFailed": "The scan could not finish.",
-  "psiphonScanApply": "Apply",
-  "psiphonScanApplied": "Endpoint applied to the advanced settings.",
-  "psiphonScanSlotOuter": "Outer",
-  "psiphonScanSlotInner": "Inner",
-  "psiphonScanLatency": "{ms} ms",
-  "psiphonScanNoResults": "No results yet.",
   "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
-  "@psiphonScanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@psiphonScanLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "psiphonCatalogConfig": "Konfigurasi",
   "psiphonCatalogHint": "Disediakan oleh layanan Anda. Perubahan Anda disimpan terpisah untuk setiap konfigurasi.",
   "psiphonCatalogEdited": "Diedit",

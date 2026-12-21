@@ -311,37 +311,19 @@ class CoreApi {
         }),
       );
 
-  /// Starts the endpoint scanner; poll [aetherStatus] for progress
-  /// and ranked results.
-  Future<AetherStatus> scanEndpoints({
-    AetherSettings? settings,
-    String slot = '',
-    int limit = 12,
-    int timeoutSeconds = 12,
-  }) async => AetherStatus.fromJson(
-    await _json('POST', '/api/aether/actions', {
-      'action': 'scan-endpoints',
-      if (settings != null) 'config': settings.toJson(),
-      'slot': slot,
-      'limit': limit,
-      'timeout_seconds': timeoutSeconds,
-    }),
-  );
+  /// Starts the endpoint scanner: one pinned engine run with the
+  /// endpoint(s) blanked; poll [aetherStatus] for the outcome. A
+  /// found endpoint is auto-saved by the core.
+  Future<AetherStatus> scanEndpoints({AetherSettings? settings}) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether/actions', {
+          'action': 'scan-endpoints',
+          if (settings != null) 'config': settings.toJson(),
+        }),
+      );
 
   Future<AetherStatus> cancelAetherScan() async => AetherStatus.fromJson(
     await _json('POST', '/api/aether/actions', {'action': 'cancel-scan'}),
-  );
-
-  /// Applies a successful scan result to the pencil settings.
-  Future<AetherStatus> applyScannedEndpoint(
-    String slot,
-    String endpoint,
-  ) async => AetherStatus.fromJson(
-    await _json('POST', '/api/aether/actions', {
-      'action': 'apply-endpoint',
-      'slot': slot,
-      'endpoint': endpoint,
-    }),
   );
 
   /// Measures the delay again; [status] shows it.

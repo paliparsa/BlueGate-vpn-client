@@ -9,16 +9,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
-// PattNG-like actions for the future Psiphon tab: renew the WARP key
-// and scan endpoints. Both are explicit, entitlement-gated, require a
-// disconnected session (one identity, one engine), and never expose a
-// key, the hidden preset link, or Psiphon config values.
+// PattNG-like actions for the Psiphon settings page: renew the WARP
+// key and scan for an endpoint. Both are explicit, entitlement-gated,
+// require a disconnected session (one identity, one engine), and never
+// expose a key, the hidden preset link, or Psiphon config values.
 
 type RenewalStatus struct {
 	State     string `json:"state"` // idle|running|done|error|cancelled
@@ -26,24 +27,21 @@ type RenewalStatus struct {
 	UpdatedAt int64  `json:"updated_at,omitempty"` // unix ms
 }
 
-type EndpointCandidate struct {
-	Endpoint  string `json:"endpoint"`
-	LatencyMS int64  `json:"latency_ms"`
-	Success   bool   `json:"success"`
-	Protocol  string `json:"protocol"`
-	Transport string `json:"transport"`
-	IPVersion string `json:"ip_version"`
-	Slot      string `json:"slot"` // endpoint|outer|inner
-}
-
+// ScanStatus is the endpoint scanner's state. The scan is one pinned
+// engine run with the endpoint(s) blanked, so the engine scans and
+// selects itself (the PattNG model); there is no candidate list, no
+// progress count, and nothing to apply by hand — a found endpoint is
+// saved automatically, and failure/cancel/not-found keeps the
+// previous endpoint.
 type ScanStatus struct {
-	State     string              `json:"state"` // idle|running|done|error|cancelled
-	Done      int                 `json:"done"`
-	Total     int                 `json:"total"`
-	Results   []EndpointCandidate `json:"results"`
-	ErrorCode string              `json:"error_code,omitempty"`
-	StartedAt int64               `json:"started_at,omitempty"`
-	UpdatedAt int64               `json:"updated_at,omitempty"`
+	State         string `json:"state"` // idle|running|found|not-found|cancelled|error
+	Endpoint      string `json:"endpoint,omitempty"`
+	OuterEndpoint string `json:"outer_endpoint,omitempty"`
+	InnerEndpoint string `json:"inner_endpoint,omitempty"`
+	ErrorCode     string `json:"error_code,omitempty"`
+	StartedAt     int64  `json:"started_at,omitempty"` // unix ms
+	UpdatedAt     int64  `json:"updated_at,omitempty"` // unix ms
+	ElapsedMS     int64  `json:"elapsed_ms,omitempty"`
 }
 
 type ActionStatus struct {
@@ -54,7 +52,7 @@ type ActionStatus struct {
 func defaultActionStatus() ActionStatus {
 	return ActionStatus{
 		RenewWarpKey:  RenewalStatus{State: "idle"},
-		ScanEndpoints: ScanStatus{State: "idle", Results: []EndpointCandidate{}},
+		ScanEndpoints: ScanStatus{State: "idle"},
 	}
 }
 
@@ -68,8 +66,8 @@ func (m *SessionManager) setScan(fn func(*ScanStatus)) {
 	m.actionMu.Lock()
 	fn(&m.actions.ScanEndpoints)
 	m.actions.ScanEndpoints.UpdatedAt = time.Now().UnixMilli()
-	if m.actions.ScanEndpoints.Results == nil {
-		m.actions.ScanEndpoints.Results = []EndpointCandidate{}
+	if started := m.actions.ScanEndpoints.StartedAt; started > 0 {
+		m.actions.ScanEndpoints.ElapsedMS = m.actions.ScanEndpoints.UpdatedAt - started
 	}
 	m.actionMu.Unlock()
 }
@@ -257,67 +255,189 @@ func (m *SessionManager) renewWarpKeyLocked(ctx context.Context) error {
 	return nil
 }
 
-// ScanRequest bounds one endpoint scan.
+// ScanRequest starts one endpoint scan from the saved settings.
 type ScanRequest struct {
-	Config         AetherConfig `json:"config"`
-	Slot           string       `json:"slot"` // endpoint|outer|inner (default by protocol)
-	Limit          int          `json:"limit"`
-	TimeoutSeconds int          `json:"timeout_seconds"` // per candidate
+	Config AetherConfig `json:"config"`
 }
 
-func scanSlot(cfg AetherConfig, slot string) (string, error) {
-	double := cfg.Protocol == ProtocolGoolClassic || cfg.Protocol == ProtocolMim || cfg.Protocol == ProtocolGool
-	switch slot {
-	case "":
-		if double {
-			return "outer", nil
-		}
-		return "endpoint", nil
-	case "endpoint":
-		if double {
-			return "", &Error{Code: "scan_slot_invalid", Msg: "this protocol scans an outer or inner endpoint"}
-		}
-		return slot, nil
-	case "outer", "inner":
-		if !double {
-			return "", &Error{Code: "scan_slot_invalid", Msg: "this protocol scans a single endpoint"}
-		}
-		return slot, nil
+// scanTimeoutCap bounds one scan run; the engine's own scan modes
+// (thorough/ironclad) can legitimately take minutes.
+const scanTimeoutCap = 8 * time.Minute
+
+// SetScanSaver installs the auto-save hook for a found endpoint. The
+// service saves through its config path (disconnected only, no live
+// switch); without a saver the found endpoint is only published.
+func (m *SessionManager) SetScanSaver(fn func(AetherConfig) error) {
+	m.actionMu.Lock()
+	m.scanSaveFn = fn
+	m.actionMu.Unlock()
+}
+
+// scanConfig is the config one scan run launches: route warp (never
+// the Psiphon chain), quick-reconnect off so the selection stays put,
+// and the endpoint(s) the scan is looking for blanked so the engine
+// scans and selects itself. Everything else — scan mode, IP version,
+// obfuscation, DNS, exit location, SNI, fragment, ECH, opener, NAT64,
+// keepalive — is preserved from the saved settings. MASQUE/WG scan
+// one endpoint; GOOL-classic/MIM scan both hops; WG-over-MASQUE scans
+// the outer hop and keeps the inner endpoint.
+func scanConfig(cfg AetherConfig) (AetherConfig, error) {
+	out, err := cfg.Normalize()
+	if err != nil {
+		return AetherConfig{}, err
+	}
+	out.Route = RouteWarp
+	out.Common.QuickReconnect = false
+	settings := out.settingsFor(out.Protocol)
+	switch out.Protocol {
+	case ProtocolGoolClassic, ProtocolMim:
+		settings.OuterEndpoint = ""
+		settings.InnerEndpoint = ""
+	case ProtocolGool:
+		settings.OuterEndpoint = ""
 	default:
-		return "", &Error{Code: "scan_slot_invalid", Msg: "scan slot is not valid"}
+		settings.Endpoint = ""
+	}
+	out.setSettings(out.Protocol, settings)
+	return out.Normalize()
+}
+
+// scanFound is the endpoint selection read from the scan engine's
+// sanitized output so far.
+type scanFound struct {
+	endpoint string
+	outer    string
+	inner    string
+}
+
+func (f scanFound) complete(protocol string) bool {
+	switch protocol {
+	case ProtocolGoolClassic, ProtocolMim:
+		return f.outer != "" && f.inner != "" && f.outer != f.inner
+	case ProtocolGool:
+		return f.outer != ""
+	default:
+		return f.endpoint != ""
 	}
 }
 
-// StartEndpointScan starts a bounded, cancellable scan in the
-// background and returns at once; progress/results ride in Status.
-// Each candidate is really verified by launching the engine with that
-// endpoint forced (route warp) and probing traffic through it — never
-// a bare ping. Serial, because candidates share the identity/state.
+// applyFound returns cfg (the saved settings, route and all) with the
+// found endpoint(s) in the protocol's pencil settings.
+func applyFound(cfg AetherConfig, found scanFound) AetherConfig {
+	out := cfg
+	settings := out.settingsFor(out.Protocol)
+	switch out.Protocol {
+	case ProtocolGoolClassic, ProtocolMim:
+		settings.OuterEndpoint = found.outer
+		settings.InnerEndpoint = found.inner
+	case ProtocolGool:
+		settings.OuterEndpoint = found.outer
+	default:
+		settings.Endpoint = found.endpoint
+	}
+	out.setSettings(out.Protocol, settings)
+	return out
+}
+
+var scanEndpointPattern = regexp.MustCompile(
+	`\[[0-9a-fA-F:]+\]:[0-9]{1,5}|[0-9]{1,3}(?:\.[0-9]{1,3}){3}:[0-9]{1,5}`)
+
+// validScanEndpoint is strict IP:port validation (IPv4 or bracketed
+// IPv6, canonical form, port 1-65535). Anything else — a hostname, a
+// zone, leading zeros, an exit address without a port — is rejected,
+// so a misread log line can never be saved as an endpoint.
+func validScanEndpoint(value string) (string, bool) {
+	host, portText, err := net.SplitHostPort(value)
+	if err != nil || strings.Contains(host, "%") {
+		return "", false
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return "", false
+	}
+	if len(portText) > 1 && portText[0] == '0' {
+		return "", false
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil || port < 1 || port > 65535 {
+		return "", false
+	}
+	if strings.Contains(host, ":") {
+		// IPv6: canonical compressed form only.
+		return net.JoinHostPort(ip.String(), portText), true
+	}
+	if ip.String() != host {
+		return "", false // leading zeros and other non-canonical IPv4
+	}
+	return value, true
+}
+
+// parseScanLine reads one sanitized engine line into found. Only a
+// line that names a selection ("using cloudflare edge", "selected",
+// "chosen") and carries exactly one strict IP:port counts; for the
+// two-hop protocols the line must also name the hop (outer/inner), so
+// an unlabeled address is never guessed into a slot. Ambiguous or
+// invalid lines change nothing. Returns whether found changed.
+func parseScanLine(protocol, line string, found *scanFound) bool {
+	lower := strings.ToLower(line)
+	if !strings.Contains(lower, "using cloudflare edge") &&
+		!strings.Contains(lower, "selected") &&
+		!strings.Contains(lower, "chosen") {
+		return false
+	}
+	matches := scanEndpointPattern.FindAllString(line, -1)
+	if len(matches) != 1 {
+		return false
+	}
+	endpoint, ok := validScanEndpoint(matches[0])
+	if !ok {
+		return false
+	}
+	outer := strings.Contains(lower, "outer")
+	inner := strings.Contains(lower, "inner")
+	if outer && inner {
+		return false
+	}
+	var slot *string
+	switch protocol {
+	case ProtocolGoolClassic, ProtocolMim:
+		switch {
+		case outer:
+			slot = &found.outer
+		case inner:
+			slot = &found.inner
+		default:
+			return false // which hop is unknowable; never guess
+		}
+	case ProtocolGool:
+		if inner {
+			return false // the inner endpoint is preserved, not scanned
+		}
+		slot = &found.outer
+	default:
+		if outer || inner {
+			return false
+		}
+		slot = &found.endpoint
+	}
+	if *slot == endpoint {
+		return false
+	}
+	*slot = endpoint
+	return true
+}
+
+// StartEndpointScan starts one scan in the background and returns at
+// once; state rides in Status. Disconnected and entitled only, one
+// scan at a time (opMu), 8-minute outer cap, cancellable through
+// CancelAction (which kills the engine tree).
 func (m *SessionManager) StartEndpointScan(req ScanRequest) (ActionStatus, error) {
 	cfg, err := req.Config.Normalize()
 	if err != nil {
 		return m.Status().Actions, err
 	}
-	slot, err := scanSlot(cfg, strings.ToLower(strings.TrimSpace(req.Slot)))
-	if err != nil {
-		return m.Status().Actions, err
-	}
 	if !m.entitledNow() {
 		return m.Status().Actions, &Error{Code: "entitlement_closed", Msg: "this connection is not included in the current license"}
-	}
-	limit := req.Limit
-	if limit <= 0 {
-		limit = 12
-	}
-	if limit > 32 {
-		limit = 32
-	}
-	timeout := time.Duration(req.TimeoutSeconds) * time.Second
-	if timeout <= 0 {
-		timeout = 12 * time.Second
-	}
-	if timeout > 30*time.Second {
-		timeout = 30 * time.Second
 	}
 	if !m.opMu.TryLock() {
 		return m.Status().Actions, &Error{Code: "aether_busy", Msg: "another Aether operation is already running"}
@@ -326,227 +446,159 @@ func (m *SessionManager) StartEndpointScan(req ScanRequest) (ActionStatus, error
 		m.opMu.Unlock()
 		return m.Status().Actions, &Error{Code: "aether_connected", Msg: "disconnect before scanning endpoints"}
 	}
-	candidates := m.candidatesFn(cfg, slot, limit)
-	ctx, cancel := context.WithCancel(context.Background())
+	timeout := m.scanTimeout
+	if timeout <= 0 {
+		timeout = scanTimeoutCap
+	}
+	userCtx, userCancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(userCtx, timeout)
 	m.actionMu.Lock()
-	m.actionCancel = cancel
+	m.actionCancel = userCancel
 	m.actionMu.Unlock()
 	m.setScan(func(s *ScanStatus) {
-		*s = ScanStatus{State: "running", Total: len(candidates), Results: []EndpointCandidate{}, StartedAt: time.Now().UnixMilli()}
+		*s = ScanStatus{State: "running", StartedAt: time.Now().UnixMilli()}
 	})
 	go func() {
 		defer m.opMu.Unlock()
 		defer cancel()
+		defer userCancel()
 		defer func() {
 			m.actionMu.Lock()
 			m.actionCancel = nil
 			m.actionMu.Unlock()
 		}()
-		m.runEndpointScan(ctx, cfg, slot, candidates, timeout)
+		m.runEndpointScan(userCtx, ctx, cfg)
 	}()
 	return m.Status().Actions, nil
 }
 
-func (m *SessionManager) runEndpointScan(ctx context.Context, cfg AetherConfig, slot string, candidates []string, timeout time.Duration) {
-	results := []EndpointCandidate{}
-	for _, endpoint := range candidates {
-		if ctx.Err() != nil {
-			m.setScan(func(s *ScanStatus) {
-				s.State, s.ErrorCode, s.Results = "cancelled", "cancelled", ranked(results)
-			})
-			return
-		}
-		probeCtx, cancel := context.WithTimeout(ctx, timeout)
-		latency, err := m.scanProbeFn(probeCtx, withEndpoint(cfg, slot, endpoint), endpoint)
-		cancel()
-		results = append(results, EndpointCandidate{
-			Endpoint: endpoint, LatencyMS: latency, Success: err == nil,
-			Protocol: cfg.Protocol, Transport: cfg.Settings().Transport,
-			IPVersion: cfg.Common.IPVersion, Slot: slot,
-		})
-		done := len(results)
+// runEndpointScan is the one pinned engine run. A selection is only
+// accepted once real traffic probes through the scan SOCKS and the
+// probed exit country satisfies the saved exit-location filter; then
+// the endpoint(s) auto-save. Engine exit, the cap, a mismatched exit
+// location, or a cancel all keep the previous endpoint.
+func (m *SessionManager) runEndpointScan(userCtx, ctx context.Context, cfg AetherConfig) {
+	finish := func(state, code string, found scanFound) {
 		m.setScan(func(s *ScanStatus) {
-			s.Done, s.Results = done, ranked(results)
+			s.State, s.ErrorCode = state, code
+			s.Endpoint, s.OuterEndpoint, s.InnerEndpoint = found.endpoint, found.outer, found.inner
 		})
 	}
-	m.setScan(func(s *ScanStatus) {
-		s.State, s.Results = "done", ranked(results)
-	})
-}
-
-func ranked(in []EndpointCandidate) []EndpointCandidate {
-	out := append([]EndpointCandidate{}, in...)
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Success != out[j].Success {
-			return out[i].Success
-		}
-		return out[i].LatencyMS < out[j].LatencyMS
-	})
-	return out
-}
-
-// withEndpoint returns cfg (route forced to warp for verification) with
-// endpoint applied to the selected protocol's slot.
-func withEndpoint(cfg AetherConfig, slot, endpoint string) AetherConfig {
-	out := cfg
-	out.Route = RouteWarp
-	s := out.settingsFor(out.Protocol)
-	switch slot {
-	case "outer":
-		s.OuterEndpoint = endpoint
-	case "inner":
-		s.InnerEndpoint = endpoint
-	default:
-		s.Endpoint = endpoint
-	}
-	out.setSettings(out.Protocol, s)
-	return out
-}
-
-// ApplyScannedEndpoint validates endpoint against the last scan's
-// successful results and returns cfg with it applied to the pencil
-// slot. The caller saves/applies through the normal settings path.
-func (m *SessionManager) ApplyScannedEndpoint(cfg AetherConfig, slot, endpoint string) (AetherConfig, error) {
-	cfg, err := cfg.Normalize()
+	scanCfg, err := scanConfig(cfg)
 	if err != nil {
-		return AetherConfig{}, err
+		finish("error", errorCode(err), scanFound{})
+		return
 	}
-	slot, err = scanSlot(cfg, strings.ToLower(strings.TrimSpace(slot)))
-	if err != nil {
-		return AetherConfig{}, err
-	}
-	m.actionMu.Lock()
-	results := append([]EndpointCandidate{}, m.actions.ScanEndpoints.Results...)
-	m.actionMu.Unlock()
-	for _, r := range results {
-		if r.Success && r.Endpoint == endpoint && r.Slot == slot && r.Protocol == cfg.Protocol {
-			out := cfg
-			s := out.settingsFor(out.Protocol)
-			switch slot {
-			case "outer":
-				s.OuterEndpoint = endpoint
-			case "inner":
-				s.InnerEndpoint = endpoint
-			default:
-				s.Endpoint = endpoint
-			}
-			out.setSettings(out.Protocol, s)
-			return out.Normalize()
-		}
-	}
-	return AetherConfig{}, &Error{Code: "scan_result_unknown", Msg: "that endpoint is not a successful result of the last scan"}
-}
-
-// probeEndpointCandidate launches the engine once with the candidate
-// forced and probes real traffic through its SOCKS. The session must
-// be disconnected (StartEndpointScan guarantees it and holds opMu).
-func (m *SessionManager) probeEndpointCandidate(ctx context.Context, cfg AetherConfig, endpoint string) (int64, error) {
 	bind, err := pickPort()
 	if err != nil {
-		return 0, err
+		finish("error", "engine_start_failed", scanFound{})
+		return
 	}
-	launch, err := BuildLaunch(cfg, LaunchOptions{BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir})
+	launch, err := BuildLaunch(scanCfg, LaunchOptions{
+		BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir,
+	})
 	if err != nil {
-		return 0, err
+		finish("error", errorCode(err), scanFound{})
+		return
 	}
 	if err := os.MkdirAll(m.dir, 0o700); err != nil {
-		return 0, err
+		finish("error", "engine_start_failed", scanFound{})
+		return
 	}
 	_ = os.Chmod(m.dir, 0o700)
-	started := time.Now()
+
+	var mu sync.Mutex
+	var found scanFound
+	version := 0
+	exited := make(chan struct{})
+	var exitOnce sync.Once
 	proc, err := m.starter(launch, m.dir, func(line string) {
-		if clean := SanitizeLogLine(line); clean != "" {
-			logScanLine(clean)
-		}
-	}, nil)
-	if err != nil {
-		return 0, &Error{Code: "engine_start_failed", Msg: "the connection engine could not start"}
-	}
-	defer killWaitBounded(proc, m.killWaitBound())
-	for {
-		probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		_, perr := m.probe(probeCtx, launch.ExitAddr)
-		cancel()
-		if perr == nil {
-			return time.Since(started).Milliseconds(), nil
-		}
-		if ctx.Err() != nil {
-			return time.Since(started).Milliseconds(), ctx.Err()
-		}
-		select {
-		case <-ctx.Done():
-			return time.Since(started).Milliseconds(), ctx.Err()
-		case <-time.After(m.probeEvery):
-		}
-	}
-}
-
-func logScanLine(line string) {
-	// Scan engine lines stay out of the main log except through the
-	// sanitizer; endpoint candidates themselves are user-visible scan
-	// results, but identity/config material never is.
-	_ = line
-}
-
-// endpointCandidates builds a bounded candidate list from the pinned
-// engine's known WARP ranges/seeds/ports (prober.rs), current endpoint
-// first. Deterministic sampling keeps scans reproducible and bounded.
-func endpointCandidates(cfg AetherConfig, slot string, limit int) []string {
-	s := cfg.Settings()
-	current := s.Endpoint
-	if slot == "outer" {
-		current = s.OuterEndpoint
-	} else if slot == "inner" {
-		current = s.InnerEndpoint
-	}
-	masqueLayer := cfg.Protocol == ProtocolMASQUE || cfg.Protocol == ProtocolMim || cfg.Protocol == ProtocolGool
-	// Inner WG hop of gool and both hops of gool-classic are WireGuard.
-	if slot == "inner" && cfg.Protocol == ProtocolGool {
-		masqueLayer = false
-	}
-	ports := []int{2408, 500, 1701, 4500}
-	if masqueLayer {
-		ports = []int{443, 500, 1701, 4500, 4443, 8443, 8095}
-	}
-	var ips []string
-	if cfg.Common.IPVersion != IPVersionIPv6 {
-		ips = append(ips,
-			"162.159.198.60", "162.159.198.2", "162.159.198.1", "162.159.197.2",
-			"162.159.196.1", "162.159.195.1", "162.159.192.1", "162.159.193.1",
-			"188.114.96.1", "188.114.97.1", "188.114.98.1", "188.114.99.1",
-		)
-		// Deterministic spread across the documented /24s.
-		for _, base := range []string{"162.159.198.", "162.159.197.", "162.159.199.", "188.114.96."} {
-			for _, host := range []int{10, 42, 77, 120, 183, 226} {
-				ips = append(ips, base+strconv.Itoa(host))
-			}
-		}
-	}
-	if cfg.Common.IPVersion != IPVersionIPv4 {
-		ips = append(ips, "2606:4700:103::1", "2606:4700:d0::a29f:c001", "2606:4700:d0::a29f:c601", "2606:4700:d1::a29f:c602")
-	}
-	seen := map[string]bool{}
-	var out []string
-	add := func(endpoint string) {
-		if endpoint == "" || seen[endpoint] || len(out) >= limit {
+		clean := SanitizeLogLine(line)
+		if clean == "" {
 			return
 		}
-		if host, port, err := net.SplitHostPort(endpoint); err == nil && net.ParseIP(host) != nil {
-			if p, err := strconv.Atoi(port); err == nil && p >= 1 && p <= 65535 {
-				seen[endpoint] = true
-				out = append(out, endpoint)
+		mu.Lock()
+		if parseScanLine(cfg.Protocol, clean, &found) {
+			version++
+		}
+		mu.Unlock()
+	}, func() { exitOnce.Do(func() { close(exited) }) })
+	if err != nil {
+		finish("error", "engine_start_failed", scanFound{})
+		return
+	}
+	// Cancel, timeout, found, not-found: every exit kills the whole
+	// engine tree (helper included) before opMu is released.
+	defer killWaitBounded(proc, m.killWaitBound())
+
+	every := m.probeEvery
+	if every <= 0 {
+		every = 500 * time.Millisecond
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			mu.Lock()
+			current := found
+			mu.Unlock()
+			if userCtx.Err() != nil {
+				finish("cancelled", "cancelled", current)
+			} else {
+				finish("not-found", "scan_timeout", current)
+			}
+			return
+		case <-exited:
+			mu.Lock()
+			current := found
+			mu.Unlock()
+			finish("not-found", "scan_not_found", current)
+			return
+		case <-ticker.C:
+		}
+
+		mu.Lock()
+		current, seenVersion := found, version
+		mu.Unlock()
+		if !current.complete(cfg.Protocol) {
+			continue
+		}
+		probeCtx, probeCancel := context.WithTimeout(ctx, 8*time.Second)
+		country, probeErr := m.probe(probeCtx, launch.ExitAddr)
+		probeCancel()
+		if probeErr != nil || ctx.Err() != nil {
+			continue // not carrying traffic yet; the cap/cancel decides
+		}
+		mu.Lock()
+		unchanged := version == seenVersion
+		mu.Unlock()
+		if !unchanged {
+			continue // selection moved during the probe; re-verify it
+		}
+		if cfg.Common.ExitLoc != "auto" && country != cfg.Common.ExitLoc {
+			// The engine selected an endpoint whose exit is outside
+			// the saved filter (or unknown): never save it. With
+			// quick-reconnect off the selection will not move, so
+			// waiting out the cap would only waste the user's time.
+			finish("not-found", "scan_exit_loc_mismatch", current)
+			return
+		}
+		saved, err := applyFound(cfg, current).Normalize()
+		if err != nil {
+			finish("error", errorCode(err), current)
+			return
+		}
+		m.actionMu.Lock()
+		saver := m.scanSaveFn
+		m.actionMu.Unlock()
+		if saver != nil {
+			if err := saver(saved); err != nil {
+				finish("error", "scan_save_failed", current)
+				return
 			}
 		}
+		finish("found", "", current)
+		return
 	}
-	add(current)
-	// Round-robin ports so a small limit still covers port diversity.
-	for pi := 0; len(out) < limit && pi < len(ports); pi++ {
-		for _, ip := range ips {
-			add(net.JoinHostPort(ip, strconv.Itoa(ports[pi])))
-			if len(out) >= limit {
-				break
-			}
-		}
-	}
-	return out
 }

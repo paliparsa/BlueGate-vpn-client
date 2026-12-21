@@ -971,37 +971,15 @@
   "psiphonRenewDone": "New WARP key is ready.",
   "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
   "psiphonScanEndpoints": "Scan endpoints",
-  "psiphonScanHint": "Tests endpoints one by one with real WARP traffic, so it can take a while.",
+  "psiphonScanHint": "يقوم المحرك نفسه بالبحث عن أفضل نقطة اتصال وحفظها تلقائيًا. قد يستغرق ذلك بضع دقائق.",
   "psiphonScanStart": "Start scan",
   "psiphonScanCancel": "Cancel scan",
-  "psiphonScanProgress": "Tested {done} of {total}",
-  "psiphonScanDone": "Scan finished.",
-  "psiphonScanCancelled": "Scan cancelled. Results so far are kept.",
+  "psiphonScanRunning": "جارٍ الفحص… {elapsed}",
+  "psiphonScanFound": "تم العثور على نقطة اتصال وحفظها ({elapsed}).",
+  "psiphonScanNotFound": "لم يتم العثور على نقطة اتصال ({elapsed}). تم الاحتفاظ بنقطة الاتصال السابقة.",
+  "psiphonScanCancelled": "تم إلغاء الفحص. تم الاحتفاظ بنقطة الاتصال السابقة.",
   "psiphonScanFailed": "The scan could not finish.",
-  "psiphonScanApply": "Apply",
-  "psiphonScanApplied": "Endpoint applied to the advanced settings.",
-  "psiphonScanSlotOuter": "Outer",
-  "psiphonScanSlotInner": "Inner",
-  "psiphonScanLatency": "{ms} ms",
-  "psiphonScanNoResults": "No results yet.",
   "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
-  "@psiphonScanProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@psiphonScanLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "psiphonCatalogConfig": "الإعداد",
   "psiphonCatalogHint": "مقدّم من خدمتك. تُحفظ تغييراتك بشكل منفصل لكل إعداد.",
   "psiphonCatalogEdited": "مُعدَّل",

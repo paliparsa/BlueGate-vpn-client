@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -182,8 +181,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get createAccountTitle => '还没有 Firefox 账户？';
 
   @override
-  String get createAccountHint =>
-      '可在 accounts.firefox.com 免费注册，然后回到这里点击“添加账户”。';
+  String get createAccountHint => '可在 accounts.firefox.com 免费注册，然后回到这里点击“添加账户”。';
 
   @override
   String get moveUp => '上移';
@@ -375,8 +373,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInNoAccount => '此邮箱没有 Firefox 账户。';
 
   @override
-  String get signInNoAccountHint =>
-      '请检查邮箱地址，或用它在 Mozilla 网站免费创建一个 Firefox 账户，在邮箱中确认后再在此添加。';
+  String get signInNoAccountHint => '请检查邮箱地址，或用它在 Mozilla 网站免费创建一个 Firefox 账户，在邮箱中确认后再在此添加。';
 
   @override
   String get createAccountButton => '创建 Firefox 账户';
@@ -385,8 +382,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInWrongPassword => '密码错误。';
 
   @override
-  String get signInNoPassword =>
-      '此账户没有密码：它是通过 Google 或 Apple 登录创建的。请先设置密码，然后在此用该密码登录。';
+  String get signInNoPassword => '此账户没有密码：它是通过 Google 或 Apple 登录创建的。请先设置密码，然后在此用该密码登录。';
 
   @override
   String get setPasswordButton => '设置密码';
@@ -398,8 +394,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInUnblockRejected => '解锁码未被接受。请使用 Mozilla 最新邮件中的验证码。';
 
   @override
-  String get signInWrongCode =>
-      '验证码错误或已过期。请使用 Mozilla 最新邮件中的验证码；发送新验证码后，旧的即失效。';
+  String get signInWrongCode => '验证码错误或已过期。请使用 Mozilla 最新邮件中的验证码；发送新验证码后，旧的即失效。';
 
   @override
   String get signInWrongTotp => '验证码错误。请输入身份验证器应用当前显示的验证码。';
@@ -690,8 +685,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noAnswer => '无响应';
 
   @override
-  String get noLocationAnswered =>
-      '此网络屏蔽了服务器。请在主页点击连接按钮，应用会自行找到绕过屏蔽的路径。然后再测试一次。';
+  String get noLocationAnswered => '此网络屏蔽了服务器。请在主页点击连接按钮，应用会自行找到绕过屏蔽的路径。然后再测试一次。';
 
   @override
   String get dataUsage => '流量统计';
@@ -918,8 +912,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get directRules => '直连';
 
   @override
-  String get directRulesHint =>
-      '此列表中的网站和地址不经过 VPN，直接通过你自己的网络打开。所选国家的规则已在此处：可以添加、修改或删除。选择其他国家会替换为该国的规则。';
+  String get directRulesHint => '此列表中的网站和地址不经过 VPN，直接通过你自己的网络打开。所选国家的规则已在此处：可以添加、修改或删除。选择其他国家会替换为该国的规则。';
 
   @override
   String get restoreRegionRules => '恢复该国家的默认规则';
@@ -928,8 +921,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get blockRules => '拦截';
 
   @override
-  String get blockRulesHint =>
-      '此列表中的网站和地址完全无法打开，无论直连还是通过 VPN：适用于广告或你永远不想访问的网站。';
+  String get blockRulesHint => '此列表中的网站和地址完全无法打开，无论直连还是通过 VPN：适用于广告或你永远不想访问的网站。';
 
   @override
   String get rulesTitle => '规则';
@@ -1041,8 +1033,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get apiRelayUse => '使用中继服务器';
 
   @override
-  String get apiRelayHint =>
-      '你自己的 Cloudflare Worker，或你自己主机上的 relay.php。\n仅在 Mozilla 无法直接应答时使用：登录、账户和服务器列表经过它，VPN 流量不经过。';
+  String get apiRelayHint => '你自己的 Cloudflare Worker，或你自己主机上的 relay.php。\n仅在 Mozilla 无法直接应答时使用：登录、账户和服务器列表经过它，VPN 流量不经过。';
 
   @override
   String get upstreamProxy => '上游代理';
@@ -1057,8 +1048,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get upstreamProxyPort => '端口';
 
   @override
-  String get upstreamProxyHint =>
-      '与 Mozilla 的连接通过此代理，适用于封锁或限速 Mozilla 的网络。\n如果代理运行在本设备上，请将其排除在 VPN 之外。';
+  String get upstreamProxyHint => '与 Mozilla 的连接通过此代理，适用于封锁或限速 Mozilla 的网络。\n如果代理运行在本设备上，请将其排除在 VPN 之外。';
 
   @override
   String get upstreamProxyInvalid => '请输入代理地址，例如 127.0.0.1。';
@@ -1704,8 +1694,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addProgramName => '输入名称…';
 
   @override
-  String get programNameHint =>
-      '程序的文件名，例如 steam.exe；* 代表任意文字（steam* 即 Steam 的所有程序）。';
+  String get programNameHint => '程序的文件名，例如 steam.exe；* 代表任意文字（steam* 即 Steam 的所有程序）。';
 
   @override
   String get runningProgramsEmpty => '没有其他正在运行的程序。';
@@ -1908,8 +1897,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profilesEmpty => 'No profiles yet';
 
   @override
-  String get profilesEmptyHint =>
-      'Add a profile link or a subscription to connect with BlueGate.';
+  String get profilesEmptyHint => 'Add a profile link or a subscription to connect with BlueGate.';
 
   @override
   String get addProfile => 'Add profile';
@@ -1918,8 +1906,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addSubscription => 'Add subscription';
 
   @override
-  String get profileLinksHint =>
-      'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
+  String get profileLinksHint => 'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
 
   @override
   String get subscriptionName => 'Name';
@@ -1997,8 +1984,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
 
   @override
-  String get licenseHint =>
-      'Enter the code from the BlueGateShop bot to bring in your configs.';
+  String get licenseHint => 'Enter the code from the BlueGateShop bot to bring in your configs.';
 
   @override
   String get licenseActive => 'Active';
@@ -2034,8 +2020,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get licenseDeactivate => 'Deactivate this device';
 
   @override
-  String get licenseDeactivateConfirm =>
-      'Deactivate the license on this device? Its configs will be removed.';
+  String get licenseDeactivateConfirm => 'Deactivate the license on this device? Its configs will be removed.';
 
   @override
   String get licenseActivated => 'License activated';
@@ -2050,38 +2035,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get licenseErrRevoked => 'This license was revoked. Contact support.';
 
   @override
-  String get licenseErrExpired =>
-      'Your subscription has expired. Renew it in the shop to reconnect.';
+  String get licenseErrExpired => 'Your subscription has expired. Renew it in the shop to reconnect.';
 
   @override
-  String get licenseErrDepleted =>
-      'Your traffic is used up. Renew or add traffic in the shop.';
+  String get licenseErrDepleted => 'Your traffic is used up. Renew or add traffic in the shop.';
 
   @override
-  String get licenseErrDisabled =>
-      'This subscription is disabled. Contact support.';
+  String get licenseErrDisabled => 'This subscription is disabled. Contact support.';
 
   @override
-  String get licenseErrDeviceLimit =>
-      'Device limit reached. Remove a device from the bot or panel, then try again.';
+  String get licenseErrDeviceLimit => 'Device limit reached. Remove a device from the bot or panel, then try again.';
 
   @override
   String get licenseErrRate => 'Too many tries. Wait a bit and try again.';
 
   @override
-  String get licenseErrUpstream =>
-      'The shop could not fetch your configs right now. Try again soon.';
+  String get licenseErrUpstream => 'The shop could not fetch your configs right now. Try again soon.';
 
   @override
   String get licenseErrBusy => 'The shop is busy. Try again in a moment.';
 
   @override
-  String get licenseErrUnauthorized =>
-      'This device is no longer authorized. Activate the license again.';
+  String get licenseErrUnauthorized => 'This device is no longer authorized. Activate the license again.';
 
   @override
-  String get licenseErrNetwork =>
-      'No connection to the shop. Check your internet and try again.';
+  String get licenseErrNetwork => 'No connection to the shop. Check your internet and try again.';
 
   @override
   String get licenseErrUnknown => 'Something went wrong. Try again.';
@@ -2105,8 +2083,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xrayRemoteDns => 'Remote DNS';
 
   @override
-  String get xrayRemoteDnsHint =>
-      'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
+  String get xrayRemoteDnsHint => 'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
 
   @override
   String get xrayRemoteDnsInvalid => 'That DNS server is not usable.';
@@ -2115,8 +2092,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xraySniffing => 'Sniffing';
 
   @override
-  String get xraySniffingHint =>
-      'Read the real destination from the traffic (needed for bypass rules).';
+  String get xraySniffingHint => 'Read the real destination from the traffic (needed for bypass rules).';
 
   @override
   String get xrayMux => 'Mux';
@@ -2174,8 +2150,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qrScanFailed => 'No usable profile in that QR code.';
 
   @override
-  String get licenseStorefrontHint =>
-      'Get BlueGate configs ready to use — no links to copy or update by hand.';
+  String get licenseStorefrontHint => 'Get BlueGate configs ready to use — no links to copy or update by hand.';
 
   @override
   String get licenseBenefitAuto => 'Configs update automatically';
@@ -2202,12 +2177,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get licenseRenew => 'Renew';
 
   @override
-  String get licenseRenewSoon =>
-      'Your subscription is ending soon. Renew now to stay connected.';
+  String get licenseRenewSoon => 'Your subscription is ending soon. Renew now to stay connected.';
 
   @override
-  String get licenseQuotaAlmost =>
-      'Your traffic is almost used up. Renew or add traffic to stay connected.';
+  String get licenseQuotaAlmost => 'Your traffic is almost used up. Renew or add traffic to stay connected.';
 
   @override
   String get licenseBotOpenFailed => 'Could not open the bot. Try again.';
@@ -2228,12 +2201,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importFromClipboard => 'Import from clipboard';
 
   @override
-  String get clipboardEmpty =>
-      'The clipboard is empty. Copy a subscription link or config links first.';
+  String get clipboardEmpty => 'The clipboard is empty. Copy a subscription link or config links first.';
 
   @override
-  String get clipboardIncompatible =>
-      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+  String get clipboardIncompatible => 'Nothing importable in the clipboard. Copy a subscription link or config links first.';
 
   @override
   String importReport(int added, int skipped) {
@@ -2241,8 +2212,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get licenseErrServer =>
-      'The shop server answered unexpectedly. Try again later, or contact support.';
+  String get licenseErrServer => 'The shop server answered unexpectedly. Try again later, or contact support.';
 
   @override
   String get addBlueGateLicense => 'Add BlueGate license';
@@ -2415,8 +2385,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorErrorFinalMask => 'Final mask must be valid JSON.';
 
   @override
-  String get editorErrorTcpUserTimeout =>
-      'TCP user timeout cannot be negative.';
+  String get editorErrorTcpUserTimeout => 'TCP user timeout cannot be negative.';
 
   @override
   String licenseDaysLeft(int days) {
@@ -2447,8 +2416,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkPreview => 'Link preview';
 
   @override
-  String get linkPreviewInvalid =>
-      'Complete the required fields to preview the link.';
+  String get linkPreviewInvalid => 'Complete the required fields to preview the link.';
 
   @override
   String get addCustomJsonProfile => 'Custom JSON profile';
@@ -2466,8 +2434,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscriptionFilter => 'Name filter (regex)';
 
   @override
-  String get subscriptionFilterHint =>
-      'Only configs whose name matches stay after an update';
+  String get subscriptionFilterHint => 'Only configs whose name matches stay after an update';
 
   @override
   String get subscriptionUserAgent => 'Custom User-Agent';
@@ -2476,8 +2443,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscriptionHeaders => 'Custom headers';
 
   @override
-  String get subscriptionHeadersHint =>
-      'One header per line: Name: value. Sent only to this subscription link';
+  String get subscriptionHeadersHint => 'One header per line: Name: value. Sent only to this subscription link';
 
   @override
   String get subscriptionAutoTest => 'Test automatically after update';
@@ -2489,8 +2455,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscriptionOverridePort => 'Override port';
 
   @override
-  String get subscriptionOverrideWarning =>
-      'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
+  String get subscriptionOverrideWarning => 'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
 
   @override
   String subscriptionOverridePreview(String from, String to) {
@@ -2541,8 +2506,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get policyAutoFailover => 'Auto failover';
 
   @override
-  String get policyAutoFailoverHint =>
-      'All BlueGate configs run as one group; a dead config switches automatically.';
+  String get policyAutoFailoverHint => 'All BlueGate configs run as one group; a dead config switches automatically.';
 
   @override
   String policyMembers(int count) {
@@ -2562,8 +2526,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proxyChainName => 'Chain name';
 
   @override
-  String get proxyChainHint =>
-      'Traffic goes through these in order; tap to add, arrows to reorder.';
+  String get proxyChainHint => 'Traffic goes through these in order; tap to add, arrows to reorder.';
 
   @override
   String get proxyChainNeedsTwo => 'Pick at least two profiles.';
@@ -2572,8 +2535,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginTitle => 'Sign in to BlueGate';
 
   @override
-  String get loginHint =>
-      'Sign in with Telegram to activate your free trial, or enter a license code.';
+  String get loginHint => 'Sign in with Telegram to activate your free trial, or enter a license code.';
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
@@ -2591,19 +2553,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginExpired => 'The sign-in request expired. Try again.';
 
   @override
-  String get loginTrialUsed =>
-      'Your free trial was already used. Buy a subscription to continue.';
+  String get loginTrialUsed => 'Your free trial was already used. Buy a subscription to continue.';
 
   @override
-  String get loginTrialDisabled =>
-      'Free trials are off right now. Buy a subscription or enter a code.';
+  String get loginTrialDisabled => 'Free trials are off right now. Buy a subscription or enter a code.';
 
   @override
   String get lockedTitle => 'Locked';
 
   @override
-  String get lockedHint =>
-      'This area needs an active license with access. Your data is kept.';
+  String get lockedHint => 'This area needs an active license with access. Your data is kept.';
 
   @override
   String get licenseTrial => 'Free trial';
@@ -2618,19 +2577,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupPassphraseTitle => 'Backup passphrase';
 
   @override
-  String get backupPassphraseHint =>
-      'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
+  String get backupPassphraseHint => 'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
 
   @override
   String get backupPassphraseConfirm => 'Repeat passphrase';
 
   @override
-  String get backupPassphraseMismatch =>
-      'Passphrases do not match or are too short.';
+  String get backupPassphraseMismatch => 'Passphrases do not match or are too short.';
 
   @override
-  String get backupLegacyWarning =>
-      'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+  String get backupLegacyWarning => 'This is an old unencrypted backup. Anyone with this file can use these accounts.';
 
   @override
   String get navPsiphon => 'Psiphon';
@@ -2698,8 +2654,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonDetailProbing => 'Testing the connection…';
 
   @override
-  String get psiphonDetailRollingBack =>
-      'That did not work; returning to the previous settings…';
+  String get psiphonDetailRollingBack => 'That did not work; returning to the previous settings…';
 
   @override
   String get psiphonDetailCancelling => 'Cancelling…';
@@ -2714,8 +2669,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonAdvanced => '高级设置';
 
   @override
-  String get psiphonUdpNote =>
-      '在 Psiphon 路线上只有 DNS 使用 UDP；其他 UDP（通话、游戏、QUIC）会被阻止，绝不直连。';
+  String get psiphonUdpNote => '在 Psiphon 路线上只有 DNS 使用 UDP；其他 UDP（通话、游戏、QUIC）会被阻止，绝不直连。';
 
   @override
   String get psiphonErrorBusy => '另一个 Psiphon 操作已在运行。';
@@ -2888,12 +2842,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonPencilResetAll => '重置所有高级设置';
 
   @override
-  String get psiphonPencilResetProtocolBody =>
-      '此协议的高级设置将恢复默认。在您点按“保存”之前不会保存任何内容。';
+  String get psiphonPencilResetProtocolBody => '此协议的高级设置将恢复默认。在您点按“保存”之前不会保存任何内容。';
 
   @override
-  String get psiphonPencilResetAllBody =>
-      '所有高级设置将恢复默认。路由、协议和国家保持不变。在您点按“保存”之前不会保存任何内容。';
+  String get psiphonPencilResetAllBody => '所有高级设置将恢复默认。路由、协议和国家保持不变。在您点按“保存”之前不会保存任何内容。';
 
   @override
   String get psiphonPencilSaved => '高级设置已保存。';
@@ -2947,29 +2899,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonRenewKey => 'New WARP key';
 
   @override
-  String get psiphonRenewKeyHint =>
-      'Registers a fresh WARP identity. The key is never shown.';
+  String get psiphonRenewKeyHint => 'Registers a fresh WARP identity. The key is never shown.';
 
   @override
   String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
 
   @override
-  String get psiphonRenewConfirmBody =>
-      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+  String get psiphonRenewConfirmBody => 'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
 
   @override
   String get psiphonRenewDone => 'New WARP key is ready.';
 
   @override
-  String get psiphonRenewFailed =>
-      'Could not get a new WARP key. Your old key still works.';
+  String get psiphonRenewFailed => 'Could not get a new WARP key. Your old key still works.';
 
   @override
   String get psiphonScanEndpoints => 'Scan endpoints';
 
   @override
-  String get psiphonScanHint =>
-      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+  String get psiphonScanHint => '引擎会自行扫描最佳 endpoint 并自动保存，可能需要几分钟。';
 
   @override
   String get psiphonScanStart => 'Start scan';
@@ -2978,42 +2926,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonScanCancel => 'Cancel scan';
 
   @override
-  String psiphonScanProgress(int done, int total) {
-    return 'Tested $done of $total';
+  String psiphonScanRunning(String elapsed) {
+    return '正在扫描… $elapsed';
   }
 
   @override
-  String get psiphonScanDone => 'Scan finished.';
+  String psiphonScanFound(String elapsed) {
+    return '已找到并保存 endpoint（$elapsed）。';
+  }
 
   @override
-  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+  String psiphonScanNotFound(String elapsed) {
+    return '未找到 endpoint（$elapsed），已保留之前的 endpoint。';
+  }
+
+  @override
+  String get psiphonScanCancelled => '扫描已取消，已保留之前的 endpoint。';
 
   @override
   String get psiphonScanFailed => 'The scan could not finish.';
 
   @override
-  String get psiphonScanApply => 'Apply';
-
-  @override
-  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
-
-  @override
-  String get psiphonScanSlotOuter => 'Outer';
-
-  @override
-  String get psiphonScanSlotInner => 'Inner';
-
-  @override
-  String psiphonScanLatency(int ms) {
-    return '$ms ms';
-  }
-
-  @override
-  String get psiphonScanNoResults => 'No results yet.';
-
-  @override
-  String get psiphonActionsDisconnectedOnly =>
-      'Disconnect before using these actions.';
+  String get psiphonActionsDisconnectedOnly => 'Disconnect before using these actions.';
 
   @override
   String get psiphonCatalogConfig => '配置';
@@ -3025,12 +2959,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonCatalogEdited => '已编辑';
 
   @override
-  String get psiphonCatalogResetProtocolBody =>
-      '此协议的设置将恢复为提供的配置。在您点按“保存”之前不会保存任何内容。';
+  String get psiphonCatalogResetProtocolBody => '此协议的设置将恢复为提供的配置。在您点按“保存”之前不会保存任何内容。';
 
   @override
-  String get psiphonCatalogResetAllBody =>
-      '所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。';
+  String get psiphonCatalogResetAllBody => '所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。';
 
   @override
   String get psiphonSettings => 'Psiphon 设置';
@@ -3046,7 +2978,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
-  AppLocalizationsZhHant() : super('zh_Hant');
+  AppLocalizationsZhHant(): super('zh_Hant');
 
   @override
   String get appTitle => 'BlueGate VPN';
@@ -3413,8 +3345,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get signInNoAccount => '此電子郵件沒有 Firefox Account。';
 
   @override
-  String get signInNoAccountHint =>
-      '請檢查電子郵件地址，或用它在 Mozilla 網站免費建立 Firefox Account，從信箱確認後再在此新增。';
+  String get signInNoAccountHint => '請檢查電子郵件地址，或用它在 Mozilla 網站免費建立 Firefox Account，從信箱確認後再在此新增。';
 
   @override
   String get createAccountButton => '建立 Firefox Account';
@@ -3423,8 +3354,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get signInWrongPassword => '密碼錯誤。';
 
   @override
-  String get signInNoPassword =>
-      '此帳號沒有密碼：它是透過 Google 或 Apple 登入建立的。請先設定密碼，再於此用該密碼登入。';
+  String get signInNoPassword => '此帳號沒有密碼：它是透過 Google 或 Apple 登入建立的。請先設定密碼，再於此用該密碼登入。';
 
   @override
   String get setPasswordButton => '設定密碼';
@@ -3436,8 +3366,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get signInUnblockRejected => '解除封鎖碼未被接受。請使用 Mozilla 最新郵件中的代碼。';
 
   @override
-  String get signInWrongCode =>
-      '驗證碼錯誤或已過期。請使用 Mozilla 最新郵件中的驗證碼；寄出新驗證碼後，舊的即失效。';
+  String get signInWrongCode => '驗證碼錯誤或已過期。請使用 Mozilla 最新郵件中的驗證碼；寄出新驗證碼後，舊的即失效。';
 
   @override
   String get signInWrongTotp => '驗證碼錯誤。請輸入驗證器應用程式目前顯示的驗證碼。';
@@ -3728,8 +3657,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get noAnswer => '無回應';
 
   @override
-  String get noLocationAnswered =>
-      '此網路封鎖了伺服器。請在主頁點擊連線按鈕，應用程式會自行找到繞過封鎖的路徑。然後再測試一次。';
+  String get noLocationAnswered => '此網路封鎖了伺服器。請在主頁點擊連線按鈕，應用程式會自行找到繞過封鎖的路徑。然後再測試一次。';
 
   @override
   String get dataUsage => '流量統計';
@@ -3956,8 +3884,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get directRules => '直接連線';
 
   @override
-  String get directRulesHint =>
-      '此清單中的網站和位址不經過 VPN，直接透過你自己的網路開啟。所選國家的規則已在此處：可以新增、修改或刪除。選擇其他國家會換成該國的規則。';
+  String get directRulesHint => '此清單中的網站和位址不經過 VPN，直接透過你自己的網路開啟。所選國家的規則已在此處：可以新增、修改或刪除。選擇其他國家會換成該國的規則。';
 
   @override
   String get restoreRegionRules => '還原該地區的規則';
@@ -4078,8 +4005,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get apiRelayUse => '使用中繼伺服器';
 
   @override
-  String get apiRelayHint =>
-      '你自己的 Cloudflare Worker，或你自己主機上的 relay.php。\n僅在 Mozilla 無法直接回應時使用：登入、帳戶和伺服器清單經過它，VPN 流量不經過。';
+  String get apiRelayHint => '你自己的 Cloudflare Worker，或你自己主機上的 relay.php。\n僅在 Mozilla 無法直接回應時使用：登入、帳戶和伺服器清單經過它，VPN 流量不經過。';
 
   @override
   String get upstreamProxy => '上游代理';
@@ -4094,8 +4020,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get upstreamProxyPort => '連接埠';
 
   @override
-  String get upstreamProxyHint =>
-      '與 Mozilla 的連線會經過此代理，適用於封鎖或限速 Mozilla 的網路。\n如果代理在本裝置上執行，請將其排除在 VPN 之外。';
+  String get upstreamProxyHint => '與 Mozilla 的連線會經過此代理，適用於封鎖或限速 Mozilla 的網路。\n如果代理在本裝置上執行，請將其排除在 VPN 之外。';
 
   @override
   String get upstreamProxyInvalid => '請輸入代理位址，例如 127.0.0.1。';
@@ -4744,8 +4669,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get addProgramName => '輸入名稱…';
 
   @override
-  String get programNameHint =>
-      '程式的檔案名稱，例如 steam.exe；* 代表任意文字（steam* 即 Steam 的所有程式）。';
+  String get programNameHint => '程式的檔案名稱，例如 steam.exe；* 代表任意文字（steam* 即 Steam 的所有程式）。';
 
   @override
   String get runningProgramsEmpty => '沒有其他正在執行的程式。';
@@ -4948,8 +4872,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get profilesEmpty => 'No profiles yet';
 
   @override
-  String get profilesEmptyHint =>
-      'Add a profile link or a subscription to connect with BlueGate.';
+  String get profilesEmptyHint => 'Add a profile link or a subscription to connect with BlueGate.';
 
   @override
   String get addProfile => 'Add profile';
@@ -4958,8 +4881,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get addSubscription => 'Add subscription';
 
   @override
-  String get profileLinksHint =>
-      'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
+  String get profileLinksHint => 'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
 
   @override
   String get subscriptionName => 'Name';
@@ -5037,8 +4959,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
 
   @override
-  String get licenseHint =>
-      'Enter the code from the BlueGateShop bot to bring in your configs.';
+  String get licenseHint => 'Enter the code from the BlueGateShop bot to bring in your configs.';
 
   @override
   String get licenseActive => 'Active';
@@ -5074,8 +4995,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get licenseDeactivate => 'Deactivate this device';
 
   @override
-  String get licenseDeactivateConfirm =>
-      'Deactivate the license on this device? Its configs will be removed.';
+  String get licenseDeactivateConfirm => 'Deactivate the license on this device? Its configs will be removed.';
 
   @override
   String get licenseActivated => 'License activated';
@@ -5090,38 +5010,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get licenseErrRevoked => 'This license was revoked. Contact support.';
 
   @override
-  String get licenseErrExpired =>
-      'Your subscription has expired. Renew it in the shop to reconnect.';
+  String get licenseErrExpired => 'Your subscription has expired. Renew it in the shop to reconnect.';
 
   @override
-  String get licenseErrDepleted =>
-      'Your traffic is used up. Renew or add traffic in the shop.';
+  String get licenseErrDepleted => 'Your traffic is used up. Renew or add traffic in the shop.';
 
   @override
-  String get licenseErrDisabled =>
-      'This subscription is disabled. Contact support.';
+  String get licenseErrDisabled => 'This subscription is disabled. Contact support.';
 
   @override
-  String get licenseErrDeviceLimit =>
-      'Device limit reached. Remove a device from the bot or panel, then try again.';
+  String get licenseErrDeviceLimit => 'Device limit reached. Remove a device from the bot or panel, then try again.';
 
   @override
   String get licenseErrRate => 'Too many tries. Wait a bit and try again.';
 
   @override
-  String get licenseErrUpstream =>
-      'The shop could not fetch your configs right now. Try again soon.';
+  String get licenseErrUpstream => 'The shop could not fetch your configs right now. Try again soon.';
 
   @override
   String get licenseErrBusy => 'The shop is busy. Try again in a moment.';
 
   @override
-  String get licenseErrUnauthorized =>
-      'This device is no longer authorized. Activate the license again.';
+  String get licenseErrUnauthorized => 'This device is no longer authorized. Activate the license again.';
 
   @override
-  String get licenseErrNetwork =>
-      'No connection to the shop. Check your internet and try again.';
+  String get licenseErrNetwork => 'No connection to the shop. Check your internet and try again.';
 
   @override
   String get licenseErrUnknown => 'Something went wrong. Try again.';
@@ -5145,8 +5058,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xrayRemoteDns => 'Remote DNS';
 
   @override
-  String get xrayRemoteDnsHint =>
-      'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
+  String get xrayRemoteDnsHint => 'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
 
   @override
   String get xrayRemoteDnsInvalid => 'That DNS server is not usable.';
@@ -5155,8 +5067,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xraySniffing => 'Sniffing';
 
   @override
-  String get xraySniffingHint =>
-      'Read the real destination from the traffic (needed for bypass rules).';
+  String get xraySniffingHint => 'Read the real destination from the traffic (needed for bypass rules).';
 
   @override
   String get xrayMux => 'Mux';
@@ -5214,8 +5125,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get qrScanFailed => 'No usable profile in that QR code.';
 
   @override
-  String get licenseStorefrontHint =>
-      'Get BlueGate configs ready to use — no links to copy or update by hand.';
+  String get licenseStorefrontHint => 'Get BlueGate configs ready to use — no links to copy or update by hand.';
 
   @override
   String get licenseBenefitAuto => 'Configs update automatically';
@@ -5242,12 +5152,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get licenseRenew => 'Renew';
 
   @override
-  String get licenseRenewSoon =>
-      'Your subscription is ending soon. Renew now to stay connected.';
+  String get licenseRenewSoon => 'Your subscription is ending soon. Renew now to stay connected.';
 
   @override
-  String get licenseQuotaAlmost =>
-      'Your traffic is almost used up. Renew or add traffic to stay connected.';
+  String get licenseQuotaAlmost => 'Your traffic is almost used up. Renew or add traffic to stay connected.';
 
   @override
   String get licenseBotOpenFailed => 'Could not open the bot. Try again.';
@@ -5268,12 +5176,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get importFromClipboard => 'Import from clipboard';
 
   @override
-  String get clipboardEmpty =>
-      'The clipboard is empty. Copy a subscription link or config links first.';
+  String get clipboardEmpty => 'The clipboard is empty. Copy a subscription link or config links first.';
 
   @override
-  String get clipboardIncompatible =>
-      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+  String get clipboardIncompatible => 'Nothing importable in the clipboard. Copy a subscription link or config links first.';
 
   @override
   String importReport(int added, int skipped) {
@@ -5281,8 +5187,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get licenseErrServer =>
-      'The shop server answered unexpectedly. Try again later, or contact support.';
+  String get licenseErrServer => 'The shop server answered unexpectedly. Try again later, or contact support.';
 
   @override
   String get addBlueGateLicense => 'Add BlueGate license';
@@ -5455,8 +5360,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get editorErrorFinalMask => 'Final mask must be valid JSON.';
 
   @override
-  String get editorErrorTcpUserTimeout =>
-      'TCP user timeout cannot be negative.';
+  String get editorErrorTcpUserTimeout => 'TCP user timeout cannot be negative.';
 
   @override
   String licenseDaysLeft(int days) {
@@ -5487,8 +5391,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get linkPreview => 'Link preview';
 
   @override
-  String get linkPreviewInvalid =>
-      'Complete the required fields to preview the link.';
+  String get linkPreviewInvalid => 'Complete the required fields to preview the link.';
 
   @override
   String get addCustomJsonProfile => 'Custom JSON profile';
@@ -5506,8 +5409,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subscriptionFilter => 'Name filter (regex)';
 
   @override
-  String get subscriptionFilterHint =>
-      'Only configs whose name matches stay after an update';
+  String get subscriptionFilterHint => 'Only configs whose name matches stay after an update';
 
   @override
   String get subscriptionUserAgent => 'Custom User-Agent';
@@ -5516,8 +5418,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subscriptionHeaders => 'Custom headers';
 
   @override
-  String get subscriptionHeadersHint =>
-      'One header per line: Name: value. Sent only to this subscription link';
+  String get subscriptionHeadersHint => 'One header per line: Name: value. Sent only to this subscription link';
 
   @override
   String get subscriptionAutoTest => 'Test automatically after update';
@@ -5529,8 +5430,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get subscriptionOverridePort => 'Override port';
 
   @override
-  String get subscriptionOverrideWarning =>
-      'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
+  String get subscriptionOverrideWarning => 'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
 
   @override
   String subscriptionOverridePreview(String from, String to) {
@@ -5581,8 +5481,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get policyAutoFailover => 'Auto failover';
 
   @override
-  String get policyAutoFailoverHint =>
-      'All BlueGate configs run as one group; a dead config switches automatically.';
+  String get policyAutoFailoverHint => 'All BlueGate configs run as one group; a dead config switches automatically.';
 
   @override
   String policyMembers(int count) {
@@ -5602,8 +5501,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proxyChainName => 'Chain name';
 
   @override
-  String get proxyChainHint =>
-      'Traffic goes through these in order; tap to add, arrows to reorder.';
+  String get proxyChainHint => 'Traffic goes through these in order; tap to add, arrows to reorder.';
 
   @override
   String get proxyChainNeedsTwo => 'Pick at least two profiles.';
@@ -5612,8 +5510,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loginTitle => 'Sign in to BlueGate';
 
   @override
-  String get loginHint =>
-      'Sign in with Telegram to activate your free trial, or enter a license code.';
+  String get loginHint => 'Sign in with Telegram to activate your free trial, or enter a license code.';
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
@@ -5631,19 +5528,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loginExpired => 'The sign-in request expired. Try again.';
 
   @override
-  String get loginTrialUsed =>
-      'Your free trial was already used. Buy a subscription to continue.';
+  String get loginTrialUsed => 'Your free trial was already used. Buy a subscription to continue.';
 
   @override
-  String get loginTrialDisabled =>
-      'Free trials are off right now. Buy a subscription or enter a code.';
+  String get loginTrialDisabled => 'Free trials are off right now. Buy a subscription or enter a code.';
 
   @override
   String get lockedTitle => 'Locked';
 
   @override
-  String get lockedHint =>
-      'This area needs an active license with access. Your data is kept.';
+  String get lockedHint => 'This area needs an active license with access. Your data is kept.';
 
   @override
   String get licenseTrial => 'Free trial';
@@ -5658,19 +5552,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get backupPassphraseTitle => 'Backup passphrase';
 
   @override
-  String get backupPassphraseHint =>
-      'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
+  String get backupPassphraseHint => 'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
 
   @override
   String get backupPassphraseConfirm => 'Repeat passphrase';
 
   @override
-  String get backupPassphraseMismatch =>
-      'Passphrases do not match or are too short.';
+  String get backupPassphraseMismatch => 'Passphrases do not match or are too short.';
 
   @override
-  String get backupLegacyWarning =>
-      'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+  String get backupLegacyWarning => 'This is an old unencrypted backup. Anyone with this file can use these accounts.';
 
   @override
   String get navPsiphon => 'Psiphon';
@@ -5723,8 +5614,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonAdvanced => '進階設定';
 
   @override
-  String get psiphonUdpNote =>
-      '在 Psiphon 路線上只有 DNS 使用 UDP；其他 UDP（通話、遊戲、QUIC）會被阻止，絕不直連。';
+  String get psiphonUdpNote => '在 Psiphon 路線上只有 DNS 使用 UDP；其他 UDP（通話、遊戲、QUIC）會被阻止，絕不直連。';
 
   @override
   String get psiphonErrorBusy => '另一個 Psiphon 操作已在執行。';
@@ -5897,12 +5787,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonPencilResetAll => '重設所有進階設定';
 
   @override
-  String get psiphonPencilResetProtocolBody =>
-      '此協定的進階設定將恢復預設。在您點按「儲存」之前不會儲存任何內容。';
+  String get psiphonPencilResetProtocolBody => '此協定的進階設定將恢復預設。在您點按「儲存」之前不會儲存任何內容。';
 
   @override
-  String get psiphonPencilResetAllBody =>
-      '所有進階設定將恢復預設。路由、協定和國家保持不變。在您點按「儲存」之前不會儲存任何內容。';
+  String get psiphonPencilResetAllBody => '所有進階設定將恢復預設。路由、協定和國家保持不變。在您點按「儲存」之前不會儲存任何內容。';
 
   @override
   String get psiphonPencilSaved => '進階設定已儲存。';
@@ -5956,29 +5844,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonRenewKey => 'New WARP key';
 
   @override
-  String get psiphonRenewKeyHint =>
-      'Registers a fresh WARP identity. The key is never shown.';
+  String get psiphonRenewKeyHint => 'Registers a fresh WARP identity. The key is never shown.';
 
   @override
   String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
 
   @override
-  String get psiphonRenewConfirmBody =>
-      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+  String get psiphonRenewConfirmBody => 'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
 
   @override
   String get psiphonRenewDone => 'New WARP key is ready.';
 
   @override
-  String get psiphonRenewFailed =>
-      'Could not get a new WARP key. Your old key still works.';
+  String get psiphonRenewFailed => 'Could not get a new WARP key. Your old key still works.';
 
   @override
   String get psiphonScanEndpoints => 'Scan endpoints';
 
   @override
-  String get psiphonScanHint =>
-      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+  String get psiphonScanHint => '引擎會自行掃描最佳 endpoint 並自動儲存，可能需要幾分鐘。';
 
   @override
   String get psiphonScanStart => 'Start scan';
@@ -5987,42 +5871,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonScanCancel => 'Cancel scan';
 
   @override
-  String psiphonScanProgress(int done, int total) {
-    return 'Tested $done of $total';
+  String psiphonScanRunning(String elapsed) {
+    return '正在掃描… $elapsed';
   }
 
   @override
-  String get psiphonScanDone => 'Scan finished.';
+  String psiphonScanFound(String elapsed) {
+    return '已找到並儲存 endpoint（$elapsed）。';
+  }
 
   @override
-  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+  String psiphonScanNotFound(String elapsed) {
+    return '未找到 endpoint（$elapsed），已保留之前的 endpoint。';
+  }
+
+  @override
+  String get psiphonScanCancelled => '掃描已取消，已保留之前的 endpoint。';
 
   @override
   String get psiphonScanFailed => 'The scan could not finish.';
 
   @override
-  String get psiphonScanApply => 'Apply';
-
-  @override
-  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
-
-  @override
-  String get psiphonScanSlotOuter => 'Outer';
-
-  @override
-  String get psiphonScanSlotInner => 'Inner';
-
-  @override
-  String psiphonScanLatency(int ms) {
-    return '$ms ms';
-  }
-
-  @override
-  String get psiphonScanNoResults => 'No results yet.';
-
-  @override
-  String get psiphonActionsDisconnectedOnly =>
-      'Disconnect before using these actions.';
+  String get psiphonActionsDisconnectedOnly => 'Disconnect before using these actions.';
 
   @override
   String get psiphonCatalogConfig => '設定';
@@ -6034,12 +5904,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonCatalogEdited => '已編輯';
 
   @override
-  String get psiphonCatalogResetProtocolBody =>
-      '此通訊協定的設定將回復為提供的設定。在您點按「儲存」之前不會儲存任何內容。';
+  String get psiphonCatalogResetProtocolBody => '此通訊協定的設定將回復為提供的設定。在您點按「儲存」之前不會儲存任何內容。';
 
   @override
-  String get psiphonCatalogResetAllBody =>
-      '所有設定都將回復為提供的設定，包括路由、通訊協定和國家/地區。在您點按「儲存」之前不會儲存任何內容。';
+  String get psiphonCatalogResetAllBody => '所有設定都將回復為提供的設定，包括路由、通訊協定和國家/地區。在您點按「儲存」之前不會儲存任何內容。';
 
   @override
   String get psiphonSettings => 'Psiphon 設定';

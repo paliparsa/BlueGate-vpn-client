@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -34,12 +33,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get stateWaiting => 'Đang chờ';
 
   @override
-  String get waitingForAccount =>
-      'Thêm một Firefox Account ở trang Tài khoản để kết nối.';
+  String get waitingForAccount => 'Thêm một Firefox Account ở trang Tài khoản để kết nối.';
 
   @override
-  String get waitingForEnabledAccount =>
-      'Tất cả tài khoản đang tắt. Hãy bật một tài khoản ở trang Tài khoản.';
+  String get waitingForEnabledAccount => 'Tất cả tài khoản đang tắt. Hãy bật một tài khoản ở trang Tài khoản.';
 
   @override
   String get stateError => 'Lỗi';
@@ -153,8 +150,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get accountsGuideUnlimited =>
-      'Tài khoản Firefox hiện có dữ liệu không giới hạn.';
+  String get accountsGuideUnlimited => 'Tài khoản Firefox hiện có dữ liệu không giới hạn.';
 
   @override
   String accountsOrderNote(int percent) {
@@ -176,8 +172,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noAccountsHint => 'Thêm một Firefox Account để kết nối.';
 
   @override
-  String get delayTestFailed =>
-      'Không đo được độ trễ của máy chủ. Hãy kiểm tra internet.';
+  String get delayTestFailed => 'Không đo được độ trễ của máy chủ. Hãy kiểm tra internet.';
 
   @override
   String get delayFromLastTest => 'Từ lần kiểm tra trước';
@@ -186,8 +181,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get createAccountTitle => 'Chưa có Firefox Account?';
 
   @override
-  String get createAccountHint =>
-      'Hãy tạo miễn phí tại accounts.firefox.com, rồi quay lại và nhấn Thêm tài khoản.';
+  String get createAccountHint => 'Hãy tạo miễn phí tại accounts.firefox.com, rồi quay lại và nhấn Thêm tài khoản.';
 
   @override
   String get moveUp => 'Lên trên';
@@ -233,15 +227,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get reasonQuotaExhausted =>
-      'Dung lượng tháng này đã hết; sẽ dùng lại sau khi làm mới hằng tháng.';
+  String get reasonQuotaExhausted => 'Dung lượng tháng này đã hết; sẽ dùng lại sau khi làm mới hằng tháng.';
 
   @override
   String get reasonSignInRequired => 'Hãy đăng nhập lại để dùng tài khoản này.';
 
   @override
-  String get reasonSignInConfirm =>
-      'Mozilla yêu cầu xác nhận đăng nhập: nhấn Đăng nhập lại (chỉ cần mã).';
+  String get reasonSignInConfirm => 'Mozilla yêu cầu xác nhận đăng nhập: nhấn Đăng nhập lại (chỉ cần mã).';
 
   @override
   String reasonSignInFailed(String detail) {
@@ -259,8 +251,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get reasonNotEntitled =>
-      'Mozilla đã từ chối tài khoản này; sẽ thử lại sau.';
+  String get reasonNotEntitled => 'Mozilla đã từ chối tài khoản này; sẽ thử lại sau.';
 
   @override
   String get more => 'Tùy chọn khác';
@@ -322,8 +313,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noBrowserTitle => 'Thiết bị này không có trình duyệt';
 
   @override
-  String get noBrowserText =>
-      'Hãy mở địa chỉ này trên điện thoại hoặc máy tính:';
+  String get noBrowserText => 'Hãy mở địa chỉ này trên điện thoại hoặc máy tính:';
 
   @override
   String get cancel => 'Hủy';
@@ -383,8 +373,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signInNoAccount => 'Không có Firefox Account nào với email này.';
 
   @override
-  String get signInNoAccountHint =>
-      'Hãy kiểm tra email, hoặc tạo một Firefox Account miễn phí bằng email này trên trang của Mozilla, xác nhận từ hộp thư rồi thêm vào đây.';
+  String get signInNoAccountHint => 'Hãy kiểm tra email, hoặc tạo một Firefox Account miễn phí bằng email này trên trang của Mozilla, xác nhận từ hộp thư rồi thêm vào đây.';
 
   @override
   String get createAccountButton => 'Tạo Firefox Account';
@@ -393,43 +382,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signInWrongPassword => 'Mật khẩu không đúng.';
 
   @override
-  String get signInNoPassword =>
-      'Tài khoản này chưa có mật khẩu: nó được tạo bằng đăng nhập Google hoặc Apple. Hãy đặt mật khẩu, rồi đăng nhập tại đây bằng mật khẩu đó.';
+  String get signInNoPassword => 'Tài khoản này chưa có mật khẩu: nó được tạo bằng đăng nhập Google hoặc Apple. Hãy đặt mật khẩu, rồi đăng nhập tại đây bằng mật khẩu đó.';
 
   @override
   String get setPasswordButton => 'Đặt mật khẩu';
 
   @override
-  String get signInTooManyAttempts =>
-      'Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.';
+  String get signInTooManyAttempts => 'Thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.';
 
   @override
-  String get signInUnblockRejected =>
-      'Mã bỏ chặn không được chấp nhận. Hãy dùng mã trong email mới nhất của Mozilla.';
+  String get signInUnblockRejected => 'Mã bỏ chặn không được chấp nhận. Hãy dùng mã trong email mới nhất của Mozilla.';
 
   @override
-  String get signInWrongCode =>
-      'Mã sai hoặc đã hết hạn. Hãy dùng mã trong email mới nhất của Mozilla; mã cũ không còn dùng được khi có mã mới.';
+  String get signInWrongCode => 'Mã sai hoặc đã hết hạn. Hãy dùng mã trong email mới nhất của Mozilla; mã cũ không còn dùng được khi có mã mới.';
 
   @override
-  String get signInWrongTotp =>
-      'Mã sai. Nhập mã mà ứng dụng xác thực đang hiển thị.';
+  String get signInWrongTotp => 'Mã sai. Nhập mã mà ứng dụng xác thực đang hiển thị.';
 
   @override
-  String get signInTooManyCodes =>
-      'Nhập sai mã quá nhiều lần. Hãy đăng nhập lại từ đầu.';
+  String get signInTooManyCodes => 'Nhập sai mã quá nhiều lần. Hãy đăng nhập lại từ đầu.';
 
   @override
-  String get signInTimedOut =>
-      'Đăng nhập mất quá nhiều thời gian. Hãy bắt đầu lại.';
+  String get signInTimedOut => 'Đăng nhập mất quá nhiều thời gian. Hãy bắt đầu lại.';
 
   @override
-  String get signInNetwork =>
-      'Không kết nối được tới Mozilla. Hãy kiểm tra internet rồi thử lại.';
+  String get signInNetwork => 'Không kết nối được tới Mozilla. Hãy kiểm tra internet rồi thử lại.';
 
   @override
-  String get signInDns =>
-      'DNS không phản hồi. Bật DNS hệ thống trong Cài đặt, hoặc đặt lại cài đặt.';
+  String get signInDns => 'DNS không phản hồi. Bật DNS hệ thống trong Cài đặt, hoặc đặt lại cài đặt.';
 
   @override
   String get coreConnecting => 'Đang kết nối với lõi…';
@@ -460,8 +440,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get errNotAnswering => 'Lõi không phản hồi.';
 
   @override
-  String get errRefused =>
-      'Lõi từ chối kết nối từ ứng dụng; có thể lõi này thuộc về một bản cài đặt khác.';
+  String get errRefused => 'Lõi từ chối kết nối từ ứng dụng; có thể lõi này thuộc về một bản cài đặt khác.';
 
   @override
   String get settingsTitle => 'Cài đặt';
@@ -518,8 +497,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get routingDirect => 'Kết nối trực tiếp cho trang trong nước';
 
   @override
-  String get routingDirectHint =>
-      'Các trang và IP của quốc gia đã chọn sẽ không qua VPN: mở nhanh hơn và tiết kiệm dung lượng.';
+  String get routingDirectHint => 'Các trang và IP của quốc gia đã chọn sẽ không qua VPN: mở nhanh hơn và tiết kiệm dung lượng.';
 
   @override
   String get region => 'Quốc gia';
@@ -558,15 +536,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get openFolder => 'Mở thư mục';
 
   @override
-  String get unofficialNote =>
-      'Ứng dụng không chính thức. Không liên kết với Mozilla.';
+  String get unofficialNote => 'Ứng dụng không chính thức. Không liên kết với Mozilla.';
 
   @override
   String get closeTitle => 'Đóng cửa sổ?';
 
   @override
-  String get closeBody =>
-      'Khi thu nhỏ xuống khay hệ thống, VPN vẫn giữ kết nối. Thoát ứng dụng sẽ ngắt VPN.';
+  String get closeBody => 'Khi thu nhỏ xuống khay hệ thống, VPN vẫn giữ kết nối. Thoát ứng dụng sẽ ngắt VPN.';
 
   @override
   String get rememberChoice => 'Ghi nhớ lựa chọn';
@@ -611,8 +587,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get portChangeBody =>
-      'Các ứng dụng kết nối tới cổng này. Hãy chọn một cổng từ 1024 đến 65535.';
+  String get portChangeBody => 'Các ứng dụng kết nối tới cổng này. Hãy chọn một cổng từ 1024 đến 65535.';
 
   @override
   String get portLabel => 'Cổng';
@@ -639,8 +614,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get welcomeTitle => 'Chào mừng';
 
   @override
-  String get welcomeBody =>
-      'Chọn ngôn ngữ và quốc gia của bạn. Các trang trong nước sẽ mở trực tiếp, không qua VPN, giúp nhanh hơn và tiết kiệm dung lượng.';
+  String get welcomeBody => 'Chọn ngôn ngữ và quốc gia của bạn. Các trang trong nước sẽ mở trực tiếp, không qua VPN, giúp nhanh hơn và tiết kiệm dung lượng.';
 
   @override
   String get start => 'Bắt đầu';
@@ -696,8 +670,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modeRecommendedHint => 'Mozilla chọn vị trí cho bạn.';
 
   @override
-  String get modeFastestHint =>
-      'Mỗi lần kết nối, chọn vị trí có độ trễ thấp nhất.';
+  String get modeFastestHint => 'Mỗi lần kết nối, chọn vị trí có độ trễ thấp nhất.';
 
   @override
   String get testDelay => 'Đo độ trễ thực';
@@ -712,8 +685,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get noAnswer => 'Không phản hồi';
 
   @override
-  String get noLocationAnswered =>
-      'Các máy chủ bị chặn trên mạng này. Hãy nhấn nút kết nối ở trang chính; ứng dụng sẽ tự tìm cách vượt chặn. Sau đó kiểm tra lại.';
+  String get noLocationAnswered => 'Các máy chủ bị chặn trên mạng này. Hãy nhấn nút kết nối ở trang chính; ứng dụng sẽ tự tìm cách vượt chặn. Sau đó kiểm tra lại.';
 
   @override
   String get dataUsage => 'Dữ liệu đã dùng';
@@ -746,8 +718,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get usageResetTitle => 'Đặt lại dữ liệu đã dùng';
 
   @override
-  String get usageResetBody =>
-      'Thống kê dữ liệu đã dùng của tất cả các ngày sẽ bị xóa và không thể hoàn tác.';
+  String get usageResetBody => 'Thống kê dữ liệu đã dùng của tất cả các ngày sẽ bị xóa và không thể hoàn tác.';
 
   @override
   String get usageResetConfirm => 'Đặt lại';
@@ -794,8 +765,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get noServers =>
-      'Chưa có máy chủ. Danh sách sẽ hiện khi lõi kết nối được với Mozilla.';
+  String get noServers => 'Chưa có máy chủ. Danh sách sẽ hiện khi lõi kết nối được với Mozilla.';
 
   @override
   String get levelAll => 'Tất cả';
@@ -825,8 +795,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get switchThreshold => 'Chuyển tài khoản khi đạt';
 
   @override
-  String get switchThresholdHint =>
-      'Khi dung lượng đã dùng đạt mức này, ứng dụng chuyển sang tài khoản tiếp theo.';
+  String get switchThresholdHint => 'Khi dung lượng đã dùng đạt mức này, ứng dụng chuyển sang tài khoản tiếp theo.';
 
   @override
   String get signInMethod => 'Phương thức đăng nhập';
@@ -841,8 +810,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserSignInBroken => 'Không thể mở trang đăng nhập.';
 
   @override
-  String get browserSignInBlocked =>
-      'Mozilla chưa hoàn tất bước cuối để thêm tài khoản (HTTP 406).';
+  String get browserSignInBlocked => 'Mozilla chưa hoàn tất bước cuối để thêm tài khoản (HTTP 406).';
 
   @override
   String get browserSignInFallback => 'Đăng nhập bằng email và mật khẩu';
@@ -862,8 +830,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get backupImportTitle => 'Thêm các tài khoản này?';
 
   @override
-  String get backupAccountExists =>
-      'Đã có sẵn; thông tin đăng nhập sẽ lấy từ tệp';
+  String get backupAccountExists => 'Đã có sẵn; thông tin đăng nhập sẽ lấy từ tệp';
 
   @override
   String get backupImportAction => 'Thêm';
@@ -894,8 +861,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dnsCustom => 'Tùy chỉnh';
 
   @override
-  String get dnsCustomHint =>
-      'Mỗi dòng một máy chủ: https://…/dns-query, tls://…, hoặc một địa chỉ IP.';
+  String get dnsCustomHint => 'Mỗi dòng một máy chủ: https://…/dns-query, tls://…, hoặc một địa chỉ IP.';
 
   @override
   String get dnsFallback => 'Dùng DNS hệ thống làm dự phòng';
@@ -931,8 +897,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tunMtu => 'MTU';
 
   @override
-  String get tunMtuHint =>
-      'Kích thước gói của giao diện VPN, từ 1280 đến 9000. Để trống: tự động.';
+  String get tunMtuHint => 'Kích thước gói của giao diện VPN, từ 1280 đến 9000. Để trống: tự động.';
 
   @override
   String get tunMtuInvalid => 'Một số từ 1280 đến 9000, hoặc để trống';
@@ -947,8 +912,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get directRules => 'Trực tiếp';
 
   @override
-  String get directRulesHint =>
-      'Các trang và địa chỉ trong danh sách này mở không qua VPN, trực tiếp bằng mạng của bạn. Quy tắc của quốc gia đã chọn đã có sẵn ở đây: bạn có thể thêm, sửa hoặc xóa dòng. Chọn quốc gia khác sẽ thay bằng quy tắc của quốc gia đó.';
+  String get directRulesHint => 'Các trang và địa chỉ trong danh sách này mở không qua VPN, trực tiếp bằng mạng của bạn. Quy tắc của quốc gia đã chọn đã có sẵn ở đây: bạn có thể thêm, sửa hoặc xóa dòng. Chọn quốc gia khác sẽ thay bằng quy tắc của quốc gia đó.';
 
   @override
   String get restoreRegionRules => 'Khôi phục quy tắc của quốc gia';
@@ -957,8 +921,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get blockRules => 'Chặn';
 
   @override
-  String get blockRulesHint =>
-      'Các trang và địa chỉ trong danh sách này hoàn toàn không mở được, dù trực tiếp hay qua VPN: dùng cho quảng cáo hoặc những trang bạn không bao giờ muốn truy cập.';
+  String get blockRulesHint => 'Các trang và địa chỉ trong danh sách này hoàn toàn không mở được, dù trực tiếp hay qua VPN: dùng cho quảng cáo hoặc những trang bạn không bao giờ muốn truy cập.';
 
   @override
   String get rulesTitle => 'Quy tắc';
@@ -1025,8 +988,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tlsFragmentAuto => 'Tự động';
 
   @override
-  String get tlsFragmentAutoHint =>
-      'Thử các cách khác nếu kết nối thông thường thất bại.';
+  String get tlsFragmentAutoHint => 'Thử các cách khác nếu kết nối thông thường thất bại.';
 
   @override
   String get tlsFragmentOff => 'Tắt';
@@ -1038,8 +1000,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tlsFragmentSni => 'Tên máy chủ (SNI)';
 
   @override
-  String get tlsFragmentFirstByteHint =>
-      'Tách phần đầu TLS tại byte đầu tiên (0x16)';
+  String get tlsFragmentFirstByteHint => 'Tách phần đầu TLS tại byte đầu tiên (0x16)';
 
   @override
   String get tlsFragmentSniHint => 'Chia tên máy chủ (SNI) thành nhiều gói TCP';
@@ -1048,8 +1009,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tlsFragmentRecord => 'Bản ghi TLS';
 
   @override
-  String get tlsFragmentRecordHint =>
-      'Chia tên máy chủ (SNI) thành hai bản ghi TLS';
+  String get tlsFragmentRecordHint => 'Chia tên máy chủ (SNI) thành hai bản ghi TLS';
 
   @override
   String get tlsFragmentOffHint => 'Kết nối TLS thông thường';
@@ -1061,8 +1021,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sharedRelay => 'Chuyển tiếp dùng chung';
 
   @override
-  String get sharedRelayHint =>
-      'Dùng máy chủ chuyển tiếp dùng chung của ứng dụng nếu Mozilla chặn khu vực của bạn. Máy chủ chuyển tiếp cá nhân đang bật được ưu tiên.';
+  String get sharedRelayHint => 'Dùng máy chủ chuyển tiếp dùng chung của ứng dụng nếu Mozilla chặn khu vực của bạn. Máy chủ chuyển tiếp cá nhân đang bật được ưu tiên.';
 
   @override
   String get personalRelay => 'Chuyển tiếp cá nhân';
@@ -1074,8 +1033,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get apiRelayUse => 'Dùng máy chủ chuyển tiếp';
 
   @override
-  String get apiRelayHint =>
-      'Cloudflare Worker của riêng bạn, hoặc relay.php trên hosting của bạn.\nChỉ dùng khi Mozilla không trả lời trực tiếp: đăng nhập, tài khoản và danh sách máy chủ đi qua nó, không phải lưu lượng VPN.';
+  String get apiRelayHint => 'Cloudflare Worker của riêng bạn, hoặc relay.php trên hosting của bạn.\nChỉ dùng khi Mozilla không trả lời trực tiếp: đăng nhập, tài khoản và danh sách máy chủ đi qua nó, không phải lưu lượng VPN.';
 
   @override
   String get upstreamProxy => 'Proxy thượng nguồn';
@@ -1090,8 +1048,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get upstreamProxyPort => 'Cổng';
 
   @override
-  String get upstreamProxyHint =>
-      'Kết nối đến Mozilla đi qua proxy này, dành cho các mạng chặn hoặc làm chậm Mozilla.\nNếu proxy chạy trên thiết bị này, hãy để nó ngoài VPN.';
+  String get upstreamProxyHint => 'Kết nối đến Mozilla đi qua proxy này, dành cho các mạng chặn hoặc làm chậm Mozilla.\nNếu proxy chạy trên thiết bị này, hãy để nó ngoài VPN.';
 
   @override
   String get upstreamProxyInvalid => 'Nhập địa chỉ proxy, ví dụ 127.0.0.1.';
@@ -1100,8 +1057,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get upstreamProxyInvalidPort => 'Nhập cổng từ 1 đến 65535.';
 
   @override
-  String get upstreamProxyOwn =>
-      'Đó là proxy của chính ứng dụng này. Hãy nhập proxy khác.';
+  String get upstreamProxyOwn => 'Đó là proxy của chính ứng dụng này. Hãy nhập proxy khác.';
 
   @override
   String get apiRelayInvalid => 'Phải là địa chỉ https://.';
@@ -1122,8 +1078,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get proxyPassword => 'Mật khẩu proxy';
 
   @override
-  String get proxyLoginHint =>
-      'Các ứng dụng phải dùng thông tin này để kết nối. Để trống cả hai nếu không cần xác thực.';
+  String get proxyLoginHint => 'Các ứng dụng phải dùng thông tin này để kết nối. Để trống cả hai nếu không cần xác thực.';
 
   @override
   String get loginBothOrNone => 'Điền cả hai, hoặc để trống cả hai.';
@@ -1189,8 +1144,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get notifySignInTitle => 'Cần đăng nhập';
 
   @override
-  String get notifySignInBody =>
-      'Một tài khoản cần đăng nhập lại ở trang Tài khoản.';
+  String get notifySignInBody => 'Một tài khoản cần đăng nhập lại ở trang Tài khoản.';
 
   @override
   String get navAbout => 'Giới thiệu';
@@ -1229,8 +1183,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get updateCheckNoNetwork =>
-      'Không thể kết nối tới BlueGate. Hãy kiểm tra kết nối internet và thử lại.';
+  String get updateCheckNoNetwork => 'Không thể kết nối tới BlueGate. Hãy kiểm tra kết nối internet và thử lại.';
 
   @override
   String get updateNow => 'Cập nhật';
@@ -1327,8 +1280,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get connectedTo => 'Đã kết nối tới';
 
   @override
-  String get vpnNotAllowed =>
-      'VPN cần sự cho phép của bạn. Chạm nút lần nữa và cho phép.';
+  String get vpnNotAllowed => 'VPN cần sự cho phép của bạn. Chạm nút lần nữa và cho phép.';
 
   @override
   String get dataUsedTitle => 'Dung lượng đã dùng';
@@ -1349,8 +1301,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appClipboardUnavailable => 'Không thể truy cập bảng tạm.';
 
   @override
-  String get appClipboardNoMatches =>
-      'Không có ứng dụng đã cài đặt nào khớp với tên gói trong bảng tạm.';
+  String get appClipboardNoMatches => 'Không có ứng dụng đã cài đặt nào khớp với tên gói trong bảng tạm.';
 
   @override
   String get appClipboardMerge => 'Gộp';
@@ -1363,8 +1314,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Tìm thấy $count ứng dụng đã cài đặt phù hợp. Thêm chúng vào danh sách hiện tại hay thay thế danh sách?',
+      other: 'Tìm thấy $count ứng dụng đã cài đặt phù hợp. Thêm chúng vào danh sách hiện tại hay thay thế danh sách?',
     );
     return '$_temp0';
   }
@@ -1393,23 +1343,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get connectRetrying => 'Không thể kết nối. Hãy kiểm tra internet.';
 
   @override
-  String get failUnreachable =>
-      'Không thể kết nối đến máy chủ của Mozilla. Hãy thử kết nối internet khác.';
+  String get failUnreachable => 'Không thể kết nối đến máy chủ của Mozilla. Hãy thử kết nối internet khác.';
 
   @override
-  String get failUpstreamProxy =>
-      'Không thể kết nối đến Mozilla qua proxy thượng nguồn. Hãy kiểm tra xem proxy có đang chạy không.';
+  String get failUpstreamProxy => 'Không thể kết nối đến Mozilla qua proxy thượng nguồn. Hãy kiểm tra xem proxy có đang chạy không.';
 
   @override
   String get failInsideVpn => 'Internet này đã đi qua một VPN. Hãy tắt nó.';
 
   @override
-  String get failRefused =>
-      'Máy chủ Mozilla đã từ chối kết nối. Hãy thử lại sau vài phút.';
+  String get failRefused => 'Máy chủ Mozilla đã từ chối kết nối. Hãy thử lại sau vài phút.';
 
   @override
-  String get failLocationRefused =>
-      'Quốc gia này không mở cho tài khoản của bạn. Hãy chọn quốc gia khác.';
+  String get failLocationRefused => 'Quốc gia này không mở cho tài khoản của bạn. Hãy chọn quốc gia khác.';
 
   @override
   String get useRecommendedLocation => 'Dùng vị trí đề xuất';
@@ -1420,39 +1366,31 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get failSignIn =>
-      'Phiên đăng nhập của tài khoản này đã hết hạn. Hãy đăng nhập lại ở trang Tài khoản.';
+  String get failSignIn => 'Phiên đăng nhập của tài khoản này đã hết hạn. Hãy đăng nhập lại ở trang Tài khoản.';
 
   @override
-  String get failQuota =>
-      'Dung lượng tháng này đã hết. Hãy thêm tài khoản khác.';
+  String get failQuota => 'Dung lượng tháng này đã hết. Hãy thêm tài khoản khác.';
 
   @override
-  String get failNotEntitled =>
-      'Mozilla không cho tài khoản này dùng VPN. Hãy thêm tài khoản khác.';
+  String get failNotEntitled => 'Mozilla không cho tài khoản này dùng VPN. Hãy thêm tài khoản khác.';
 
   @override
-  String get failRegion =>
-      'Mozilla không cung cấp dịch vụ tại quốc gia của bạn.';
+  String get failRegion => 'Mozilla không cung cấp dịch vụ tại quốc gia của bạn.';
 
   @override
-  String get failServer =>
-      'Dịch vụ Mozilla đang gặp sự cố tạm thời. Ứng dụng sẽ tự thử lại.';
+  String get failServer => 'Dịch vụ Mozilla đang gặp sự cố tạm thời. Ứng dụng sẽ tự thử lại.';
 
   @override
-  String get failNoAccount =>
-      'Không có tài khoản nào sẵn sàng. Hãy mở trang Tài khoản.';
+  String get failNoAccount => 'Không có tài khoản nào sẵn sàng. Hãy mở trang Tài khoản.';
 
   @override
-  String get failTestSite =>
-      'Đã kết nối máy chủ nhưng không mở được trang web. Hãy thử quốc gia khác.';
+  String get failTestSite => 'Đã kết nối máy chủ nhưng không mở được trang web. Hãy thử quốc gia khác.';
 
   @override
   String get failOther => 'Không thể kết nối. Hãy thử lại.';
 
   @override
-  String get failNoInternet =>
-      'Không có internet. Hãy kiểm tra Wi-Fi hoặc dữ liệu di động.';
+  String get failNoInternet => 'Không có internet. Hãy kiểm tra Wi-Fi hoặc dữ liệu di động.';
 
   @override
   String get waitingForNetwork => 'Đang chờ kết nối internet…';
@@ -1472,12 +1410,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appModeInclude => 'Chỉ ứng dụng đã chọn qua VPN';
 
   @override
-  String get appModeExcludeHint =>
-      'Ứng dụng đã chọn kết nối trực tiếp, không qua VPN: ví dụ ứng dụng ngân hàng chặn IP nước ngoài.';
+  String get appModeExcludeHint => 'Ứng dụng đã chọn kết nối trực tiếp, không qua VPN: ví dụ ứng dụng ngân hàng chặn IP nước ngoài.';
 
   @override
-  String get appModeIncludeHint =>
-      'Chỉ các ứng dụng đã chọn đi qua VPN; các ứng dụng khác kết nối trực tiếp.';
+  String get appModeIncludeHint => 'Chỉ các ứng dụng đã chọn đi qua VPN; các ứng dụng khác kết nối trực tiếp.';
 
   @override
   String get modeAllApps => 'Tất cả ứng dụng';
@@ -1497,8 +1433,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get allTrafficThroughVpn =>
-      'Toàn bộ lưu lượng của điện thoại đi qua VPN.';
+  String get allTrafficThroughVpn => 'Toàn bộ lưu lượng của điện thoại đi qua VPN.';
 
   @override
   String fromRegionList(String region) {
@@ -1512,15 +1447,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get connectionMode => 'Chế độ kết nối';
 
   @override
-  String get modeProxyHint =>
-      'Chỉ những ứng dụng được cài đặt dùng proxy mới đi qua proxy.';
+  String get modeProxyHint => 'Chỉ những ứng dụng được cài đặt dùng proxy mới đi qua proxy.';
 
   @override
   String get modeSystemProxyHint => 'Windows và hầu hết ứng dụng đi qua proxy.';
 
   @override
-  String get modeSystemProxyHintOther =>
-      'Trình duyệt và hầu hết ứng dụng đi qua proxy.';
+  String get modeSystemProxyHintOther => 'Trình duyệt và hầu hết ứng dụng đi qua proxy.';
 
   @override
   String get suggestedApps => 'Ứng dụng gợi ý';
@@ -1570,8 +1503,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'DNS của mạng bạn trả về địa chỉ bị lọc cho $count tên miền. Ứng dụng không dùng DNS đó cho các tên miền này.',
+      other: 'DNS của mạng bạn trả về địa chỉ bị lọc cho $count tên miền. Ứng dụng không dùng DNS đó cho các tên miền này.',
       one: 'DNS của mạng bạn trả về địa chỉ bị lọc cho 1 tên miền. Ứng dụng không dùng DNS đó cho tên miền này.',
     );
     return '$_temp0';
@@ -1614,8 +1546,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modeProxyOnly => 'Chỉ proxy';
 
   @override
-  String get noNetwork =>
-      'Không có kết nối internet. Hãy bật Wi-Fi hoặc dữ liệu di động.';
+  String get noNetwork => 'Không có kết nối internet. Hãy bật Wi-Fi hoặc dữ liệu di động.';
 
   @override
   String get blockAds => 'Chặn quảng cáo';
@@ -1626,8 +1557,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get systemProxyTakenOff =>
-      'Một chương trình khác đã tắt proxy hệ thống, nên lưu lượng không đi qua VPN.';
+  String get systemProxyTakenOff => 'Một chương trình khác đã tắt proxy hệ thống, nên lưu lượng không đi qua VPN.';
 
   @override
   String get setSystemProxyAgain => 'Đặt lại';
@@ -1653,8 +1583,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tunInstallWaiting => 'Đang chờ cho phép cài đặt dịch vụ TUN…';
 
   @override
-  String get tunInstallCancelled =>
-      'Chế độ TUN cần quyền quản trị một lần. Quyền không được cấp nên chế độ không thay đổi.';
+  String get tunInstallCancelled => 'Chế độ TUN cần quyền quản trị một lần. Quyền không được cấp nên chế độ không thay đổi.';
 
   @override
   String tunInstallFailed(String error) {
@@ -1677,19 +1606,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tunMissing => 'Dịch vụ TUN chưa được cài đặt.';
 
   @override
-  String get tunOutdated =>
-      'Dịch vụ TUN cũ hơn ứng dụng này. Hãy cài đặt lại để dùng chế độ TUN.';
+  String get tunOutdated => 'Dịch vụ TUN cũ hơn ứng dụng này. Hãy cài đặt lại để dùng chế độ TUN.';
 
   @override
-  String get tunAppOutdated =>
-      'Dịch vụ TUN mới hơn ứng dụng này. Hãy cập nhật ứng dụng để dùng chế độ TUN.';
+  String get tunAppOutdated => 'Dịch vụ TUN mới hơn ứng dụng này. Hãy cập nhật ứng dụng để dùng chế độ TUN.';
 
   @override
   String get tunBusy => 'Một bản BlueGate VPN khác đang dùng chế độ TUN.';
 
   @override
-  String get tunNoDriver =>
-      'Trình điều khiển TUN của hệ thống không khả dụng. Hãy khởi động lại máy tính rồi thử lại.';
+  String get tunNoDriver => 'Trình điều khiển TUN của hệ thống không khả dụng. Hãy khởi động lại máy tính rồi thử lại.';
 
   @override
   String get tunInstall => 'Cài đặt';
@@ -1704,15 +1630,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get removeTunService => 'Gỡ dịch vụ TUN';
 
   @override
-  String get removeTunServiceHint =>
-      'Gỡ dịch vụ hệ thống mà chế độ TUN dùng. Chọn lại TUN sẽ cài đặt lại dịch vụ.';
+  String get removeTunServiceHint => 'Gỡ dịch vụ hệ thống mà chế độ TUN dùng. Chọn lại TUN sẽ cài đặt lại dịch vụ.';
 
   @override
   String get tunServiceRemoved => 'Đã gỡ dịch vụ TUN.';
 
   @override
-  String get tunInstallPrompt =>
-      'BlueGate VPN muốn cài đặt dịch vụ cho chế độ TUN.';
+  String get tunInstallPrompt => 'BlueGate VPN muốn cài đặt dịch vụ cho chế độ TUN.';
 
   @override
   String get tunRemovePrompt => 'BlueGate VPN muốn gỡ dịch vụ của chế độ TUN.';
@@ -1729,8 +1653,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tunPrograms => 'Chương trình không qua VPN';
 
   @override
-  String get tunProgramsHint =>
-      'Kết nối trực tiếp, không qua Mozilla. Chỉ dành cho chương trình chạy được mà không cần VPN.';
+  String get tunProgramsHint => 'Kết nối trực tiếp, không qua Mozilla. Chỉ dành cho chương trình chạy được mà không cần VPN.';
 
   @override
   String get tunProgramsEmpty => 'Chưa có chương trình nào.';
@@ -1751,8 +1674,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tunProgramUdp => 'Chỉ UDP';
 
   @override
-  String get tunProgramUdpHint =>
-      'Chỉ UDP của nó kết nối trực tiếp; phần còn lại qua VPN.';
+  String get tunProgramUdpHint => 'Chỉ UDP của nó kết nối trực tiếp; phần còn lại qua VPN.';
 
   @override
   String get udpNoticeSetting => 'Thông báo UDP bị chặn';
@@ -1775,12 +1697,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get addProgramName => 'Nhập tên…';
 
   @override
-  String get programNameHint =>
-      'Tên tệp của chương trình, ví dụ steam.exe; * nghĩa là văn bản bất kỳ (steam* là mọi chương trình của Steam).';
+  String get programNameHint => 'Tên tệp của chương trình, ví dụ steam.exe; * nghĩa là văn bản bất kỳ (steam* là mọi chương trình của Steam).';
 
   @override
-  String get runningProgramsEmpty =>
-      'Không có chương trình nào khác đang chạy.';
+  String get runningProgramsEmpty => 'Không có chương trình nào khác đang chạy.';
 
   @override
   String get tabLog => 'Nhật ký';
@@ -1842,8 +1762,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get relayTestTitle => 'Kiểm tra tình trạng relay';
 
   @override
-  String get relayTestHint =>
-      'Chỉ kiểm tra relay. Không gửi yêu cầu tới Mozilla hoặc thông tin tài khoản.';
+  String get relayTestHint => 'Chỉ kiểm tra relay. Không gửi yêu cầu tới Mozilla hoặc thông tin tài khoản.';
 
   @override
   String get relayTestPassed => 'Relay đã sẵn sàng';
@@ -1855,15 +1774,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get relayTestCopy => 'Sao chép báo cáo';
 
   @override
-  String get relayTestInterrupted =>
-      'Kiểm tra kết thúc trước khi nhận được kết quả đầy đủ.';
+  String get relayTestInterrupted => 'Kiểm tra kết thúc trước khi nhận được kết quả đầy đủ.';
 
   @override
   String get warp => 'WARP';
 
   @override
-  String get warpHint =>
-      'Khi mạng của bạn chặn Mozilla, kết nối đi qua WARP của Cloudflare.';
+  String get warpHint => 'Khi mạng của bạn chặn Mozilla, kết nối đi qua WARP của Cloudflare.';
 
   @override
   String get warpUnavailable => 'Phiên bản này không có WARP.';
@@ -1911,8 +1828,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get warpOnlyWarnTitle => 'Chỉ dùng WARP?';
 
   @override
-  String get warpOnlyWarn =>
-      'Mozilla sẽ không được dùng và mọi kết nối sẽ đi qua WARP. Bạn chắc chứ?';
+  String get warpOnlyWarn => 'Mozilla sẽ không được dùng và mọi kết nối sẽ đi qua WARP. Bạn chắc chứ?';
 
   @override
   String get warpOnlyConfirm => 'Bật';
@@ -1927,8 +1843,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get upstreamProxyWorks => 'Proxy hoạt động';
 
   @override
-  String get upstreamProxyNoAnswer =>
-      'Không nhận được phản hồi qua proxy này. Hãy kiểm tra địa chỉ, cổng và thông tin đăng nhập.';
+  String get upstreamProxyNoAnswer => 'Không nhận được phản hồi qua proxy này. Hãy kiểm tra địa chỉ, cổng và thông tin đăng nhập.';
 
   @override
   String get warpMode => 'Chế độ WARP';
@@ -1937,8 +1852,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get warpModeAuto => 'Tự động';
 
   @override
-  String get warpModeAutoHint =>
-      'Kết nối trực tiếp tới Mozilla trước, nếu không được thì qua WARP.';
+  String get warpModeAutoHint => 'Kết nối trực tiếp tới Mozilla trước, nếu không được thì qua WARP.';
 
   @override
   String get warpModeAlways => 'Luôn qua WARP';
@@ -1965,8 +1879,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get resetSettings => 'Đặt lại cài đặt';
 
   @override
-  String get resetSettingsText =>
-      'Bạn có chắc muốn quay lại cài đặt mặc định không?';
+  String get resetSettingsText => 'Bạn có chắc muốn quay lại cài đặt mặc định không?';
 
   @override
   String get reset => 'Đặt lại';
@@ -1987,8 +1900,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profilesEmpty => 'No profiles yet';
 
   @override
-  String get profilesEmptyHint =>
-      'Add a profile link or a subscription to connect with BlueGate.';
+  String get profilesEmptyHint => 'Add a profile link or a subscription to connect with BlueGate.';
 
   @override
   String get addProfile => 'Add profile';
@@ -1997,8 +1909,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get addSubscription => 'Add subscription';
 
   @override
-  String get profileLinksHint =>
-      'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
+  String get profileLinksHint => 'Paste profile links, one per line (vless://, vmess://, trojan://, ss://)';
 
   @override
   String get subscriptionName => 'Name';
@@ -2076,8 +1987,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get licenseCodeHint => 'BG-XXXX-XXXX-XXXX-XXXX';
 
   @override
-  String get licenseHint =>
-      'Enter the code from the BlueGateShop bot to bring in your configs.';
+  String get licenseHint => 'Enter the code from the BlueGateShop bot to bring in your configs.';
 
   @override
   String get licenseActive => 'Active';
@@ -2113,8 +2023,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get licenseDeactivate => 'Deactivate this device';
 
   @override
-  String get licenseDeactivateConfirm =>
-      'Deactivate the license on this device? Its configs will be removed.';
+  String get licenseDeactivateConfirm => 'Deactivate the license on this device? Its configs will be removed.';
 
   @override
   String get licenseActivated => 'License activated';
@@ -2129,38 +2038,31 @@ class AppLocalizationsVi extends AppLocalizations {
   String get licenseErrRevoked => 'This license was revoked. Contact support.';
 
   @override
-  String get licenseErrExpired =>
-      'Your subscription has expired. Renew it in the shop to reconnect.';
+  String get licenseErrExpired => 'Your subscription has expired. Renew it in the shop to reconnect.';
 
   @override
-  String get licenseErrDepleted =>
-      'Your traffic is used up. Renew or add traffic in the shop.';
+  String get licenseErrDepleted => 'Your traffic is used up. Renew or add traffic in the shop.';
 
   @override
-  String get licenseErrDisabled =>
-      'This subscription is disabled. Contact support.';
+  String get licenseErrDisabled => 'This subscription is disabled. Contact support.';
 
   @override
-  String get licenseErrDeviceLimit =>
-      'Device limit reached. Remove a device from the bot or panel, then try again.';
+  String get licenseErrDeviceLimit => 'Device limit reached. Remove a device from the bot or panel, then try again.';
 
   @override
   String get licenseErrRate => 'Too many tries. Wait a bit and try again.';
 
   @override
-  String get licenseErrUpstream =>
-      'The shop could not fetch your configs right now. Try again soon.';
+  String get licenseErrUpstream => 'The shop could not fetch your configs right now. Try again soon.';
 
   @override
   String get licenseErrBusy => 'The shop is busy. Try again in a moment.';
 
   @override
-  String get licenseErrUnauthorized =>
-      'This device is no longer authorized. Activate the license again.';
+  String get licenseErrUnauthorized => 'This device is no longer authorized. Activate the license again.';
 
   @override
-  String get licenseErrNetwork =>
-      'No connection to the shop. Check your internet and try again.';
+  String get licenseErrNetwork => 'No connection to the shop. Check your internet and try again.';
 
   @override
   String get licenseErrUnknown => 'Something went wrong. Try again.';
@@ -2184,8 +2086,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get xrayRemoteDns => 'Remote DNS';
 
   @override
-  String get xrayRemoteDnsHint =>
-      'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
+  String get xrayRemoteDnsHint => 'Empty = default (1.1.1.1, 8.8.8.8). IP, hostname, or https:// DoH URL';
 
   @override
   String get xrayRemoteDnsInvalid => 'That DNS server is not usable.';
@@ -2194,8 +2095,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get xraySniffing => 'Sniffing';
 
   @override
-  String get xraySniffingHint =>
-      'Read the real destination from the traffic (needed for bypass rules).';
+  String get xraySniffingHint => 'Read the real destination from the traffic (needed for bypass rules).';
 
   @override
   String get xrayMux => 'Mux';
@@ -2253,8 +2153,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get qrScanFailed => 'No usable profile in that QR code.';
 
   @override
-  String get licenseStorefrontHint =>
-      'Get BlueGate configs ready to use — no links to copy or update by hand.';
+  String get licenseStorefrontHint => 'Get BlueGate configs ready to use — no links to copy or update by hand.';
 
   @override
   String get licenseBenefitAuto => 'Configs update automatically';
@@ -2281,12 +2180,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get licenseRenew => 'Renew';
 
   @override
-  String get licenseRenewSoon =>
-      'Your subscription is ending soon. Renew now to stay connected.';
+  String get licenseRenewSoon => 'Your subscription is ending soon. Renew now to stay connected.';
 
   @override
-  String get licenseQuotaAlmost =>
-      'Your traffic is almost used up. Renew or add traffic to stay connected.';
+  String get licenseQuotaAlmost => 'Your traffic is almost used up. Renew or add traffic to stay connected.';
 
   @override
   String get licenseBotOpenFailed => 'Could not open the bot. Try again.';
@@ -2307,12 +2204,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get importFromClipboard => 'Import from clipboard';
 
   @override
-  String get clipboardEmpty =>
-      'The clipboard is empty. Copy a subscription link or config links first.';
+  String get clipboardEmpty => 'The clipboard is empty. Copy a subscription link or config links first.';
 
   @override
-  String get clipboardIncompatible =>
-      'Nothing importable in the clipboard. Copy a subscription link or config links first.';
+  String get clipboardIncompatible => 'Nothing importable in the clipboard. Copy a subscription link or config links first.';
 
   @override
   String importReport(int added, int skipped) {
@@ -2320,8 +2215,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get licenseErrServer =>
-      'The shop server answered unexpectedly. Try again later, or contact support.';
+  String get licenseErrServer => 'The shop server answered unexpectedly. Try again later, or contact support.';
 
   @override
   String get addBlueGateLicense => 'Add BlueGate license';
@@ -2494,8 +2388,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get editorErrorFinalMask => 'Final mask must be valid JSON.';
 
   @override
-  String get editorErrorTcpUserTimeout =>
-      'TCP user timeout cannot be negative.';
+  String get editorErrorTcpUserTimeout => 'TCP user timeout cannot be negative.';
 
   @override
   String licenseDaysLeft(int days) {
@@ -2526,8 +2419,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get linkPreview => 'Link preview';
 
   @override
-  String get linkPreviewInvalid =>
-      'Complete the required fields to preview the link.';
+  String get linkPreviewInvalid => 'Complete the required fields to preview the link.';
 
   @override
   String get addCustomJsonProfile => 'Custom JSON profile';
@@ -2545,8 +2437,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subscriptionFilter => 'Name filter (regex)';
 
   @override
-  String get subscriptionFilterHint =>
-      'Only configs whose name matches stay after an update';
+  String get subscriptionFilterHint => 'Only configs whose name matches stay after an update';
 
   @override
   String get subscriptionUserAgent => 'Custom User-Agent';
@@ -2555,8 +2446,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subscriptionHeaders => 'Custom headers';
 
   @override
-  String get subscriptionHeadersHint =>
-      'One header per line: Name: value. Sent only to this subscription link';
+  String get subscriptionHeadersHint => 'One header per line: Name: value. Sent only to this subscription link';
 
   @override
   String get subscriptionAutoTest => 'Test automatically after update';
@@ -2568,8 +2458,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subscriptionOverridePort => 'Override port';
 
   @override
-  String get subscriptionOverrideWarning =>
-      'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
+  String get subscriptionOverrideWarning => 'Warning: this changes the address or port of every config in this subscription. A wrong value breaks the connection.';
 
   @override
   String subscriptionOverridePreview(String from, String to) {
@@ -2620,8 +2509,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get policyAutoFailover => 'Auto failover';
 
   @override
-  String get policyAutoFailoverHint =>
-      'All BlueGate configs run as one group; a dead config switches automatically.';
+  String get policyAutoFailoverHint => 'All BlueGate configs run as one group; a dead config switches automatically.';
 
   @override
   String policyMembers(int count) {
@@ -2641,8 +2529,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get proxyChainName => 'Chain name';
 
   @override
-  String get proxyChainHint =>
-      'Traffic goes through these in order; tap to add, arrows to reorder.';
+  String get proxyChainHint => 'Traffic goes through these in order; tap to add, arrows to reorder.';
 
   @override
   String get proxyChainNeedsTwo => 'Pick at least two profiles.';
@@ -2651,8 +2538,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get loginTitle => 'Sign in to BlueGate';
 
   @override
-  String get loginHint =>
-      'Sign in with Telegram to activate your free trial, or enter a license code.';
+  String get loginHint => 'Sign in with Telegram to activate your free trial, or enter a license code.';
 
   @override
   String get loginTelegram => 'Sign in with Telegram';
@@ -2670,19 +2556,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get loginExpired => 'The sign-in request expired. Try again.';
 
   @override
-  String get loginTrialUsed =>
-      'Your free trial was already used. Buy a subscription to continue.';
+  String get loginTrialUsed => 'Your free trial was already used. Buy a subscription to continue.';
 
   @override
-  String get loginTrialDisabled =>
-      'Free trials are off right now. Buy a subscription or enter a code.';
+  String get loginTrialDisabled => 'Free trials are off right now. Buy a subscription or enter a code.';
 
   @override
   String get lockedTitle => 'Locked';
 
   @override
-  String get lockedHint =>
-      'This area needs an active license with access. Your data is kept.';
+  String get lockedHint => 'This area needs an active license with access. Your data is kept.';
 
   @override
   String get licenseTrial => 'Free trial';
@@ -2697,19 +2580,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get backupPassphraseTitle => 'Backup passphrase';
 
   @override
-  String get backupPassphraseHint =>
-      'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
+  String get backupPassphraseHint => 'At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.';
 
   @override
   String get backupPassphraseConfirm => 'Repeat passphrase';
 
   @override
-  String get backupPassphraseMismatch =>
-      'Passphrases do not match or are too short.';
+  String get backupPassphraseMismatch => 'Passphrases do not match or are too short.';
 
   @override
-  String get backupLegacyWarning =>
-      'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+  String get backupLegacyWarning => 'This is an old unencrypted backup. Anyone with this file can use these accounts.';
 
   @override
   String get navPsiphon => 'Psiphon';
@@ -2747,8 +2627,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonNoCountries => 'Chưa có quốc gia';
 
   @override
-  String get psiphonNoCountriesHint =>
-      'Kết nối một lần và các quốc gia khả dụng sẽ hiện ở đây.';
+  String get psiphonNoCountriesHint => 'Kết nối một lần và các quốc gia khả dụng sẽ hiện ở đây.';
 
   @override
   String get psiphonProtocol => 'Giao thức';
@@ -2778,8 +2657,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonDetailProbing => 'Testing the connection…';
 
   @override
-  String get psiphonDetailRollingBack =>
-      'That did not work; returning to the previous settings…';
+  String get psiphonDetailRollingBack => 'That did not work; returning to the previous settings…';
 
   @override
   String get psiphonDetailCancelling => 'Cancelling…';
@@ -2794,8 +2672,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonAdvanced => 'Cài đặt nâng cao';
 
   @override
-  String get psiphonUdpNote =>
-      'Trên tuyến Psiphon chỉ DNS dùng UDP; UDP còn lại (cuộc gọi, trò chơi, QUIC) bị chặn và không bao giờ gửi trực tiếp.';
+  String get psiphonUdpNote => 'Trên tuyến Psiphon chỉ DNS dùng UDP; UDP còn lại (cuộc gọi, trò chơi, QUIC) bị chặn và không bao giờ gửi trực tiếp.';
 
   @override
   String get psiphonErrorBusy => 'Một thao tác Psiphon khác đang chạy.';
@@ -2804,15 +2681,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonErrorConnected => 'Ngắt kết nối trước thao tác này.';
 
   @override
-  String get psiphonErrorEngineMissing =>
-      'Công cụ Psiphon không có trong bản dựng này.';
+  String get psiphonErrorEngineMissing => 'Công cụ Psiphon không có trong bản dựng này.';
 
   @override
   String get psiphonErrorConfig => 'Cấu hình Psiphon không khả dụng.';
 
   @override
-  String get psiphonErrorProbe =>
-      'Kết nối không truyền được lưu lượng. Thử quốc gia hoặc giao thức khác.';
+  String get psiphonErrorProbe => 'Kết nối không truyền được lưu lượng. Thử quốc gia hoặc giao thức khác.';
 
   @override
   String get psiphonErrorStart => 'Công cụ kết nối không khởi động được.';
@@ -2872,8 +2747,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilDns => 'DNS trong đường hầm';
 
   @override
-  String get psiphonPencilDnsHint =>
-      'Tối đa 4 địa chỉ IP, cách nhau bằng dấu phẩy. Trống: mặc định.';
+  String get psiphonPencilDnsHint => 'Tối đa 4 địa chỉ IP, cách nhau bằng dấu phẩy. Trống: mặc định.';
 
   @override
   String get psiphonPencilExitCountry => 'Quốc gia thoát WARP';
@@ -2885,8 +2759,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilQuickReconnect => 'Kết nối lại nhanh';
 
   @override
-  String get psiphonPencilQuickReconnectHint =>
-      'Kết nối lại nhanh sau khi rớt mạng.';
+  String get psiphonPencilQuickReconnectHint => 'Kết nối lại nhanh sau khi rớt mạng.';
 
   @override
   String get psiphonPencilReconnectDelay => 'Độ trễ kết nối lại (giây)';
@@ -2913,8 +2786,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilSni => 'SNI';
 
   @override
-  String get psiphonPencilSniHint =>
-      'Một preset hoặc tên máy chủ, ví dụ example.com.';
+  String get psiphonPencilSniHint => 'Một preset hoặc tên máy chủ, ví dụ example.com.';
 
   @override
   String get psiphonPencilFragment => 'Phân mảnh TLS';
@@ -2941,8 +2813,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilNat64Custom => 'Danh sách quốc gia';
 
   @override
-  String get psiphonPencilNat64Hint =>
-      'Mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
+  String get psiphonPencilNat64Hint => 'Mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
 
   @override
   String get psiphonPencilConnection => 'Kết nối';
@@ -2974,68 +2845,55 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilResetAll => 'Đặt lại mọi cài đặt nâng cao';
 
   @override
-  String get psiphonPencilResetProtocolBody =>
-      'Cài đặt nâng cao của giao thức này trở về mặc định. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
+  String get psiphonPencilResetProtocolBody => 'Cài đặt nâng cao của giao thức này trở về mặc định. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
 
   @override
-  String get psiphonPencilResetAllBody =>
-      'Mọi cài đặt nâng cao trở về mặc định. Tuyến, giao thức và quốc gia vẫn giữ. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
+  String get psiphonPencilResetAllBody => 'Mọi cài đặt nâng cao trở về mặc định. Tuyến, giao thức và quốc gia vẫn giữ. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
 
   @override
   String get psiphonPencilSaved => 'Đã lưu cài đặt nâng cao.';
 
   @override
-  String get psiphonPencilSavedLive =>
-      'Đã lưu và áp dụng. Cài đặt mới đã cho lưu lượng qua, nên được giữ lại.';
+  String get psiphonPencilSavedLive => 'Đã lưu và áp dụng. Cài đặt mới đã cho lưu lượng qua, nên được giữ lại.';
 
   @override
-  String get psiphonPencilRolledBack =>
-      'Cài đặt trước đây của bạn vẫn đang được dùng.';
+  String get psiphonPencilRolledBack => 'Cài đặt trước đây của bạn vẫn đang được dùng.';
 
   @override
   String get psiphonPencilErrorDns => 'Nhập tối đa 4 địa chỉ IP DNS hợp lệ.';
 
   @override
-  String get psiphonPencilErrorReconnectDelay =>
-      'Độ trễ kết nối lại phải từ 0 đến 120 giây.';
+  String get psiphonPencilErrorReconnectDelay => 'Độ trễ kết nối lại phải từ 0 đến 120 giây.';
 
   @override
-  String get psiphonPencilErrorEndpoint =>
-      'Nhập endpoint dạng IP:cổng hoặc để trống.';
+  String get psiphonPencilErrorEndpoint => 'Nhập endpoint dạng IP:cổng hoặc để trống.';
 
   @override
-  String get psiphonPencilErrorEndpointsDiffer =>
-      'Endpoint ngoài và trong phải khác nhau.';
+  String get psiphonPencilErrorEndpointsDiffer => 'Endpoint ngoài và trong phải khác nhau.';
 
   @override
-  String get psiphonPencilErrorSni =>
-      'Nhập preset hoặc tên máy chủ hợp lệ cho SNI.';
+  String get psiphonPencilErrorSni => 'Nhập preset hoặc tên máy chủ hợp lệ cho SNI.';
 
   @override
-  String get psiphonPencilErrorFragmentSize =>
-      'Kích thước mảnh phải từ 0 đến 512.';
+  String get psiphonPencilErrorFragmentSize => 'Kích thước mảnh phải từ 0 đến 512.';
 
   @override
-  String get psiphonPencilErrorFragmentDelay =>
-      'Độ trễ mảnh phải từ 0 đến 1000 ms.';
+  String get psiphonPencilErrorFragmentDelay => 'Độ trễ mảnh phải từ 0 đến 1000 ms.';
 
   @override
   String get psiphonPencilErrorKeepalive => 'Keepalive phải từ 0 đến 120 giây.';
 
   @override
-  String get psiphonPencilErrorNat64 =>
-      'Nhập mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
+  String get psiphonPencilErrorNat64 => 'Nhập mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
 
   @override
   String get psiphonPencilErrorCdnSets => 'Chọn ít nhất một bộ CDN.';
 
   @override
-  String get psiphonPencilErrorReadyTimeout =>
-      'Thời gian chờ sẵn sàng phải từ 10 đến 600 giây.';
+  String get psiphonPencilErrorReadyTimeout => 'Thời gian chờ sẵn sàng phải từ 10 đến 600 giây.';
 
   @override
-  String get psiphonErrorInvalidSettings =>
-      'Một số cài đặt không hợp lệ. Kiểm tra và thử lại.';
+  String get psiphonErrorInvalidSettings => 'Một số cài đặt không hợp lệ. Kiểm tra và thử lại.';
 
   @override
   String get psiphonActions => 'Actions';
@@ -3044,29 +2902,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonRenewKey => 'New WARP key';
 
   @override
-  String get psiphonRenewKeyHint =>
-      'Registers a fresh WARP identity. The key is never shown.';
+  String get psiphonRenewKeyHint => 'Registers a fresh WARP identity. The key is never shown.';
 
   @override
   String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
 
   @override
-  String get psiphonRenewConfirmBody =>
-      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+  String get psiphonRenewConfirmBody => 'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
 
   @override
   String get psiphonRenewDone => 'New WARP key is ready.';
 
   @override
-  String get psiphonRenewFailed =>
-      'Could not get a new WARP key. Your old key still works.';
+  String get psiphonRenewFailed => 'Could not get a new WARP key. Your old key still works.';
 
   @override
   String get psiphonScanEndpoints => 'Scan endpoints';
 
   @override
-  String get psiphonScanHint =>
-      'Tests endpoints one by one with real WARP traffic, so it can take a while.';
+  String get psiphonScanHint => 'Công cụ tự quét endpoint tốt nhất và lưu tự động. Có thể mất vài phút.';
 
   @override
   String get psiphonScanStart => 'Start scan';
@@ -3075,60 +2929,43 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonScanCancel => 'Cancel scan';
 
   @override
-  String psiphonScanProgress(int done, int total) {
-    return 'Tested $done of $total';
+  String psiphonScanRunning(String elapsed) {
+    return 'Đang quét… $elapsed';
   }
 
   @override
-  String get psiphonScanDone => 'Scan finished.';
+  String psiphonScanFound(String elapsed) {
+    return 'Đã tìm thấy và lưu endpoint ($elapsed).';
+  }
 
   @override
-  String get psiphonScanCancelled => 'Scan cancelled. Results so far are kept.';
+  String psiphonScanNotFound(String elapsed) {
+    return 'Không tìm thấy endpoint ($elapsed). Endpoint trước đó được giữ nguyên.';
+  }
+
+  @override
+  String get psiphonScanCancelled => 'Đã hủy quét. Endpoint trước đó được giữ nguyên.';
 
   @override
   String get psiphonScanFailed => 'The scan could not finish.';
 
   @override
-  String get psiphonScanApply => 'Apply';
-
-  @override
-  String get psiphonScanApplied => 'Endpoint applied to the advanced settings.';
-
-  @override
-  String get psiphonScanSlotOuter => 'Outer';
-
-  @override
-  String get psiphonScanSlotInner => 'Inner';
-
-  @override
-  String psiphonScanLatency(int ms) {
-    return '$ms ms';
-  }
-
-  @override
-  String get psiphonScanNoResults => 'No results yet.';
-
-  @override
-  String get psiphonActionsDisconnectedOnly =>
-      'Disconnect before using these actions.';
+  String get psiphonActionsDisconnectedOnly => 'Disconnect before using these actions.';
 
   @override
   String get psiphonCatalogConfig => 'Cấu hình';
 
   @override
-  String get psiphonCatalogHint =>
-      'Do dịch vụ của bạn cung cấp. Thay đổi của bạn được lưu riêng cho từng cấu hình.';
+  String get psiphonCatalogHint => 'Do dịch vụ của bạn cung cấp. Thay đổi của bạn được lưu riêng cho từng cấu hình.';
 
   @override
   String get psiphonCatalogEdited => 'Đã sửa';
 
   @override
-  String get psiphonCatalogResetProtocolBody =>
-      'Cài đặt của giao thức này sẽ trở về cấu hình được cung cấp. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+  String get psiphonCatalogResetProtocolBody => 'Cài đặt của giao thức này sẽ trở về cấu hình được cung cấp. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
 
   @override
-  String get psiphonCatalogResetAllBody =>
-      'Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+  String get psiphonCatalogResetAllBody => 'Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
 
   @override
   String get psiphonSettings => 'Cài đặt Psiphon';

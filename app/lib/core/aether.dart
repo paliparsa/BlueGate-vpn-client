@@ -265,37 +265,6 @@ bool aetherValidNat64List(String value) {
   return parts.every((p) => RegExp(r'^[A-Za-z]{2}$').hasMatch(p.trim()));
 }
 
-class AetherEndpointCandidate {
-  const AetherEndpointCandidate({
-    required this.endpoint,
-    required this.latencyMs,
-    required this.success,
-    required this.protocol,
-    required this.transport,
-    required this.ipVersion,
-    required this.slot,
-  });
-
-  final String endpoint;
-  final int latencyMs;
-  final bool success;
-  final String protocol;
-  final String transport;
-  final String ipVersion;
-  final String slot; // endpoint | outer | inner
-
-  static AetherEndpointCandidate fromJson(Map<String, Object?> j) =>
-      AetherEndpointCandidate(
-        endpoint: _str(j['endpoint']),
-        latencyMs: _int(j['latency_ms']),
-        success: _bool(j['success']),
-        protocol: _str(j['protocol']),
-        transport: _str(j['transport']),
-        ipVersion: _str(j['ip_version']),
-        slot: _str(j['slot']),
-      );
-}
-
 class AetherRenewalState {
   const AetherRenewalState({required this.state, this.errorCode = ''});
 
@@ -312,34 +281,49 @@ class AetherRenewalState {
   }
 }
 
+/// The endpoint scanner: one pinned engine run with the endpoint(s)
+/// blanked, so the engine scans and selects itself. A found endpoint
+/// is auto-saved by the core; there is no candidate list to apply.
 class AetherScanState {
   const AetherScanState({
     required this.state,
-    this.done = 0,
-    this.total = 0,
-    this.results = const [],
+    this.endpoint = '',
+    this.outerEndpoint = '',
+    this.innerEndpoint = '',
     this.errorCode = '',
+    this.startedAtMs = 0,
+    this.updatedAtMs = 0,
+    this.elapsedMs = 0,
   });
 
-  final String state; // idle | running | done | error | cancelled
-  final int done;
-  final int total;
-  final List<AetherEndpointCandidate> results;
+  final String state; // idle | running | found | not-found | cancelled | error
+  final String endpoint;
+  final String outerEndpoint;
+  final String innerEndpoint;
   final String errorCode;
+  final int startedAtMs;
+  final int updatedAtMs;
+  final int elapsedMs;
   bool get busy => state == 'running';
-  double get progress => total <= 0 ? 0 : done / total;
+  bool get found => state == 'found';
+
+  /// Live elapsed while running (from the start stamp), the final
+  /// elapsed afterwards.
+  Duration elapsedAt(DateTime now) => busy && startedAtMs > 0
+      ? now.difference(DateTime.fromMillisecondsSinceEpoch(startedAtMs))
+      : Duration(milliseconds: elapsedMs);
 
   static AetherScanState fromJson(Object? j) {
     final m = _map(j);
     return AetherScanState(
       state: _str(m['state']).isEmpty ? 'idle' : _str(m['state']),
-      done: _int(m['done']),
-      total: _int(m['total']),
-      results: [
-        for (final r in (m['results'] as List<Object?>? ?? const []))
-          if (r is Map<String, Object?>) AetherEndpointCandidate.fromJson(r),
-      ],
+      endpoint: _str(m['endpoint']),
+      outerEndpoint: _str(m['outer_endpoint']),
+      innerEndpoint: _str(m['inner_endpoint']),
       errorCode: _str(m['error_code']),
+      startedAtMs: _int(m['started_at']),
+      updatedAtMs: _int(m['updated_at']),
+      elapsedMs: _int(m['elapsed_ms']),
     );
   }
 }
