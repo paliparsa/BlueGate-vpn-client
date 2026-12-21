@@ -406,6 +406,13 @@ class _ShellState extends State<Shell> {
   /// The profiles store; an in-memory one when none was loaded (tests).
   late final XrayProfileStore _profiles = widget.profiles ?? XrayProfileStore();
 
+  /// The one shared Psiphon state, passed to mobile, desktop,
+  /// overview and the Psiphon settings page.
+  late final PsiphonController _psiphon = PsiphonController(
+    core: widget.core,
+    store: _profiles,
+  );
+
   /// The settings section the home page opened (Connection), until another
   /// page is chosen.
   SettingsSection? _settingsOpening;
@@ -425,7 +432,23 @@ class _ShellState extends State<Shell> {
     AndroidCore.shortcutActions.value = null;
     switch (action) {
       case 'connect':
-        _runShortcut(() => setEngineOn(widget.core, _profiles, true));
+        _runShortcut(() async {
+          // Like the home power button: reconcile the Psiphon
+          // catalog selection before connecting onto it.
+          if (_profiles.mode == EngineMode.aether) {
+            connectionPhase(widget.core, _profiles);
+            if (!connectionMachine.desiredOn) {
+              final failure = await _psiphon.prepareConnect(
+                AppLocalizations.of(context),
+              );
+              if (failure != null) {
+                if (mounted) showError(context, failure);
+                return;
+              }
+            }
+          }
+          await setEngineOn(widget.core, _profiles, true);
+        });
       case 'disconnect':
         _runShortcut(() => setEngineOn(widget.core, _profiles, false));
       case 'test':
@@ -438,7 +461,21 @@ class _ShellState extends State<Shell> {
   }
 
   void _toggleConnection() {
-    _runShortcut(() => toggleEngine(widget.core, _profiles));
+    _runShortcut(() async {
+      if (_profiles.mode == EngineMode.aether) {
+        connectionPhase(widget.core, _profiles);
+        if (!connectionMachine.desiredOn) {
+          final failure = await _psiphon.prepareConnect(
+            AppLocalizations.of(context),
+          );
+          if (failure != null) {
+            if (mounted) showError(context, failure);
+            return;
+          }
+        }
+      }
+      await toggleEngine(widget.core, _profiles);
+    });
   }
 
   void _openHome() {
@@ -453,6 +490,7 @@ class _ShellState extends State<Shell> {
   void dispose() {
     AndroidCore.homeRequests.removeListener(_openHome);
     AndroidCore.shortcutActions.removeListener(_shortcutAction);
+    _psiphon.dispose();
     super.dispose();
   }
 
@@ -492,17 +530,21 @@ class _ShellState extends State<Shell> {
           }
           // No forced sign-in gate (v1.37): the app opens, gated
           // areas stay locked, and home shows the sign-in banner.
+          // No Psiphon destination: it is a home capsule with
+          // country/settings boxes; _Page.psiphon stays as the
+          // hidden internal settings page the settings box opens.
           final pages = [
             _Page.overview,
             _Page.servers,
             _Page.profiles,
-            _Page.psiphon,
             _Page.accounts,
             _Page.settings,
             _Page.logs,
             _Page.about,
           ];
-          final page = pages.contains(_page) ? _page : _Page.overview;
+          // _page may be the hidden Psiphon settings page, which is
+          // deliberately not a sidebar destination in [pages].
+          final page = _page;
           Widget accountsIcon(IconData icon) => Badge(
             isLabelVisible: needsAttention > 0,
             label: Text('$needsAttention'),
@@ -572,6 +614,7 @@ class _ShellState extends State<Shell> {
                               core: core,
                               settings: widget.settings,
                               profiles: _profiles,
+                              psiphon: _psiphon,
                               onOpenServers: () =>
                                   setState(() => _page = _Page.servers),
                               onOpenProfiles: () =>
@@ -587,6 +630,8 @@ class _ShellState extends State<Shell> {
                                 _settingsOpening =
                                     SettingsSection.upstreamProxy;
                               }),
+                              onOpenPsiphonSettings: () =>
+                                  setState(() => _page = _Page.psiphon),
                             ),
                             _Page.servers => ServersPage(
                               core: core,
@@ -600,6 +645,7 @@ class _ShellState extends State<Shell> {
                             _Page.psiphon => PsiphonPage(
                               core: core,
                               store: _profiles,
+                              controller: _psiphon,
                             ),
                             _Page.accounts => AccountsPage(
                               core: core,
@@ -657,6 +703,7 @@ class _ShellState extends State<Shell> {
               core: core,
               settings: widget.settings,
               profiles: _profiles,
+              psiphon: _psiphon,
               banner: core.unavailable != null && status != null
                   ? const _LostBanner()
                   : null,

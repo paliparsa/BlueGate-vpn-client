@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "Fornecida pelo seu serviço. As suas alterações são guardadas separadamente para cada configuração.",
   "psiphonCatalogEdited": "Editada",
   "psiphonCatalogResetProtocolBody": "As definições deste protocolo voltam à configuração fornecida. Nada é guardado até tocar em Guardar.",
-  "psiphonCatalogResetAllBody": "Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar."
+  "psiphonCatalogResetAllBody": "Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar.",
+  "psiphonSettings": "Definições do Psiphon",
+  "psiphonConnectedTo": "Ligado a {country}",
+  "psiphonCountryWarpOnly": "Não é usado na rota só WARP."
 }

@@ -4,431 +4,84 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/core_api.dart';
 import '../core/core_controller.dart';
-import '../core/engine_actions.dart';
 import '../core/license.dart';
 import '../core/xray_profiles.dart';
 import '../l10n/app_localizations.dart';
 import 'country_choice.dart';
 import 'design.dart';
 import 'entitlement_gate.dart';
+import 'psiphon_controller.dart';
 import 'psiphon_pencil_page.dart';
 import 'widgets.dart';
 
-/// The Psiphon tab: route (WARP, Psiphon, WARP+Psiphon), exit
-/// country, and WARP protocol, over the core's Aether engine.
-/// Settings save through the core, which switches a live session
-/// with rollback; the pencil opens the advanced settings for the
-/// selected protocol.
+export 'psiphon_controller.dart'
+    show
+        PsiphonController,
+        psiphonDetailText,
+        psiphonErrorText,
+        psiphonProtocolLabel,
+        psiphonProtocols,
+        psiphonRouteLabel,
+        psiphonRoutes;
+
+/// The Psiphon settings page (package 2, v1.80.0): catalog config,
+/// route (WARP, Psiphon, WARP+Psiphon), WARP protocol, the pencil
+/// advanced settings, renew-WARP-key and the endpoint scanner, over
+/// the shared [PsiphonController]. Connecting is the home power
+/// button's job and the country is the home country box's; neither
+/// lives here any more. Settings save through the core, which
+/// switches a live session with rollback.
 class PsiphonPage extends StatefulWidget {
-  const PsiphonPage({super.key, required this.core, required this.store});
+  const PsiphonPage({
+    super.key,
+    required this.core,
+    required this.store,
+    required this.controller,
+    this.showTitle = true,
+  });
 
   final CoreController core;
   final XrayProfileStore store;
+  final PsiphonController controller;
+
+  /// False when a pushed route's app bar already names the page.
+  final bool showTitle;
 
   @override
   State<PsiphonPage> createState() => _PsiphonPageState();
 }
 
-/// Routes in display order, as the core names them.
-const psiphonRoutes = ['warp', 'psiphon', 'warp-psiphon'];
-
-/// Protocols in display order, as the core names them. GOOL is the
-/// classic WG-in-WG; `gool` on the wire is WG-over-MASQUE.
-const psiphonProtocols = ['masque', 'wg', 'gool-classic', 'mim', 'gool'];
-
-String psiphonRouteLabel(AppLocalizations l, String route) => switch (route) {
-  'warp' => l.warp,
-  'psiphon' => l.psiphonRoutePsiphon,
-  'warp-psiphon' => l.psiphonRouteWarpPsiphon,
-  _ => route,
-};
-
-String psiphonProtocolLabel(String protocol) => switch (protocol) {
-  'masque' => 'MASQUE',
-  'wg' => 'WG',
-  'gool-classic' => 'GOOL',
-  'mim' => 'MIM',
-  'gool' => 'WG-over-MASQUE',
-  _ => protocol,
-};
-
-/// A core Aether error code (or a `code: message` error) in the
-/// user's words. Unknown codes read as a plain failure, never as
-/// the core's English.
-String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
-  // The core's Normalize is authoritative; its field errors arrive
-  // as `aether config: <field> ...` and read in the user's words,
-  // never as the core's English.
-  if (codeOrMessage.startsWith('aether config:')) {
-    final message = codeOrMessage;
-    if (message.contains('common.dns')) return l.psiphonPencilErrorDns;
-    if (message.contains('common.reconnectDelaySeconds')) {
-      return l.psiphonPencilErrorReconnectDelay;
-    }
-    if (message.contains('must differ')) {
-      return l.psiphonPencilErrorEndpointsDiffer;
-    }
-    if (message.contains('is not IP:port')) {
-      return l.psiphonPencilErrorEndpoint;
-    }
-    if (message.contains('.sni')) return l.psiphonPencilErrorSni;
-    if (message.contains('keepaliveSeconds')) {
-      return l.psiphonPencilErrorKeepalive;
-    }
-    if (message.contains('.nat64')) return l.psiphonPencilErrorNat64;
-    if (message.contains('psiphon.cdnSets')) {
-      return l.psiphonPencilErrorCdnSets;
-    }
-    if (message.contains('psiphon.readyTimeoutSeconds')) {
-      return l.psiphonPencilErrorReadyTimeout;
-    }
-    return l.psiphonErrorInvalidSettings;
-  }
-  final code = codeOrMessage.split(':').first.trim();
-  return switch (code) {
-    'entitlement_closed' => l.lockedHint,
-    'aether_busy' => l.psiphonErrorBusy,
-    'aether_connected' => l.psiphonErrorConnected,
-    'engine_missing' ||
-    'psiphon_helper_missing' ||
-    'psiphon_capability_missing' ||
-    'psiphon_capability_invalid' => l.psiphonErrorEngineMissing,
-    'authorized_config_missing' ||
-    'authorized_config_invalid' ||
-    'authorized_config_expired' ||
-    'dedicated_broken' => l.psiphonErrorConfig,
-    'cancelled' => l.psiphonCancelled,
-    'engine_exited' => l.psiphonErrorStart,
-    'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
-    'engine_start_failed' => l.psiphonErrorStart,
-    'warp_key_register_failed' ||
-    'warp_key_swap_failed' => l.psiphonRenewFailed,
-    'scan_slot_invalid' || 'scan_result_unknown' => l.psiphonScanFailed,
-    _ => l.psiphonErrorGeneric,
-  };
-}
-
-/// The safe operation detail code in the user's words.
-String psiphonDetailText(AppLocalizations l, String detail) => switch (detail) {
-  'queued' => l.psiphonDetailQueued,
-  'stopping-previous' => l.psiphonDetailStopping,
-  'starting-engine' => l.psiphonDetailStarting,
-  'scanning' => l.psiphonDetailScanning,
-  'handshake' => l.psiphonDetailHandshake,
-  'exit-loc' => l.psiphonDetailExitLoc,
-  'probing' => l.psiphonDetailProbing,
-  'rolling-back' => l.psiphonDetailRollingBack,
-  'cancelling' => l.psiphonDetailCancelling,
-  _ => l.stateConnecting,
-};
-
 class _PsiphonPageState extends State<PsiphonPage> {
-  AetherStatus? _status;
-
-  /// The settings being saved, shown until the core answers: on
-  /// success they are the saved ones, on failure the core's stored
-  /// (rolled-back) ones replace them.
-  AetherSettings? _saving;
-
-  bool _busy = false;
-  String? _error;
-  String _scanSlot = 'outer';
-  String? _actionMessage;
-  Timer? _poll;
-  bool _fetching = false;
-
-  /// The catalog state last reconciled with the core's settings
-  /// (revision + selected id + override), and the one whose apply
-  /// already failed once, so polling never retries a rollback in
-  /// a loop. A connect tap forces one more attempt.
-  String? _catalogKey;
-  String? _catalogFailedKey;
-  bool _reconciling = false;
-
-  CoreController get _core => widget.core;
+  PsiphonController get _c => widget.controller;
   XrayProfileStore get _store => widget.store;
-  bool get _allowed => psiphonAllowed(_store);
-
-  AetherSettings? get _settings => _saving ?? _status?.settings;
 
   @override
   void initState() {
     super.initState();
-    _core.addListener(_changed);
-    _store.addListener(_changed);
-    _fetch();
-    _schedulePoll();
+    _c.acquire();
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _core.removeListener(_changed);
-    _store.removeListener(_changed);
+    _c.release();
     super.dispose();
   }
 
-  void _changed() {
-    if (!mounted) return;
-    setState(() {});
-    // Became entitled while the tab is open: load the settings.
-    if (_allowed && _status == null && !_fetching) _fetch();
-    // A catalog refresh landed while the tab is open: reconcile
-    // the selection with the core (apply, or first-time capture).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_reconcileCatalog());
-    });
-  }
-
-  /// Faster while the tab is open, fastest while something is
-  /// connecting or switching: Psiphon can take a while to come up
-  /// and the phase must move as it does.
-  void _schedulePoll() {
-    _poll?.cancel();
-    final busy = _busy || (_status?.busy ?? false);
-    _poll = Timer(Duration(milliseconds: busy ? 400 : 1000), () async {
-      await _fetch();
-      if (mounted) _schedulePoll();
-    });
-  }
-
-  Future<void> _fetch() async {
-    if (!_allowed || _fetching) return;
-    _fetching = true;
-    try {
-      final status = await _core.call((api) => api.aetherStatus());
-      if (mounted) {
-        setState(() => _status = status);
-        unawaited(_reconcileCatalog());
-      }
-    } on Object {
-      // The shell shows a lost core; a passing failure keeps the
-      // last status and the next poll retries.
-    } finally {
-      _fetching = false;
-    }
-  }
-
-  /// Saves [next] through the core. Returns an error text, or null
-  /// on success. A live Psiphon session switches with the core's
-  /// rollback, so a failure leaves the previous settings running
-  /// and stored.
-  Future<String?> _save(AetherSettings next) async {
-    final l = AppLocalizations.of(context);
-    if (_busy) return l.psiphonErrorBusy;
-    setState(() {
-      _busy = true;
-      _saving = next;
-      _error = null;
-    });
-    _schedulePoll();
-    try {
-      if (_store.mode == EngineMode.aether) {
-        await reportConnectCurrent(_core, _store);
-      }
-      AetherStatus status;
-      try {
-        status = await _core.call((api) => api.saveAetherSettings(next));
-      } on CoreApiException catch (e) {
-        // The core gates saving on connectCurrent+connectPsiphon.
-        // With another engine selected whose own gate is closed,
-        // connectCurrent is false even for an entitled Psiphon
-        // user; selecting Psiphon (stopped) makes it true. Only
-        // when nothing is connected: a live connection is never
-        // moved by a settings edit.
-        final nothingOn =
-            !connectionMachine.desiredOn && !engineOn(_core, _store);
-        if (!e.message.startsWith('entitlement_closed') ||
-            !_allowed ||
-            _store.mode == EngineMode.aether ||
-            !nothingOn) {
-          rethrow;
-        }
-        await switchEngineMode(_core, _store, EngineMode.aether);
-        await reportConnectCurrent(_core, _store);
-        status = await _core.call((api) => api.saveAetherSettings(next));
-      }
-      if (mounted) setState(() => _status = status);
-      // A live country/protocol/pencil switch runs in the core;
-      // wait for its terminal state by polling (the UI stays
-      // responsive and Cancel/Back can stop it), following the
-      // operation deadline the core published.
-      final outcome = await _waitOperation(status);
-      if (outcome == null) return null;
-      return psiphonErrorText(l, outcome);
-    } on CoreApiException catch (e) {
-      await _fetch();
-      return psiphonErrorText(l, e.message);
-    } on EntitlementLockedException {
-      return l.lockedHint;
-    } on CoreUnavailable catch (e) {
-      return describeProblem(l, e);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _saving = null;
-        });
-        _schedulePoll();
-      }
-    }
-  }
-
-  /// Polls until operation [started] finishes; returns its error
-  /// code, or null on success. A disconnected save starts no
-  /// operation and succeeds at once.
-  Future<String?> _waitOperation(AetherStatus started) async {
-    if (!started.operationBusy) return null;
-    final gen = started.operationGeneration;
-    final deadline = started.deadlineAtMs > 0
-        ? DateTime.fromMillisecondsSinceEpoch(started.deadlineAtMs)
-              .add(const Duration(seconds: 30))
-        : DateTime.now().add(const Duration(seconds: 330));
-    var status = started;
-    while (status.operationBusy && status.operationGeneration == gen) {
-      if (DateTime.now().isAfter(deadline)) return 'connection_probe_failed';
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      try {
-        status = await _core.call((api) => api.aetherStatus());
-      } on Object {
-        continue; // the shell shows a lost core; keep waiting
-      }
-      if (mounted) setState(() => _status = status);
-    }
-    if (status.phase == 'connected' && status.errorCode.isEmpty) {
-      return null;
-    }
-    if (status.errorCode.isNotEmpty) return status.errorCode;
-    return status.phase == 'connected' ? null : 'connection_failed';
-  }
-
-  /// Cancel/Stop for a running connect or save: cancels the core
-  /// operation at once (no rollback) and, for a connect, turns the
-  /// engine off through the machine.
-  Future<void> _cancelOperation() async {
-    try {
-      final status = await _core.call((api) => api.cancelAetherOperation());
-      if (mounted) setState(() => _status = status);
-    } on Object {
-      // Disconnect below still stops the session.
-    }
-    if (connectionMachine.desiredOn) {
-      unawaited(setEngineOn(_core, _store, false));
-    }
-  }
-
   Future<void> _saveShowingError(AetherSettings next) async {
-    final error = await _saveCatalogAware(next);
-    if (error != null && mounted) {
-      setState(() => _error = error);
-      showError(context, error);
-    }
+    final l = AppLocalizations.of(context);
+    final failure = await _c.saveCatalogAware(l, next);
+    if (failure != null && mounted) showError(context, failure);
   }
 
-  /// A user edit (route, protocol, country, pencil): saves
-  /// through the core, and on success records it as the selected
-  /// catalog config's override, so reselecting the config (or an
-  /// admin update to its base) keeps the user's changes. A save
-  /// that rolls back records nothing.
-  Future<String?> _saveCatalogAware(AetherSettings next) async {
-    final error = await _save(next);
-    if (error == null) {
-      final item = _store.selectedAetherCatalogItem;
-      if (item != null) {
-        _store.saveAetherCatalogOverride(item, next);
-        _store.markAetherCatalogInitialized();
-        _catalogKey = _currentCatalogKey(item);
-      }
-    }
-    return error;
-  }
-
-  String _currentCatalogKey(AetherCatalogItem item) =>
-      '${_store.aetherCatalog?.revision}:${item.id}:'
-      '${aetherCanonicalJson(_store.aetherCatalogOverride(item.id) ?? const {})}';
-
-  /// Picks a catalog config: applies its admin base plus the
-  /// saved override through the core (live switch with rollback);
-  /// a failed apply reverts the pick to the previous config.
   Future<void> _selectCatalogItem(AetherCatalogItem item) async {
-    if (_busy || item.id == _store.selectedAetherCatalogItem?.id) return;
-    final previous = _store.aetherCatalogSelectedId;
-    _store.selectAetherCatalogItem(item.id);
-    _store.markAetherCatalogInitialized();
-    final error = await _save(_store.aetherCatalogEffectiveSettings(item));
-    if (!mounted) return;
-    if (error != null) {
-      _store.selectAetherCatalogItem(previous);
-      setState(() => _error = error);
-      showError(context, error);
-    } else {
-      _catalogKey = _currentCatalogKey(item);
-      _catalogFailedKey = null;
-    }
-  }
-
-  /// Brings the core's settings in line with the selected catalog
-  /// config when the catalog or selection moved: first delivery,
-  /// an admin update, a deleted pick falling back. The very first
-  /// time, settings the user customized before any catalog
-  /// existed are captured as the default config's override
-  /// instead of being overwritten; an untouched preset simply
-  /// takes the admin base. An empty/untrusted catalog reconciles
-  /// nothing: current settings stay, no selector shows.
-  Future<String?> _reconcileCatalog({bool force = false}) async {
-    final item = _store.selectedAetherCatalogItem;
-    final settings = _settings;
-    if (item == null || settings == null || _busy || _reconciling) {
-      return null;
-    }
-    final key = _currentCatalogKey(item);
-    if (!force && (key == _catalogKey || key == _catalogFailedKey)) {
-      return null;
-    }
-    final effective = _store.aetherCatalogEffectiveSettings(item);
-    if (aetherSettingsEqual(effective, settings)) {
-      _catalogKey = key;
-      _store.markAetherCatalogInitialized();
-      return null;
-    }
-    _reconciling = true;
-    try {
-      if (!_store.aetherCatalogInitialized &&
-          !aetherSettingsEqual(settings, aetherDefaultPresetSettings())) {
-        _store.saveAetherCatalogOverride(item, settings);
-        _store.markAetherCatalogInitialized();
-        _catalogKey = _currentCatalogKey(item);
-        return null;
-      }
-      final error = await _save(effective);
-      if (error == null) {
-        _catalogKey = key;
-        _catalogFailedKey = null;
-        _store.markAetherCatalogInitialized();
-      } else {
-        _catalogFailedKey = key;
-        if (mounted) {
-          setState(() => _error = error);
-          showError(context, error);
-        }
-      }
-      return error;
-    } finally {
-      _reconciling = false;
-    }
-  }
-
-  /// The pencil page's save: the same core save as the tab's own
-  /// controls, with whether a live session was switched (and
-  /// probed, or rolled back) so the page can say so honestly.
-  Future<PsiphonPencilSaveOutcome> _savePencil(AetherSettings next) async {
-    final live = _aetherOn;
-    final error = await _saveCatalogAware(next);
-    return PsiphonPencilSaveOutcome(error: error, live: live);
+    final l = AppLocalizations.of(context);
+    final failure = await _c.selectCatalogItem(l, item);
+    if (failure != null && mounted) showError(context, failure);
   }
 
   Future<void> _openPencil() async {
-    final settings = _settings;
+    final l = AppLocalizations.of(context);
+    final settings = _c.settings;
     if (settings == null) return;
     final protocol = psiphonProtocols.contains(settings.protocol)
         ? settings.protocol
@@ -438,143 +91,17 @@ class _PsiphonPageState extends State<PsiphonPage> {
         builder: (context) => PsiphonPencilPage(
           settings: settings,
           protocolLabel: psiphonProtocolLabel(protocol),
-          onSave: _savePencil,
-          onCancel: _cancelOperation,
+          onSave: (next) => _c.savePencil(l, next),
+          onCancel: _c.cancelOperation,
           catalogBase: _store.selectedAetherCatalogItem?.baseSettings,
           catalogRemark: _store.selectedAetherCatalogItem?.remark,
         ),
       ),
     );
-    unawaited(_fetch());
-  }
-
-  bool get _aetherOn =>
-      _store.mode == EngineMode.aether &&
-      (engineOn(_core, _store) || (_status?.connected ?? false));
-
-  Future<void> _toggle() async {
-    final l = AppLocalizations.of(context);
-    if (_busy || (_status?.operationBusy ?? false)) {
-      // The button reads Cancel while connecting/saving.
-      await _cancelOperation();
-      return;
-    }
-    if (!_aetherOn) {
-      // A catalog update that landed while the tab was closed
-      // applies before connecting, never after.
-      final error = await _reconcileCatalog(force: true);
-      if (error != null || !mounted) return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    _schedulePoll();
-    try {
-      if (_aetherOn) {
-        await setEngineOn(_core, _store, false);
-      } else {
-        // Selecting Psiphon first moves a live connection onto it;
-        // stopped, it only chooses the engine, and power follows.
-        if (_store.mode != EngineMode.aether) {
-          connectionPhase(_core, _store);
-          await switchEngineMode(_core, _store, EngineMode.aether);
-        }
-        await setEngineOn(_core, _store, true);
-      }
-      await _fetch();
-    } on CoreApiException catch (e) {
-      final text = psiphonErrorText(l, e.message);
-      if (mounted) {
-        setState(() => _error = text);
-        showError(context, text);
-      }
-    } on EntitlementLockedException {
-      if (mounted) showError(context, l.lockedHint);
-    } on CoreUnavailable catch (e) {
-      if (mounted) showError(context, describeProblem(l, e));
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-        _schedulePoll();
-      }
-      unawaited(_fetch());
-    }
-  }
-
-  bool get _nothingOn =>
-      !connectionMachine.desiredOn && !engineOn(_core, _store) && !_aetherOn;
-
-  Future<void> _ensureAetherStopped() async {
-    if (_store.mode != EngineMode.aether) {
-      await switchEngineMode(_core, _store, EngineMode.aether);
-    }
-    await reportConnectCurrent(_core, _store);
-  }
-
-  Future<bool> _runAction(
-    Future<AetherStatus> Function(CoreApi api) action, {
-    String? doneMessage,
-    bool allowConnected = false,
-  }) async {
-    final l = AppLocalizations.of(context);
-    if (_busy) return false;
-    if (!_nothingOn && !allowConnected) {
-      showError(context, l.psiphonActionsDisconnectedOnly);
-      return false;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _actionMessage = null;
-    });
-    _schedulePoll();
-    try {
-      if (!allowConnected) await _ensureAetherStopped();
-      final status = await _core.call(action);
-      if (mounted) {
-        setState(() {
-          _status = status;
-          _actionMessage = doneMessage;
-        });
-      }
-      return true;
-    } on CoreApiException catch (e) {
-      final text = psiphonErrorText(l, e.message);
-      if (mounted) showError(context, text);
-    } on EntitlementLockedException {
-      if (mounted) showError(context, l.lockedHint);
-    } on CoreUnavailable catch (e) {
-      if (mounted) showError(context, describeProblem(l, e));
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-        _schedulePoll();
-      }
-      unawaited(_fetch());
-    }
-    return false;
+    unawaited(_c.refresh());
   }
 
   Future<void> _renewKey() async {
-    // The core runs renewal in the background; _runAction returns
-    // when it starts, so wait for its terminal state here.
-    await _renewKeyInner();
-    final deadline = DateTime.now().add(const Duration(minutes: 4));
-    while (mounted &&
-        (_status?.actions.renewWarpKey.busy ?? false) &&
-        DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      await _fetch();
-    }
-    if (!mounted) return;
-    final renew = _status?.actions.renewWarpKey;
-    if (renew?.state == 'error' || renew?.state == 'cancelled') {
-      showError(context, AppLocalizations.of(context).psiphonRenewFailed);
-    }
-  }
-
-  Future<void> _renewKeyInner() async {
     final l = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -594,88 +121,60 @@ class _PsiphonPageState extends State<PsiphonPage> {
       ),
     );
     if (ok != true || !mounted) return;
-    await _runAction(
-      (api) => api.renewWarpKey(confirm: true),
-      doneMessage: l.psiphonRenewDone,
-    );
+    final failure = await _c.renewKey(l);
+    if (failure != null && mounted) showError(context, failure);
   }
 
-  Future<void> _startScan(String protocol) async {
-    final slot = aetherIsDoubleLayer(protocol) ? _scanSlot : 'endpoint';
-    await _runAction(
-      (api) => api.scanEndpoints(settings: _settings, slot: slot),
-    );
+  Future<void> _startScan() async {
+    final l = AppLocalizations.of(context);
+    final failure = await _c.startScan(l);
+    if (failure != null && mounted) showError(context, failure);
   }
 
   Future<void> _cancelScan() async {
-    await _runAction((api) => api.cancelAetherScan(), allowConnected: true);
-  }
-
-  Future<void> _applyEndpoint(AetherEndpointCandidate r) async {
     final l = AppLocalizations.of(context);
-    final ok = await _runAction(
-      (api) => api.applyScannedEndpoint(r.slot, r.endpoint),
-      doneMessage: l.psiphonScanApplied,
-    );
-    // The scanned endpoint is a user edit like any other: it
-    // becomes part of the selected config's override.
-    final item = _store.selectedAetherCatalogItem;
-    final settings = _status?.settings;
-    if (ok && item != null && settings != null) {
-      _store.saveAetherCatalogOverride(item, settings);
-      _catalogKey = _currentCatalogKey(item);
-    }
+    final failure = await _c.cancelScan(l);
+    if (failure != null && mounted) showError(context, failure);
   }
 
-  Future<void> _openCountries() async {
-    final status = _status;
-    final settings = _settings;
-    if (status == null || settings == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          appBar: AppBar(
-            title: Text(AppLocalizations.of(context).psiphonCountry),
-          ),
-          body: SafeArea(
-            top: false,
-            child: OwnTopBar(
-              child: PsiphonCountryPage(
-                status: status,
-                selectedRegion: settings.psiphonRegion,
-                onChoose: (region) =>
-                    _saveCatalogAware(settings.copyWith(psiphonRegion: region)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    unawaited(_fetch());
+  Future<void> _applyEndpoint(AetherEndpointCandidate result) async {
+    final l = AppLocalizations.of(context);
+    final failure = await _c.applyEndpoint(l, result);
+    if (failure != null && mounted) showError(context, failure);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    if (!_allowed) {
+    _c.bindLocalizations(l);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_c, _store]),
+      builder: (context, _) => _build(context, l),
+    );
+  }
+
+  Widget _build(BuildContext context, AppLocalizations l) {
+    final title = widget.showTitle
+        ? <Widget>[PageTitle(l.psiphonSettings), const SizedBox(height: 12)]
+        : const <Widget>[];
+    if (!_c.allowed) {
       // No license, or no Psiphon in it: the clean locked card.
       // Saved settings stay in the core, untouched.
       return ListView(
         padding: pagePadding(context),
         children: [
-          PageTitle(l.navPsiphon),
-          const SizedBox(height: 12),
-          LockedCard(core: _core, store: _store),
+          ...title,
+          LockedCard(core: widget.core, store: _store),
         ],
       );
     }
-    final status = _status;
-    final settings = _settings;
+    final status = _c.status;
+    final settings = _c.settings;
     if (status == null || settings == null) {
       return ListView(
         padding: pagePadding(context),
         children: [
-          PageTitle(l.navPsiphon),
+          ...title,
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
@@ -689,31 +188,55 @@ class _PsiphonPageState extends State<PsiphonPage> {
     final protocol = psiphonProtocols.contains(settings.protocol)
         ? settings.protocol
         : 'masque';
-    final busy = _busy || status.busy;
+    final busy = _c.busyEffective;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final region = settings.psiphonRegion;
-    final countryTitle = region == 'auto' || region.isEmpty
-        ? l.autoSection
-        : countryName(l, region);
+    // The status/error line: what the session is doing, or why the
+    // last attempt failed. No connect button and no status card:
+    // home owns connecting.
+    final connecting =
+        status.operationBusy ||
+        status.phase == 'starting' ||
+        status.phase == 'probing' ||
+        status.phase == 'rolling-back';
+    final errorText =
+        _c.error ??
+        (status.errorCode.isEmpty || connecting || _c.aetherOn
+            ? null
+            : psiphonErrorText(l, status.errorCode));
+    final statusText = connecting
+        ? psiphonDetailText(l, status.detail)
+        : _c.aetherOn
+        ? (route != 'warp' && status.actualRegion.isNotEmpty
+              ? l.psiphonConnectedTo(countryName(l, status.actualRegion))
+              : l.stateConnected)
+        : null;
     return ListView(
       padding: pagePadding(context),
       children: [
-        PageTitle(l.navPsiphon),
-        const SizedBox(height: 12),
-        _StatusCard(
-          status: status,
-          settings: settings,
-          on: _aetherOn,
-          busy: busy,
-          error: _error,
-          onToggle: _toggle,
-          catalogRemark: _store.selectedAetherCatalogItem?.remark,
-        ),
+        ...title,
+        if (statusText != null) ...[
+          Text(
+            statusText,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+        if (errorText != null) ...[
+          Text(
+            errorText,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: BgColors.statusRed,
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
         if (_store.aetherCatalogItems.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
           CountrySectionHeader(title: l.psiphonCatalogConfig),
           _CatalogSelector(
             items: _store.aetherCatalogItems,
@@ -759,27 +282,6 @@ class _PsiphonPageState extends State<PsiphonPage> {
           ),
         ],
         const SizedBox(height: 20),
-        CountrySectionHeader(title: l.psiphonCountry),
-        CountryChoiceCard(
-          children: [
-            CountryChoiceRow(
-              leading: CountryFlag(
-                code: region == 'auto' || region.isEmpty ? 'REC' : region,
-                width: 36,
-              ),
-              title: countryTitle,
-              subtitle:
-                  route != 'warp' && status.actualRegion.isNotEmpty && _aetherOn
-                  ? l.psiphonActualExit(countryName(l, status.actualRegion))
-                  : null,
-              selected: false,
-              busy: _busy,
-              enabled: route != 'warp' && !busy,
-              onTap: _openCountries,
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
         CountrySectionHeader(
           title: l.psiphonProtocol,
           action: IconButton(
@@ -798,12 +300,12 @@ class _PsiphonPageState extends State<PsiphonPage> {
         _ActionsCard(
           status: status,
           protocol: protocol,
-          enabled: _nothingOn && !busy,
-          scanSlot: _scanSlot,
-          message: _actionMessage,
-          onSlot: (v) => setState(() => _scanSlot = v),
+          enabled: _c.nothingOn && !busy,
+          scanSlot: _c.scanSlot,
+          message: _c.actionMessage,
+          onSlot: _c.setScanSlot,
           onRenew: _renewKey,
-          onScan: () => _startScan(protocol),
+          onScan: _startScan,
           onCancelScan: _cancelScan,
           onApply: _applyEndpoint,
         ),
@@ -986,169 +488,6 @@ class _ActionsCard extends StatelessWidget {
                   ),
                 ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The connection state, in the home cards' style: headline, capsule,
-/// what it runs, and the connect/disconnect button.
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({
-    required this.status,
-    required this.settings,
-    required this.on,
-    required this.busy,
-    required this.error,
-    required this.onToggle,
-    this.catalogRemark,
-  });
-
-  final AetherStatus status;
-  final AetherSettings settings;
-  final bool on;
-  final bool busy;
-  final String? error;
-  final VoidCallback? onToggle;
-
-  /// The selected admin config's remark, when a catalog is held.
-  final String? catalogRemark;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final phase = status.phase;
-    final connecting =
-        status.operationBusy ||
-        phase == 'starting' ||
-        phase == 'probing' ||
-        phase == 'rolling-back';
-    final label = connecting
-        ? l.stateConnecting
-        : on
-        ? l.stateConnected
-        : phase == 'error'
-        ? l.stateError
-        : l.stateOff;
-    final kind = connecting
-        ? BgStatusKind.busy
-        : on
-        ? BgStatusKind.connected
-        : phase == 'error'
-        ? BgStatusKind.error
-        : BgStatusKind.idle;
-    final region = settings.psiphonRegion;
-    final detail = [
-      ?catalogRemark,
-      psiphonRouteLabel(l, settings.route),
-      if (settings.route != 'psiphon') psiphonProtocolLabel(settings.protocol),
-      if (settings.route != 'warp')
-        region == 'auto' || region.isEmpty
-            ? l.autoSection
-            : countryName(l, region),
-    ].join(' · ');
-    final errorText =
-        error ??
-        (status.errorCode.isEmpty
-            ? null
-            : psiphonErrorText(l, status.errorCode));
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BgRadius.lg),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: on
-                          ? BgColors.statusGreen
-                          : phase == 'error' && !connecting
-                          ? BgColors.statusRed
-                          : scheme.onSurface,
-                    ),
-                  ),
-                ),
-                BgStatusCapsule(label: label, kind: kind),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              detail,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            if (connecting) ...[
-              const SizedBox(height: 4),
-              Text(
-                psiphonDetailText(l, status.detail),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (on &&
-                !connecting &&
-                status.actualRegion.isNotEmpty &&
-                settings.route != 'warp') ...[
-              const SizedBox(height: 4),
-              Text(
-                l.psiphonActualExit(countryName(l, status.actualRegion)),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (errorText != null && !on && !connecting) ...[
-              const SizedBox(height: 8),
-              Text(
-                errorText,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: BgColors.statusRed,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: connecting
-                  ? OutlinedButton.icon(
-                      onPressed: onToggle,
-                      icon: const Icon(Icons.close_rounded),
-                      label: Text(l.cancel),
-                    )
-                  : on
-                  ? OutlinedButton.icon(
-                      onPressed: onToggle,
-                      icon: const Icon(Icons.power_settings_new_rounded),
-                      label: Text(l.psiphonDisconnect),
-                    )
-                  : FilledButton.icon(
-                      onPressed: onToggle,
-                      icon: busy
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.power_settings_new_rounded),
-                      label: Text(l.psiphonConnect),
-                    ),
-            ),
           ],
         ),
       ),

@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "由您的服务提供。您的更改会按每个配置分别保存。",
   "psiphonCatalogEdited": "已编辑",
   "psiphonCatalogResetProtocolBody": "此协议的设置将恢复为提供的配置。在您点按“保存”之前不会保存任何内容。",
-  "psiphonCatalogResetAllBody": "所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。"
+  "psiphonCatalogResetAllBody": "所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。",
+  "psiphonSettings": "Psiphon 设置",
+  "psiphonConnectedTo": "已连接到{country}",
+  "psiphonCountryWarpOnly": "仅 WARP 路线不使用。"
 }

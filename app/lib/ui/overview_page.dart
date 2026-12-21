@@ -24,6 +24,7 @@ import 'design.dart';
 import 'entitlement_gate.dart';
 import 'format.dart';
 import 'port_dialog.dart';
+import 'psiphon_page.dart';
 import 'widgets.dart';
 
 /// The home page: the switch, the state, where the traffic goes, and the
@@ -35,17 +36,22 @@ class OverviewPage extends StatelessWidget {
     required this.core,
     required this.settings,
     required this.profiles,
+    required this.psiphon,
     this.onOpenServers,
     this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
+    this.onOpenPsiphonSettings,
     this.phone = false,
   });
 
   final CoreController core;
   final AppSettings settings;
   final XrayProfileStore profiles;
+
+  /// The shell's one shared Psiphon state (home capsule and boxes).
+  final PsiphonController psiphon;
 
   /// The phone layout: the hero switch and the data (_PhoneHome).
   final bool phone;
@@ -60,9 +66,13 @@ class OverviewPage extends StatelessWidget {
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
 
+  /// Opens the Psiphon settings (a hidden internal page on the
+  /// computer); without it, a pushed page.
+  final VoidCallback? onOpenPsiphonSettings;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: profiles,
+    listenable: Listenable.merge([profiles, psiphon]),
     builder: (context, _) => _build(context),
   );
 
@@ -76,11 +86,13 @@ class OverviewPage extends StatelessWidget {
         showIp: showIp,
         settings: settings,
         profiles: profiles,
+        psiphon: psiphon,
         onOpenServers: onOpenServers,
         onOpenProfiles: onOpenProfiles,
         onOpenAccounts: onOpenAccounts,
         onOpenConnection: onOpenConnection,
         onOpenUpstreamProxy: onOpenUpstreamProxy,
+        onOpenPsiphonSettings: onOpenPsiphonSettings,
       );
     }
     return _DesktopHome(
@@ -89,11 +101,13 @@ class OverviewPage extends StatelessWidget {
       showIp: showIp,
       settings: settings,
       profiles: profiles,
+      psiphon: psiphon,
       onOpenServers: onOpenServers,
       onOpenProfiles: onOpenProfiles,
       onOpenAccounts: onOpenAccounts,
       onOpenConnection: onOpenConnection,
       onOpenUpstreamProxy: onOpenUpstreamProxy,
+      onOpenPsiphonSettings: onOpenPsiphonSettings,
     );
   }
 }
@@ -286,7 +300,8 @@ Widget _engineSwitch(
   BuildContext context,
   _HomePalette p,
   CoreController core,
-  XrayProfileStore profiles, {
+  XrayProfileStore profiles,
+  PsiphonController psiphon, {
   VoidCallback? onOpenProfiles,
 }) {
   final l = AppLocalizations.of(context);
@@ -307,10 +322,26 @@ Widget _engineSwitch(
               }
               return;
             }
+            if (mode == EngineMode.aether) {
+              // Disconnected, selecting Psiphon only selects it and
+              // shows its home boxes; it never auto-connects. A
+              // live connection moving onto Psiphon first
+              // reconciles the catalog selection; a failure blocks
+              // the switch and is shown on home.
+              connectionPhase(core, profiles);
+              if (connectionMachine.desiredOn) {
+                final failure = await psiphon.prepareConnect(l);
+                if (failure != null) return;
+              } else {
+                psiphon.clearError();
+              }
+            }
+            if (!context.mounted) return;
             await runShowingErrors(
               context,
               () => switchEngineMode(core, profiles, mode),
             );
+            if (mode == EngineMode.aether) unawaited(psiphon.refresh());
           },
     modes: [
       (
@@ -323,6 +354,12 @@ Widget _engineSwitch(
         value: 'xray',
         icon: Icons.list_alt_rounded,
         label: l.engineBlueGate,
+        tooltip: '',
+      ),
+      (
+        value: 'aether',
+        icon: Icons.shield_outlined,
+        label: l.navPsiphon,
         tooltip: '',
       ),
     ],
@@ -408,6 +445,459 @@ HomePlace _xrayPlace(AppLocalizations l, XrayProfileStore profiles) {
 /// and country; home only names the engine.
 HomePlace _psiphonPlace(AppLocalizations l) =>
     HomePlace('', l.navPsiphon, l.enginePsiphon);
+
+/// The power tap in Psiphon mode: turning on first reconciles the
+/// catalog selection (an error blocks the connect and is shown on
+/// home); turning off, or cancelling a connect, never waits on it.
+/// A locked Psiphon never connects: prepareConnect says so and the
+/// error box shows why.
+Future<void> _aetherPower(
+  BuildContext context,
+  CoreController core,
+  XrayProfileStore profiles,
+  PsiphonController psiphon,
+) async {
+  connectionPhase(core, profiles);
+  if (!connectionMachine.desiredOn) {
+    final failure = await psiphon.prepareConnect(AppLocalizations.of(context));
+    if (failure != null || !context.mounted) return;
+  } else {
+    psiphon.clearError();
+  }
+  await runShowingErrors(context, () => toggleEngine(core, profiles));
+  // The boxes show the actual exit from the controller's status;
+  // refresh it now instead of waiting for the next poll tick.
+  unawaited(psiphon.refresh());
+}
+
+/// Opens the Psiphon country list (the Firefox server list's design,
+/// Psiphon regions as its data) from the home country box.
+Future<void> _openPsiphonCountries(
+  BuildContext context,
+  CoreController core,
+  XrayProfileStore profiles,
+  PsiphonController psiphon,
+) async {
+  final status = psiphon.status;
+  final settings = psiphon.settings;
+  if (status == null || settings == null) return;
+  final l = AppLocalizations.of(context);
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: Text(AppLocalizations.of(context).psiphonCountry),
+        ),
+        body: SafeArea(
+          top: false,
+          child: OwnTopBar(
+            child: PsiphonCountryPage(
+              status: status,
+              selectedRegion: settings.psiphonRegion,
+              onChoose: (region) => psiphon.saveCatalogAware(
+                l,
+                settings.copyWith(psiphonRegion: region),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  unawaited(psiphon.refresh());
+}
+
+/// Opens the Psiphon settings page as a pushed route (the computer
+/// shell instead switches to its hidden internal page).
+Future<void> _openPsiphonSettingsPage(
+  BuildContext context,
+  CoreController core,
+  XrayProfileStore profiles,
+  PsiphonController psiphon,
+) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          title: Text(AppLocalizations.of(context).psiphonSettings),
+        ),
+        body: SafeArea(
+          top: false,
+          child: OwnTopBar(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: PsiphonPage(
+                  core: core,
+                  store: profiles,
+                  controller: psiphon,
+                  showTitle: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  unawaited(psiphon.refresh());
+}
+
+/// A Psiphon failure on home (a blocked connect or live switch, a
+/// failed save): shown where the tap happened, dismissible, never
+/// only a passing snack bar.
+class _PsiphonErrorBox extends StatelessWidget {
+  const _PsiphonErrorBox({required this.psiphon});
+
+  final PsiphonController psiphon;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = psiphon.error;
+    if (error == null) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 6, 9),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(BgRadius.md),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 18,
+              color: BgColors.statusRed,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                error,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: l.dismiss,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              onPressed: psiphon.clearError,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One home Psiphon box's lifecycle: mounted only in Psiphon mode,
+/// it keeps the shared controller polling while it shows.
+class _PsiphonBoxShell extends StatefulWidget {
+  const _PsiphonBoxShell({required this.psiphon, required this.builder});
+
+  final PsiphonController psiphon;
+  final WidgetBuilder builder;
+
+  @override
+  State<_PsiphonBoxShell> createState() => _PsiphonBoxShellState();
+}
+
+class _PsiphonBoxShellState extends State<_PsiphonBoxShell> {
+  @override
+  void initState() {
+    super.initState();
+    widget.psiphon.acquire();
+  }
+
+  @override
+  void dispose() {
+    widget.psiphon.release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.psiphon,
+    builder: (context, _) => widget.builder(context),
+  );
+}
+
+/// The home Psiphon country box: the selected country (or
+/// Automatic), what it is doing (connecting, connected to the
+/// actual exit), and a tap to the country list. On the WARP-only
+/// route and under a lock it is disabled, with the reason shown.
+class _PsiphonCountryBox extends StatelessWidget {
+  const _PsiphonCountryBox({
+    required this.core,
+    required this.profiles,
+    required this.psiphon,
+    required this.palette,
+    this.compact = false,
+  });
+
+  final CoreController core;
+  final XrayProfileStore profiles;
+  final PsiphonController psiphon;
+  final _HomePalette palette;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => _PsiphonBoxShell(
+    psiphon: psiphon,
+    builder: (context) {
+      final l = AppLocalizations.of(context);
+      psiphon.bindLocalizations(l);
+      final theme = Theme.of(context);
+      final p = palette;
+      final status = psiphon.status;
+      final settings = psiphon.settings;
+      final locked = !psiphon.allowed;
+      final route = settings?.route ?? '';
+      final warpOnly = route == 'warp';
+      final region = settings?.psiphonRegion ?? '';
+      final auto = region.isEmpty || region == 'auto';
+      final connecting =
+          (status?.operationBusy ?? false) ||
+          status?.phase == 'starting' ||
+          status?.phase == 'probing' ||
+          status?.phase == 'rolling-back';
+      final connected = psiphon.aetherOn && !connecting;
+      final actual = status?.actualRegion ?? '';
+      final title = settings == null
+          ? l.navPsiphon
+          : auto
+          ? l.autoSection
+          : countryName(l, region);
+      // Connected says the actual exit, never the requested one as
+      // if it were the exit; unknown actual guesses nothing.
+      final subtitle = locked
+          ? l.lockedHint
+          : warpOnly
+          ? l.psiphonCountryWarpOnly
+          : connecting
+          ? psiphonDetailText(l, status?.detail ?? '')
+          : connected
+          ? (actual.isNotEmpty
+                ? l.psiphonConnectedTo(countryName(l, actual))
+                : l.stateConnected)
+          : auto && settings != null
+          ? l.psiphonAutomaticHint
+          : null;
+      final flag = connected && actual.isNotEmpty
+          ? actual
+          : auto || settings == null
+          ? 'REC'
+          : region;
+      final enabled =
+          !locked &&
+          !warpOnly &&
+          settings != null &&
+          status != null &&
+          !psiphon.busyEffective;
+      return Opacity(
+        opacity: enabled || connecting || connected ? 1 : 0.55,
+        child: _HomeCard(
+          palette: p,
+          compact: compact,
+          onTap: enabled
+              ? () => _openPsiphonCountries(context, core, profiles, psiphon)
+              : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: _homeCardContent(compact)),
+            child: Row(
+              children: [
+                CountryFlag(code: flag, width: compact ? 34 : 44),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.psiphonCountry,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: p.muted,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        title,
+                        style:
+                            (compact
+                                    ? theme.textTheme.titleSmall
+                                    : theme.textTheme.titleMedium)
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: p.muted,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (connecting)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (enabled)
+                  Icon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                    color: p.muted,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The home Psiphon settings box: the selected config's remark (or
+/// the route), route and protocol under it, and a tap to the
+/// settings page (the locked card there when locked).
+class _PsiphonSettingsBox extends StatelessWidget {
+  const _PsiphonSettingsBox({
+    required this.core,
+    required this.profiles,
+    required this.psiphon,
+    required this.palette,
+    this.onOpenSettings,
+    this.compact = false,
+  });
+
+  final CoreController core;
+  final XrayProfileStore profiles;
+  final PsiphonController psiphon;
+  final _HomePalette palette;
+  final VoidCallback? onOpenSettings;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => _PsiphonBoxShell(
+    psiphon: psiphon,
+    builder: (context) {
+      final l = AppLocalizations.of(context);
+      psiphon.bindLocalizations(l);
+      final theme = Theme.of(context);
+      final p = palette;
+      final settings = psiphon.settings;
+      final locked = !psiphon.allowed;
+      final remark = profiles.selectedAetherCatalogItem?.remark;
+      final route = settings?.route ?? '';
+      final protocol = settings?.protocol ?? '';
+      final title = locked || settings == null
+          ? l.navPsiphon
+          : (remark ?? psiphonRouteLabel(l, route));
+      final subtitle = locked
+          ? l.lockedHint
+          : settings == null
+          ? null
+          : [
+              if (remark != null) psiphonRouteLabel(l, route),
+              if (route != 'psiphon') psiphonProtocolLabel(protocol),
+            ].join(' · ');
+      return _HomeCard(
+        palette: p,
+        compact: compact,
+        onTap:
+            onOpenSettings ??
+            () => _openPsiphonSettingsPage(context, core, profiles, psiphon),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _homeCardContent(compact)),
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 34 : 44,
+                height: (compact ? 34 : 44) * 3 / 4,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: p.cardBorder),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: compact ? 18 : 22,
+                  color: p.muted,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.psiphonSettings,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: p.muted,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      style:
+                          (compact
+                                  ? theme.textTheme.titleSmall
+                                  : theme.textTheme.titleMedium)
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: p.text,
+                              ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (subtitle != null && subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: p.muted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                color: p.muted,
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// The BlueGate account card on home (package 3, v1.45.0): in BlueGate
 /// mode the second card speaks about the license/subscription, not the
@@ -575,11 +1065,13 @@ class _DesktopHome extends StatelessWidget {
     required this.showIp,
     required this.settings,
     required this.profiles,
+    required this.psiphon,
     this.onOpenServers,
     this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
+    this.onOpenPsiphonSettings,
   });
 
   final CoreController core;
@@ -589,11 +1081,13 @@ class _DesktopHome extends StatelessWidget {
   final bool showIp;
   final AppSettings settings;
   final XrayProfileStore profiles;
+  final PsiphonController psiphon;
   final VoidCallback? onOpenServers;
   final VoidCallback? onOpenProfiles;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
+  final VoidCallback? onOpenPsiphonSettings;
 
   /// The connection mode shown as chosen; changing it (chooseConnectionMode)
   /// keeps the proxy running and connected.
@@ -698,31 +1192,49 @@ class _DesktopHome extends StatelessWidget {
         ? _xrayPlace(l, profiles)
         : homeLocation(l, status, connected: connected);
     final mismatch = _engine ? null : exitMismatchText(l, status);
-    final cards = [
-      _PlaceCard(
-        palette: p,
-        compact: true,
-        place: place,
-        onTap: _xray
-            ? _openProfilesFor(profiles, onOpenProfiles)
-            : _aether
-            ? null
-            : onOpenServers,
-      ),
-      _engine
-          ? _BlueGateAccountCard(
+    // In Psiphon mode the two lower boxes are its country and its
+    // settings; the other engines keep place + account/data.
+    final cards = _aether
+        ? <Widget>[
+            _PsiphonCountryBox(
+              core: core,
               profiles: profiles,
+              psiphon: psiphon,
               palette: p,
-              onTap: onOpenAccounts,
-              compact: true,
-            )
-          : _HomeData(
-              status: status,
-              palette: p,
-              onTap: onOpenAccounts,
               compact: true,
             ),
-    ];
+            _PsiphonSettingsBox(
+              core: core,
+              profiles: profiles,
+              psiphon: psiphon,
+              palette: p,
+              onOpenSettings: onOpenPsiphonSettings,
+              compact: true,
+            ),
+          ]
+        : <Widget>[
+            _PlaceCard(
+              palette: p,
+              compact: true,
+              place: place,
+              onTap: _xray
+                  ? _openProfilesFor(profiles, onOpenProfiles)
+                  : onOpenServers,
+            ),
+            _engine
+                ? _BlueGateAccountCard(
+                    profiles: profiles,
+                    palette: p,
+                    onTap: onOpenAccounts,
+                    compact: true,
+                  )
+                : _HomeData(
+                    status: status,
+                    palette: p,
+                    onTap: onOpenAccounts,
+                    compact: true,
+                  ),
+          ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -748,7 +1260,7 @@ class _DesktopHome extends StatelessWidget {
                     onOpenProfiles: onOpenProfiles,
                   )
                 : _aether
-                ? runShowingErrors(context, () => _power())
+                ? unawaited(_aetherPower(context, core, profiles, psiphon))
                 : status.totalAccounts == 0
                 ? _openAccounts(
                     context,
@@ -914,6 +1426,7 @@ class _DesktopHome extends StatelessWidget {
             p,
             core,
             profiles,
+            psiphon,
             onOpenProfiles: onOpenProfiles,
           ),
         ),
@@ -989,6 +1502,7 @@ class _DesktopHome extends StatelessWidget {
             connected: connected,
             palette: p,
           ),
+        _PsiphonErrorBox(psiphon: psiphon),
         // Side by side when there is room.
         LayoutBuilder(
           builder: (context, box) => box.maxWidth >= 560
@@ -1418,11 +1932,13 @@ class _PhoneHome extends StatelessWidget {
     required this.showIp,
     required this.settings,
     required this.profiles,
+    required this.psiphon,
     this.onOpenServers,
     this.onOpenProfiles,
     this.onOpenAccounts,
     this.onOpenConnection,
     this.onOpenUpstreamProxy,
+    this.onOpenPsiphonSettings,
   });
 
   final CoreController core;
@@ -1432,11 +1948,13 @@ class _PhoneHome extends StatelessWidget {
   final bool showIp;
   final AppSettings settings;
   final XrayProfileStore profiles;
+  final PsiphonController psiphon;
   final VoidCallback? onOpenServers;
   final VoidCallback? onOpenProfiles;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onOpenConnection;
   final VoidCallback? onOpenUpstreamProxy;
+  final VoidCallback? onOpenPsiphonSettings;
 
   Future<void> _toggle() async {
     await toggleEngine(core, profiles);
@@ -1690,7 +2208,7 @@ class _PhoneHome extends StatelessWidget {
                       onOpenProfiles: onOpenProfiles,
                     )
                   : aether
-                  ? runShowingErrors(context, () => _toggle())
+                  ? unawaited(_aetherPower(context, core, profiles, psiphon))
                   : status.totalAccounts == 0
                   ? _openAccounts(
                       context,
@@ -1880,6 +2398,7 @@ class _PhoneHome extends StatelessWidget {
               p,
               core,
               profiles,
+              psiphon,
               onOpenProfiles: onOpenProfiles,
             ),
           ),
@@ -2152,26 +2671,44 @@ class _PhoneHome extends StatelessWidget {
               connected: connected,
               palette: p,
             ),
+          _PsiphonErrorBox(psiphon: psiphon),
+          // In Psiphon mode the two lower boxes are its country and
+          // its settings; the other engines keep place + account/data.
           if (sideBySide)
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: _PlaceCard(
-                      palette: p,
-                      place: place,
-                      onTap: xray
-                          ? _openProfilesFor(profiles, onOpenProfiles)
-                          : aether
-                          ? null
-                          : onOpenServers,
-                      compact: true,
-                    ),
+                    child: aether
+                        ? _PsiphonCountryBox(
+                            core: core,
+                            profiles: profiles,
+                            psiphon: psiphon,
+                            palette: p,
+                            compact: true,
+                          )
+                        : _PlaceCard(
+                            palette: p,
+                            place: place,
+                            onTap: xray
+                                ? _openProfilesFor(profiles, onOpenProfiles)
+                                : onOpenServers,
+                            compact: true,
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: engine
+                    child: aether
+                        ? _PsiphonSettingsBox(
+                            core: core,
+                            profiles: profiles,
+                            psiphon: psiphon,
+                            palette: p,
+                            onOpenSettings: onOpenPsiphonSettings,
+                            compact: true,
+                          )
+                        : engine
                         ? _BlueGateAccountCard(
                             profiles: profiles,
                             palette: p,
@@ -2189,23 +2726,38 @@ class _PhoneHome extends StatelessWidget {
               ),
             )
           else ...[
-            _PlaceCard(
-              palette: p,
-              place: place,
-              onTap: xray
-                  ? _openProfilesFor(profiles, onOpenProfiles)
-                  : aether
-                  ? null
-                  : onOpenServers,
-            ),
+            if (aether)
+              _PsiphonCountryBox(
+                core: core,
+                profiles: profiles,
+                psiphon: psiphon,
+                palette: p,
+              )
+            else
+              _PlaceCard(
+                palette: p,
+                place: place,
+                onTap: xray
+                    ? _openProfilesFor(profiles, onOpenProfiles)
+                    : onOpenServers,
+              ),
             const SizedBox(height: 12),
-            engine
-                ? _BlueGateAccountCard(
-                    profiles: profiles,
-                    palette: p,
-                    onTap: onOpenAccounts,
-                  )
-                : _HomeData(status: status, palette: p, onTap: onOpenAccounts),
+            if (aether)
+              _PsiphonSettingsBox(
+                core: core,
+                profiles: profiles,
+                psiphon: psiphon,
+                palette: p,
+                onOpenSettings: onOpenPsiphonSettings,
+              )
+            else if (engine)
+              _BlueGateAccountCard(
+                profiles: profiles,
+                palette: p,
+                onTap: onOpenAccounts,
+              )
+            else
+              _HomeData(status: status, palette: p, onTap: onOpenAccounts),
           ],
         ],
       ),

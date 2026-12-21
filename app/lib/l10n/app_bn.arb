@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "আপনার পরিষেবা থেকে দেওয়া। আপনার পরিবর্তন প্রতিটি কনফিগের জন্য আলাদাভাবে সংরক্ষিত হয়।",
   "psiphonCatalogEdited": "সম্পাদিত",
   "psiphonCatalogResetProtocolBody": "এই প্রোটোকলের সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।",
-  "psiphonCatalogResetAllBody": "রুট, প্রোটোকল ও দেশসহ সব সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।"
+  "psiphonCatalogResetAllBody": "রুট, প্রোটোকল ও দেশসহ সব সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।",
+  "psiphonSettings": "Psiphon সেটিংস",
+  "psiphonConnectedTo": "{country}-এ সংযুক্ত",
+  "psiphonCountryWarpOnly": "শুধু WARP রুটে ব্যবহৃত হয় না।"
 }

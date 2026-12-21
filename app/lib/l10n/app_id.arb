@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "Disediakan oleh layanan Anda. Perubahan Anda disimpan terpisah untuk setiap konfigurasi.",
   "psiphonCatalogEdited": "Diedit",
   "psiphonCatalogResetProtocolBody": "Pengaturan protokol ini kembali ke konfigurasi yang disediakan. Tidak ada yang disimpan sampai Anda mengetuk Simpan.",
-  "psiphonCatalogResetAllBody": "Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan."
+  "psiphonCatalogResetAllBody": "Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan.",
+  "psiphonSettings": "Pengaturan Psiphon",
+  "psiphonConnectedTo": "Terhubung ke {country}",
+  "psiphonCountryWarpOnly": "Tidak digunakan pada rute khusus WARP."
 }

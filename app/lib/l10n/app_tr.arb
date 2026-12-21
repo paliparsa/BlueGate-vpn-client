@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "Hizmetiniz tarafından sağlanır. Değişiklikleriniz her yapılandırma için ayrı kaydedilir.",
   "psiphonCatalogEdited": "Düzenlendi",
   "psiphonCatalogResetProtocolBody": "Bu protokolün ayarları sağlanan yapılandırmaya döner. Kaydet'e dokunana kadar hiçbir şey kaydedilmez.",
-  "psiphonCatalogResetAllBody": "Rota, protokol ve ülke dahil tüm ayarlar sağlanan yapılandırmaya döner. Kaydet'e dokunana kadar hiçbir şey kaydedilmez."
+  "psiphonCatalogResetAllBody": "Rota, protokol ve ülke dahil tüm ayarlar sağlanan yapılandırmaya döner. Kaydet'e dokunana kadar hiçbir şey kaydedilmez.",
+  "psiphonSettings": "Psiphon ayarları",
+  "psiphonConnectedTo": "{country} ülkesine bağlı",
+  "psiphonCountryWarpOnly": "Yalnızca WARP rotasında kullanılmaz."
 }

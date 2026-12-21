@@ -3123,4 +3123,15 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'রুট, প্রোটোকল ও দেশসহ সব সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।';
+
+  @override
+  String get psiphonSettings => 'Psiphon সেটিংস';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '$country-এ সংযুক্ত';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'শুধু WARP রুটে ব্যবহৃত হয় না।';
 }

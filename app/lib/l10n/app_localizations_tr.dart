@@ -3133,4 +3133,15 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Rota, protokol ve ülke dahil tüm ayarlar sağlanan yapılandırmaya döner. Kaydet\'e dokunana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonSettings => 'Psiphon ayarları';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '$country ülkesine bağlı';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Yalnızca WARP rotasında kullanılmaz.';
 }

@@ -3133,4 +3133,16 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Bütün parametrlər, o cümlədən marşrut, protokol və ölkə təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.';
+
+  @override
+  String get psiphonSettings => 'Psiphon parametrləri';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '$country ölkəsinə qoşulub';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly =>
+      'Yalnız WARP marşrutunda istifadə olunmur.';
 }

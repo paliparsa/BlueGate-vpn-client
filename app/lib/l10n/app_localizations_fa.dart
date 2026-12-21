@@ -3112,4 +3112,15 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'همه تنظیمات به کانفیگ ارائه‌شده برمی‌گردد، از جمله مسیر، پروتکل و کشور. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.';
+
+  @override
+  String get psiphonSettings => 'تنظیمات سایفون';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'متصل به $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'در مسیر فقط WARP استفاده نمی‌شود.';
 }

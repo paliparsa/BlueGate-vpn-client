@@ -3130,4 +3130,15 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan.';
+
+  @override
+  String get psiphonSettings => 'Pengaturan Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Terhubung ke $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Tidak digunakan pada rute khusus WARP.';
 }

@@ -3138,4 +3138,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'All settings go back to the provided config, including route, protocol and country. Nothing is saved until you tap Save.';
+
+  @override
+  String get psiphonSettings => 'Psiphon settings';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Connected to $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Not used on the WARP-only route.';
 }

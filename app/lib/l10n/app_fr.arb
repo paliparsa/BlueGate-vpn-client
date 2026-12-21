@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "Fournie par votre service. Vos modifications sont enregistrées séparément pour chaque configuration.",
   "psiphonCatalogEdited": "Modifiée",
   "psiphonCatalogResetProtocolBody": "Les réglages de ce protocole reviennent à la configuration fournie. Rien n'est enregistré tant que vous n'appuyez pas sur Enregistrer.",
-  "psiphonCatalogResetAllBody": "Tous les réglages reviennent à la configuration fournie, y compris l'itinéraire, le protocole et le pays. Rien n'est enregistré tant que vous n'appuyez pas sur Enregistrer."
+  "psiphonCatalogResetAllBody": "Tous les réglages reviennent à la configuration fournie, y compris l'itinéraire, le protocole et le pays. Rien n'est enregistré tant que vous n'appuyez pas sur Enregistrer.",
+  "psiphonSettings": "Paramètres Psiphon",
+  "psiphonConnectedTo": "Connecté à {country}",
+  "psiphonCountryWarpOnly": "Non utilisé sur la route WARP uniquement."
 }

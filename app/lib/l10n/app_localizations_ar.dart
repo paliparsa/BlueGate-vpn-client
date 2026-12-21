@@ -3136,4 +3136,15 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'تعود كل الإعدادات إلى الإعداد المقدّم، بما في ذلك المسار والبروتوكول والدولة. لا يُحفظ شيء حتى تضغط حفظ.';
+
+  @override
+  String get psiphonSettings => 'إعدادات Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'متصل بـ$country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'لا يُستخدم في مسار WARP فقط.';
 }

@@ -3151,4 +3151,15 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Minden beállítás visszaáll a kapott konfigurációra, az útvonalat, a protokollt és az országot is beleértve. Semmi sem mentődik, amíg a Mentésre nem koppint.';
+
+  @override
+  String get psiphonSettings => 'Psiphon-beállítások';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Csatlakozva: $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Csak WARP útvonalon nem használatos.';
 }

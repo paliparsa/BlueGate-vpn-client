@@ -3145,4 +3145,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Todos los ajustes vuelven a la configuración proporcionada, incluidos la ruta, el protocolo y el país. Nada se guarda hasta que toques Guardar.';
+
+  @override
+  String get psiphonSettings => 'Ajustes de Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Conectado a $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'No se usa en la ruta solo WARP.';
 }

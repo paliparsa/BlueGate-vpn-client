@@ -13,7 +13,7 @@ import 'package:bluegate_vpn/ui/app.dart';
 import 'package:bluegate_vpn/ui/entitlement_gate.dart';
 import 'package:bluegate_vpn/ui/psiphon_page.dart';
 
-/// An in-memory core for the Psiphon tab: status, Aether status and
+/// An in-memory core for the Psiphon settings page: status, Aether status and
 /// aetherSettings, engine selection, and power. Nothing else is called.
 class FakeAetherApi implements CoreApi {
   bool on = false;
@@ -216,6 +216,8 @@ XrayProfileStore store({bool psiphon = true, bool license = true}) {
   return s;
 }
 
+late PsiphonController pageController;
+
 Future<(CoreController, FakeAetherApi)> pumpPage(
   WidgetTester tester,
   XrayProfileStore s, {
@@ -233,12 +235,13 @@ Future<(CoreController, FakeAetherApi)> pumpPage(
     pollInterval: const Duration(hours: 1),
   );
   core.start();
+  pageController = PsiphonController(core: core, store: s);
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: VpnApp.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: PsiphonPage(core: core, store: s),
+        body: PsiphonPage(core: core, store: s, controller: pageController),
       ),
     ),
   );
@@ -249,6 +252,7 @@ Future<(CoreController, FakeAetherApi)> pumpPage(
 
 Future<void> unpump(WidgetTester tester, CoreController core) async {
   await tester.pumpWidget(const SizedBox());
+  pageController.dispose();
   core.dispose();
 }
 
@@ -270,7 +274,7 @@ void main() {
     );
   });
 
-  testWidgets('locked without the entitlement, aetherSettings untouched', (
+  testWidgets('locked without the entitlement, settings untouched', (
     tester,
   ) async {
     final (core, api) = await pumpPage(tester, store(psiphon: false));
@@ -280,15 +284,20 @@ void main() {
     await unpump(tester, core);
   });
 
-  testWidgets('disconnected: route, country, protocol, connect', (
+  testWidgets('settings: route, protocol, pencil; no connect or country', (
     tester,
   ) async {
     final s = store();
     final (core, api) = await pumpPage(tester, s);
-    expect(find.text('Disconnected'), findsWidgets);
+    expect(find.text('Psiphon settings'), findsOneWidget);
     expect(find.text('WARP + Psiphon'), findsWidgets);
-    expect(find.text('Romania'), findsWidgets);
     expect(find.text('MASQUE'), findsOneWidget);
+    // Connecting is the home power button's job; the country is the
+    // home country box's. Neither lives in settings any more.
+    expect(find.text('Connect'), findsNothing);
+    expect(find.text('Disconnect'), findsNothing);
+    expect(find.text('Country'), findsNothing);
+    expect(find.text('Romania'), findsNothing);
     // The pencil opens the advanced settings for the protocol.
     final pencil = tester.widget<IconButton>(
       find.ancestor(
@@ -303,7 +312,6 @@ void main() {
     expect(find.text('Advanced settings'), findsWidgets);
     expect(find.text('Scan mode'), findsOneWidget);
     // Saving disconnected just saves through the core and closes.
-    // The top-bar save check, as in the profile editor.
     await tester.tap(find.byIcon(Icons.check_rounded).first);
     await tester.pump();
     await tester.pump();
@@ -312,21 +320,10 @@ void main() {
     expect(api.aetherSettings['common'], isA<Map<String, Object?>>());
     expect(find.text('Advanced settings saved.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
-
-    await tester.tap(find.text('Connect'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump();
-    expect(s.mode, EngineMode.aether);
-    expect(api.engineMode, 'aether');
-    expect(api.on, isTrue);
-    expect(api.reportedOpen?['connectCurrent'], isTrue);
-    expect(api.reportedOpen?['connectPsiphon'], isTrue);
-    expect(find.text('Disconnect'), findsOneWidget);
     await unpump(tester, core);
   });
 
-  testWidgets('connected: disconnect and route save switch the core', (
+  testWidgets('connected: status text, route save switches the core', (
     tester,
   ) async {
     final s = store()..mode = EngineMode.aether;
@@ -337,8 +334,8 @@ void main() {
       ..actualRegion = 'RO'
       ..availableRegions = ['DE', 'RO'];
     final (core, _) = await pumpPage(tester, s, api: api);
-    expect(find.text('Connected'), findsWidgets);
-    expect(find.text('Actual exit: Romania'), findsWidgets);
+    expect(find.text('Connected to Romania'), findsOneWidget);
+    expect(find.text('Disconnect'), findsNothing);
 
     // Route change saves through the core (live switch + rollback).
     await tester.tap(find.text('Psiphon').last);
@@ -351,65 +348,6 @@ void main() {
       find.ancestor(of: find.text('WG'), matching: find.byType(ChoiceChip)),
     );
     expect(chip.onSelected, isNull);
-
-    await tester.tap(find.text('Disconnect'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(api.on, isFalse);
-    await unpump(tester, core);
-  });
-
-  testWidgets('country page: empty before first connect, saved RO kept', (
-    tester,
-  ) async {
-    final (core, _) = await pumpPage(tester, store());
-    await tester.tap(find.text('Romania').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Automatic'), findsWidgets);
-    expect(find.text('Romania'), findsOneWidget);
-    expect(find.text('Not available now'), findsOneWidget);
-    expect(find.text('No countries yet'), findsOneWidget);
-    await unpump(tester, core);
-  });
-
-  testWidgets('country page: alphabetical, exit badge, selection saves', (
-    tester,
-  ) async {
-    final s = store()..mode = EngineMode.aether;
-    final api = FakeAetherApi()
-      ..on = true
-      ..engineMode = 'aether'
-      ..phase = 'connected'
-      ..actualRegion = 'DE'
-      ..availableRegions = ['RO', 'NL', 'DE'];
-    final (core, _) = await pumpPage(tester, s, api: api);
-    await tester.tap(find.text('Romania').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    final germany = tester.getTopLeft(find.text('Germany')).dy;
-    final netherlands = tester.getTopLeft(find.text('Netherlands')).dy;
-    final romania = tester.getTopLeft(find.text('Romania')).dy;
-    expect(germany < netherlands && netherlands < romania, isTrue);
-    expect(find.text('Exit'), findsOneWidget);
-
-    await tester.tap(find.text('Netherlands'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(api.aetherSettings['psiphonRegion'], 'NL');
-    expect(find.text('Netherlands'), findsWidgets);
-    await unpump(tester, core);
-  });
-
-  testWidgets('unavailable selected country is retained', (tester) async {
-    final api = FakeAetherApi()..availableRegions = ['DE', 'NL'];
-    final (core, _) = await pumpPage(tester, store(), api: api);
-    await tester.tap(find.text('Romania').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Romania'), findsOneWidget);
-    expect(find.text('Not available now'), findsOneWidget);
-    expect(find.text('No countries yet'), findsNothing);
     await unpump(tester, core);
   });
 

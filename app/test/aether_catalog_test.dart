@@ -648,6 +648,25 @@ void main() {
       await unpumpCatalog(tester, core);
     });
 
+    testWidgets('prepareConnect reconcile failure blocks connecting', (
+      tester,
+    ) async {
+      final s = catalogStore();
+      s.applyAetherCatalog(signedCatalog());
+      s.markAetherCatalogInitialized();
+      // Core holds the preset (RO); the catalog config says DE, so
+      // reconcile must save, and the save fails.
+      final api = FakeCatalogApi()..failSaves = true;
+      final core = await pumpCatalogPage(tester, s, api);
+      final l = AppLocalizations.of(tester.element(find.byType(PsiphonPage)));
+      final failure = await catalogController.prepareConnect(l);
+      expect(failure, isNotNull);
+      expect(catalogController.error, failure);
+      expect(api.saves, greaterThan(0));
+      expect(api.on, isFalse);
+      await unpumpCatalog(tester, core);
+    });
+
     testWidgets('first catalog captures custom settings as override', (
       tester,
     ) async {
@@ -680,6 +699,7 @@ class FakeCatalogApi implements CoreApi {
   String engineMode = 'mozilla';
   int generation = 1;
   int saves = 0;
+  bool failSaves = false;
   Map<String, Object?> aetherSettings = {
     'schemaVersion': 2,
     'route': 'warp-psiphon',
@@ -727,6 +747,9 @@ class FakeCatalogApi implements CoreApi {
   @override
   Future<AetherStatus> saveAetherSettings(AetherSettings next) async {
     saves++;
+    if (failSaves) {
+      throw const CoreApiException(0, 'connection_failed: nope');
+    }
     aetherSettings = next.toJson();
     return _aether;
   }
@@ -773,6 +796,8 @@ class FakeCatalogApi implements CoreApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+late PsiphonController catalogController;
+
 Future<CoreController> pumpCatalogPage(
   WidgetTester tester,
   XrayProfileStore s,
@@ -789,12 +814,13 @@ Future<CoreController> pumpCatalogPage(
     pollInterval: const Duration(hours: 1),
   );
   core.start();
+  catalogController = PsiphonController(core: core, store: s);
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: VpnApp.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: PsiphonPage(core: core, store: s),
+        body: PsiphonPage(core: core, store: s, controller: catalogController),
       ),
     ),
   );
@@ -806,5 +832,6 @@ Future<CoreController> pumpCatalogPage(
 
 Future<void> unpumpCatalog(WidgetTester tester, CoreController core) async {
   await tester.pumpWidget(const SizedBox());
+  catalogController.dispose();
   core.dispose();
 }

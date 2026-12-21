@@ -1006,5 +1006,8 @@
   "psiphonCatalogHint": "Xidmətiniz tərəfindən təqdim olunur. Dəyişiklikləriniz hər konfiqurasiya üçün ayrıca saxlanılır.",
   "psiphonCatalogEdited": "Redaktə edilib",
   "psiphonCatalogResetProtocolBody": "Bu protokolun parametrləri təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.",
-  "psiphonCatalogResetAllBody": "Bütün parametrlər, o cümlədən marşrut, protokol və ölkə təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır."
+  "psiphonCatalogResetAllBody": "Bütün parametrlər, o cümlədən marşrut, protokol və ölkə təqdim olunan konfiqurasiyaya qayıdır. Saxla düyməsini basana qədər heç nə saxlanılmır.",
+  "psiphonSettings": "Psiphon parametrləri",
+  "psiphonConnectedTo": "{country} ölkəsinə qoşulub",
+  "psiphonCountryWarpOnly": "Yalnız WARP marşrutunda istifadə olunmur."
 }

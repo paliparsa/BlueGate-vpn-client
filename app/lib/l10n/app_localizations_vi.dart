@@ -3129,4 +3129,15 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get psiphonCatalogResetAllBody =>
       'Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonSettings => 'Cài đặt Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Đã kết nối tới $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Không dùng trên tuyến chỉ WARP.';
 }

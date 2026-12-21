@@ -22,15 +22,17 @@ import 'servers_page.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
 
-/// The phone layout: three tabs, Home, Psiphon and Settings. The
-/// rest (accounts, servers, each group of settings, logs, about) opens as a
-/// page of its own with the system's back button.
+/// The phone layout: two tabs, Home and Settings. Psiphon is a home
+/// capsule with country/settings boxes (package 2, v1.80.0), not a
+/// tab. The rest (accounts, servers, each group of settings, logs,
+/// about) opens as a page of its own with the system's back button.
 class MobileShell extends StatefulWidget {
   const MobileShell({
     super.key,
     required this.core,
     required this.settings,
     required this.profiles,
+    required this.psiphon,
     required this.banner,
     this.noCore,
   });
@@ -38,6 +40,9 @@ class MobileShell extends StatefulWidget {
   final CoreController core;
   final AppSettings settings;
   final XrayProfileStore profiles;
+
+  /// The shell's one shared Psiphon state.
+  final PsiphonController psiphon;
 
   /// Shown above the page when the core stopped answering.
   final Widget? banner;
@@ -123,6 +128,15 @@ class _MobileShellState extends State<MobileShell> {
         section: SettingsSection.connection,
       ),
     );
+    void openPsiphonSettings() => _push(
+      l.psiphonSettings,
+      () => PsiphonPage(
+        core: core,
+        store: widget.profiles,
+        controller: widget.psiphon,
+        showTitle: false,
+      ),
+    );
     void openUpstreamProxy() => _push(
       l.upstreamProxy,
       () => SettingsPage(
@@ -133,18 +147,18 @@ class _MobileShellState extends State<MobileShell> {
     );
     final page =
         widget.noCore ??
-        (_tab == 1
-            ? _readable(PsiphonPage(core: core, store: widget.profiles))
-            : _tab == 0
+        (_tab == 0
             ? OverviewPage(
                 core: core,
                 settings: settings,
                 profiles: widget.profiles,
+                psiphon: widget.psiphon,
                 onOpenServers: openServers,
                 onOpenProfiles: openProfiles,
                 onOpenAccounts: openAccounts,
                 onOpenConnection: openConnection,
                 onOpenUpstreamProxy: openUpstreamProxy,
+                onOpenPsiphonSettings: openPsiphonSettings,
                 phone: true,
               )
             : _readable(
@@ -212,11 +226,6 @@ class _MobileShellState extends State<MobileShell> {
                   icon: const Icon(Icons.home_outlined),
                   selectedIcon: const Icon(Icons.home_rounded),
                   label: l.navHome,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.shield_outlined),
-                  selectedIcon: const Icon(Icons.shield_rounded),
-                  label: l.navPsiphon,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.settings_outlined),

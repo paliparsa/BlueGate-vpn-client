@@ -5606,6 +5606,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All settings go back to the provided config, including route, protocol and country. Nothing is saved until you tap Save.'**
   String get psiphonCatalogResetAllBody;
+
+  /// No description provided for @psiphonSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon settings'**
+  String get psiphonSettings;
+
+  /// No description provided for @psiphonConnectedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {country}'**
+  String psiphonConnectedTo(String country);
+
+  /// No description provided for @psiphonCountryWarpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used on the WARP-only route.'**
+  String get psiphonCountryWarpOnly;
 }
 
 class _AppLocalizationsDelegate
