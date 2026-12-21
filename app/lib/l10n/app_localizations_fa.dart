@@ -2750,7 +2750,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get psiphonPencilExitCountry => 'کشور خروجی WARP';
 
   @override
-  String get psiphonPencilExitHint => 'WARP کشور خروجی را خودش انتخاب می‌کند.';
+  String get psiphonPencilExitHint => 'کشور درخواستی WARP است و تضمینی نیست؛ اول مستقیم، بعد با شروع اتصال از همان کشور تلاش می‌شود.';
 
   @override
   String get psiphonPencilQuickReconnect => 'اتصال مجدد سریع';
@@ -2974,4 +2974,8 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'در مسیر فقط WARP استفاده نمی‌شود.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'کشور درخواستی WARP روی این شبکه پیدا نشد. برای همان کشور WARP + Psiphon را امتحان کن.';
 }

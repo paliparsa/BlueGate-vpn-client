@@ -2753,7 +2753,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get psiphonPencilExitCountry => 'WARP kilépő ország';
 
   @override
-  String get psiphonPencilExitHint => 'A WARP választja ki helyetted a kilépő országot.';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => 'Gyors újracsatlakozás';
@@ -2977,4 +2977,8 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'Csak WARP útvonalon nem használatos.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

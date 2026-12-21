@@ -1659,7 +1659,7 @@
   "psiphonPencilDns": "DNS inside the tunnel",
   "psiphonPencilDnsHint": "Up to 4 IP addresses, separated by commas. Empty: default.",
   "psiphonPencilExitCountry": "WARP exit country",
-  "psiphonPencilExitHint": "WARP picks the exit country for you.",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "Quick reconnect",
   "psiphonPencilQuickReconnectHint": "Reconnect quickly after a drop.",
   "psiphonPencilReconnectDelay": "Reconnect delay (seconds)",
@@ -1765,5 +1765,6 @@
       }
     }
   },
-  "psiphonCountryWarpOnly": "Not used on the WARP-only route."
+  "psiphonCountryWarpOnly": "Not used on the WARP-only route.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

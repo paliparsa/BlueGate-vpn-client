@@ -36,7 +36,12 @@ func freezeManager(t *testing.T) *SessionManager {
 	m := NewSessionManager(t.TempDir(), nil)
 	m.probeTimeout = 5 * time.Second
 	m.killWait = 100 * time.Millisecond
-	m.probe = func(context.Context, string) (string, error) { return "NL", nil }
+	m.probe = func(context.Context, string) (string, error) {
+		if c := m.DesiredConfig().Common.ExitLoc; c != "" && c != "auto" {
+			return c, nil
+		}
+		return "NL", nil
+	}
 	return m
 }
 
@@ -294,6 +299,10 @@ func TestEngineEarlyExitFailsFast(t *testing.T) {
 // ready timeout; the published budget covers both plus cleanup.
 func TestCandidateRollbackCaps(t *testing.T) {
 	warpWG := freezeCfg(RouteWarp, ProtocolWG)
+	if got := CandidateTimeout(warpWG); got != 130*time.Second { // manual exitLoc ladder
+		t.Fatalf("manual warp candidate cap = %s", got)
+	}
+	warpWG.Common.ExitLoc = "auto"
 	if got := CandidateTimeout(warpWG); got != 90*time.Second {
 		t.Fatalf("warp candidate cap = %s", got)
 	}

@@ -916,7 +916,7 @@
   "psiphonPencilDns": "টানেলের ভিতরে DNS",
   "psiphonPencilDnsHint": "কমা দিয়ে আলাদা করা সর্বোচ্চ 4টি IP ঠিকানা। খালি: ডিফল্ট।",
   "psiphonPencilExitCountry": "WARP প্রস্থান দেশ",
-  "psiphonPencilExitHint": "WARP আপনার জন্য প্রস্থান দেশ বেছে নেয়।",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "দ্রুত পুনঃসংযোগ",
   "psiphonPencilQuickReconnectHint": "সংযোগ বিচ্ছিন্ন হলে দ্রুত আবার সংযোগ করুন।",
   "psiphonPencilReconnectDelay": "পুনঃসংযোগ বিলম্ব (সেকেন্ড)",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "রুট, প্রোটোকল ও দেশসহ সব সেটিংস দেওয়া কনফিগে ফিরে যাবে। সংরক্ষণ না চাপা পর্যন্ত কিছুই সংরক্ষিত হবে না।",
   "psiphonSettings": "Psiphon সেটিংস",
   "psiphonConnectedTo": "{country}-এ সংযুক্ত",
-  "psiphonCountryWarpOnly": "শুধু WARP রুটে ব্যবহৃত হয় না।"
+  "psiphonCountryWarpOnly": "শুধু WARP রুটে ব্যবহৃত হয় না।",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

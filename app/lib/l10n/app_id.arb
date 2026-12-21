@@ -916,7 +916,7 @@
   "psiphonPencilDns": "DNS di dalam tunnel",
   "psiphonPencilDnsHint": "Hingga 4 alamat IP, dipisahkan koma. Kosong: bawaan.",
   "psiphonPencilExitCountry": "Negara keluar WARP",
-  "psiphonPencilExitHint": "WARP memilih negara keluar untukmu.",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "Sambung ulang cepat",
   "psiphonPencilQuickReconnectHint": "Sambung ulang dengan cepat setelah terputus.",
   "psiphonPencilReconnectDelay": "Penundaan sambung ulang (detik)",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan.",
   "psiphonSettings": "Pengaturan Psiphon",
   "psiphonConnectedTo": "Terhubung ke {country}",
-  "psiphonCountryWarpOnly": "Tidak digunakan pada rute khusus WARP."
+  "psiphonCountryWarpOnly": "Tidak digunakan pada rute khusus WARP.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

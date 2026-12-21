@@ -622,7 +622,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
               width: 36,
             ),
             title: exitTitle,
-            subtitle: _exitLoc == 'auto' ? l.psiphonPencilExitHint : null,
+            subtitle: l.psiphonPencilExitHint,
             selected: false,
             busy: false,
             onTap: _openExitCountries,

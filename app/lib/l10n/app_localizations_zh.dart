@@ -2750,7 +2750,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get psiphonPencilExitCountry => 'WARP 出口国家';
 
   @override
-  String get psiphonPencilExitHint => 'WARP 会为您选择出口国家。';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => '快速重连';
@@ -2974,6 +2974,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => '仅 WARP 路线不使用。';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5695,7 +5699,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get psiphonPencilExitCountry => 'WARP 出口國家';
 
   @override
-  String get psiphonPencilExitHint => 'WARP 會為您選擇出口國家。';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => '快速重新連線';
@@ -5919,4 +5923,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get psiphonCountryWarpOnly => '僅 WARP 路線不使用。';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

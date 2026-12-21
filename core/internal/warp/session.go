@@ -87,6 +87,7 @@ func ProbeTimeout(cfg AetherConfig) time.Duration {
 const (
 	candidateCapPsiphon = 180 * time.Second
 	candidateCapWarp    = 90 * time.Second
+	candidateCapExit    = 150 * time.Second
 	rollbackCapPsiphon  = 90 * time.Second
 	rollbackCapWarp     = 60 * time.Second
 )
@@ -94,6 +95,9 @@ const (
 // CandidateTimeout bounds one candidate probe phase.
 func CandidateTimeout(cfg AetherConfig) time.Duration {
 	cap := candidateCapWarp
+	if cfg.Route == RouteWarp && cfg.Common.ExitLoc != "auto" {
+		cap = candidateCapExit
+	}
 	if cfg.UsesPsiphon() {
 		cap = candidateCapPsiphon
 	}
@@ -694,19 +698,24 @@ func killWaitBounded(proc runningProcess, bound time.Duration) {
 // provider/file/process/probe work. Fail-closed: ExitAddr is only
 // published after a successful probe, and only while this
 // operation is still current and uncancelled.
-func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation, cfg AetherConfig, bound time.Duration) error {
-	bind, err := pickPort()
+func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOperation, cfg AetherConfig, appliedCfg AetherConfig, bound time.Duration, handshake string, detail string) error {
+	ports, err := pickPortBlock(2)
 	if err != nil {
 		return err
 	}
-	opts := LaunchOptions{BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir}
+	opts := LaunchOptions{BindAddr: ports[0], HelperPath: HelperPath(), StateDir: m.dir, HandshakeVia: handshake}
+	if cfg.Route == RouteWarpPsiphon {
+		// PattNG-style deterministic block: final Psiphon exit is
+		// base, internal WARP listener is base+1.
+		opts.PsiphonBind, opts.BindAddr = ports[0], ports[1]
+	}
 	var cleanup []string
 	removeCleanup := func() {
 		for _, p := range cleanup {
 			_ = os.Remove(p)
 		}
 	}
-	if cfg.UsesPsiphon() {
+	if cfg.UsesPsiphon() || handshake != "" {
 		m.mu.Lock()
 		provider := m.provider
 		m.mu.Unlock()
@@ -728,12 +737,6 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 			cleanup = append(cleanup, entriesPath)
 		}
 		opts.ConfigPath, opts.ServerEntries = configPath, entriesPath
-		if cfg.Route == RouteWarpPsiphon {
-			if opts.PsiphonBind, err = pickPort(); err != nil {
-				removeCleanup()
-				return err
-			}
-		}
 		if cp := CapabilityPath(); cp != "" {
 			if _, err := os.Stat(cp); err == nil {
 				opts.CapabilityPath = cp
@@ -754,7 +757,9 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 		removeCleanup()
 		return errCancelled
 	}
-	if m.Status().Phase != "rolling-back" {
+	if detail != "" {
+		m.setDetail(op, detail)
+	} else if m.Status().Phase != "rolling-back" {
 		m.setDetail(op, "starting-engine")
 	}
 	// probeCtx ends with the operation context or the moment the
@@ -764,16 +769,26 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 	defer probeCancel()
 	var regions atomic.Pointer[[]string]
 	var exited atomic.Bool
+	var engineReason atomic.Pointer[string]
 	var holder atomic.Pointer[runningProcess]
 	proc, err := m.starter(launch, m.dir, func(line string) {
 		if r := parseAvailableRegions(line); len(r) > 0 {
 			regions.Store(&r)
 		}
 		if clean := SanitizeLogLine(line); clean != "" {
-			if detail := classifyEngineLine(clean); detail != "" {
-				m.setDetail(op, detail)
+			lower := strings.ToLower(clean)
+			if strings.Contains(lower, "address already in use") || strings.Contains(lower, "bind") && strings.Contains(lower, "in use") {
+				reason := "bind_conflict"
+				engineReason.Store(&reason)
 			}
-			logx.Debug("AETHER: %s", clean)
+			if d := classifyEngineLine(clean); d != "" && detail == "" {
+				m.setDetail(op, d)
+			}
+			if strings.Contains(lower, "error") {
+				logx.Warn("AETHER: %s", clean)
+			} else {
+				logx.Debug("AETHER: %s", clean)
+			}
 		}
 	}, func() {
 		exited.Store(true)
@@ -830,6 +845,9 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 		attemptCtx, cancel := context.WithTimeout(probeCtx, attempt)
 		country, perr := m.probe(attemptCtx, launch.ExitAddr)
 		cancel()
+		if perr == nil && appliedCfg.Route == RouteWarp && appliedCfg.Common.ExitLoc != "auto" && country != appliedCfg.Common.ExitLoc {
+			perr = &Error{Code: "exit_loc_unavailable", Msg: "the probed WARP exit country did not match the requested country"}
+		}
 		if perr == nil {
 			m.mu.Lock()
 			if op.stale || ctx.Err() != nil {
@@ -839,14 +857,14 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 				removeCleanup()
 				return errCancelled
 			}
-			applied := cfg
+			applied := appliedCfg
 			m.applied = &applied
 			if m.status.OperationGeneration == op.gen {
 				m.status.Phase = "connected"
 				m.status.Detail = "connected"
-				m.status.Route, m.status.Protocol = cfg.Route, cfg.Protocol
-				m.status.RequestedRegion = cfg.PsiphonRegion
-				m.status.Identity = cfg.IdentityHash()
+				m.status.Route, m.status.Protocol = appliedCfg.Route, appliedCfg.Protocol
+				m.status.RequestedRegion = appliedCfg.PsiphonRegion
+				m.status.Identity = appliedCfg.IdentityHash()
 				m.status.AppliedGeneration = op.gen
 				m.status.ExitAddr = launch.ExitAddr
 				m.status.ActualRegion = country
@@ -880,6 +898,15 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 	removeCleanup()
 	if ctx.Err() != nil || m.isStale(op) {
 		return errCancelled
+	}
+	if r := engineReason.Load(); r != nil && *r == "bind_conflict" {
+		return &Error{Code: "bind_conflict", Msg: "a local connection port was already in use"}
+	}
+	if exited.Load() {
+		return &Error{Code: "engine_exited", Msg: "the connection engine exited before carrying traffic"}
+	}
+	if appliedCfg.Route == RouteWarp && appliedCfg.Common.ExitLoc != "auto" {
+		return &Error{Code: "exit_loc_unavailable", Msg: "the requested WARP exit country was not found on this network"}
 	}
 	return &Error{Code: "connection_probe_failed", Msg: "the connection did not carry traffic"}
 }

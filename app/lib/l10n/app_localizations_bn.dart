@@ -2753,7 +2753,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get psiphonPencilExitCountry => 'WARP প্রস্থান দেশ';
 
   @override
-  String get psiphonPencilExitHint => 'WARP আপনার জন্য প্রস্থান দেশ বেছে নেয়।';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => 'দ্রুত পুনঃসংযোগ';
@@ -2977,4 +2977,8 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'শুধু WARP রুটে ব্যবহৃত হয় না।';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

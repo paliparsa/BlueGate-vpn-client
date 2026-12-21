@@ -2753,7 +2753,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get psiphonPencilExitCountry => 'Quốc gia thoát WARP';
 
   @override
-  String get psiphonPencilExitHint => 'WARP chọn quốc gia thoát cho bạn.';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => 'Kết nối lại nhanh';
@@ -2977,4 +2977,8 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'Không dùng trên tuyến chỉ WARP.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

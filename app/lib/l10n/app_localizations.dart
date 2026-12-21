@@ -5591,6 +5591,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not used on the WARP-only route.'**
   String get psiphonCountryWarpOnly;
+
+  /// No description provided for @psiphonErrorExitUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.'**
+  String get psiphonErrorExitUnavailable;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

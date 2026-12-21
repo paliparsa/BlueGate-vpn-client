@@ -916,7 +916,7 @@
   "psiphonPencilDns": "通道內 DNS",
   "psiphonPencilDnsHint": "最多 4 個 IP 位址，以逗號分隔。留空：預設。",
   "psiphonPencilExitCountry": "WARP 出口國家",
-  "psiphonPencilExitHint": "WARP 會為您選擇出口國家。",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "快速重新連線",
   "psiphonPencilQuickReconnectHint": "中斷後快速重新連線。",
   "psiphonPencilReconnectDelay": "重新連線延遲（秒）",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "所有設定都將回復為提供的設定，包括路由、通訊協定和國家/地區。在您點按「儲存」之前不會儲存任何內容。",
   "psiphonSettings": "Psiphon 設定",
   "psiphonConnectedTo": "已連接到{country}",
-  "psiphonCountryWarpOnly": "僅 WARP 路線不使用。"
+  "psiphonCountryWarpOnly": "僅 WARP 路線不使用。",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

@@ -80,7 +80,8 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     'authorized_config_expired' ||
     'dedicated_broken' => l.psiphonErrorConfig,
     'cancelled' => l.psiphonCancelled,
-    'engine_exited' => l.psiphonErrorStart,
+    'engine_exited' || 'bind_conflict' => l.psiphonErrorStart,
+    'exit_loc_unavailable' => l.psiphonErrorExitUnavailable,
     'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
     'engine_start_failed' => l.psiphonErrorStart,
     'warp_key_register_failed' ||
@@ -100,7 +101,7 @@ String psiphonDetailText(AppLocalizations l, String detail) => switch (detail) {
   'starting-engine' => l.psiphonDetailStarting,
   'scanning' => l.psiphonDetailScanning,
   'handshake' => l.psiphonDetailHandshake,
-  'exit-loc' => l.psiphonDetailExitLoc,
+  'exit-loc' || 'exit-direct' || 'exit-handshake' || 'exit-nat64' => l.psiphonDetailExitLoc,
   'probing' => l.psiphonDetailProbing,
   'rolling-back' => l.psiphonDetailRollingBack,
   'cancelling' => l.psiphonDetailCancelling,

@@ -916,7 +916,7 @@
   "psiphonPencilDns": "DNS dentro do túnel",
   "psiphonPencilDnsHint": "Até 4 endereços IP, separados por vírgulas. Vazio: padrão.",
   "psiphonPencilExitCountry": "País de saída WARP",
-  "psiphonPencilExitHint": "O WARP escolhe o país de saída para você.",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "Reconexão rápida",
   "psiphonPencilQuickReconnectHint": "Reconectar rapidamente após uma queda.",
   "psiphonPencilReconnectDelay": "Atraso de reconexão (segundos)",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "Todas as definições voltam à configuração fornecida, incluindo a rota, o protocolo e o país. Nada é guardado até tocar em Guardar.",
   "psiphonSettings": "Definições do Psiphon",
   "psiphonConnectedTo": "Ligado a {country}",
-  "psiphonCountryWarpOnly": "Não é usado na rota só WARP."
+  "psiphonCountryWarpOnly": "Não é usado na rota só WARP.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

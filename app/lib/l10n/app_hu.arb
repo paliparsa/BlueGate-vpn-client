@@ -916,7 +916,7 @@
   "psiphonPencilDns": "DNS az alagútban",
   "psiphonPencilDnsHint": "Legfeljebb 4 IP-cím, vesszővel elválasztva. Üres: alapértelmezett.",
   "psiphonPencilExitCountry": "WARP kilépő ország",
-  "psiphonPencilExitHint": "A WARP választja ki helyetted a kilépő országot.",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "Gyors újracsatlakozás",
   "psiphonPencilQuickReconnectHint": "Szakadás után gyors újracsatlakozás.",
   "psiphonPencilReconnectDelay": "Újracsatlakozási késleltetés (másodperc)",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "Minden beállítás visszaáll a kapott konfigurációra, az útvonalat, a protokollt és az országot is beleértve. Semmi sem mentődik, amíg a Mentésre nem koppint.",
   "psiphonSettings": "Psiphon-beállítások",
   "psiphonConnectedTo": "Csatlakozva: {country}",
-  "psiphonCountryWarpOnly": "Csak WARP útvonalon nem használatos."
+  "psiphonCountryWarpOnly": "Csak WARP útvonalon nem használatos.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

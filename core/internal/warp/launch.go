@@ -29,6 +29,7 @@ type LaunchOptions struct {
 	ServerEntries  string // sanitized authorized entries file, optional
 	StateDir       string // private engine/psiphon state dir
 	CapabilityPath string // capability.json to validate at runtime
+	HandshakeVia   string // manual WARP country helper region (core-owned)
 }
 
 // BuildLaunch maps normalized settings to engine argv/env. Psiphon routes
@@ -40,6 +41,12 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 	}
 	if o.BindAddr == "" {
 		return Launch{}, errors.New("aether launch: bind address is required")
+	}
+	if o.PsiphonBind != "" && o.PsiphonBind == o.BindAddr {
+		return Launch{}, &Error{Code: "bind_conflict", Msg: "the WARP and Psiphon listeners cannot share a port"}
+	}
+	if o.HandshakeVia != "" && (!validCountry(o.HandshakeVia) || cfg.Route != RouteWarp || cfg.Common.ExitLoc != o.HandshakeVia) {
+		return Launch{}, errors.New("aether launch: invalid handshake-via country")
 	}
 	args := []string{"--bind", o.BindAddr}
 	exit := o.BindAddr
@@ -71,6 +78,9 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		}
 		if cfg.Common.ExitLoc != "auto" {
 			args = append(args, "--exit-loc", cfg.Common.ExitLoc)
+		}
+		if o.HandshakeVia != "" {
+			args = append(args, "--handshake-via", o.HandshakeVia)
 		}
 		if cfg.Common.QuickReconnect {
 			args = append(args, "--quick-reconnect")
@@ -141,7 +151,7 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		}
 	}
 	env := []string{"AETHER_TOR=off"}
-	if cfg.UsesPsiphon() {
+	if cfg.UsesPsiphon() || o.HandshakeVia != "" {
 		if o.HelperPath == "" {
 			return Launch{}, &Error{Code: "psiphon_helper_missing", Msg: "the Psiphon helper is not part of this build"}
 		}
@@ -160,7 +170,9 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if o.ConfigPath == "" {
 			return Launch{}, ErrAuthorizedConfigMissing
 		}
-		if cfg.Route == RoutePsiphon {
+		if o.HandshakeVia != "" {
+			env = append(env, "AETHER_PSIPHON=off")
+		} else if cfg.Route == RoutePsiphon {
 			args = append(args, "--psiphon-only")
 			env = append(env, "AETHER_PSIPHON=only")
 		} else {
@@ -178,13 +190,13 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if o.StateDir != "" {
 			args = append(args, "--psiphon-dir", filepath.Join(o.StateDir, "psiphon"))
 		}
-		if cfg.PsiphonRegion != "auto" {
+		if o.HandshakeVia == "" && cfg.PsiphonRegion != "auto" {
 			args = append(args, "--psiphon-region", cfg.PsiphonRegion)
 		}
-		if cfg.Psiphon.Connection != PsiphonAuto {
+		if o.HandshakeVia == "" && cfg.Psiphon.Connection != PsiphonAuto {
 			args = append(args, "--psiphon-mode", cfg.Psiphon.Connection)
 		}
-		if cfg.Psiphon.Connection != PsiphonDirect && len(cfg.Psiphon.CDNSets) > 0 {
+		if o.HandshakeVia == "" && cfg.Psiphon.Connection != PsiphonDirect && len(cfg.Psiphon.CDNSets) > 0 {
 			args = append(args, "--psiphon-cdn-sets", strings.Join(cfg.Psiphon.CDNSets, ","))
 		}
 		env = append(env, "AETHER_PSIPHON_READY_SECS="+strconv.Itoa(cfg.Psiphon.ReadyTimeoutSeconds))

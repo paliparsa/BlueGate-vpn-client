@@ -926,7 +926,7 @@
   "psiphonPencilDns": "DNS داخل تونل",
   "psiphonPencilDnsHint": "حداکثر ۴ آدرس IP، با ویرگول جدا کن. خالی: پیش‌فرض.",
   "psiphonPencilExitCountry": "کشور خروجی WARP",
-  "psiphonPencilExitHint": "WARP کشور خروجی را خودش انتخاب می‌کند.",
+  "psiphonPencilExitHint": "کشور درخواستی WARP است و تضمینی نیست؛ اول مستقیم، بعد با شروع اتصال از همان کشور تلاش می‌شود.",
   "psiphonPencilQuickReconnect": "اتصال مجدد سریع",
   "psiphonPencilQuickReconnectHint": "بعد از قطع شدن، سریع دوباره وصل شو.",
   "psiphonPencilReconnectDelay": "تاخیر اتصال مجدد (ثانیه)",
@@ -997,5 +997,6 @@
   "psiphonCatalogResetAllBody": "همه تنظیمات به کانفیگ ارائه‌شده برمی‌گردد، از جمله مسیر، پروتکل و کشور. تا وقتی ذخیره را نزنی چیزی ذخیره نمی‌شود.",
   "psiphonSettings": "تنظیمات سایفون",
   "psiphonConnectedTo": "متصل به {country}",
-  "psiphonCountryWarpOnly": "در مسیر فقط WARP استفاده نمی‌شود."
+  "psiphonCountryWarpOnly": "در مسیر فقط WARP استفاده نمی‌شود.",
+  "psiphonErrorExitUnavailable": "کشور درخواستی WARP روی این شبکه پیدا نشد. برای همان کشور WARP + Psiphon را امتحان کن."
 }

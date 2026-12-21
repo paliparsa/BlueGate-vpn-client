@@ -2753,7 +2753,7 @@ class AppLocalizationsAz extends AppLocalizations {
   String get psiphonPencilExitCountry => 'WARP çıxış ölkəsi';
 
   @override
-  String get psiphonPencilExitHint => 'WARP çıxış ölkəsini sizin üçün seçir.';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => 'Sürətli yenidən qoşulma';
@@ -2977,4 +2977,8 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'Yalnız WARP marşrutunda istifadə olunmur.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

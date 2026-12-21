@@ -2758,7 +2758,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get psiphonPencilExitCountry => 'WARP exit country';
 
   @override
-  String get psiphonPencilExitHint => 'WARP picks the exit country for you.';
+  String get psiphonPencilExitHint => 'Requested WARP country, best effort: direct first, then starting the connection from that country.';
 
   @override
   String get psiphonPencilQuickReconnect => 'Quick reconnect';
@@ -2982,4 +2982,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get psiphonCountryWarpOnly => 'Not used on the WARP-only route.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

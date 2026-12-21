@@ -916,7 +916,7 @@
   "psiphonPencilDns": "DNS داخل النفق",
   "psiphonPencilDnsHint": "حتى 4 عناوين IP، مفصولة بفواصل. فارغ: الافتراضي.",
   "psiphonPencilExitCountry": "بلد خروج WARP",
-  "psiphonPencilExitHint": "يختار WARP بلد الخروج عنك.",
+  "psiphonPencilExitHint": "Requested WARP country, best effort: direct first, then starting the connection from that country.",
   "psiphonPencilQuickReconnect": "إعادة اتصال سريعة",
   "psiphonPencilQuickReconnectHint": "إعادة الاتصال بسرعة بعد الانقطاع.",
   "psiphonPencilReconnectDelay": "تأخير إعادة الاتصال (ثوانٍ)",
@@ -987,5 +987,6 @@
   "psiphonCatalogResetAllBody": "تعود كل الإعدادات إلى الإعداد المقدّم، بما في ذلك المسار والبروتوكول والدولة. لا يُحفظ شيء حتى تضغط حفظ.",
   "psiphonSettings": "إعدادات Psiphon",
   "psiphonConnectedTo": "متصل بـ{country}",
-  "psiphonCountryWarpOnly": "لا يُستخدم في مسار WARP فقط."
+  "psiphonCountryWarpOnly": "لا يُستخدم في مسار WARP فقط.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }
