@@ -168,6 +168,11 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
     with WidgetsBindingObserver {
   String? _error;
   bool _waiting = false;
+
+  /// Package 3: on device_limit, the active devices the shop
+  /// listed (or a code-authenticated fetch), so an old device can
+  /// be removed here and sign-in retried without leaving.
+  List<LicenseDevice> _limitDevices = const [];
   bool _cancelled = false;
   late BlueGateSignInMode _mode = widget.initialMode;
   final _code = TextEditingController();
@@ -344,15 +349,34 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
       _error = null;
     });
     try {
-      await activateLicense(widget.core, widget.store, _code.text);
+      await activateLicense(
+        widget.core,
+        widget.store,
+        _code.text,
+        client: widget.client,
+      );
       if (mounted) Navigator.pop(context, true);
     } on LicenseException catch (e) {
-      if (mounted) {
-        setState(() {
-          _waiting = false;
-          _error = _errorText(e.kind);
-        });
+      if (!mounted) return;
+      var devices = e.devices;
+      if (e.kind == LicenseErrorKind.deviceLimit && devices.isEmpty) {
+        try {
+          devices = (await _client.devices(
+            code: _code.text,
+            currentDeviceId: widget.store.deviceId,
+          )).devices;
+        } on Object {
+          devices = const [];
+        }
       }
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _error = _errorText(e.kind);
+        _limitDevices = e.kind == LicenseErrorKind.deviceLimit
+            ? devices
+            : const [];
+      });
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -360,6 +384,36 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
           _error = _errorText(LicenseErrorKind.server);
         });
       }
+    }
+  }
+
+  Future<void> _removeLimitDevice(LicenseDevice device) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _waiting = true);
+    try {
+      final result = await _client.removeDevice(
+        device.id,
+        code: _code.text,
+        currentDeviceId: widget.store.deviceId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _limitDevices = result.devices;
+        _error = l.licenseDeviceRemoved;
+      });
+    } on LicenseException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _error = _errorText(e.kind);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _waiting = false;
+        _error = _errorText(LicenseErrorKind.server);
+      });
     }
   }
 
@@ -462,6 +516,43 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
             if (_error != null) ...[
               const SizedBox(height: BgSpacing.md),
               Text(_error!, style: const TextStyle(color: BgColors.statusRed)),
+            ],
+            if (_limitDevices.isNotEmpty) ...[
+              const SizedBox(height: BgSpacing.md),
+              Text(
+                l.deviceLimitRemoveHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              for (final device in _limitDevices)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    device.platform == 'android'
+                        ? Icons.smartphone_rounded
+                        : Icons.computer_rounded,
+                    size: 20,
+                  ),
+                  title: Text(
+                    device.name.isEmpty ? device.platform : device.name,
+                  ),
+                  subtitle: Text(
+                    [
+                      if (device.current) l.licenseDeviceCurrent,
+                      if (device.platform.isNotEmpty) device.platform,
+                      if (device.city.isNotEmpty) device.city,
+                      if (device.country.isNotEmpty) device.country,
+                    ].join(' · '),
+                  ),
+                  trailing: device.current
+                      ? null
+                      : IconButton(
+                          tooltip: l.licenseDeviceRemove,
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: _waiting
+                              ? null
+                              : () => _removeLimitDevice(device),
+                        ),
+                ),
             ],
           ],
         ),

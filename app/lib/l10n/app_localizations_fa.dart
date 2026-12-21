@@ -3232,4 +3232,52 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get settingsResetSubtitle => 'برگرداندن تنظیمات به حالت پیش‌فرض';
+
+  @override
+  String get licenseAccesses => 'دسترسی‌های پلن';
+
+  @override
+  String get accessBlueGate => 'کانفیگ‌های BlueGate';
+
+  @override
+  String get accessMozilla => 'Mozilla';
+
+  @override
+  String get accessPsiphon => 'Psiphon / WARP';
+
+  @override
+  String get accessPersonal => 'پروفایل‌های شخصی';
+
+  @override
+  String get accessDecoy => 'SNI Spoofing';
+
+  @override
+  String get accessCatalog => 'کاتالوگ مدیر';
+
+  @override
+  String get accessNotInPlan => 'در پلن شما نیست. اطلاعاتتان حفظ می‌شود.';
+
+  @override
+  String get licenseDevicesTitle => 'دستگاه‌های فعال';
+
+  @override
+  String get licenseDeviceCurrent => 'این دستگاه';
+
+  @override
+  String get licenseDeviceRemove => 'حذف دستگاه';
+
+  @override
+  String get licenseDeviceRemoveConfirm =>
+      'این دستگاه حذف شود؟ تا ورود دوباره دسترسی نخواهد داشت.';
+
+  @override
+  String get licenseDeviceRemoved => 'دستگاه حذف شد';
+
+  @override
+  String get licenseDevicesEmpty =>
+      'هنوز فهرست دستگاه‌ها نیامده. برای دریافت، به‌روزرسانی کنید.';
+
+  @override
+  String get deviceLimitRemoveHint =>
+      'یک دستگاه قدیمی را حذف کنید، بعد دوباره وارد شوید.';
 }

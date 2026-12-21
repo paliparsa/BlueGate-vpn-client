@@ -1810,5 +1810,20 @@
   "settingsLogsSubtitle": "Connection and app messages",
   "settingsAboutSubtitle": "Version and app information",
   "settingsAdvancedSubtitle": "Ports, dashboard and technical options",
-  "settingsResetSubtitle": "Restore the default settings"
+  "settingsResetSubtitle": "Restore the default settings",
+  "licenseAccesses": "Plan access",
+  "accessBlueGate": "BlueGate configs",
+  "accessMozilla": "Mozilla",
+  "accessPsiphon": "Psiphon / WARP",
+  "accessPersonal": "Personal profiles",
+  "accessDecoy": "SNI Spoofing",
+  "accessCatalog": "Admin catalog",
+  "accessNotInPlan": "Not included in your plan. Your data is kept.",
+  "licenseDevicesTitle": "Active devices",
+  "licenseDeviceCurrent": "This device",
+  "licenseDeviceRemove": "Remove device",
+  "licenseDeviceRemoveConfirm": "Remove this device? It will lose access until it signs in again.",
+  "licenseDeviceRemoved": "Device removed",
+  "licenseDevicesEmpty": "No device list yet. Refresh to load it.",
+  "deviceLimitRemoveHint": "Remove an old device, then sign in again."
 }

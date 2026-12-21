@@ -503,6 +503,15 @@ void main() {
       final s = await XrayProfileStore.load(dir.path);
       s.licenseToken = deviceToken;
       s.licenseActive = true;
+      // Real signed paid fixture for bgt_test-device-token, so the
+      // entitlement (and catalog gate) survives the sealed reload.
+      s.entitlementState = EntitlementState.fromResponse({
+        'kind': 'paid',
+        'licenseStatus': 'active',
+        'entitlements': {for (final e in Entitlement.values) e.name: true},
+        'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZGV2MSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.SdqB1DtDiB6q4lrCTq6-DDFy7D_c1y1mNHl5GUojOcg',
+        'entitlementValidUntil': 1893456000000,
+      }, deviceToken: deviceToken);
       s.applyAetherCatalog(signedCatalog());
       final item = s.selectedAetherCatalogItem!;
       s.saveAetherCatalogOverride(

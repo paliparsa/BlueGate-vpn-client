@@ -305,6 +305,18 @@ Widget _engineSwitch(
   VoidCallback? onOpenProfiles,
 }) {
   final l = AppLocalizations.of(context);
+  // Package 3: a mode outside the plan's accesses shows locked
+  // and explains itself instead of switching/connecting.
+  final planLocked = profiles.hasLicense && profiles.planAccesses.isNotEmpty;
+  bool locked(EngineMode mode) =>
+      planLocked &&
+      switch (mode) {
+        EngineMode.mozilla => !profiles.accessAllowed('mozilla'),
+        EngineMode.xray =>
+          !profiles.accessAllowed('blueGate') &&
+              !profiles.accessAllowed('personal'),
+        EngineMode.aether => !profiles.accessAllowed('psiphon'),
+      };
   return _ModeSwitch(
     palette: p,
     selected: profiles.mode.name,
@@ -312,6 +324,10 @@ Widget _engineSwitch(
         ? null
         : (value) async {
             final mode = EngineMode.values.byName(value);
+            if (locked(mode) && mode != profiles.mode) {
+              showError(context, l.accessNotInPlan);
+              return;
+            }
             if (mode == EngineMode.xray && profiles.selected == null) {
               // No config yet: the BlueGate storefront, not a dead end.
               profiles.openBlueGateTabOnce = true;
@@ -346,21 +362,27 @@ Widget _engineSwitch(
     modes: [
       (
         value: 'mozilla',
-        icon: Icons.public_rounded,
+        icon: locked(EngineMode.mozilla)
+            ? Icons.lock_rounded
+            : Icons.public_rounded,
         label: l.engineMozilla,
-        tooltip: '',
+        tooltip: locked(EngineMode.mozilla) ? l.accessNotInPlan : '',
       ),
       (
         value: 'xray',
-        icon: Icons.list_alt_rounded,
+        icon: locked(EngineMode.xray)
+            ? Icons.lock_rounded
+            : Icons.list_alt_rounded,
         label: l.engineBlueGate,
-        tooltip: '',
+        tooltip: locked(EngineMode.xray) ? l.accessNotInPlan : '',
       ),
       (
         value: 'aether',
-        icon: Icons.shield_outlined,
+        icon: locked(EngineMode.aether)
+            ? Icons.lock_rounded
+            : Icons.shield_outlined,
         label: l.navPsiphon,
-        tooltip: '',
+        tooltip: locked(EngineMode.aether) ? l.accessNotInPlan : '',
       ),
     ],
   );

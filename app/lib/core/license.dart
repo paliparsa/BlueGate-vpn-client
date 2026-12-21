@@ -13,6 +13,14 @@ import 'profile_editor.dart' show sha256Hex;
 /// TypeError that wedges the sign-in dialog (audit important 7).
 String? _strOrNull(Object? v) => v is String ? v : null;
 
+Map<String, bool> _accessesFrom(Object? v) => {
+  if (v is Map)
+    for (final e in v.entries)
+      if (e.key is String && e.value is bool) e.key as String: e.value as bool,
+};
+
+bool? _boolOrNull(Object? v) => v is bool ? v : null;
+
 /// BlueGate license activation against the BlueGateShop API. The shop
 /// validates the code, caps devices, and returns the customer's
 /// configs; the app never sees the subscription URL behind them.
@@ -118,10 +126,23 @@ enum LicenseErrorKind {
 }
 
 class LicenseException implements Exception {
-  const LicenseException(this.kind, [this.status = 0, this.retryAfter]);
+  const LicenseException(
+    this.kind, [
+    this.status = 0,
+    this.retryAfter,
+    this.devices = const [],
+    this.deviceCount = 0,
+    this.deviceCap = 0,
+  ]);
 
   final LicenseErrorKind kind;
   final int status;
+
+  /// On device_limit the shop may list the active devices so the
+  /// app can offer removing an old one and retrying in place.
+  final List<LicenseDevice> devices;
+  final int deviceCount;
+  final int deviceCap;
 
   /// Server-requested wait before retrying, when it sent one.
   final Duration? retryAfter;
@@ -139,6 +160,82 @@ class LicenseException implements Exception {
   String toString() => 'LicenseException(${kind.name}, $status)';
 }
 
+/// One active device on the license (package 3 device list).
+/// Ids are the shop's device record ids; names/platforms are
+/// display only. [current] marks this device when the shop (or
+/// the local device id) says so.
+class LicenseDevice {
+  const LicenseDevice({
+    required this.id,
+    this.name = '',
+    this.platform = '',
+    this.appVersion = '',
+    this.city = '',
+    this.country = '',
+    this.createdAt = 0,
+    this.lastSeenAt = 0,
+    this.current = false,
+  });
+
+  final String id;
+  final String name;
+  final String platform;
+  final String appVersion;
+  final String city;
+  final String country;
+  final int createdAt;
+  final int lastSeenAt;
+  final bool current;
+
+  LicenseDevice copyWith({bool? current}) => LicenseDevice(
+    id: id,
+    name: name,
+    platform: platform,
+    appVersion: appVersion,
+    city: city,
+    country: country,
+    createdAt: createdAt,
+    lastSeenAt: lastSeenAt,
+    current: current ?? this.current,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'platform': platform,
+    'app_version': appVersion,
+    'city': city,
+    'country': country,
+    'created_at': createdAt,
+    'last_seen_at': lastSeenAt,
+    'current': current,
+  };
+
+  static LicenseDevice? fromJson(Object? j) {
+    if (j is! Map) return null;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    String str(Object? v) => v is String ? v : '';
+    final id = str(j['id']);
+    if (id.isEmpty || id.length > 128) return null;
+    return LicenseDevice(
+      id: id,
+      name: str(j['name']),
+      platform: str(j['platform']),
+      appVersion: str(j['appVersion'] ?? j['app_version']),
+      city: str(j['city']),
+      country: str(j['country']),
+      createdAt: num_(j['createdAt'] ?? j['created_at']),
+      lastSeenAt: num_(j['lastSeenAt'] ?? j['last_seen_at']),
+      current: j['current'] == true,
+    );
+  }
+
+  static List<LicenseDevice> listFrom(Object? j) => [
+    if (j is List)
+      for (final d in j.take(50)) ?LicenseDevice.fromJson(d),
+  ];
+}
+
 /// What the shop says about the subscription behind the license.
 class LicenseInfo {
   const LicenseInfo({
@@ -150,6 +247,11 @@ class LicenseInfo {
     required this.deviceCount,
     required this.deviceCap,
     required this.configsUpdatedAt,
+    this.planKind = '',
+    this.trafficMode = '',
+    this.accesses = const {},
+    this.deliveryMode = '',
+    this.configsExpected,
   });
 
   final String planName;
@@ -164,6 +266,46 @@ class LicenseInfo {
   final int deviceCount;
   final int deviceCap;
   final int configsUpdatedAt;
+
+  /// App-subscription metadata from the shop (v1.81+). Older shop
+  /// answers omit these; empty/null means "not stated", never a
+  /// licence to treat a broken volume answer as access-only.
+  final String planKind;
+  final String trafficMode;
+  final Map<String, bool> accesses;
+  final String deliveryMode;
+  final bool? configsExpected;
+
+  /// Whether an empty BlueGate config list is the intended state:
+  /// an access-only plan, BlueGate access switched off, or the
+  /// shop explicitly saying no configs are expected. An explicit
+  /// configsExpected=true wins over stale plan fields.
+  bool get configsNotExpected => configsExpected != null
+      ? !configsExpected!
+      : trafficMode == 'access' || accesses['blueGate'] == false;
+
+  bool access(String key) => accesses[key] == true;
+
+  /// Fill metadata this answer omitted from another answer for the
+  /// same license (Telegram poll -> configs, switch -> configs).
+  LicenseInfo withMetadataFrom(LicenseInfo? other) {
+    if (other == null) return this;
+    return LicenseInfo(
+      planName: planName.isNotEmpty ? planName : other.planName,
+      status: status.isNotEmpty ? status : other.status,
+      expiryTime: expiryTime != 0 ? expiryTime : other.expiryTime,
+      usedBytes: usedBytes,
+      totalBytes: totalBytes != 0 ? totalBytes : other.totalBytes,
+      deviceCount: deviceCount != 0 ? deviceCount : other.deviceCount,
+      deviceCap: deviceCap != 0 ? deviceCap : other.deviceCap,
+      configsUpdatedAt: configsUpdatedAt,
+      planKind: planKind.isNotEmpty ? planKind : other.planKind,
+      trafficMode: trafficMode.isNotEmpty ? trafficMode : other.trafficMode,
+      accesses: accesses.isNotEmpty ? accesses : other.accesses,
+      deliveryMode: deliveryMode.isNotEmpty ? deliveryMode : other.deliveryMode,
+      configsExpected: configsExpected ?? other.configsExpected,
+    );
+  }
 
   /// Expiry within the next three days (already-expired counts too;
   /// the inactive state is shown separately by the caller).
@@ -194,6 +336,10 @@ class LicenseInfo {
       expiryTime > 0 &&
       expiryTime <= (now ?? DateTime.now()).millisecondsSinceEpoch;
 
+  /// Finite volume fully used (access-only/time plans carry
+  /// totalBytes 0 and never deplete by volume).
+  bool get depleted => totalBytes > 0 && usedBytes >= totalBytes;
+
   /// 0..1 of a finite quota; null when unlimited.
   double? get quotaFraction =>
       totalBytes > 0 ? (usedBytes / totalBytes).clamp(0, 1) : null;
@@ -211,6 +357,11 @@ class LicenseInfo {
     'device_count': deviceCount,
     'device_cap': deviceCap,
     'configs_updated_at': configsUpdatedAt,
+    'plan_kind': planKind,
+    'traffic_mode': trafficMode,
+    'accesses': accesses,
+    'delivery_mode': deliveryMode,
+    'configs_expected': configsExpected,
   };
 
   static LicenseInfo? fromJson(Object? j) {
@@ -225,6 +376,13 @@ class LicenseInfo {
       deviceCount: num_(j['device_count']),
       deviceCap: num_(j['device_cap']),
       configsUpdatedAt: num_(j['configs_updated_at']),
+      planKind: '${j['planKind'] ?? j['plan_kind'] ?? ''}',
+      trafficMode: '${j['trafficMode'] ?? j['traffic_mode'] ?? ''}',
+      accesses: _accessesFrom(j['accesses']),
+      deliveryMode: '${j['deliveryMode'] ?? j['delivery_mode'] ?? ''}',
+      configsExpected: _boolOrNull(
+        j['configsExpected'] ?? j['configs_expected'],
+      ),
     );
   }
 }
@@ -238,6 +396,7 @@ class LicenseResult {
     this.entitlements,
     this.licenses = const [],
     this.aetherCatalog,
+    this.devices = const [],
   });
 
   /// Only on activate; re-activation rotates it.
@@ -258,6 +417,10 @@ class LicenseResult {
   /// catalog. A present-but-empty or untrusted catalog replaces
   /// the cache with nothing usable.
   final AetherCatalogState? aetherCatalog;
+
+  /// Active devices when the shop sent the list (package 3);
+  /// empty from an older shop answer.
+  final List<LicenseDevice> devices;
 }
 
 /// One app area the shop admin can open or close per license kind.
@@ -307,6 +470,15 @@ class EntitlementState {
     this.receivedAt = 0,
     this.lastSeenAt = 0,
     this.signatureValid = true,
+    this.accesses = const {},
+    this.planKind = '',
+    this.trafficMode = '',
+    this.configsExpected,
+    this.expiryTime = 0,
+    this.totalBytes = 0,
+    this.usedBytes = 0,
+    this.deviceCap = 0,
+    this.deviceCount = 0,
   });
 
   /// 'trial' or 'paid'.
@@ -332,8 +504,41 @@ class EntitlementState {
   /// False when the stored/response token failed verification.
   final bool signatureValid;
 
+  /// Package 3 access snapshot: per-plan accesses (blueGate,
+  /// mozilla, psiphon, personal, decoy, catalog) plus the plan
+  /// shape. Signed when the shop puts them in the token payload
+  /// (authoritative; a response/storage mismatch locks every
+  /// gate); otherwise taken from the answer's accessSnapshot /
+  /// subscription meta and bounded by the same signed window.
+  /// Empty accesses = legacy volume/bundled/trial answer: no
+  /// per-plan restriction beyond the entitlements themselves.
+  final Map<String, bool> accesses;
+  final String planKind;
+  final String trafficMode;
+  final bool? configsExpected;
+  final int expiryTime;
+  final int totalBytes;
+  final int usedBytes;
+  final int deviceCap;
+  final int deviceCount;
+
+  /// Whether [key] access is open. Unstated (legacy) means open;
+  /// the entitlement gates still apply on top.
+  bool accessAllowed(String key) => accesses.isEmpty || accesses[key] == true;
+
+  bool get configsNotExpected => configsExpected != null
+      ? !configsExpected!
+      : trafficMode == 'access' || accesses['blueGate'] == false;
+
   bool get isTrial => kind == 'trial';
-  bool get isActive => status == 'active';
+
+  /// Active, or volume-depleted with non-BlueGate accesses still
+  /// effective (shop package 3: volume cutoff closes BlueGate +
+  /// Decoy only; Mozilla/Psiphon/personal run to expiry). A hard
+  /// depleted/revoked/expired snapshot has every access false.
+  bool get isActive =>
+      status == 'active' ||
+      (status == 'depleted' && accesses.values.any((v) => v));
 
   bool allows(Entitlement e, [DateTime? now]) {
     if (!signatureValid || !isActive || !(open[e] ?? false)) return false;
@@ -356,6 +561,15 @@ class EntitlementState {
       receivedAt: receivedAt,
       lastSeenAt: ms,
       signatureValid: signatureValid,
+      accesses: accesses,
+      planKind: planKind,
+      trafficMode: trafficMode,
+      configsExpected: configsExpected,
+      expiryTime: expiryTime,
+      totalBytes: totalBytes,
+      usedBytes: usedBytes,
+      deviceCap: deviceCap,
+      deviceCount: deviceCount,
     );
   }
 
@@ -368,6 +582,15 @@ class EntitlementState {
     issuedAt: issuedAt,
     receivedAt: receivedAt,
     lastSeenAt: lastSeenAt,
+    accesses: accesses,
+    planKind: planKind,
+    trafficMode: trafficMode,
+    configsExpected: configsExpected,
+    expiryTime: expiryTime,
+    totalBytes: totalBytes,
+    usedBytes: usedBytes,
+    deviceCap: deviceCap,
+    deviceCount: deviceCount,
   );
 
   Map<String, Object?> toJson() => {
@@ -379,6 +602,15 @@ class EntitlementState {
     'issued_at': issuedAt,
     'received_at': receivedAt,
     'last_seen_at': lastSeenAt,
+    'accesses': accesses,
+    'plan_kind': planKind,
+    'traffic_mode': trafficMode,
+    'configs_expected': configsExpected,
+    'expiry_time': expiryTime,
+    'total_bytes': totalBytes,
+    'used_bytes': usedBytes,
+    'device_cap': deviceCap,
+    'device_count': deviceCount,
   };
 
   static EntitlementState? fromJson(Object? j, {String? deviceToken}) {
@@ -397,6 +629,15 @@ class EntitlementState {
       issuedAt: num_(j['issued_at']),
       receivedAt: num_(j['received_at']),
       lastSeenAt: num_(j['last_seen_at']),
+      accesses: _accessesFrom(j['accesses']),
+      planKind: '${j['plan_kind'] ?? ''}',
+      trafficMode: '${j['traffic_mode'] ?? ''}',
+      configsExpected: _boolOrNull(j['configs_expected']),
+      expiryTime: num_(j['expiry_time']),
+      totalBytes: num_(j['total_bytes']),
+      usedBytes: num_(j['used_bytes']),
+      deviceCap: num_(j['device_cap']),
+      deviceCount: num_(j['device_count']),
     );
     return state._verified(deviceToken);
   }
@@ -410,6 +651,12 @@ class EntitlementState {
     final raw = j['entitlements'];
     if (raw is! Map) return null;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final snap = j['accessSnapshot'] is Map
+        ? j['accessSnapshot'] as Map
+        : const {};
+    final sub = j['subscription'] is Map ? j['subscription'] as Map : const {};
+    Object? pick(String key) => snap[key] ?? sub[key] ?? j[key];
     final state = EntitlementState(
       kind: '${j['kind'] ?? 'paid'}',
       status: '${j['licenseStatus'] ?? ''}',
@@ -420,6 +667,17 @@ class EntitlementState {
       token: _strOrNull(j['entitlementToken']),
       receivedAt: nowMs,
       lastSeenAt: nowMs,
+      accesses: _accessesFrom(
+        snap['effectiveAccesses'] ?? j['accesses'] ?? pick('accesses'),
+      ),
+      planKind: '${pick('planKind') ?? ''}',
+      trafficMode: '${pick('trafficMode') ?? ''}',
+      configsExpected: _boolOrNull(pick('configsExpected')),
+      expiryTime: num_(pick('expiryTime')),
+      totalBytes: num_(pick('totalBytes')),
+      usedBytes: num_(pick('usedBytes')),
+      deviceCap: num_(j['deviceCap'] ?? pick('deviceCap')),
+      deviceCount: num_(j['deviceCount'] ?? pick('deviceCount')),
     );
     return state._verified(deviceToken ?? _strOrNull(j['token']));
   }
@@ -446,7 +704,7 @@ class EntitlementState {
       for (final e in Entitlement.values) e: ents[e.name] == true,
     };
     final matches =
-        payload['v'] == 2 &&
+        (payload['v'] == 2 || payload['v'] == 3) &&
         payload['kind'] == kind &&
         payload['status'] == status &&
         payload['exp'] == validUntil &&
@@ -456,6 +714,30 @@ class EntitlementState {
         );
     if (!matches) return _withValid(false);
     final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
+    // Package 3: a signed access snapshot in the payload is
+    // authoritative. Tampering with the stored/response copy of
+    // any signed field locks every gate, like the entitlements.
+    final snap = payload['accessSnapshot'] is Map
+        ? payload['accessSnapshot'] as Map
+        : payload;
+    int pnum(String key) => snap[key] is num ? (snap[key] as num).toInt() : 0;
+    final signedAccesses = _accessesFrom(
+      snap['effectiveAccesses'] ?? snap['accesses'],
+    );
+    bool mapEq(Map<String, bool> a, Map<String, bool> b) =>
+        a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+    if (signedAccesses.isNotEmpty &&
+        accesses.isNotEmpty &&
+        !mapEq(signedAccesses, accesses)) {
+      return _withValid(false);
+    }
+    String pstr(String key) => snap[key] is String ? snap[key] as String : '';
+    final signedConfigsExpected = _boolOrNull(snap['configsExpected']);
+    if (signedConfigsExpected != null &&
+        configsExpected != null &&
+        signedConfigsExpected != configsExpected) {
+      return _withValid(false);
+    }
     return EntitlementState(
       kind: kind,
       status: status,
@@ -466,6 +748,19 @@ class EntitlementState {
       receivedAt: receivedAt == 0 ? iat : receivedAt,
       lastSeenAt: max(lastSeenAt, iat),
       signatureValid: true,
+      accesses: signedAccesses.isNotEmpty ? signedAccesses : accesses,
+      planKind: pstr('planKind').isNotEmpty ? pstr('planKind') : planKind,
+      trafficMode: pstr('trafficMode').isNotEmpty
+          ? pstr('trafficMode')
+          : trafficMode,
+      configsExpected: signedConfigsExpected ?? configsExpected,
+      expiryTime: pnum('expiryTime') != 0 ? pnum('expiryTime') : expiryTime,
+      totalBytes: pnum('totalBytes') != 0 ? pnum('totalBytes') : totalBytes,
+      usedBytes: snap['usedBytes'] is num ? pnum('usedBytes') : usedBytes,
+      deviceCap: pnum('deviceCap') != 0 ? pnum('deviceCap') : deviceCap,
+      deviceCount: snap['deviceCount'] is num
+          ? pnum('deviceCount')
+          : deviceCount,
     );
   }
 
@@ -479,6 +774,15 @@ class EntitlementState {
     receivedAt: receivedAt,
     lastSeenAt: lastSeenAt,
     signatureValid: valid,
+    accesses: accesses,
+    planKind: planKind,
+    trafficMode: trafficMode,
+    configsExpected: configsExpected,
+    expiryTime: expiryTime,
+    totalBytes: totalBytes,
+    usedBytes: usedBytes,
+    deviceCap: deviceCap,
+    deviceCount: deviceCount,
   );
 }
 
@@ -859,6 +1163,11 @@ class LicenseSummary {
     required this.current,
     this.usageComplete = true,
     this.usageUncertain = false,
+    this.planKind = '',
+    this.trafficMode = '',
+    this.accesses = const {},
+    this.deliveryMode = '',
+    this.configsExpected,
   });
 
   final String id;
@@ -875,6 +1184,15 @@ class LicenseSummary {
   /// false/uncertain when the worker could not be read.
   final bool usageComplete;
   final bool usageUncertain;
+  final String planKind;
+  final String trafficMode;
+  final Map<String, bool> accesses;
+  final String deliveryMode;
+  final bool? configsExpected;
+
+  bool get configsNotExpected => configsExpected != null
+      ? !configsExpected!
+      : trafficMode == 'access' || accesses['blueGate'] == false;
 
   bool get isTrial => kind == 'trial';
   int? get remainingBytes =>
@@ -900,6 +1218,11 @@ class LicenseSummary {
     'current': current,
     'usage_complete': usageComplete,
     'usage_uncertain': usageUncertain,
+    'plan_kind': planKind,
+    'traffic_mode': trafficMode,
+    'accesses': accesses,
+    'delivery_mode': deliveryMode,
+    'configs_expected': configsExpected,
   };
 
   static LicenseSummary? fromJson(Object? j) {
@@ -919,6 +1242,13 @@ class LicenseSummary {
       current: j['current'] == true,
       usageComplete: (j['usageComplete'] ?? j['usage_complete']) == true,
       usageUncertain: (j['usageUncertain'] ?? j['usage_uncertain']) == true,
+      planKind: '${j['planKind'] ?? j['plan_kind'] ?? ''}',
+      trafficMode: '${j['trafficMode'] ?? j['traffic_mode'] ?? ''}',
+      accesses: _accessesFrom(j['accesses']),
+      deliveryMode: '${j['deliveryMode'] ?? j['delivery_mode'] ?? ''}',
+      configsExpected: _boolOrNull(
+        j['configsExpected'] ?? j['configs_expected'],
+      ),
     );
   }
 
@@ -955,6 +1285,7 @@ class AppLoginPoll {
     this.licenses = const [],
     this.aetherCatalog,
     this.retryAfter,
+    this.devices = const [],
   });
 
   /// pending, approved, rejected, expired, failed, invalid_code.
@@ -970,6 +1301,7 @@ class AppLoginPoll {
   /// carried one.
   final AetherCatalogState? aetherCatalog;
   final Duration? retryAfter;
+  final List<LicenseDevice> devices;
 
   bool get isPending => status == 'pending';
 
@@ -1148,14 +1480,30 @@ class LicenseClient {
               usedBytes: num_(sub['usedBytes']),
               totalBytes: num_(sub['totalBytes']),
               deviceCount: num_(j['deviceCount']),
-              deviceCap: num_(j['deviceCap']),
+              deviceCap: num_(j['deviceCap'] ?? sub['deviceCap']),
               configsUpdatedAt: num_(j['configsUpdatedAt']),
+              planKind: '${sub['planKind'] ?? sub['plan_kind'] ?? ''}',
+              trafficMode: '${sub['trafficMode'] ?? sub['traffic_mode'] ?? ''}',
+              accesses: _accessesFrom(sub['accesses']),
+              deliveryMode:
+                  '${sub['deliveryMode'] ?? sub['delivery_mode'] ?? ''}',
+              configsExpected: _boolOrNull(
+                j['configsExpected'] ??
+                    sub['configsExpected'] ??
+                    sub['configs_expected'],
+              ),
             )
           : null,
       entitlements: EntitlementState.fromResponse(j),
       licenses: LicenseSummary.listFrom(j['licenses']),
       aetherCatalog: AetherCatalogState.fromResponse(j),
       retryAfter: _retryAfter(j),
+      devices: LicenseDevice.listFrom(
+        j['devices'] ??
+            (j['accessSnapshot'] is Map
+                ? (j['accessSnapshot'] as Map)['devices']
+                : null),
+      ),
     );
   }
 
@@ -1198,6 +1546,61 @@ class LicenseClient {
     int num_(Object? v) => v is num ? v.toInt() : 0;
     return (
       deviceCount: num_(j['deviceCount']),
+      deviceCap: num_(j['deviceCap']),
+    );
+  }
+
+  /// Package 3 device management. With a device token the shop
+  /// lists/removes devices on the current license; with the
+  /// license code (the device_limit path, before this device has
+  /// a token) the code holder lists/removes, then activation is
+  /// retried. Removing the current device is refused shop-side.
+  Future<({List<LicenseDevice> devices, int deviceCount, int deviceCap})>
+  devices({String? token, String? code, String? currentDeviceId}) async {
+    final j = await _call(
+      'POST',
+      '/api/license/devices',
+      token: token,
+      body: {
+        if (code case final c?) 'code': formatLicenseCode(c),
+        'deviceId': ?currentDeviceId,
+        'appVersion': appVersion,
+      },
+    );
+    return _deviceList(j);
+  }
+
+  Future<({List<LicenseDevice> devices, int deviceCount, int deviceCap})>
+  removeDevice(
+    String deviceId, {
+    String? token,
+    String? code,
+    String? currentDeviceId,
+  }) async {
+    final j = await _call(
+      'POST',
+      '/api/license/devices/remove',
+      token: token,
+      body: {
+        'deviceId': deviceId,
+        if (code case final c?) 'code': formatLicenseCode(c),
+        'currentDeviceId': ?currentDeviceId,
+        'appVersion': appVersion,
+      },
+    );
+    return _deviceList(j);
+  }
+
+  ({List<LicenseDevice> devices, int deviceCount, int deviceCap}) _deviceList(
+    Map<String, Object?> j,
+  ) {
+    int num_(Object? v) => v is num ? v.toInt() : 0;
+    final devices = LicenseDevice.listFrom(j['devices']);
+    return (
+      devices: devices,
+      deviceCount: j['deviceCount'] is num
+          ? num_(j['deviceCount'])
+          : devices.length,
       deviceCap: num_(j['deviceCap']),
     );
   }
@@ -1260,7 +1663,15 @@ class LicenseClient {
           _ => LicenseErrorKind.unknown,
         };
       }
-      throw LicenseException(kind, answer.status, _retryAfter(decoded));
+      int num_(Object? v) => v is num ? v.toInt() : 0;
+      throw LicenseException(
+        kind,
+        answer.status,
+        _retryAfter(decoded),
+        LicenseDevice.listFrom(decoded['devices']),
+        num_(decoded['deviceCount']),
+        num_(decoded['deviceCap']),
+      );
     }
     return decoded;
   }
@@ -1285,8 +1696,26 @@ class LicenseClient {
         usedBytes: sub is Map ? num_(sub['usedBytes']) : 0,
         totalBytes: sub is Map ? num_(sub['totalBytes']) : 0,
         deviceCount: num_(j['deviceCount']),
-        deviceCap: num_(j['deviceCap']),
+        deviceCap: num_(
+          j['deviceCap'] ?? (sub is Map ? sub['deviceCap'] : null),
+        ),
         configsUpdatedAt: num_(j['configsUpdatedAt']),
+        planKind: sub is Map
+            ? '${sub['planKind'] ?? sub['plan_kind'] ?? ''}'
+            : '',
+        trafficMode: sub is Map
+            ? '${sub['trafficMode'] ?? sub['traffic_mode'] ?? ''}'
+            : '',
+        accesses: sub is Map ? _accessesFrom(sub['accesses']) : const {},
+        deliveryMode: sub is Map
+            ? '${sub['deliveryMode'] ?? sub['delivery_mode'] ?? ''}'
+            : '',
+        configsExpected: _boolOrNull(
+          j['configsExpected'] ??
+              (sub is Map
+                  ? sub['configsExpected'] ?? sub['configs_expected']
+                  : null),
+        ),
       ),
       configs: [
         for (final c
@@ -1301,6 +1730,12 @@ class LicenseClient {
       aetherCatalog: AetherCatalogState.fromResponse(
         j,
         deviceToken: deviceToken ?? token,
+      ),
+      devices: LicenseDevice.listFrom(
+        j['devices'] ??
+            (j['accessSnapshot'] is Map
+                ? (j['accessSnapshot'] as Map)['devices']
+                : null),
       ),
     );
   }

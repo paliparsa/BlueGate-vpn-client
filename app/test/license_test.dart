@@ -269,7 +269,8 @@ void main() {
 
       store.markLicenseInactive(LicenseErrorKind.expired);
       expect(store.licenseActive, isFalse);
-      expect(store.profiles.length, 2); // last configs kept
+      // Package 3 cutoff: managed configs cleared, personal kept.
+      expect(store.profiles.map((p) => p.link), [manual]);
 
       store.clearLicense();
       expect(store.hasLicense, isFalse);
@@ -306,7 +307,7 @@ void main() {
       expect(again.selected?.link, vless);
     });
 
-    test('refresh marks entitlement errors inactive, keeps configs', () async {
+    test('refresh entitlement error cuts off and clears managed', () async {
       final store = XrayProfileStore();
       store.applyLicense(result([vless]), selectFirst: true);
       final core = CoreController(
@@ -319,7 +320,7 @@ void main() {
       await refreshLicense(core, store, client: client, force: true);
       expect(store.licenseActive, isFalse);
       expect(store.licenseError, LicenseErrorKind.expired);
-      expect(store.profiles.single.link, vless);
+      expect(store.profiles, isEmpty);
 
       // A transient failure changes nothing.
       final flaky = LicenseClient(
@@ -371,6 +372,541 @@ void main() {
       // Desktop status is absent, so the actual engine reads as
       // Mozilla and enforcement must not let it stay connected.
       expect(currentConnectionAllowed(core, store), isFalse);
+    });
+
+    Map<String, Object?> accessBody({
+      String? token = 'tok-9',
+      String trafficMode = 'access',
+      Map<String, bool> accesses = const {
+        'blueGate': false,
+        'mozilla': true,
+        'psiphon': false,
+        'personal': true,
+        'decoy': false,
+        'catalog': false,
+      },
+      bool? configsExpected,
+      bool psiphonEntitlement = false,
+    }) {
+      final body = okBody(token: token, configs: const []);
+      body['subscription'] = {
+        'planName': 'App access',
+        'planKind': 'app',
+        'trafficMode': trafficMode,
+        'accesses': accesses,
+        'deliveryMode': 'app',
+        'status': 'active',
+        'expiryTime': 1893456000000,
+        'usedBytes': 0,
+        'totalBytes': 0,
+      };
+      if (configsExpected != null) body['configsExpected'] = configsExpected;
+      body['licenses'] = [
+        {
+          'id': 'app-1',
+          'kind': 'paid',
+          'planName': 'App access',
+          'planKind': 'app',
+          'trafficMode': trafficMode,
+          'accesses': accesses,
+          'deliveryMode': 'app',
+          'configsExpected': configsExpected,
+          'expiryTime': 1893456000000,
+          'usedBytes': 0,
+          'totalBytes': 0,
+          'deviceCount': 1,
+          'deviceCap': 3,
+          'current': true,
+        },
+      ];
+      // Real signed entitlement fixtures: tok-9 (trial, Psiphon
+      // absent/closed) and bgt_test-device-token (paid, Psiphon open).
+      body.addAll({
+        'kind': psiphonEntitlement ? 'paid' : 'trial',
+        'licenseStatus': 'active',
+        'entitlements': {
+          for (final e in Entitlement.values)
+            e.name:
+                (e != Entitlement.backup || psiphonEntitlement) &&
+                (e != Entitlement.connectPsiphon || psiphonEntitlement),
+        },
+        'entitlementToken': psiphonEntitlement
+            ? 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZGV2MSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.SdqB1DtDiB6q4lrCTq6-DDFy7D_c1y1mNHl5GUojOcg'
+            : 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.agexVtrplwlQ2tS_KY-G35rat6xR1ADPRRQebGpPaTA',
+        'entitlementValidUntil': 1893456000000,
+      });
+      return body;
+    }
+
+    test('access-only code sign-in lands in Mozilla, personal kept', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async =>
+            (status: 200, body: jsonEncode(accessBody())),
+      );
+      await activateLicense(
+        core,
+        store,
+        'BG-ABCD-1234-EFGH-5678',
+        client: client,
+      );
+      expect(store.hasLicense, isTrue);
+      expect(store.licenseActive, isTrue);
+      expect(store.mode, EngineMode.mozilla);
+      expect(store.profiles.map((p) => p.link), [manual]);
+      expect(store.selected?.link, manual);
+      expect(store.licenseInfo?.planKind, 'app');
+      expect(store.licenseInfo?.trafficMode, 'access');
+      expect(store.licenseInfo?.accesses['blueGate'], isFalse);
+      expect(store.licenseInfo?.deliveryMode, 'app');
+      expect(store.licenseInfo?.configsNotExpected, isTrue);
+      expect(store.licenses.single.configsNotExpected, isTrue);
+      final restored = LicenseInfo.fromJson(store.licenseInfo!.toJson())!;
+      expect(restored.trafficMode, 'access');
+      expect(restored.accesses['mozilla'], isTrue);
+      expect(restored.configsNotExpected, isTrue);
+    });
+
+    test('access-only Telegram sign-in lands in Psiphon', () async {
+      final store = XrayProfileStore();
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async => (
+          status: 200,
+          body: jsonEncode(
+            accessBody(
+              token: null,
+              accesses: const {
+                'blueGate': false,
+                'mozilla': false,
+                'psiphon': true,
+                'personal': false,
+                'decoy': false,
+                'catalog': true,
+              },
+              psiphonEntitlement: true,
+            ),
+          ),
+        ),
+      );
+      await completeTelegramLogin(
+        core,
+        store,
+        const AppLoginPoll(status: 'approved', token: 'bgt_test-device-token'),
+        client: client,
+      );
+      expect(store.hasLicense, isTrue);
+      expect(store.mode, EngineMode.aether);
+      expect(store.profiles, isEmpty);
+      expect(store.selected, isNull);
+    });
+
+    test('BlueGate-disabled fixed plan lands on personal profile', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.setMode(EngineMode.mozilla);
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final client = LicenseClient(
+        transport: (m, u, h, body) async => (
+          status: 200,
+          body: jsonEncode(
+            accessBody(
+              trafficMode: 'fixed',
+              configsExpected: false,
+              accesses: const {
+                'blueGate': false,
+                'mozilla': false,
+                'psiphon': false,
+                'personal': true,
+                'decoy': false,
+                'catalog': false,
+              },
+            ),
+          ),
+        ),
+      );
+      await activateLicense(
+        core,
+        store,
+        'BG-ABCD-1234-EFGH-5678',
+        client: client,
+      );
+      expect(store.mode, EngineMode.xray);
+      expect(store.selected?.link, manual);
+      expect(store.licenseInfo?.configsExpected, isFalse);
+    });
+
+    test(
+      'refresh to access-only clears managed, broken volume keeps state',
+      () async {
+        final store = XrayProfileStore()..addLinks(manual);
+        store.applyLicense(result([vless], token: 'tok-9'), selectFirst: true);
+        final core = CoreController(
+          () async => throw const CoreUnavailable(CoreProblem.starting),
+        );
+        final accessClient = LicenseClient(
+          transport: (m, u, h, body) async =>
+              (status: 200, body: jsonEncode(accessBody(token: null))),
+        );
+        expect(
+          await refreshLicense(core, store, client: accessClient, force: true),
+          isNull,
+        );
+        expect(store.profiles.map((p) => p.link), [manual]);
+        expect(store.selected?.link, manual);
+        expect(store.mode, EngineMode.mozilla);
+        expect(store.licenseInfo?.trafficMode, 'access');
+
+        final brokenClient = LicenseClient(
+          transport: (m, u, h, body) async => (
+            status: 200,
+            body: jsonEncode(
+              accessBody(
+                token: null,
+                trafficMode: 'fixed',
+                configsExpected: true,
+                accesses: const {
+                  'blueGate': true,
+                  'mozilla': true,
+                  'psiphon': false,
+                  'personal': true,
+                  'decoy': false,
+                  'catalog': false,
+                },
+              ),
+            ),
+          ),
+        );
+        expect(
+          await refreshLicense(core, store, client: brokenClient, force: true),
+          LicenseErrorKind.upstream,
+        );
+        expect(store.profiles.map((p) => p.link), [manual]);
+        expect(store.licenseInfo?.trafficMode, 'access');
+        expect(store.mode, EngineMode.mozilla);
+      },
+    );
+
+    test('switch to access-only works, broken switch rolls back', () async {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.applyLicense(
+        result([vless], token: 'old-token'),
+        selectFirst: true,
+      );
+      final core = CoreController(
+        () async => throw const CoreUnavailable(CoreProblem.starting),
+      );
+      final accessClient = LicenseClient(
+        transport: (m, u, h, body) async => (
+          status: 200,
+          body: jsonEncode(
+            accessBody(token: u.path.endsWith('switch') ? 'tok-9' : null),
+          ),
+        ),
+      );
+      await switchLicenseTo(core, store, 'app-1', client: accessClient);
+      expect(store.licenseToken, 'tok-9');
+      expect(store.mode, EngineMode.mozilla);
+      expect(store.profiles.map((p) => p.link), [manual]);
+      expect(store.selected?.link, manual);
+
+      final brokenClient = LicenseClient(
+        transport: (m, u, h, body) async => (
+          status: 200,
+          body: jsonEncode(
+            accessBody(
+              token: u.path.endsWith('switch') ? 'new-token' : null,
+              trafficMode: 'unlimited',
+              accesses: const {
+                'blueGate': true,
+                'mozilla': true,
+                'psiphon': false,
+                'personal': true,
+                'decoy': false,
+                'catalog': false,
+              },
+            ),
+          ),
+        ),
+      );
+      await expectLater(
+        switchLicenseTo(core, store, 'volume-1', client: brokenClient),
+        throwsA(
+          isA<LicenseException>().having(
+            (e) => e.kind,
+            'kind',
+            LicenseErrorKind.upstream,
+          ),
+        ),
+      );
+      expect(store.licenseToken, 'tok-9');
+      expect(store.mode, EngineMode.mozilla);
+      expect(store.profiles.map((p) => p.link), [manual]);
+      expect(store.licenseInfo?.trafficMode, 'access');
+    });
+
+    // Package 3: per-plan access enforcement + devices + cutoff.
+    EntitlementState accessState(Map<String, bool> accesses) =>
+        EntitlementState(
+          kind: 'paid',
+          status: 'active',
+          open: {for (final e in Entitlement.values) e: true},
+          validUntil: DateTime.now()
+              .add(const Duration(days: 1))
+              .millisecondsSinceEpoch,
+          accesses: accesses,
+        );
+
+    test('signed access snapshot parses, persists, tamper locks', () {
+      const token =
+          'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJhY2Nlc3NTbmFwc2hvdCI6eyJwbGFuS2luZCI6ImFwcCIsInRyYWZmaWNNb2RlIjoiYWNjZXNzIiwiYWNjZXNzZXMiOnsiYmx1ZUdhdGUiOmZhbHNlLCJtb3ppbGxhIjp0cnVlLCJwc2lwaG9uIjpmYWxzZSwicGVyc29uYWwiOnRydWUsImRlY295IjpmYWxzZSwiY2F0YWxvZyI6ZmFsc2V9LCJjb25maWdzRXhwZWN0ZWQiOmZhbHNlLCJleHBpcnlUaW1lIjoxODkzNDU2MDAwMDAwLCJ0b3RhbEJ5dGVzIjowLCJ1c2VkQnl0ZXMiOjAsImRldmljZUNhcCI6MiwiZGV2aWNlQ291bnQiOjF9LCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.cRzidVcvhvQWYl_I5pKgwst_e5nAf0W9UEZYzqwoK7o';
+      Map<String, Object?> body(Map<String, bool> accesses) => {
+        'kind': 'paid',
+        'licenseStatus': 'active',
+        'entitlements': {for (final e in Entitlement.values) e.name: true},
+        'entitlementToken': token,
+        'entitlementValidUntil': 1893456000000,
+        'accessSnapshot': {
+          'planKind': 'app',
+          'trafficMode': 'access',
+          'accesses': accesses,
+          'configsExpected': false,
+          'expiryTime': 1893456000000,
+          'deviceCap': 2,
+          'deviceCount': 1,
+        },
+      };
+      const signed = {
+        'blueGate': false,
+        'mozilla': true,
+        'psiphon': false,
+        'personal': true,
+        'decoy': false,
+        'catalog': false,
+      };
+      final state = EntitlementState.fromResponse(
+        body(signed),
+        deviceToken: 'tok-access',
+      )!;
+      expect(state.signatureValid, isTrue);
+      expect(state.accesses, signed);
+      expect(state.planKind, 'app');
+      expect(state.configsNotExpected, isTrue);
+      expect(state.deviceCap, 2);
+      final restored = EntitlementState.fromJson(
+        state.toJson(),
+        deviceToken: 'tok-access',
+      )!;
+      expect(restored.signatureValid, isTrue);
+      expect(restored.accesses, signed);
+      // Flipping a signed access in the answer/storage locks all.
+      final tampered = EntitlementState.fromResponse(
+        body({...signed, 'psiphon': true}),
+        deviceToken: 'tok-access',
+      )!;
+      expect(tampered.signatureValid, isFalse);
+      expect(tampered.allows(Entitlement.addAccount), isFalse);
+    });
+
+    test('access combos gate every area; legacy stays open', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.licenseToken = 'tok';
+      store.licenseActive = true;
+      // Legacy volume/bundled/trial: no accesses stated.
+      store.entitlementState = accessState(const {});
+      expect(store.can(Entitlement.connectBlueGate), isTrue);
+      expect(store.canMozilla, isTrue);
+      expect(store.canDecoy, isTrue);
+      expect(store.canCatalog, isTrue);
+      checkConnectGate(store, EngineMode.mozilla);
+      checkConnectGate(store, EngineMode.aether);
+      checkConnectGate(store, EngineMode.xray);
+
+      // Mozilla+personal only.
+      store.entitlementState = accessState(const {
+        'blueGate': false,
+        'mozilla': true,
+        'psiphon': false,
+        'personal': true,
+        'decoy': false,
+        'catalog': false,
+      });
+      expect(store.can(Entitlement.connectBlueGate), isFalse);
+      expect(store.can(Entitlement.connectPsiphon), isFalse);
+      expect(store.can(Entitlement.personalProfiles), isTrue);
+      expect(store.canMozilla, isTrue);
+      expect(store.canDecoy, isFalse);
+      expect(store.canCatalog, isFalse);
+      checkConnectGate(store, EngineMode.mozilla);
+      checkConnectGate(store, EngineMode.xray); // personal selected
+      expect(
+        () => checkConnectGate(store, EngineMode.aether),
+        throwsA(isA<EntitlementLockedException>()),
+      );
+
+      // Psiphon+catalog only: Mozilla/personal/BlueGate locked.
+      store.entitlementState = accessState(const {
+        'blueGate': false,
+        'mozilla': false,
+        'psiphon': true,
+        'personal': false,
+        'decoy': false,
+        'catalog': true,
+      });
+      expect(store.canMozilla, isFalse);
+      expect(store.canCatalog, isTrue);
+      expect(store.can(Entitlement.personalProfiles), isFalse);
+      expect(
+        () => checkConnectGate(store, EngineMode.mozilla),
+        throwsA(isA<EntitlementLockedException>()),
+      );
+      expect(
+        () => checkConnectGate(store, EngineMode.xray),
+        throwsA(isA<EntitlementLockedException>()),
+      );
+      checkConnectGate(store, EngineMode.aether);
+    });
+
+    test('expiry/depleted cutoff clears managed, renewal restores', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.applyLicense(result([vless], token: 'tok-9'), selectFirst: true);
+      store.entitlementState = accessState(const {});
+      expect(store.can(Entitlement.connectBlueGate), isTrue);
+      // Locally exhausted finite volume closes gates offline too.
+      store.licenseInfo = LicenseInfo(
+        planName: 'Fixed',
+        status: 'active',
+        expiryTime: 1893456000000,
+        usedBytes: 100,
+        totalBytes: 100,
+        deviceCount: 1,
+        deviceCap: 3,
+        configsUpdatedAt: 0,
+      );
+      expect(store.can(Entitlement.connectBlueGate), isFalse);
+      expect(store.canMozilla, isFalse);
+      // Revoked refresh: managed+catalog cleared, personal kept.
+      store.markLicenseInactive(LicenseErrorKind.revoked);
+      expect(store.profiles.map((p) => p.link), [manual]);
+      expect(store.selected?.link, manual);
+      expect(store.aetherCatalogItems, isEmpty);
+      // Renewal answer restores configs and gates.
+      store.applyLicense(result([vless], token: null), selectFirst: true);
+      store.entitlementState = accessState(const {});
+      expect(store.licenseActive, isTrue);
+      expect(store.selected?.link, vless);
+      expect(store.can(Entitlement.connectBlueGate), isTrue);
+    });
+
+    test('device list/remove and device_limit removal path', () async {
+      final seen = <String>[];
+      final client = LicenseClient(
+        transport: (m, u, h, body) async {
+          seen.add(u.path);
+          final sent = jsonDecode(body!) as Map<String, Object?>;
+          if (u.path.endsWith('/activate')) {
+            return (
+              status: 409,
+              body: jsonEncode({
+                'ok': false,
+                'error': 'device_limit',
+                'deviceCount': 2,
+                'deviceCap': 2,
+                'devices': [
+                  {'id': 'old-1', 'name': 'Old phone', 'platform': 'android'},
+                  {'id': 'old-2', 'name': 'Old PC', 'platform': 'windows'},
+                ],
+              }),
+            );
+          }
+          if (u.path.endsWith('/devices/remove')) {
+            expect(sent['deviceId'], 'old-1');
+            expect(sent['code'], 'BG-ABCD-1234-EFGH-5678');
+            return (
+              status: 200,
+              body: jsonEncode({
+                'ok': true,
+                'deviceCount': 1,
+                'deviceCap': 2,
+                'devices': [
+                  {'id': 'old-2', 'name': 'Old PC', 'platform': 'windows'},
+                ],
+              }),
+            );
+          }
+          return (
+            status: 200,
+            body: jsonEncode({
+              'ok': true,
+              'deviceCount': 1,
+              'deviceCap': 2,
+              'devices': [
+                {
+                  'id': 'me',
+                  'name': 'This PC',
+                  'platform': 'linux',
+                  'current': true,
+                },
+              ],
+            }),
+          );
+        },
+      );
+      await expectLater(
+        client.activate(code: 'BG-ABCD-1234-EFGH-5678', deviceId: 'me'),
+        throwsA(
+          isA<LicenseException>()
+              .having((e) => e.kind, 'kind', LicenseErrorKind.deviceLimit)
+              .having((e) => e.devices.length, 'devices', 2)
+              .having((e) => e.deviceCap, 'cap', 2),
+        ),
+      );
+      final removed = await client.removeDevice(
+        'old-1',
+        code: 'BG-ABCD-1234-EFGH-5678',
+        currentDeviceId: 'me',
+      );
+      expect(removed.devices.single.id, 'old-2');
+      expect(removed.deviceCount, 1);
+
+      final store = XrayProfileStore();
+      store.applyLicense(result([vless]), selectFirst: true);
+      await refreshLicenseDevices(store, client: client);
+      expect(store.licenseDevices.single.current, isTrue);
+      expect(store.licenseInfo?.deviceCap, 2);
+      expect(seen, contains('/api/license/devices'));
+    });
+
+    test('catalog and decoy stay locked without plan access', () {
+      final store = XrayProfileStore();
+      store.licenseToken = 'tok';
+      store.licenseActive = true;
+      store.entitlementState = accessState(const {
+        'blueGate': true,
+        'mozilla': true,
+        'psiphon': true,
+        'personal': true,
+        'decoy': false,
+        'catalog': false,
+      });
+      store.aetherCatalog = AetherCatalogState(
+        revision: 1,
+        defaultId: 'c1',
+        items: const [AetherCatalogItem(id: 'c1', remark: 'One', config: {})],
+        expiresAt: DateTime.now()
+            .add(const Duration(days: 1))
+            .millisecondsSinceEpoch,
+      );
+      expect(store.aetherCatalogItems, isEmpty);
+      expect(store.selectedAetherCatalogItem, isNull);
+      store.selectAetherCatalogItem('c1');
+      expect(store.aetherCatalogSelectedId, isNull);
     });
 
     test('activation with no usable config is not a sign-in', () async {
@@ -766,28 +1302,31 @@ void main() {
       expect(waits, [const Duration(seconds: 3), const Duration(seconds: 2)]);
     });
 
-    test('store gates: none and unsigned token locked, offline expiry locks', () {
-      final store = XrayProfileStore();
-      expect(store.can(Entitlement.personalProfiles), isFalse);
-      // A legacy token with no entitlement state and no stamped
-      // grace deadline is locked, never open forever (finding 2).
-      store.licenseToken = 'legacy';
-      for (final e in Entitlement.values) {
-        expect(store.can(e), isFalse, reason: e.name);
-      }
-      expect(store.hasLicense, isTrue); // data/token preserved
-      store.entitlementState = EntitlementState(
-        kind: 'paid',
-        status: 'active',
-        open: {for (final e in Entitlement.values) e: true},
-        validUntil: DateTime.now()
-            .subtract(const Duration(minutes: 1))
-            .millisecondsSinceEpoch,
-      );
-      expect(store.can(Entitlement.personalProfiles), isFalse);
-      store.markLicenseInactive(LicenseErrorKind.revoked);
-      expect(store.can(Entitlement.connectBlueGate), isFalse);
-    });
+    test(
+      'store gates: none and unsigned token locked, offline expiry locks',
+      () {
+        final store = XrayProfileStore();
+        expect(store.can(Entitlement.personalProfiles), isFalse);
+        // A legacy token with no entitlement state and no stamped
+        // grace deadline is locked, never open forever (finding 2).
+        store.licenseToken = 'legacy';
+        for (final e in Entitlement.values) {
+          expect(store.can(e), isFalse, reason: e.name);
+        }
+        expect(store.hasLicense, isTrue); // data/token preserved
+        store.entitlementState = EntitlementState(
+          kind: 'paid',
+          status: 'active',
+          open: {for (final e in Entitlement.values) e: true},
+          validUntil: DateTime.now()
+              .subtract(const Duration(minutes: 1))
+              .millisecondsSinceEpoch,
+        );
+        expect(store.can(Entitlement.personalProfiles), isFalse);
+        store.markLicenseInactive(LicenseErrorKind.revoked);
+        expect(store.can(Entitlement.connectBlueGate), isFalse);
+      },
+    );
 
     test('web dashboard report: locked without sign-in (v1.57.0)', () {
       final store = XrayProfileStore();
@@ -846,8 +1385,9 @@ void main() {
             'device_id': 'bg-device-legacy',
             'token': 'forged',
             'active': true,
-            'legacy_grace_until':
-                DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
+            'legacy_grace_until': DateTime.now()
+                .add(const Duration(days: 365))
+                .millisecondsSinceEpoch,
           },
         }),
       );

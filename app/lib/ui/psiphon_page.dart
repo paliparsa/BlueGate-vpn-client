@@ -233,6 +233,18 @@ class _PsiphonPageState extends State<PsiphonPage> {
           ),
           const SizedBox(height: 4),
         ],
+        if (_store.planAccesses.isNotEmpty &&
+            !_store.accessAllowed('catalog')) ...[
+          const SizedBox(height: 8),
+          CountrySectionHeader(title: l.psiphonCatalogConfig),
+          Row(
+            children: [
+              const Icon(Icons.lock_rounded, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.accessNotInPlan, style: muted)),
+            ],
+          ),
+        ],
         if (_store.aetherCatalogItems.isNotEmpty) ...[
           const SizedBox(height: 8),
           CountrySectionHeader(title: l.psiphonCatalogConfig),

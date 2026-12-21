@@ -3150,6 +3150,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsResetSubtitle => 'Restore the default settings';
+
+  @override
+  String get licenseAccesses => 'Plan access';
+
+  @override
+  String get accessBlueGate => 'BlueGate configs';
+
+  @override
+  String get accessMozilla => 'Mozilla';
+
+  @override
+  String get accessPsiphon => 'Psiphon / WARP';
+
+  @override
+  String get accessPersonal => 'Personal profiles';
+
+  @override
+  String get accessDecoy => 'SNI Spoofing';
+
+  @override
+  String get accessCatalog => 'Admin catalog';
+
+  @override
+  String get accessNotInPlan => 'Not included in your plan. Your data is kept.';
+
+  @override
+  String get licenseDevicesTitle => 'Active devices';
+
+  @override
+  String get licenseDeviceCurrent => 'This device';
+
+  @override
+  String get licenseDeviceRemove => 'Remove device';
+
+  @override
+  String get licenseDeviceRemoveConfirm =>
+      'Remove this device? It will lose access until it signs in again.';
+
+  @override
+  String get licenseDeviceRemoved => 'Device removed';
+
+  @override
+  String get licenseDevicesEmpty => 'No device list yet. Refresh to load it.';
+
+  @override
+  String get deviceLimitRemoveHint =>
+      'Remove an old device, then sign in again.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6267,4 +6314,51 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsResetSubtitle => 'Restore the default settings';
+
+  @override
+  String get licenseAccesses => 'Plan access';
+
+  @override
+  String get accessBlueGate => 'BlueGate configs';
+
+  @override
+  String get accessMozilla => 'Mozilla';
+
+  @override
+  String get accessPsiphon => 'Psiphon / WARP';
+
+  @override
+  String get accessPersonal => 'Personal profiles';
+
+  @override
+  String get accessDecoy => 'SNI Spoofing';
+
+  @override
+  String get accessCatalog => 'Admin catalog';
+
+  @override
+  String get accessNotInPlan => 'Not included in your plan. Your data is kept.';
+
+  @override
+  String get licenseDevicesTitle => 'Active devices';
+
+  @override
+  String get licenseDeviceCurrent => 'This device';
+
+  @override
+  String get licenseDeviceRemove => 'Remove device';
+
+  @override
+  String get licenseDeviceRemoveConfirm =>
+      'Remove this device? It will lose access until it signs in again.';
+
+  @override
+  String get licenseDeviceRemoved => 'Device removed';
+
+  @override
+  String get licenseDevicesEmpty => 'No device list yet. Refresh to load it.';
+
+  @override
+  String get deviceLimitRemoveHint =>
+      'Remove an old device, then sign in again.';
 }

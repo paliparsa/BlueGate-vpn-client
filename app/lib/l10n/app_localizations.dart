@@ -5822,6 +5822,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore the default settings'**
   String get settingsResetSubtitle;
+
+  /// No description provided for @licenseAccesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan access'**
+  String get licenseAccesses;
+
+  /// No description provided for @accessBlueGate.
+  ///
+  /// In en, this message translates to:
+  /// **'BlueGate configs'**
+  String get accessBlueGate;
+
+  /// No description provided for @accessMozilla.
+  ///
+  /// In en, this message translates to:
+  /// **'Mozilla'**
+  String get accessMozilla;
+
+  /// No description provided for @accessPsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon / WARP'**
+  String get accessPsiphon;
+
+  /// No description provided for @accessPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal profiles'**
+  String get accessPersonal;
+
+  /// No description provided for @accessDecoy.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI Spoofing'**
+  String get accessDecoy;
+
+  /// No description provided for @accessCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin catalog'**
+  String get accessCatalog;
+
+  /// No description provided for @accessNotInPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Not included in your plan. Your data is kept.'**
+  String get accessNotInPlan;
+
+  /// No description provided for @licenseDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active devices'**
+  String get licenseDevicesTitle;
+
+  /// No description provided for @licenseDeviceCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get licenseDeviceCurrent;
+
+  /// No description provided for @licenseDeviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove device'**
+  String get licenseDeviceRemove;
+
+  /// No description provided for @licenseDeviceRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this device? It will lose access until it signs in again.'**
+  String get licenseDeviceRemoveConfirm;
+
+  /// No description provided for @licenseDeviceRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Device removed'**
+  String get licenseDeviceRemoved;
+
+  /// No description provided for @licenseDevicesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No device list yet. Refresh to load it.'**
+  String get licenseDevicesEmpty;
+
+  /// No description provided for @deviceLimitRemoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove an old device, then sign in again.'**
+  String get deviceLimitRemoveHint;
 }
 
 class _AppLocalizationsDelegate

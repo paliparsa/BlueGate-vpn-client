@@ -508,6 +508,55 @@ class _ProfilesPageState extends State<ProfilesPage> {
     }
   }
 
+  Future<void> _refreshDevices() async {
+    if (_licenseBusy) return;
+    setState(() => _licenseBusy = true);
+    try {
+      await refreshLicenseDevices(_store);
+    } on LicenseException catch (e) {
+      if (mounted) showError(context, _licenseErrorText(e.kind));
+    } catch (_) {
+      if (mounted) {
+        showError(context, AppLocalizations.of(context).licenseErrNetwork);
+      }
+    } finally {
+      if (mounted) setState(() => _licenseBusy = false);
+    }
+  }
+
+  Future<void> _removeDevice(LicenseDevice device) async {
+    final l = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.licenseDeviceRemove),
+        content: Text(l.licenseDeviceRemoveConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.licenseDeviceRemove),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || _licenseBusy) return;
+    setState(() => _licenseBusy = true);
+    try {
+      await removeLicenseDevice(_store, device.id);
+      if (mounted) showError(context, l.licenseDeviceRemoved);
+    } on LicenseException catch (e) {
+      if (mounted) showError(context, _licenseErrorText(e.kind));
+    } catch (_) {
+      if (mounted) showError(context, l.licenseErrNetwork);
+    } finally {
+      if (mounted) setState(() => _licenseBusy = false);
+    }
+  }
+
   Future<void> _deactivateLicense() async {
     final l = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
@@ -1006,6 +1055,111 @@ class _ProfilesPageState extends State<ProfilesPage> {
               ],
               const SizedBox(height: BgSpacing.md),
               LicenseSwitcher(core: _core, store: _store, hideCurrent: true),
+              if (_store.planAccesses.isNotEmpty) ...[
+                const SizedBox(height: BgSpacing.sm),
+                Text(
+                  l.licenseAccesses,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: BgSpacing.sm),
+                Wrap(
+                  spacing: BgSpacing.sm,
+                  runSpacing: BgSpacing.sm,
+                  children: [
+                    for (final (key, label) in [
+                      ('blueGate', l.accessBlueGate),
+                      ('mozilla', l.accessMozilla),
+                      ('psiphon', l.accessPsiphon),
+                      ('personal', l.accessPersonal),
+                      ('decoy', l.accessDecoy),
+                      ('catalog', l.accessCatalog),
+                    ])
+                      Chip(
+                        avatar: Icon(
+                          _store.accessAllowed(key)
+                              ? Icons.check_rounded
+                              : Icons.lock_rounded,
+                          size: 16,
+                        ),
+                        label: Text(label),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: BgSpacing.sm),
+              ],
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: BgSpacing.sm),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(
+                  '${l.licenseDevicesTitle} · '
+                  '${l.licenseDevices(info.deviceCount, info.deviceCap)}',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                children: [
+                  if (_store.licenseDevices.isEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(l.licenseDevicesEmpty),
+                    )
+                  else
+                    for (final device in _store.licenseDevices)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          device.platform == 'android'
+                              ? Icons.smartphone_rounded
+                              : Icons.computer_rounded,
+                          size: 20,
+                        ),
+                        title: Text(
+                          device.name.isEmpty ? device.platform : device.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          [
+                            if (device.current) l.licenseDeviceCurrent,
+                            if (device.platform.isNotEmpty) device.platform,
+                            if (device.city.isNotEmpty) device.city,
+                            if (device.country.isNotEmpty) device.country,
+                            if (device.lastSeenAt > 0)
+                              formatDate(
+                                l,
+                                DateTime.fromMillisecondsSinceEpoch(
+                                  device.lastSeenAt,
+                                ),
+                              ),
+                          ].join(' · '),
+                        ),
+                        trailing: device.current
+                            ? BgStatusCapsule(
+                                label: l.licenseDeviceCurrent,
+                                kind: BgStatusKind.connected,
+                              )
+                            : IconButton(
+                                tooltip: l.licenseDeviceRemove,
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: _licenseBusy
+                                    ? null
+                                    : () => _removeDevice(device),
+                              ),
+                      ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: _licenseBusy ? null : _refreshDevices,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text(l.licenseDevicesTitle),
+                    ),
+                  ),
+                ],
+              ),
               Wrap(
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
@@ -2226,9 +2380,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final platform = currentDecoy222Platform();
+    final planLocked =
+        _store.planAccesses.isNotEmpty && !_store.accessAllowed('decoy');
     final enabled = _store.decoy222Enabled(profile);
     final selected = _store.selected?.id == profile.id;
-    final status = !platform.supported
+    final status = planLocked
+        ? l.accessNotInPlan
+        : !platform.supported
         ? switch (platform.block) {
             Decoy222Block.macos => l.sniSpoofingUnsupportedMacos,
             Decoy222Block.kernelTooOld ||
@@ -2270,7 +2428,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
         ),
         Switch(
           value: enabled,
-          onChanged: platform.supported
+          onChanged: platform.supported && !planLocked
               ? (value) async {
                   _store.setDecoy222(profile, value);
                   if (_store.selected?.id == profile.id &&

@@ -1035,5 +1035,20 @@
   "settingsLogsSubtitle": "پیام‌های اتصال و برنامه",
   "settingsAboutSubtitle": "نسخه و اطلاعات برنامه",
   "settingsAdvancedSubtitle": "پورت‌ها، داشبورد و گزینه‌های فنی",
-  "settingsResetSubtitle": "برگرداندن تنظیمات به حالت پیش‌فرض"
+  "settingsResetSubtitle": "برگرداندن تنظیمات به حالت پیش‌فرض",
+  "licenseAccesses": "دسترسی‌های پلن",
+  "accessBlueGate": "کانفیگ‌های BlueGate",
+  "accessMozilla": "Mozilla",
+  "accessPsiphon": "Psiphon / WARP",
+  "accessPersonal": "پروفایل‌های شخصی",
+  "accessDecoy": "SNI Spoofing",
+  "accessCatalog": "کاتالوگ مدیر",
+  "accessNotInPlan": "در پلن شما نیست. اطلاعاتتان حفظ می‌شود.",
+  "licenseDevicesTitle": "دستگاه‌های فعال",
+  "licenseDeviceCurrent": "این دستگاه",
+  "licenseDeviceRemove": "حذف دستگاه",
+  "licenseDeviceRemoveConfirm": "این دستگاه حذف شود؟ تا ورود دوباره دسترسی نخواهد داشت.",
+  "licenseDeviceRemoved": "دستگاه حذف شد",
+  "licenseDevicesEmpty": "هنوز فهرست دستگاه‌ها نیامده. برای دریافت، به‌روزرسانی کنید.",
+  "deviceLimitRemoveHint": "یک دستگاه قدیمی را حذف کنید، بعد دوباره وارد شوید."
 }

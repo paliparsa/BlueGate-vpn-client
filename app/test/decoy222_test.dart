@@ -111,10 +111,7 @@ void main() {
     });
 
     test('macOS disabled, Windows 11 amd64 with admin warning', () {
-      expect(
-        evaluateDecoy222Platform(os: 'macos').block,
-        Decoy222Block.macos,
-      );
+      expect(evaluateDecoy222Platform(os: 'macos').block, Decoy222Block.macos);
       expect(
         evaluateDecoy222Platform(
           os: 'windows',
@@ -139,7 +136,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final store = await XrayProfileStore.load(dir.path);
     store.applyLicense(
-      const LicenseResult(
+      LicenseResult(
         token: 'token',
         info: LicenseInfo(
           planName: 'Pro',
@@ -152,6 +149,14 @@ void main() {
           configsUpdatedAt: 0,
         ),
         configs: [direct],
+        // Real signed paid fixture for device token 'token'.
+        entitlements: EntitlementState.fromResponse({
+          'kind': 'paid',
+          'licenseStatus': 'active',
+          'entitlements': {for (final e in Entitlement.values) e.name: true},
+          'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.xRXGreczpDhMMlKZCGgQ-mLtAU6KXYuwd-NbonLr6RE',
+          'entitlementValidUntil': 1893456000000,
+        }, deviceToken: 'token'),
       ),
       selectFirst: true,
     );

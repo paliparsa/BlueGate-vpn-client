@@ -990,20 +990,130 @@ Future<void> pingProfilesBatch(
   await Future.wait([for (var i = 0; i < workers; i++) worker()]);
 }
 
-/// A shop answer with no usable config is not a successful
-/// sign-in (audit necessary 3): checked before anything is
-/// applied, so a personal profile being selected cannot make an
-/// empty license look activated and the old state stays intact.
-void _requireUsableLicenseConfigs(LicenseResult result) {
+bool _hasUsableLicenseConfigs(LicenseResult result) {
   for (final link in result.configs) {
     try {
       parseProfileLink(link);
-      return;
+      return true;
     } on FormatException {
       // Keep looking; one usable config is enough.
     }
   }
+  return false;
+}
+
+/// A shop answer with no usable config is not a successful
+/// sign-in (audit necessary 3) — unless the shop metadata says
+/// this license intentionally carries no BlueGate configs
+/// (access-only plan, BlueGate access off, configsExpected=false).
+/// Checked before anything is applied, so a broken volume/trial
+/// answer leaves the old state intact and still reads upstream.
+void _requireUsableLicenseConfigs(LicenseResult result) {
+  if (_hasUsableLicenseConfigs(result)) return;
+  if (result.info.configsNotExpected) return;
   throw const LicenseException(LicenseErrorKind.upstream);
+}
+
+bool _planAccessAllows(LicenseResult result, String key) {
+  final signed = result.entitlements?.accesses ?? const {};
+  if (signed.isNotEmpty) return signed[key] == true;
+  return result.info.accesses.isEmpty || result.info.accesses[key] == true;
+}
+
+bool _zeroConfigModeAllowed(
+  XrayProfileStore store,
+  LicenseResult result,
+  EngineMode mode,
+) {
+  return switch (mode) {
+    EngineMode.mozilla =>
+      _planAccessAllows(result, 'mozilla') && store.can(Entitlement.addAccount),
+    EngineMode.aether =>
+      _planAccessAllows(result, 'psiphon') && psiphonAllowed(store),
+    EngineMode.xray =>
+      _planAccessAllows(result, 'personal') &&
+          store.selected != null &&
+          store.selected!.subscriptionId !=
+              XrayProfileStore.licenseSubscriptionId &&
+          (store.can(Entitlement.connectPersonal) ||
+              store.can(Entitlement.personalProfiles)),
+  };
+}
+
+EngineMode? _allowedZeroConfigMode(
+  XrayProfileStore store,
+  LicenseResult result,
+) {
+  for (final mode in [EngineMode.mozilla, EngineMode.aether, EngineMode.xray]) {
+    if (mode == EngineMode.xray) {
+      // Personal-only may land in Xray before a profile exists so
+      // the user can add one; connecting still passes the gate.
+      if (_planAccessAllows(result, 'personal') &&
+          (store.can(Entitlement.connectPersonal) ||
+              store.can(Entitlement.personalProfiles))) {
+        return mode;
+      }
+    } else if (_zeroConfigModeAllowed(store, result, mode)) {
+      return mode;
+    }
+  }
+  return null;
+}
+
+/// Land after a license answer is saved. Config-bearing licenses
+/// go to BlueGate as before. Zero-config licenses never force
+/// Xray/BlueGate: they land in the first allowed Mozilla, Psiphon
+/// or personal mode (refresh/switch may preserve a current mode
+/// that is still allowed), preserving personal profiles.
+Future<void> _landAfterLicense(
+  CoreController core,
+  XrayProfileStore store,
+  LicenseResult result, {
+  bool preserveAllowedMode = false,
+  bool selectionChanged = false,
+}) async {
+  if (_hasUsableLicenseConfigs(result)) {
+    await switchEngineMode(core, store, EngineMode.xray);
+    return;
+  }
+  connectionPhase(core, store);
+  final wasOn = connectionMachine.desiredOn;
+  if (preserveAllowedMode &&
+      store.mode != EngineMode.xray &&
+      _zeroConfigModeAllowed(store, result, store.mode)) {
+    if (wasOn && store.mode == EngineMode.xray && selectionChanged) {
+      await applySelectedProfile(core, store);
+    } else if (wasOn && !currentConnectionAllowed(core, store)) {
+      await enforceEntitlements(core, store);
+    }
+    return;
+  }
+  final target = _allowedZeroConfigMode(store, result);
+  if (target == null) {
+    if (wasOn) await setEngineOn(core, store, false);
+    store.setMode(EngineMode.mozilla);
+    return;
+  }
+  if (target == store.mode) {
+    if (wasOn && target == EngineMode.xray) {
+      if (store.selected == null || !store.can(Entitlement.connectPersonal)) {
+        await setEngineOn(core, store, false);
+        if (store.selected == null) store.setMode(EngineMode.xray);
+      } else if (selectionChanged) {
+        await applySelectedProfile(core, store);
+      }
+    } else if (wasOn && !currentConnectionAllowed(core, store)) {
+      await enforceEntitlements(core, store);
+    }
+    return;
+  }
+  if (target == EngineMode.xray &&
+      (store.selected == null || !store.can(Entitlement.connectPersonal))) {
+    if (wasOn) await setEngineOn(core, store, false);
+    store.setMode(EngineMode.xray);
+    return;
+  }
+  await switchEngineMode(core, store, target);
 }
 
 /// Activates a BlueGate license code: the shop's configs become the
@@ -1027,7 +1137,7 @@ Future<void> activateLicense(
   await store.flushSaves();
   // A switch failure is reported, not swallowed (important 1);
   // the license itself is already saved above.
-  await switchEngineMode(core, store, EngineMode.xray);
+  await _landAfterLicense(core, store, result);
 }
 
 /// Completes an approved Telegram app-login: the poll's token
@@ -1065,16 +1175,17 @@ Future<void> completeTelegramLogin(
   }
   final result = LicenseResult(
     token: token,
-    info: fetched.info,
+    info: fetched.info.withMetadataFrom(poll.info),
     configs: fetched.configs,
     entitlements: fetched.entitlements ?? poll.entitlements,
     licenses: fetched.licenses.isNotEmpty ? fetched.licenses : poll.licenses,
     aetherCatalog: fetched.aetherCatalog ?? poll.aetherCatalog,
+    devices: fetched.devices.isNotEmpty ? fetched.devices : poll.devices,
   );
   _requireUsableLicenseConfigs(result);
   store.applyLicense(result, selectFirst: true);
   await store.flushSaves();
-  await switchEngineMode(core, store, EngineMode.xray);
+  await _landAfterLicense(core, store, result);
 }
 
 /// Switches this device to another active license on the account:
@@ -1106,10 +1217,12 @@ Future<void> switchLicenseTo(
   final oldError = store.licenseError;
   final oldEntitlements = store.entitlementState;
   final oldLicenses = store.licenses;
+  final oldDevices = store.licenseDevices;
   final oldCatalog = store.aetherCatalog;
   final oldCatalogSelected = store.aetherCatalogSelectedId;
   final oldCatalogOverrides = store.aetherCatalogOverrides;
   final oldCatalogInitialized = store.aetherCatalogInitialized;
+  final oldMode = store.mode;
   try {
     final c = client ?? LicenseClient();
     final switched = await c
@@ -1123,21 +1236,31 @@ Future<void> switchLicenseTo(
         .configs(switched.token!)
         .timeout(const Duration(seconds: 30));
     final wasOn = engineOn(core, store);
-    store.applyLicense(
-      LicenseResult(
-        token: switched.token,
-        info: result.info,
-        configs: result.configs,
-        entitlements: result.entitlements ?? switched.entitlements,
-        licenses: result.licenses.isNotEmpty
-            ? result.licenses
-            : switched.licenses,
-        aetherCatalog: result.aetherCatalog ?? switched.aetherCatalog,
-      ),
-      selectFirst: true,
+    final merged = LicenseResult(
+      token: switched.token,
+      info: result.info.withMetadataFrom(switched.info),
+      configs: result.configs,
+      entitlements: result.entitlements ?? switched.entitlements,
+      licenses: result.licenses.isNotEmpty
+          ? result.licenses
+          : switched.licenses,
+      aetherCatalog: result.aetherCatalog ?? switched.aetherCatalog,
+      devices: result.devices.isNotEmpty ? result.devices : switched.devices,
     );
+    _requireUsableLicenseConfigs(merged);
+    final selectionChanged = store.applyLicense(merged, selectFirst: true);
     await store.flushSaves();
-    if (wasOn) await applySelectedProfile(core, store);
+    if (_hasUsableLicenseConfigs(merged)) {
+      if (wasOn) await applySelectedProfile(core, store);
+    } else {
+      await _landAfterLicense(
+        core,
+        store,
+        merged,
+        preserveAllowedMode: true,
+        selectionChanged: selectionChanged,
+      );
+    }
   } catch (_) {
     store.profiles
       ..clear()
@@ -1154,10 +1277,12 @@ Future<void> switchLicenseTo(
     store.licenseError = oldError;
     store.entitlementState = oldEntitlements;
     store.licenses = oldLicenses;
+    store.licenseDevices = oldDevices;
     store.aetherCatalog = oldCatalog;
     store.aetherCatalogSelectedId = oldCatalogSelected;
     store.aetherCatalogOverrides = oldCatalogOverrides;
     store.aetherCatalogInitialized = oldCatalogInitialized;
+    store.mode = oldMode;
     store.noteRestored();
     rethrow;
   } finally {
@@ -1201,10 +1326,21 @@ Future<LicenseErrorKind?> refreshLicense(
     // the answer belongs to the old token and must not resurrect
     // it (audit necessary 4).
     if (store.licenseToken != token) return null;
+    _requireUsableLicenseConfigs(result);
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
     final changed = store.applyLicense(result);
-    if (changed) await applySelectedProfile(core, store);
+    if (_hasUsableLicenseConfigs(result)) {
+      if (changed) await applySelectedProfile(core, store);
+    } else {
+      await _landAfterLicense(
+        core,
+        store,
+        result,
+        preserveAllowedMode: true,
+        selectionChanged: changed,
+      );
+    }
     if (store.licenseAutoTest) {
       unawaited(
         pingProfilesBatch(
@@ -1224,6 +1360,7 @@ Future<LicenseErrorKind?> refreshLicense(
     if (store.licenseToken != token) return null;
     if (e.kind.isEntitlement) {
       store.markLicenseInactive(e.kind);
+      await enforceEntitlements(core, store);
     } else {
       store.licenseRefreshFailures++;
       final shift = store.licenseRefreshFailures - 1;
@@ -1326,6 +1463,51 @@ Future<void> _autoUpdateSubscriptionsAndTest(
       onResult: (profile, ms) => store.noteDelay(profile.id, ms),
     );
   }
+}
+
+/// Package 3 device management against the current license:
+/// refresh the active-device list, or remove an old device.
+/// The shop refuses removing the current device.
+Future<void> refreshLicenseDevices(
+  XrayProfileStore store, {
+  LicenseClient? client,
+}) async {
+  final token = store.licenseToken;
+  if (token == null) return;
+  final result = await (client ?? LicenseClient()).devices(
+    token: token,
+    currentDeviceId: store.deviceId,
+  );
+  if (store.licenseToken != token) return;
+  store.applyLicenseDevices(
+    result.devices,
+    deviceCount: result.deviceCount,
+    deviceCap: result.deviceCap,
+  );
+  await store.flushSaves();
+}
+
+Future<void> removeLicenseDevice(
+  XrayProfileStore store,
+  String deviceId, {
+  LicenseClient? client,
+}) async {
+  final token = store.licenseToken;
+  if (token == null) {
+    throw const LicenseException(LicenseErrorKind.unauthorized);
+  }
+  final result = await (client ?? LicenseClient()).removeDevice(
+    deviceId,
+    token: token,
+    currentDeviceId: store.deviceId,
+  );
+  if (store.licenseToken != token) return;
+  store.applyLicenseDevices(
+    result.devices,
+    deviceCount: result.deviceCount,
+    deviceCap: result.deviceCap,
+  );
+  await store.flushSaves();
 }
 
 /// Deactivates this device: best-effort at the shop, then the

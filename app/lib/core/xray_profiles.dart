@@ -1332,11 +1332,15 @@ class XrayProfileStore extends ChangeNotifier {
       decoy222Eligible(profile.link);
 
   bool decoy222Enabled(XrayProfile profile) =>
+      canDecoy &&
       decoy222EnabledIds.contains(profile.id) &&
       decoy222EligibleProfile(profile);
 
   void setDecoy222(XrayProfile profile, bool enabled) {
     if (!decoy222EligibleProfile(profile)) return;
+    // Package 3: a plan without Decoy access cannot switch it on;
+    // switching off always works.
+    if (enabled && !canDecoy) return;
     final changed = enabled
         ? decoy222EnabledIds.add(profile.id)
         : decoy222EnabledIds.remove(profile.id);
@@ -1998,6 +2002,10 @@ class XrayProfileStore extends ChangeNotifier {
   /// Every active license on the account, for switching.
   List<LicenseSummary> licenses = const [];
 
+  /// Active devices on the current license (package 3), sealed
+  /// with the license. Empty until the shop sends the list.
+  List<LicenseDevice> licenseDevices = const [];
+
   /// The signed admin Aether catalog cache, sealed with the
   /// license (never in settings, backups or exports: the configs
   /// and their endpoints are the provider's, only remarks show).
@@ -2034,6 +2042,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// Catalog items safe to show and apply right now.
   List<AetherCatalogItem> get aetherCatalogItems {
     _observeCatalog();
+    if (!canCatalog) return const [];
     return (aetherCatalog?.trusted() ?? false)
         ? aetherCatalog!.items
         : const [];
@@ -2044,6 +2053,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// Null when no trusted catalog is held.
   AetherCatalogItem? get selectedAetherCatalogItem {
     _observeCatalog();
+    if (!canCatalog) return null;
     final catalog = aetherCatalog;
     if (catalog == null || !catalog.trusted()) return null;
     return catalog.itemById(aetherCatalogSelectedId) ?? catalog.defaultItem;
@@ -2077,6 +2087,15 @@ class XrayProfileStore extends ChangeNotifier {
     AetherCatalogState? state, {
     bool clearWhenAbsent = false,
   }) {
+    // Package 3: no catalog access on this plan — nothing stale
+    // may show or apply, whatever was delivered or cached.
+    if (!accessAllowed('catalog')) {
+      if (aetherCatalog != null && aetherCatalog!.items.isNotEmpty) {
+        aetherCatalog = aetherCatalog!.cleared();
+        _changed();
+      }
+      return;
+    }
     if (state == null) {
       if (clearWhenAbsent) {
         aetherCatalog = aetherCatalog?.cleared();
@@ -2100,6 +2119,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// effective settings through the core and reverts the pick on
   /// a rollback.
   void selectAetherCatalogItem(String? id) {
+    if (!canCatalog) return;
     if (aetherCatalogSelectedId == id) return;
     aetherCatalogSelectedId = id;
     _changed();
@@ -2142,7 +2162,62 @@ class XrayProfileStore extends ChangeNotifier {
   /// gated area; a signed state locks past its offline window
   /// until refreshed; a token without signed entitlements
   /// stays locked until a refresh supplies them. Data is never deleted by a lock.
+  /// Package 3 per-plan access: the signed snapshot when the
+  /// shop signed one, else the subscription meta accesses.
+  /// Unstated (legacy volume/bundled/trial) means open; the
+  /// entitlement gates still apply on top.
+  bool accessAllowed(String key) {
+    final signed = entitlementState?.accesses ?? const {};
+    if (signed.isNotEmpty) return signed[key] == true;
+    final info = licenseInfo?.accesses ?? const {};
+    if (info.isNotEmpty) return info[key] == true;
+    return true;
+  }
+
+  /// The plan's accesses as shown in the license card (empty =
+  /// legacy, everything the entitlements open).
+  Map<String, bool> get planAccesses {
+    final signed = entitlementState?.accesses ?? const {};
+    return signed.isNotEmpty ? signed : (licenseInfo?.accesses ?? const {});
+  }
+
+  bool get canMozilla =>
+      accessAllowed('mozilla') && can(Entitlement.addAccount);
+  bool get canDecoy =>
+      accessAllowed('decoy') &&
+      accessAllowed('blueGate') &&
+      can(Entitlement.connectBlueGate);
+  bool get canCatalog =>
+      accessAllowed('catalog') &&
+      accessAllowed('psiphon') &&
+      can(Entitlement.connectPsiphon);
+
   bool can(Entitlement e, [DateTime? now]) {
+    // Real cutoff: a locally-known expiry or exhausted finite
+    // volume closes every gate even inside the offline window
+    // (the enforcer then disconnects the live connection).
+    final info = licenseInfo;
+    if (info != null && info.expired(now)) return false;
+    if (info != null && info.depleted) {
+      // Volume cutoff closes BlueGate (and Decoy via canDecoy);
+      // other accesses run to expiry. Legacy/volume-only plans
+      // with no other access close everything.
+      if (e == Entitlement.connectBlueGate) return false;
+      final others = planAccesses.entries
+          .where((en) => en.key != 'blueGate' && en.key != 'decoy')
+          .any((en) => en.value);
+      if (!others) return false;
+    }
+    final accessKey = switch (e) {
+      Entitlement.connectBlueGate => 'blueGate',
+      Entitlement.connectPsiphon => 'psiphon',
+      Entitlement.personalProfiles ||
+      Entitlement.connectPersonal ||
+      Entitlement.personalSubscriptions => 'personal',
+      Entitlement.addAccount => 'mozilla',
+      _ => null,
+    };
+    if (accessKey != null && !accessAllowed(accessKey)) return false;
     final state = entitlementState;
     if (state != null) {
       // Advance the persisted high-water mark (throttled) so a
@@ -2193,6 +2268,7 @@ class XrayProfileStore extends ChangeNotifier {
       deviceToken: licenseToken,
     );
     licenses = LicenseSummary.listFrom(license['licenses']);
+    licenseDevices = LicenseDevice.listFrom(license['devices']);
     aetherCatalog = AetherCatalogState.fromJson(
       license['aether_catalog'],
       deviceToken: licenseToken,
@@ -2755,6 +2831,11 @@ class XrayProfileStore extends ChangeNotifier {
       entitlementState = result.entitlements;
     }
     if (result.licenses.isNotEmpty) licenses = result.licenses;
+    if (result.devices.isNotEmpty) {
+      licenseDevices = _markCurrentDevice(result.devices);
+    } else if (result.token != null) {
+      licenseDevices = const [];
+    }
     // A new token (activation/switch) must not inherit the old
     // license's catalog when the answer carried none.
     applyAetherCatalog(
@@ -2790,28 +2871,42 @@ class XrayProfileStore extends ChangeNotifier {
     }
     profiles.addAll(brought);
     subscriptions.removeWhere((s) => s.id == id);
-    subscriptions.add(
-      XraySubscription(
-        id: id,
-        name: 'BlueGate',
-        url: '',
-        updatedAt: DateTime.now(),
-        managed: true,
-      ),
-    );
+    // Access-only / BlueGate-disabled: no empty managed group.
+    if (brought.isNotEmpty || !result.info.configsNotExpected) {
+      subscriptions.add(
+        XraySubscription(
+          id: id,
+          name: 'BlueGate',
+          url: '',
+          updatedAt: DateTime.now(),
+          managed: true,
+        ),
+      );
+    }
     if (selectFirst && brought.isNotEmpty) {
       selectedId = brought.first.id;
       selectedGroupId = licensePolicyEnabled ? licensePolicyGroupId : null;
+      selectedChainId = null;
     }
     _pruneDecoy222();
-    if (!(selectFirst && brought.isNotEmpty) &&
+    if (brought.isEmpty) {
+      // Access-only / BlueGate-disabled license: managed profiles
+      // are gone, personal profiles and a personal selection stay.
+      // Never leave the virtual license group or a removed managed
+      // profile selected.
+      if (selectedGroupId == licensePolicyGroupId) selectedGroupId = null;
+      if (!profiles.any((p) => p.id == selectedId)) {
+        selectedId = profiles
+            .where((p) => p.subscriptionId != id)
+            .firstOrNull
+            ?.id;
+        selectedGroupId = null;
+        selectedChainId = null;
+      }
+    } else if (!(selectFirst && brought.isNotEmpty) &&
         !profiles.any((p) => p.id == selectedId)) {
       final again = profiles.where((p) => p.link == beforeLink);
-      selectedId = again.isNotEmpty
-          ? again.first.id
-          : (brought.isNotEmpty
-                ? brought.first.id
-                : (profiles.isEmpty ? null : profiles.first.id));
+      selectedId = again.isNotEmpty ? again.first.id : brought.first.id;
     }
     _changed();
     if (beforeGroupLinks != null) {
@@ -2820,8 +2915,61 @@ class XrayProfileStore extends ChangeNotifier {
     return selected?.link != beforeLink;
   }
 
+  List<LicenseDevice> _markCurrentDevice(List<LicenseDevice> devices) => [
+    for (final d in devices)
+      d.current || d.id != deviceId ? d : d.copyWith(current: true),
+  ];
+
+  /// Takes in a fresh device list (device management refresh /
+  /// removal answer) and the counts riding with it.
+  void applyLicenseDevices(
+    List<LicenseDevice> devices, {
+    int deviceCount = 0,
+    int deviceCap = 0,
+  }) {
+    licenseDevices = _markCurrentDevice(devices);
+    final info = licenseInfo;
+    if (info != null && (deviceCount > 0 || deviceCap > 0)) {
+      licenseInfo = LicenseInfo(
+        planName: info.planName,
+        status: info.status,
+        expiryTime: info.expiryTime,
+        usedBytes: info.usedBytes,
+        totalBytes: info.totalBytes,
+        deviceCount: deviceCount > 0 ? deviceCount : devices.length,
+        deviceCap: deviceCap > 0 ? deviceCap : info.deviceCap,
+        configsUpdatedAt: info.configsUpdatedAt,
+        planKind: info.planKind,
+        trafficMode: info.trafficMode,
+        accesses: info.accesses,
+        deliveryMode: info.deliveryMode,
+        configsExpected: info.configsExpected,
+      );
+    }
+    _changed();
+  }
+
+  /// Drops only the managed BlueGate profiles/subscription and
+  /// the catalog; personal profiles, groups and selection data
+  /// are preserved (selection falls back to a personal profile).
+  void _clearManagedProfiles() {
+    const id = licenseSubscriptionId;
+    profiles.removeWhere((p) => p.subscriptionId == id);
+    subscriptions.removeWhere((s) => s.id == id);
+    aetherCatalog = aetherCatalog?.cleared();
+    if (selectedGroupId == licensePolicyGroupId) selectedGroupId = null;
+    if (!profiles.any((p) => p.id == selectedId)) {
+      selectedId = profiles.firstOrNull?.id;
+      selectedGroupId = null;
+      selectedChainId = null;
+    }
+    _pruneDecoy222();
+  }
+
   /// Entitlements-only refresh (admin changes, license list):
-  /// access state and info move, configs stay untouched.
+  /// access state and info move, configs stay untouched unless
+  /// the license is no longer active or no longer carries
+  /// BlueGate configs (package 3 cutoff).
   void applyEntitlements(LicenseResult result) {
     if (result.entitlements != null) {
       entitlementState = result.entitlements;
@@ -2829,20 +2977,41 @@ class XrayProfileStore extends ChangeNotifier {
       if (licenseActive) licenseError = null;
     }
     if (result.licenses.isNotEmpty) licenses = result.licenses;
-    applyAetherCatalog(result.aetherCatalog);
+    if (result.devices.isNotEmpty) {
+      licenseDevices = _markCurrentDevice(result.devices);
+    }
     licenseInfo = result.info;
+    applyAetherCatalog(result.aetherCatalog);
+    if (!licenseActive) {
+      _clearManagedProfiles();
+      _changed();
+      return;
+    }
+    if (result.info.configsNotExpected) {
+      // The plan no longer carries BlueGate configs: drop only the
+      // managed group now instead of leaving stale configs usable
+      // until the next configs refresh. Personal data stays.
+      _clearManagedProfiles();
+      if (mode == EngineMode.xray && selected == null) {
+        mode =
+            result.info.accesses['psiphon'] == true &&
+                can(Entitlement.connectPsiphon)
+            ? EngineMode.aether
+            : EngineMode.mozilla;
+      }
+    }
     _changed();
   }
 
-  /// The entitlement is gone (expired, revoked, ...): the last
-  /// configs stay, marked inactive, until the user sorts it out.
-  /// Every gated area closes; personal data is preserved.
+  /// The entitlement is gone (expired, revoked, depleted,
+  /// disabled): package 3 real cutoff — managed configs and the
+  /// catalog are cleared, every gated area closes, and the
+  /// enforcer disconnects the live connection. Personal data is
+  /// preserved; a renewal + refresh restores configs/catalog.
   void markLicenseInactive(LicenseErrorKind kind) {
     licenseActive = false;
     licenseError = kind;
-    // The catalog stops applying with the entitlement; the pick
-    // and overrides stay for a renewal's fresh delivery.
-    aetherCatalog = aetherCatalog?.cleared();
+    _clearManagedProfiles();
     entitlementState =
         entitlementState?.closed(kind.name) ??
         EntitlementState(
@@ -2864,6 +3033,7 @@ class XrayProfileStore extends ChangeNotifier {
     licenseError = null;
     entitlementState = null;
     licenses = const [];
+    licenseDevices = const [];
     aetherCatalog = null;
     aetherCatalogSelectedId = null;
     aetherCatalogOverrides = {};
@@ -3176,6 +3346,7 @@ class XrayProfileStore extends ChangeNotifier {
             'error': licenseError?.name,
             'entitlements': entitlementState?.toJson(),
             'licenses': [for (final s in licenses) s.toJson()],
+            'devices': [for (final d in licenseDevices) d.toJson()],
             'aether_catalog': aetherCatalog?.toJson(),
             'aether_catalog_selected_id': aetherCatalogSelectedId,
             'aether_catalog_overrides': aetherCatalogOverrides,
