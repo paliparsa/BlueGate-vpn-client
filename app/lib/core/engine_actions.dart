@@ -218,16 +218,25 @@ bool psiphonAllowed(XrayProfileStore store) =>
     store.licenseActive &&
     store.can(Entitlement.connectPsiphon);
 
+EntitlementLockedException _locked(
+  XrayProfileStore store,
+  Entitlement entitlement,
+) => EntitlementLockedException(
+  entitlement,
+  licenseError: store.upgradeRequired ? LicenseErrorKind.upgradeRequired : null,
+  minAppVersion: store.upgradeRequired ? store.licenseUpgradeMinVersion : null,
+);
+
 void checkConnectGate(XrayProfileStore store, EngineMode mode) {
   if (mode == EngineMode.aether) {
     if (!psiphonAllowed(store)) {
-      throw const EntitlementLockedException(Entitlement.connectPsiphon);
+      throw _locked(store, Entitlement.connectPsiphon);
     }
     return;
   }
   if (mode == EngineMode.mozilla) {
     if (!store.canMozilla) {
-      throw const EntitlementLockedException(Entitlement.connectMozilla);
+      throw _locked(store, Entitlement.connectMozilla);
     }
     return;
   }
@@ -239,7 +248,7 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
       selected?.subscriptionId == XrayProfileStore.licenseSubscriptionId
       ? Entitlement.connectBlueGate
       : Entitlement.connectPersonal;
-  if (!store.can(gate)) throw EntitlementLockedException(gate);
+  if (!store.can(gate)) throw _locked(store, gate);
   final members = <XrayProfile>[
     ?selected,
     ...?store.activePolicyGroup?.members,
@@ -247,14 +256,14 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
   ];
   final hasWireGuard = members.any((p) => p.protocol == 'wireguard');
   if (hasWireGuard && !store.can(Entitlement.wireGuard)) {
-    throw const EntitlementLockedException(Entitlement.wireGuard);
+    throw _locked(store, Entitlement.wireGuard);
   }
   final grouped =
       store.selectedChainId != null ||
       (store.selectedGroupId != null &&
           store.selectedGroupId != XrayProfileStore.licensePolicyGroupId);
   if (grouped && !store.can(Entitlement.groupsChains)) {
-    throw const EntitlementLockedException(Entitlement.groupsChains);
+    throw _locked(store, Entitlement.groupsChains);
   }
 }
 
@@ -366,6 +375,7 @@ class EntitlementEnforcer {
   Timer? _expiry;
   int _scheduledFor = 0;
   bool _running = false;
+  bool _retryScheduled = false;
   DateTime? _lastAttempt;
 
   void start() {
@@ -384,6 +394,16 @@ class EntitlementEnforcer {
     final now = DateTime.now();
     if (_lastAttempt != null &&
         now.difference(_lastAttempt!) < const Duration(seconds: 5)) {
+      // Throttled, not dropped: a cutoff learned inside the window
+      // (revoked/upgrade) must still disconnect without waiting
+      // for some unrelated state change.
+      if (!_retryScheduled) {
+        _retryScheduled = true;
+        Timer(const Duration(seconds: 5), () {
+          _retryScheduled = false;
+          _check();
+        });
+      }
       return;
     }
     _lastAttempt = now;
@@ -1127,6 +1147,20 @@ Future<void> _landAfterLicense(
   await switchEngineMode(core, store, target);
 }
 
+/// Security package 3: an upgrade demand from any shop call locks
+/// every gate at once and disconnects a live connection, token
+/// and personal data preserved. Other errors pass through.
+Future<void> _noteUpgradeDemand(
+  CoreController core,
+  XrayProfileStore store,
+  LicenseException e,
+) async {
+  if (e.kind != LicenseErrorKind.upgradeRequired) return;
+  store.markUpgradeRequired(minAppVersion: e.minAppVersion);
+  await enforceEntitlements(core, store);
+  await store.flushSaves();
+}
+
 /// Activates a BlueGate license code: the shop's configs become the
 /// managed BlueGate group, the first is selected, and the mode
 /// switches to BlueGate (a running connection moves with it).
@@ -1137,18 +1171,23 @@ Future<void> activateLicense(
   String code, {
   LicenseClient? client,
 }) async {
-  final result = await (client ?? LicenseClient()).activate(
-    code: code,
-    deviceId: store.ensureDeviceId(),
-  );
-  _requireUsableLicenseConfigs(result);
-  store.applyLicense(result, selectFirst: true);
-  // The token must be on disk before anything else: closing the
-  // app right after signing in must not lose the login.
-  await store.flushSaves();
-  // A switch failure is reported, not swallowed (important 1);
-  // the license itself is already saved above.
-  await _landAfterLicense(core, store, result);
+  try {
+    final result = await (client ?? LicenseClient()).activate(
+      code: code,
+      deviceId: store.ensureDeviceId(),
+    );
+    _requireUsableLicenseConfigs(result);
+    store.applyLicense(result, selectFirst: true);
+    // The token must be on disk before anything else: closing the
+    // app right after signing in must not lose the login.
+    await store.flushSaves();
+    // A switch failure is reported, not swallowed (important 1);
+    // the license itself is already saved above.
+    await _landAfterLicense(core, store, result);
+  } on LicenseException catch (e) {
+    await _noteUpgradeDemand(core, store, e);
+    rethrow;
+  }
 }
 
 /// Completes an approved Telegram app-login: the poll's token
@@ -1164,6 +1203,21 @@ Future<void> completeTelegramLogin(
   if (token == null) {
     throw const LicenseException(LicenseErrorKind.server);
   }
+  try {
+    await _completeTelegramLogin(core, store, poll, token, client: client);
+  } on LicenseException catch (e) {
+    await _noteUpgradeDemand(core, store, e);
+    rethrow;
+  }
+}
+
+Future<void> _completeTelegramLogin(
+  CoreController core,
+  XrayProfileStore store,
+  AppLoginPoll poll,
+  String token, {
+  LicenseClient? client,
+}) async {
   // The approved poll is one-time: a transient failure fetching
   // configs (returning from Telegram, network still settling)
   // must not lose the sign-in, so retry before giving up.
@@ -1171,8 +1225,10 @@ Future<void> completeTelegramLogin(
   var attempt = 0;
   while (true) {
     try {
-      fetched = await (client ?? LicenseClient())
-          .configs(token, deviceId: store.ensureDeviceId());
+      fetched = await (client ?? LicenseClient()).configs(
+        token,
+        deviceId: store.ensureDeviceId(),
+      );
       break;
     } on LicenseException catch (e) {
       attempt++;
@@ -1234,6 +1290,8 @@ Future<void> switchLicenseTo(
   final oldCatalogSelected = store.aetherCatalogSelectedId;
   final oldCatalogOverrides = store.aetherCatalogOverrides;
   final oldCatalogInitialized = store.aetherCatalogInitialized;
+  final oldUpgradeMin = store.licenseUpgradeMinVersion;
+  final oldUpgradeFor = store.licenseUpgradeForVersion;
   final oldMode = store.mode;
   var serverSwitched = false;
   try {
@@ -1275,7 +1333,7 @@ Future<void> switchLicenseTo(
         selectionChanged: selectionChanged,
       );
     }
-  } catch (_) {
+  } catch (e) {
     store.profiles
       ..clear()
       ..addAll(oldProfiles);
@@ -1298,8 +1356,23 @@ Future<void> switchLicenseTo(
     store.aetherCatalogSelectedId = oldCatalogSelected;
     store.aetherCatalogOverrides = oldCatalogOverrides;
     store.aetherCatalogInitialized = oldCatalogInitialized;
+    store.licenseUpgradeMinVersion = oldUpgradeMin;
+    store.licenseUpgradeForVersion = oldUpgradeFor;
     store.mode = oldMode;
     store.noteRestored();
+    // Security package 3: an upgrade demand is app-wide, so the
+    // rollback must not resurrect the old gates; likewise a
+    // cutoff learned after the shop already switched clears the
+    // managed configs/catalog instead of restoring them.
+    if (e is LicenseException && e.kind == LicenseErrorKind.upgradeRequired) {
+      await _noteUpgradeDemand(core, store, e);
+    } else if (serverSwitched &&
+        e is LicenseException &&
+        e.kind.isEntitlement) {
+      store.markLicenseInactive(e.kind, minAppVersion: e.minAppVersion);
+      await enforceEntitlements(core, store);
+      await store.flushSaves();
+    }
     rethrow;
   } finally {
     _switchingLicense = false;
@@ -1337,8 +1410,10 @@ Future<LicenseErrorKind?> refreshLicense(
   // refresh (force) always goes through.
   if (!force && !store.licenseRefreshDue(at)) return null;
   try {
-    final result = await (client ?? LicenseClient())
-        .configs(token, deviceId: store.ensureDeviceId());
+    final result = await (client ?? LicenseClient()).configs(
+      token,
+      deviceId: store.ensureDeviceId(),
+    );
     // Signed out or switched license while this was in flight:
     // the answer belongs to the old token and must not resurrect
     // it (audit necessary 4).
@@ -1376,8 +1451,16 @@ Future<LicenseErrorKind?> refreshLicense(
   } on LicenseException catch (e) {
     if (store.licenseToken != token) return null;
     if (e.kind.isEntitlement) {
-      store.markLicenseInactive(e.kind);
+      store.markLicenseInactive(e.kind, minAppVersion: e.minAppVersion);
       await enforceEntitlements(core, store);
+      await store.flushSaves();
+      if (e.kind == LicenseErrorKind.upgradeRequired) {
+        // The shop will keep rejecting this build; automatic
+        // refreshes wait an hour (manual force still goes, and an
+        // updated build starts with no backoff). The lock and its
+        // message are already persisted above.
+        store.licenseRefreshNotBefore = at.add(const Duration(hours: 1));
+      }
     } else {
       store.licenseRefreshFailures++;
       final shift = store.licenseRefreshFailures - 1;
@@ -1411,8 +1494,10 @@ Future<void> refreshEntitlements(
   }
   if (!force && !store.entitlementRefreshDue(at)) return;
   try {
-    final result = await (client ?? LicenseClient())
-        .entitlements(token, deviceId: store.ensureDeviceId());
+    final result = await (client ?? LicenseClient()).entitlements(
+      token,
+      deviceId: store.ensureDeviceId(),
+    );
     if (store.licenseToken != token) return;
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;
@@ -1420,7 +1505,13 @@ Future<void> refreshEntitlements(
   } on LicenseException catch (e) {
     if (store.licenseToken != token) return;
     if (e.kind.isEntitlement) {
-      store.markLicenseInactive(e.kind);
+      // The enforcer watcher disconnects the live connection on
+      // this store change; managed configs/catalog clear here.
+      store.markLicenseInactive(e.kind, minAppVersion: e.minAppVersion);
+      await store.flushSaves();
+      if (e.kind == LicenseErrorKind.upgradeRequired) {
+        store.licenseRefreshNotBefore = at.add(const Duration(hours: 1));
+      }
     } else {
       store.licenseRefreshFailures++;
       final shift = store.licenseRefreshFailures - 1;
@@ -1492,17 +1583,35 @@ Future<void> refreshLicenseDevices(
 }) async {
   final token = store.licenseToken;
   if (token == null) return;
-  final result = await (client ?? LicenseClient()).devices(
-    token: token,
-    currentDeviceId: store.deviceId,
-  );
-  if (store.licenseToken != token) return;
-  store.applyLicenseDevices(
-    result.devices,
-    deviceCount: result.deviceCount,
-    deviceCap: result.deviceCap,
-  );
-  await store.flushSaves();
+  try {
+    final result = await (client ?? LicenseClient()).devices(
+      token: token,
+      currentDeviceId: store.deviceId,
+    );
+    if (store.licenseToken != token) return;
+    store.applyLicenseDevices(
+      result.devices,
+      deviceCount: result.deviceCount,
+      deviceCap: result.deviceCap,
+    );
+    await store.flushSaves();
+  } on LicenseException catch (e) {
+    _noteDeviceCallCutoff(store, token, e);
+    rethrow;
+  }
+}
+
+/// A cutoff/upgrade learned from a device call closes the gates
+/// and clears managed configs/catalog like a refresh would; the
+/// enforcer watcher disconnects the live connection. Token and
+/// personal data are preserved.
+void _noteDeviceCallCutoff(
+  XrayProfileStore store,
+  String token,
+  LicenseException e,
+) {
+  if (store.licenseToken != token || !e.kind.isEntitlement) return;
+  store.markLicenseInactive(e.kind, minAppVersion: e.minAppVersion);
 }
 
 Future<void> removeLicenseDevice(
@@ -1514,18 +1623,23 @@ Future<void> removeLicenseDevice(
   if (token == null) {
     throw const LicenseException(LicenseErrorKind.unauthorized);
   }
-  final result = await (client ?? LicenseClient()).removeDevice(
-    deviceId,
-    token: token,
-    currentDeviceId: store.deviceId,
-  );
-  if (store.licenseToken != token) return;
-  store.applyLicenseDevices(
-    result.devices,
-    deviceCount: result.deviceCount,
-    deviceCap: result.deviceCap,
-  );
-  await store.flushSaves();
+  try {
+    final result = await (client ?? LicenseClient()).removeDevice(
+      deviceId,
+      token: token,
+      currentDeviceId: store.deviceId,
+    );
+    if (store.licenseToken != token) return;
+    store.applyLicenseDevices(
+      result.devices,
+      deviceCount: result.deviceCount,
+      deviceCap: result.deviceCap,
+    );
+    await store.flushSaves();
+  } on LicenseException catch (e) {
+    _noteDeviceCallCutoff(store, token, e);
+    rethrow;
+  }
 }
 
 /// Deactivates this device: best-effort at the shop, then the

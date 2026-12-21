@@ -667,6 +667,8 @@
   "licenseErrUnauthorized": "این دستگاه دیگه مجاز نیست؛ لایسنس رو دوباره فعال کن.",
   "licenseErrNetwork": "به فروشگاه وصل نشد؛ اینترنتت رو چک کن و دوباره امتحان کن.",
   "licenseErrUnknown": "یه مشکلی پیش اومد؛ دوباره امتحان کن.",
+  "licenseErrUpgradeRequired": "نسخه این برنامه قدیمیه. BlueGate VPN رو از همون منبع اصلی که ازش نصبش کردی به‌روز کن و دوباره بازش کن. لایسنس و اطلاعات شخصیت حفظ می‌شن.",
+  "licenseErrUpgradeRequiredMin": "نسخه این برنامه قدیمیه؛ نسخه {version} یا جدیدتر لازمه. BlueGate VPN رو از همون منبع اصلی که ازش نصبش کردی به‌روز کن و دوباره بازش کن. لایسنس و اطلاعات شخصیت حفظ می‌شن.",
   "xraySettings": "تنظیمات BlueGate",
   "xrayRouting": "مسیریابی",
   "xrayRoutingGlobal": "سراسری",

@@ -867,6 +867,38 @@ class Pill extends StatelessWidget {
   }
 }
 
+/// The one localized text for a shop license error, shared by
+/// every surface. Upgrade demands say plainly that this build is
+/// too old and must be updated from the original source; there is
+/// deliberately no update button, link or banner anywhere.
+String licenseErrorText(
+  AppLocalizations l,
+  LicenseErrorKind? kind, {
+  String? minAppVersion,
+}) => switch (kind) {
+  LicenseErrorKind.invalidCode => l.licenseErrInvalid,
+  LicenseErrorKind.revoked => l.licenseErrRevoked,
+  LicenseErrorKind.expired => l.licenseErrExpired,
+  LicenseErrorKind.depleted => l.licenseErrDepleted,
+  LicenseErrorKind.disabled => l.licenseErrDisabled,
+  LicenseErrorKind.deviceLimit => l.licenseErrDeviceLimit,
+  LicenseErrorKind.rateLimited => l.licenseErrRate,
+  LicenseErrorKind.upstream => l.licenseErrUpstream,
+  LicenseErrorKind.busy => l.licenseErrBusy,
+  LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
+  LicenseErrorKind.network => l.licenseErrNetwork,
+  LicenseErrorKind.server => l.licenseErrServer,
+  LicenseErrorKind.trialUsed => l.loginTrialUsed,
+  LicenseErrorKind.trialDisabled => l.loginTrialDisabled,
+  LicenseErrorKind.blocked => l.licenseErrUnknown,
+  LicenseErrorKind.rejected => l.loginRejected,
+  LicenseErrorKind.upgradeRequired =>
+    minAppVersion != null && minAppVersion.isNotEmpty
+        ? l.licenseErrUpgradeRequiredMin(minAppVersion)
+        : l.licenseErrUpgradeRequired,
+  _ => l.licenseErrUnknown,
+};
+
 /// Runs [action] and shows its error, if any, in a snack bar.
 Future<bool> runShowingErrors(
   BuildContext context,
@@ -881,9 +913,30 @@ Future<bool> runShowingErrors(
     if (context.mounted) {
       showError(context, describeProblem(AppLocalizations.of(context), e));
     }
-  } on EntitlementLockedException {
+  } on EntitlementLockedException catch (e) {
     if (context.mounted) {
-      showError(context, AppLocalizations.of(context).lockedHint);
+      final l = AppLocalizations.of(context);
+      showError(
+        context,
+        e.licenseError == LicenseErrorKind.upgradeRequired
+            ? licenseErrorText(
+                l,
+                e.licenseError,
+                minAppVersion: e.minAppVersion,
+              )
+            : l.lockedHint,
+      );
+    }
+  } on LicenseException catch (e) {
+    if (context.mounted) {
+      showError(
+        context,
+        licenseErrorText(
+          AppLocalizations.of(context),
+          e.kind,
+          minAppVersion: e.minAppVersion,
+        ),
+      );
     }
   } on VpnNotAllowed {
     if (context.mounted) {

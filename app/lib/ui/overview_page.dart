@@ -1006,7 +1006,13 @@ class _BlueGateAccountCard extends StatelessWidget {
                     if (remaining != null)
                       '${formatBytes(remaining)} ${l.dataLeftOf(formatBytes(info.totalBytes))}',
                     if (days != null) l.licenseDaysLeft(days),
-                    if (!profiles.licenseActive && info.status.isNotEmpty)
+                    if (profiles.upgradeRequired)
+                      licenseErrorText(
+                        l,
+                        LicenseErrorKind.upgradeRequired,
+                        minAppVersion: profiles.licenseUpgradeMinVersion,
+                      )
+                    else if (!profiles.licenseActive && info.status.isNotEmpty)
                       info.status,
                   ].join(' · '),
                   style: muted,

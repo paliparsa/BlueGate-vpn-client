@@ -148,6 +148,13 @@ enum LicenseErrorKind {
   blocked,
   rejected,
 
+  /// Security package 3: the shop's minimum app version is above
+  /// this build. Not a license problem — the license and token
+  /// stay valid, but every connect gate locks fail-closed until
+  /// the user updates from the original source and a refresh
+  /// succeeds. No in-app update button/link/banner is shown.
+  upgradeRequired,
+
   /// The shop answered, but not as the license API: a 404 or 5xx, a
   /// non-JSON body (a landing page, a proxy error), or an answer
   /// missing what activation needs. Distinct from a bad code and
@@ -155,9 +162,17 @@ enum LicenseErrorKind {
   server,
   unknown;
 
-  /// The entitlement is gone: keep the last configs, mark inactive.
+  /// The entitlement is gone (or, for upgradeRequired, unusable
+  /// from this build): managed configs/catalog are cleared, the
+  /// gates close and the live connection is disconnected, while
+  /// the token and personal data are preserved.
   bool get isEntitlement => switch (this) {
-    revoked || expired || depleted || disabled || unauthorized => true,
+    revoked ||
+    expired ||
+    depleted ||
+    disabled ||
+    unauthorized ||
+    upgradeRequired => true,
     _ => false,
   };
 
@@ -180,6 +195,12 @@ enum LicenseErrorKind {
     'trial_disabled' => trialDisabled,
     'blocked' => blocked,
     'rejected' => rejected,
+    'upgrade_required' ||
+    'upgradeRequired' ||
+    'app_upgrade_required' ||
+    'version_too_old' ||
+    'unsupported_version' ||
+    'min_version' => upgradeRequired,
     _ => unknown,
   };
 }
@@ -192,10 +213,27 @@ class LicenseException implements Exception {
     this.devices = const [],
     this.deviceCount = 0,
     this.deviceCap = 0,
-  ]);
+  ]) : minAppVersion = null,
+       serverMessage = null;
+
+  const LicenseException.upgrade({
+    this.status = 0,
+    this.minAppVersion,
+    this.serverMessage,
+  }) : kind = LicenseErrorKind.upgradeRequired,
+       retryAfter = null,
+       devices = const [],
+       deviceCount = 0,
+       deviceCap = 0;
 
   final LicenseErrorKind kind;
   final int status;
+
+  /// On upgradeRequired, the shop's minimum app version when it
+  /// sent a usable one ("1.88.0"); null when it sent none. The UI
+  /// shows its own localized text, never [serverMessage] raw.
+  final String? minAppVersion;
+  final String? serverMessage;
 
   /// On device_limit the shop may list the active devices so the
   /// app can offer removing an old one and retrying in place.
@@ -217,6 +255,133 @@ class LicenseException implements Exception {
 
   @override
   String toString() => 'LicenseException(${kind.name}, $status)';
+}
+
+/// Compares dotted numeric versions ("1.87.1" vs "1.88"): build
+/// and pre-release suffixes are ignored, missing parts read as 0.
+/// Returns negative/zero/positive like [Comparable.compareTo].
+int compareAppVersions(String a, String b) {
+  List<int> parts(String v) => [
+    for (final part in v.split(RegExp(r'[+-]')).first.split('.'))
+      int.tryParse(part.trim()) ?? 0,
+  ];
+  final pa = parts(a);
+  final pb = parts(b);
+  for (var i = 0; i < max(pa.length, pb.length); i++) {
+    final x = i < pa.length ? pa[i] : 0;
+    final y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x.compareTo(y);
+  }
+  return 0;
+}
+
+final _versionPattern = RegExp(r'^\d+(\.\d+){0,3}([+-][0-9A-Za-z.-]+)?$');
+
+/// A version string safe to show and compare, or null. Shop input
+/// is never trusted into the UI unchecked.
+String? cleanAppVersion(Object? v) {
+  if (v is! String) return null;
+  final s = v.trim();
+  return s.length <= 32 && _versionPattern.hasMatch(s) ? s : null;
+}
+
+/// The shop's upgrade demand riding an answer, when there is one.
+class UpgradeRequirement {
+  const UpgradeRequirement({this.minAppVersion, this.serverMessage});
+
+  final String? minAppVersion;
+  final String? serverMessage;
+}
+
+/// Reads an upgrade demand from a shop answer, defensively across
+/// the shapes the shop may send (security package 3):
+/// `{error|code: 'upgrade_required', minAppVersion, message}`,
+/// the same nested under `error: {code, ...}` or `upgrade: {...}`,
+/// an `upgradeRequired: true` flag, HTTP 426, or a bare
+/// `minAppVersion` above this build. A more specific error code
+/// (revoked, expired, ...) wins over a bare minimum version, so
+/// its own handling and message stay exact. A minimum at or below
+/// this build, and answers without any of these fields (older
+/// shop), return null and change nothing.
+UpgradeRequirement? upgradeRequirementFromResponse(
+  Map<String, Object?> j, {
+  int status = 0,
+  String currentVersion = appVersion,
+}) {
+  final nested = <Map<dynamic, dynamic>>[
+    if (j['error'] is Map) j['error'] as Map,
+    if (j['upgrade'] is Map) j['upgrade'] as Map,
+    if (j['data'] is Map) j['data'] as Map,
+  ];
+  Object? pick(List<String> keys) {
+    for (final key in keys) {
+      if (j[key] != null) return j[key];
+    }
+    for (final map in nested) {
+      for (final key in keys) {
+        if (map[key] != null) return map[key];
+      }
+    }
+    return null;
+  }
+
+  final codes = <String>[
+    for (final v in [
+      j['error'],
+      j['code'],
+      j['errorCode'],
+      j['error_code'],
+      j['status'],
+      for (final map in nested) ...[map['code'], map['error'], map['type']],
+    ])
+      if (v is String) v,
+  ];
+  final minVersion = cleanAppVersion(
+    pick(const [
+      'minAppVersion',
+      'min_app_version',
+      'minimumAppVersion',
+      'minimum_app_version',
+      'minVersion',
+      'min_version',
+      'requiredVersion',
+      'requiredAppVersion',
+      'required_app_version',
+    ]),
+  );
+  final rawMessage = pick(const ['message', 'errorMessage', 'error_message']);
+  final message = rawMessage is String && rawMessage.trim().isNotEmpty
+      ? rawMessage.trim().substring(0, min(rawMessage.trim().length, 300))
+      : null;
+  final flagged =
+      j['upgradeRequired'] == true ||
+      j['upgrade_required'] == true ||
+      j['requiresUpgrade'] == true ||
+      nested.any((map) => map['upgradeRequired'] == true);
+  final explicit = codes.any(
+    (code) =>
+        LicenseErrorKind.fromServer(code) == LicenseErrorKind.upgradeRequired,
+  );
+  if (explicit || flagged || status == 426) {
+    return UpgradeRequirement(
+      minAppVersion: minVersion,
+      serverMessage: message,
+    );
+  }
+  // Bare minimum version: only when it is above this build and no
+  // more specific error already explains the answer.
+  final specific = codes.any(
+    (code) => LicenseErrorKind.fromServer(code) != LicenseErrorKind.unknown,
+  );
+  if (!specific &&
+      minVersion != null &&
+      compareAppVersions(currentVersion, minVersion) < 0) {
+    return UpgradeRequirement(
+      minAppVersion: minVersion,
+      serverMessage: message,
+    );
+  }
+  return null;
 }
 
 /// One active device on the license (package 3 device list).
@@ -507,9 +672,19 @@ enum Entitlement {
 /// Thrown when a locked area is used anyway (connect shortcuts and
 /// other paths that bypass the locked card).
 class EntitlementLockedException implements Exception {
-  const EntitlementLockedException(this.entitlement);
+  const EntitlementLockedException(
+    this.entitlement, {
+    this.licenseError,
+    this.minAppVersion,
+  });
 
   final Entitlement entitlement;
+
+  /// Why the gate is locked, when it is more specific than a
+  /// missing entitlement (upgradeRequired), so the UI can say
+  /// exactly that instead of a generic sign-in hint.
+  final LicenseErrorKind? licenseError;
+  final String? minAppVersion;
 
   @override
   String toString() => 'EntitlementLockedException(${entitlement.name})';
@@ -1879,11 +2054,22 @@ class LicenseClient {
   /// outcomes here, not exceptions; only transport/server problems
   /// throw.
   Future<AppLoginPoll> pollAppLogin(String code, {String? deviceId}) async {
-    final j = (await _callRaw(
+    final answer = await _callRaw(
       'POST',
       '/api/license/app-login/status',
       body: {'code': code},
-    )).body;
+    );
+    final j = answer.body;
+    // An upgrade demand ends the login at once (never retried,
+    // never polled through): the dialog shows the update message.
+    final upgrade = upgradeRequirementFromResponse(j, status: answer.status);
+    if (upgrade != null) {
+      throw LicenseException.upgrade(
+        status: answer.status,
+        minAppVersion: upgrade.minAppVersion,
+        serverMessage: upgrade.serverMessage,
+      );
+    }
     final status = '${j['status'] ?? ''}';
     if (status.isEmpty) {
       throw const LicenseException(LicenseErrorKind.server);
@@ -1892,9 +2078,14 @@ class LicenseClient {
     int num_(Object? v) => v is num ? v.toInt() : 0;
     return AppLoginPoll(
       status: status,
-      error: j['error'] is String
-          ? LicenseErrorKind.fromServer(j['error'] as String)
-          : null,
+      error: switch (_strOrNull(j['error']) ??
+          _strOrNull(j['code']) ??
+          (j['error'] is Map
+              ? _strOrNull((j['error'] as Map)['code'])
+              : null)) {
+        final code? => LicenseErrorKind.fromServer(code),
+        null => null,
+      },
       token: _strOrNull(j['token']),
       createdTrial: j['createdTrial'] == true,
       info: sub is Map
@@ -2048,11 +2239,18 @@ class LicenseClient {
     try {
       decoded = jsonDecode(answer.body);
     } on FormatException {
+      // HTTP 426 is an upgrade demand even without a JSON body.
+      if (answer.status == 426) {
+        throw const LicenseException.upgrade(status: 426);
+      }
       // Not the license API answering (not deployed there, a landing
       // page, a proxy error page): never blame the code for it.
       throw LicenseException(LicenseErrorKind.server, answer.status);
     }
     if (decoded is! Map<String, Object?>) {
+      if (answer.status == 426) {
+        throw const LicenseException.upgrade(status: 426);
+      }
       throw LicenseException(LicenseErrorKind.server, answer.status);
     }
     return (status: answer.status, body: decoded);
@@ -2072,8 +2270,33 @@ class LicenseClient {
   }) async {
     final answer = await _callRaw(method, path, token: token, body: body);
     final decoded = answer.body;
+    // Security package 3: an upgrade demand is checked before the
+    // ok flag, so even an ok:true answer carrying a minimum above
+    // this build fails closed instead of applying its configs.
+    // Every license endpoint (activate, configs, entitlements,
+    // app-login, switch, devices, deactivate) passes through here.
+    final upgrade = upgradeRequirementFromResponse(
+      decoded,
+      status: answer.status,
+    );
+    if (upgrade != null) {
+      throw LicenseException.upgrade(
+        status: answer.status,
+        minAppVersion: upgrade.minAppVersion,
+        serverMessage: upgrade.serverMessage,
+      );
+    }
     if (decoded['ok'] != true) {
-      final error = _strOrNull(decoded['error']);
+      // The code may ride `error`, `code`, or a nested error object.
+      final nestedError = decoded['error'];
+      final error =
+          _strOrNull(decoded['error']) ??
+          _strOrNull(decoded['code']) ??
+          _strOrNull(decoded['errorCode']) ??
+          (nestedError is Map
+              ? _strOrNull(nestedError['code']) ??
+                    _strOrNull(nestedError['error'])
+              : null);
       var kind = LicenseErrorKind.fromServer(error);
       if (kind == LicenseErrorKind.unknown) {
         // No reason given: the status still tells the story.

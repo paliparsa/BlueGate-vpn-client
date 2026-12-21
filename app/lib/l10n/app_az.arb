@@ -667,6 +667,8 @@
   "licenseErrUnauthorized": "This device is no longer authorized. Activate the license again.",
   "licenseErrNetwork": "No connection to the shop. Check your internet and try again.",
   "licenseErrUnknown": "Something went wrong. Try again.",
+  "licenseErrUpgradeRequired": "This app version is too old. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.",
+  "licenseErrUpgradeRequiredMin": "This app version is too old - version {version} or newer is required. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.",
   "xraySettings": "BlueGate settings",
   "xrayRouting": "Routing",
   "xrayRoutingGlobal": "Global",

@@ -2155,6 +2155,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get licenseErrUnknown => 'یه مشکلی پیش اومد؛ دوباره امتحان کن.';
 
   @override
+  String get licenseErrUpgradeRequired =>
+      'نسخه این برنامه قدیمیه. BlueGate VPN رو از همون منبع اصلی که ازش نصبش کردی به‌روز کن و دوباره بازش کن. لایسنس و اطلاعات شخصیت حفظ می‌شن.';
+
+  @override
+  String licenseErrUpgradeRequiredMin(String version) {
+    return 'نسخه این برنامه قدیمیه؛ نسخه $version یا جدیدتر لازمه. BlueGate VPN رو از همون منبع اصلی که ازش نصبش کردی به‌روز کن و دوباره بازش کن. لایسنس و اطلاعات شخصیت حفظ می‌شن.';
+  }
+
+  @override
   String get xraySettings => 'تنظیمات BlueGate';
 
   @override

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../app_info.dart';
 import 'aether.dart';
 import 'connection.dart';
 import 'decoy222.dart';
@@ -1995,6 +1996,25 @@ class XrayProfileStore extends ChangeNotifier {
   bool licenseActive = false;
   LicenseErrorKind? licenseError;
 
+  /// Security package 3: the shop demanded a newer app. The
+  /// minimum it named (when it named one) and the build that was
+  /// rejected, sealed with the license so the lock and its
+  /// message survive a restart of the old build, while a build
+  /// that meets the minimum stops claiming to be too old (the
+  /// gates stay closed until a refresh succeeds either way).
+  /// The token, license info and personal data are untouched.
+  String? licenseUpgradeMinVersion;
+  String? licenseUpgradeForVersion;
+
+  /// This build is too old for the shop, as last told by it.
+  bool get upgradeRequired {
+    if (licenseError != LicenseErrorKind.upgradeRequired) return false;
+    final min = licenseUpgradeMinVersion;
+    if (min != null) return compareAppVersions(appVersion, min) < 0;
+    final rejected = licenseUpgradeForVersion;
+    return rejected == null || rejected == appVersion;
+  }
+
   /// Resolved app access from the shop (package 2). Null with a
   /// token means a pre-entitlement (legacy) install.
   EntitlementState? entitlementState;
@@ -2177,6 +2197,7 @@ class XrayProfileStore extends ChangeNotifier {
   /// Unstated (legacy volume/bundled/trial) means open; the
   /// entitlement gates still apply on top.
   bool accessAllowed(String key) {
+    if (licenseError == LicenseErrorKind.upgradeRequired) return false;
     final signed = entitlementState?.accesses ?? const {};
     if (signed.isNotEmpty) return signed[key] == true;
     final info = licenseInfo?.accesses ?? const {};
@@ -2209,6 +2230,10 @@ class XrayProfileStore extends ChangeNotifier {
       can(Entitlement.connectCatalog);
 
   bool can(Entitlement e, [DateTime? now]) {
+    // Security package 3: a shop upgrade demand locks every gate
+    // fail-closed until a refresh from a new enough build clears
+    // it, whatever a retained signed state still says.
+    if (licenseError == LicenseErrorKind.upgradeRequired) return false;
     // Real cutoff: a locally-known expiry or exhausted finite
     // volume closes every gate even inside the offline window
     // (the enforcer then disconnects the live connection).
@@ -2281,6 +2306,8 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = LicenseInfo.fromJson(license['info']);
     licenseActive = license['active'] == true;
     licenseError = LicenseErrorKind.values.asNameMap()[license['error']];
+    licenseUpgradeMinVersion = cleanAppVersion(license['upgrade_min_version']);
+    licenseUpgradeForVersion = cleanAppVersion(license['upgrade_for_version']);
     entitlementState = EntitlementState.fromJson(
       license['entitlements'],
       deviceToken: licenseToken,
@@ -2847,6 +2874,8 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = result.info;
     licenseActive = true;
     licenseError = null;
+    licenseUpgradeMinVersion = null;
+    licenseUpgradeForVersion = null;
     // Security package 1: an answer without signed entitlements
     // clears the previous state. A weaker/new license (or an old
     // shop answer) must never inherit stale gates.
@@ -3003,7 +3032,11 @@ class XrayProfileStore extends ChangeNotifier {
       entitlementState?.signingKeys ?? const {},
     );
     licenseActive = result.entitlements?.isActive ?? false;
-    if (licenseActive) licenseError = null;
+    if (licenseActive) {
+      licenseError = null;
+      licenseUpgradeMinVersion = null;
+      licenseUpgradeForVersion = null;
+    }
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     if (result.devices.isNotEmpty) {
       licenseDevices = _markCurrentDevice(result.devices);
@@ -3036,9 +3069,16 @@ class XrayProfileStore extends ChangeNotifier {
   /// catalog are cleared, every gated area closes, and the
   /// enforcer disconnects the live connection. Personal data is
   /// preserved; a renewal + refresh restores configs/catalog.
-  void markLicenseInactive(LicenseErrorKind kind) {
+  void markLicenseInactive(LicenseErrorKind kind, {String? minAppVersion}) {
     licenseActive = false;
     licenseError = kind;
+    if (kind == LicenseErrorKind.upgradeRequired) {
+      licenseUpgradeMinVersion = cleanAppVersion(minAppVersion);
+      licenseUpgradeForVersion = appVersion;
+    } else {
+      licenseUpgradeMinVersion = null;
+      licenseUpgradeForVersion = null;
+    }
     _clearManagedProfiles();
     entitlementState =
         entitlementState?.closed(kind.name) ??
@@ -3051,6 +3091,17 @@ class XrayProfileStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Security package 3: the shop rejected this build as too old.
+  /// Managed configs and the catalog are cleared and every gate
+  /// closes (the enforcer disconnects a live connection), but the
+  /// token, license info, device id and all personal data stay,
+  /// so updating from the original source and reopening restores
+  /// everything on the next refresh. No update UI is shown.
+  void markUpgradeRequired({String? minAppVersion}) => markLicenseInactive(
+    LicenseErrorKind.upgradeRequired,
+    minAppVersion: minAppVersion,
+  );
+
   /// Forgets the license here: token, info, and its profiles.
   void clearLicense() {
     _lockedLicenseBlob = null;
@@ -3059,6 +3110,8 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = null;
     licenseActive = false;
     licenseError = null;
+    licenseUpgradeMinVersion = null;
+    licenseUpgradeForVersion = null;
     entitlementState = null;
     licenses = const [];
     licenseDevices = const [];
@@ -3372,6 +3425,8 @@ class XrayProfileStore extends ChangeNotifier {
             'info': licenseInfo?.toJson(),
             'active': licenseActive,
             'error': licenseError?.name,
+            'upgrade_min_version': licenseUpgradeMinVersion,
+            'upgrade_for_version': licenseUpgradeForVersion,
             'entitlements': entitlementState?.toJson(),
             'licenses': [for (final s in licenses) s.toJson()],
             'devices': [for (final d in licenseDevices) d.toJson()],

@@ -49,6 +49,27 @@ class LockedCard extends StatelessWidget {
         padding: const EdgeInsets.all(BgSpacing.md),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            // Security package 3: this build is too old for the
+            // shop. Say so plainly, with no update button, link
+            // or banner; the license and personal data are kept.
+            if (store.upgradeRequired) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.lock_rounded, size: 20),
+                  const SizedBox(width: BgSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      licenseErrorText(
+                        l,
+                        LicenseErrorKind.upgradeRequired,
+                        minAppVersion: store.licenseUpgradeMinVersion,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
             final button = !store.hasLicense
                 ? FilledButton(
                     onPressed: () => showBlueGateSignIn(
@@ -209,26 +230,19 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
     super.dispose();
   }
 
-  String _errorText(LicenseErrorKind? kind) {
-    final l = AppLocalizations.of(context);
-    return switch (kind) {
-      LicenseErrorKind.rejected => l.loginRejected,
-      LicenseErrorKind.expired => l.loginExpired,
-      LicenseErrorKind.trialUsed => l.loginTrialUsed,
-      LicenseErrorKind.trialDisabled => l.loginTrialDisabled,
-      LicenseErrorKind.deviceLimit => l.licenseErrDeviceLimit,
-      LicenseErrorKind.network => l.licenseErrNetwork,
-      LicenseErrorKind.rateLimited => l.licenseErrRate,
-      LicenseErrorKind.invalidCode => l.licenseErrInvalid,
-      LicenseErrorKind.revoked => l.licenseErrRevoked,
-      LicenseErrorKind.depleted => l.licenseErrDepleted,
-      LicenseErrorKind.disabled => l.licenseErrDisabled,
-      LicenseErrorKind.upstream => l.licenseErrUpstream,
-      LicenseErrorKind.busy => l.licenseErrBusy,
-      LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
-      LicenseErrorKind.server => l.licenseErrServer,
-      _ => l.licenseErrUnknown,
-    };
+  String _errorText(LicenseErrorKind? kind, {String? minAppVersion}) =>
+      licenseErrorText(
+        AppLocalizations.of(context),
+        kind,
+        minAppVersion: minAppVersion,
+      );
+
+  /// An upgrade demand learned in this dialog locks the gates at
+  /// once (token/personal data preserved), not just this dialog.
+  void _noteUpgrade(LicenseException e) {
+    if (e.kind == LicenseErrorKind.upgradeRequired) {
+      widget.store.markUpgradeRequired(minAppVersion: e.minAppVersion);
+    }
   }
 
   Future<void> _start() async {
@@ -325,10 +339,11 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
         return;
       }
     } on LicenseException catch (e) {
+      _noteUpgrade(e);
       if (!mounted) return;
       setState(() {
         _waiting = false;
-        _error = _errorText(e.kind);
+        _error = _errorText(e.kind, minAppVersion: e.minAppVersion);
       });
     } catch (_) {
       // A malformed shop answer must not wedge the dialog in
@@ -360,7 +375,9 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
       );
       if (mounted) Navigator.pop(context, true);
     } on LicenseException catch (e) {
+      _noteUpgrade(e);
       if (!mounted) return;
+      var failure = e;
       var devices = e.devices;
       if (e.kind == LicenseErrorKind.deviceLimit && devices.isEmpty) {
         try {
@@ -368,6 +385,12 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
             code: _code.text,
             currentDeviceId: widget.store.deviceId,
           )).devices;
+        } on LicenseException catch (deviceError) {
+          _noteUpgrade(deviceError);
+          devices = const [];
+          if (deviceError.kind == LicenseErrorKind.upgradeRequired) {
+            failure = deviceError;
+          }
         } on Object {
           devices = const [];
         }
@@ -375,8 +398,8 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
       if (!mounted) return;
       setState(() {
         _waiting = false;
-        _error = _errorText(e.kind);
-        _limitDevices = e.kind == LicenseErrorKind.deviceLimit
+        _error = _errorText(failure.kind, minAppVersion: failure.minAppVersion);
+        _limitDevices = failure.kind == LicenseErrorKind.deviceLimit
             ? devices
             : const [];
       });
@@ -406,10 +429,11 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
         _error = l.licenseDeviceRemoved;
       });
     } on LicenseException catch (e) {
+      _noteUpgrade(e);
       if (!mounted) return;
       setState(() {
         _waiting = false;
-        _error = _errorText(e.kind);
+        _error = _errorText(e.kind, minAppVersion: e.minAppVersion);
       });
     } catch (_) {
       if (!mounted) return;

@@ -466,28 +466,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
         false;
   }
 
-  String _licenseErrorText(LicenseErrorKind kind) {
-    final l = AppLocalizations.of(context);
-    return switch (kind) {
-      LicenseErrorKind.invalidCode => l.licenseErrInvalid,
-      LicenseErrorKind.revoked => l.licenseErrRevoked,
-      LicenseErrorKind.expired => l.licenseErrExpired,
-      LicenseErrorKind.depleted => l.licenseErrDepleted,
-      LicenseErrorKind.disabled => l.licenseErrDisabled,
-      LicenseErrorKind.deviceLimit => l.licenseErrDeviceLimit,
-      LicenseErrorKind.rateLimited => l.licenseErrRate,
-      LicenseErrorKind.upstream => l.licenseErrUpstream,
-      LicenseErrorKind.busy => l.licenseErrBusy,
-      LicenseErrorKind.unauthorized => l.licenseErrUnauthorized,
-      LicenseErrorKind.network => l.licenseErrNetwork,
-      LicenseErrorKind.server => l.licenseErrServer,
-      LicenseErrorKind.trialUsed => l.loginTrialUsed,
-      LicenseErrorKind.trialDisabled => l.loginTrialDisabled,
-      LicenseErrorKind.blocked => l.licenseErrUnknown,
-      LicenseErrorKind.rejected => l.loginRejected,
-      LicenseErrorKind.unknown => l.licenseErrUnknown,
-    };
-  }
+  String _licenseErrorText(LicenseErrorKind kind, {String? minAppVersion}) =>
+      licenseErrorText(
+        AppLocalizations.of(context),
+        kind,
+        minAppVersion: minAppVersion ?? _store.licenseUpgradeMinVersion,
+      );
 
   Future<void> _refreshLicense() async {
     if (_licenseBusy) return;
@@ -1164,7 +1148,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 spacing: BgSpacing.sm,
                 runSpacing: BgSpacing.sm,
                 children: [
-                  if (!_store.licenseActive || info.needsRenewal())
+                  if ((!_store.licenseActive || info.needsRenewal()) &&
+                      !_store.upgradeRequired)
                     FilledButton.icon(
                       onPressed: () => _openBot(blueGateBuyUrl),
                       icon: const Icon(Icons.shopping_bag_outlined, size: 18),

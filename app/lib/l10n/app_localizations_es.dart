@@ -2180,6 +2180,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get licenseErrUnknown => 'Something went wrong. Try again.';
 
   @override
+  String get licenseErrUpgradeRequired =>
+      'This app version is too old. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.';
+
+  @override
+  String licenseErrUpgradeRequiredMin(String version) {
+    return 'This app version is too old - version $version or newer is required. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.';
+  }
+
+  @override
   String get xraySettings => 'BlueGate settings';
 
   @override

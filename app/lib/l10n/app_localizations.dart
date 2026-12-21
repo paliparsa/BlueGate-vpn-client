@@ -3837,6 +3837,18 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Try again.'**
   String get licenseErrUnknown;
 
+  /// No description provided for @licenseErrUpgradeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This app version is too old. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.'**
+  String get licenseErrUpgradeRequired;
+
+  /// No description provided for @licenseErrUpgradeRequiredMin.
+  ///
+  /// In en, this message translates to:
+  /// **'This app version is too old - version {version} or newer is required. Update BlueGate VPN from the original source you installed it from, then open it again. Your license and personal data are kept.'**
+  String licenseErrUpgradeRequiredMin(String version);
+
   /// No description provided for @xraySettings.
   ///
   /// In en, this message translates to:

@@ -355,8 +355,10 @@ class PsiphonController extends ChangeNotifier {
     } on CoreApiException catch (e) {
       await refresh();
       return psiphonErrorText(l, e.message);
-    } on EntitlementLockedException {
-      return l.lockedHint;
+    } on EntitlementLockedException catch (e) {
+      return e.licenseError == LicenseErrorKind.upgradeRequired
+          ? licenseErrorText(l, e.licenseError, minAppVersion: e.minAppVersion)
+          : l.lockedHint;
     } on CoreUnavailable catch (e) {
       return describeProblem(l, e);
     } finally {
@@ -634,8 +636,10 @@ class PsiphonController extends ChangeNotifier {
       return null;
     } on CoreApiException catch (e) {
       return psiphonErrorText(l, e.message);
-    } on EntitlementLockedException {
-      return l.lockedHint;
+    } on EntitlementLockedException catch (e) {
+      return e.licenseError == LicenseErrorKind.upgradeRequired
+          ? licenseErrorText(l, e.licenseError, minAppVersion: e.minAppVersion)
+          : l.lockedHint;
     } on CoreUnavailable catch (e) {
       return describeProblem(l, e);
     } finally {
