@@ -256,7 +256,7 @@ func (d *Daemon) NoteRefusedUDP(program, path string) {
 }
 
 // tunStatus is the TUN's state for cfg's programs; StatusView calls it
-// holding d.mu, so it must not take it again.
+// without d.mu (TunServiceInfo is an external inspection).
 func (d *Daemon) tunStatus(cfg config.Config) *TunStatus {
 	if !d.TunSupported {
 		return nil

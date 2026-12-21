@@ -80,11 +80,17 @@ type RoutedOpener struct {
 	// udpAllPorts: the upstream carries UDP to every port (the Xray
 	// engine), not only Mozilla's ports.
 	udpAllPorts atomic.Bool
+	// noDirect: every destination goes through the upstream, even local
+	// addresses (the Aether/Psiphon mode is fail-closed).
+	noDirect atomic.Bool
 }
 
 // SetUDPAllPorts lets UDP to every port go through the upstream (the
 // Xray engine carries them all; Mozilla only some).
 func (o *RoutedOpener) SetUDPAllPorts(all bool) { o.udpAllPorts.Store(all) }
+
+// SetNoDirect makes every destination go through the upstream.
+func (o *RoutedOpener) SetNoDirect(v bool) { o.noDirect.Store(v) }
 
 // directDial opens the connections routed directly with the local
 // network's own DNS, not dns.servers: they go to the local country's
@@ -155,6 +161,9 @@ func SetWarpDial(dial func(ctx context.Context, network, address string) (net.Co
 
 // decide is where a connection to host goes.
 func (o *RoutedOpener) decide(host string) routing.Action {
+	if o.noDirect.Load() {
+		return routing.Proxy
+	}
 	action := routing.Proxy
 	if r := o.router.Load(); r != nil {
 		action = r.Decide(context.Background(), host, o.lookup)

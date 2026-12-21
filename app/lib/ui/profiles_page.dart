@@ -1167,7 +1167,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
           _core.status,
           null,
           phoneLayout: false,
-          xrayMode: _store.mode == EngineMode.xray,
+          xrayMode: _store.mode != EngineMode.mozilla,
           xrayOn: xrayState.on,
           xrayConnecting: xrayState.connecting,
           xrayDisconnecting: xrayState.disconnecting,

@@ -2709,4 +2709,446 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Rute';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Negara awal Psiphon';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return 'Keluar akhir WARP: $country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'Negara WARP: otomatis';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP memerlukan protokol lapisan MASQUE; dialihkan ke MASQUE.';
+
+  @override
+  String get psiphonCountry => 'Negara';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'Psiphon memilih negara keluar untuk Anda.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Tidak tersedia sekarang';
+
+  @override
+  String get psiphonExitBadge => 'Keluar';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Keluar sebenarnya: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Belum ada negara';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Hubungkan sekali dan negara yang tersedia akan muncul di sini.';
+
+  @override
+  String get psiphonProtocol => 'Protokol';
+
+  @override
+  String get psiphonConnect => 'Hubungkan';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => 'Putuskan';
+
+  @override
+  String get psiphonAdvanced => 'Pengaturan lanjutan';
+
+  @override
+  String get psiphonUdpNote =>
+      'Di rute Psiphon hanya DNS yang memakai UDP; UDP lain (panggilan, game, QUIC) diblokir dan tidak pernah dikirim langsung.';
+
+  @override
+  String get psiphonErrorBusy => 'Operasi Psiphon lain sudah berjalan.';
+
+  @override
+  String get psiphonErrorConnected => 'Putuskan koneksi sebelum tindakan ini.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Mesin Psiphon tidak ada di build ini.';
+
+  @override
+  String get psiphonErrorConfig => 'Konfigurasi Psiphon tidak tersedia.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Koneksi tidak membawa lalu lintas. Coba negara atau protokol lain.';
+
+  @override
+  String get psiphonErrorStart => 'Mesin koneksi tidak dapat dimulai.';
+
+  @override
+  String get psiphonErrorGeneric => 'Terjadi kesalahan. Coba lagi.';
+
+  @override
+  String get psiphonPencilCommon => 'Umum';
+
+  @override
+  String get psiphonPencilScan => 'Mode pemindaian';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Seimbang';
+
+  @override
+  String get psiphonScanThorough => 'Menyeluruh';
+
+  @override
+  String get psiphonScanVerified => 'Terverifikasi';
+
+  @override
+  String get psiphonScanIronclad => 'Ironclad';
+
+  @override
+  String get psiphonPencilObfuscation => 'Obfuskasi';
+
+  @override
+  String get psiphonValueAuto => 'Otomatis';
+
+  @override
+  String get psiphonValueOff => 'Mati';
+
+  @override
+  String get psiphonObfuscationLight => 'Ringan';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Firewall';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresif';
+
+  @override
+  String get psiphonPencilIpVersion => 'Versi IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS di dalam tunnel';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Hingga 4 alamat IP, dipisahkan koma. Kosong: bawaan.';
+
+  @override
+  String get psiphonPencilExitCountry => 'Negara keluar WARP';
+
+  @override
+  String get psiphonPencilExitHint => 'Negara keluar WARP dipilih otomatis.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Sambung ulang cepat';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Sambung ulang dengan cepat setelah terputus.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'Penundaan sambung ulang (detik)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 atau kosong: bawaan.';
+
+  @override
+  String get psiphonPencilTransport => 'Transport';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Endpoint luar';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Endpoint dalam';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Kosong: otomatis.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => 'Preset atau nama host, mis. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'Fragmentasi TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Ukuran fragmen (byte)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Penundaan fragmen (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (detik)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Daftar negara';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Kode negara dipisahkan koma, mis. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Koneksi';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Langsung';
+
+  @override
+  String get psiphonPencilCdnSets => 'Set CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'Pilih setidaknya satu.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Batas waktu siap (detik)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 hingga 600. Bawaan: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'Atur ulang $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Atur ulang semua pengaturan lanjutan';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Pengaturan lanjutan protokol ini kembali ke bawaan. Tidak ada yang disimpan sampai kamu mengetuk Simpan.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Semua pengaturan lanjutan kembali ke bawaan. Rute, protokol, dan negara tetap. Tidak ada yang disimpan sampai kamu mengetuk Simpan.';
+
+  @override
+  String get psiphonPencilSaved => 'Pengaturan lanjutan disimpan.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Disimpan dan diterapkan. Pengaturan baru melewatkan trafik, jadi tetap dipakai.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'Pengaturan sebelumnya masih digunakan.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'Masukkan hingga 4 alamat IP DNS yang valid.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Penundaan sambung ulang harus 0 hingga 120 detik.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Masukkan endpoint sebagai IP:port, atau kosongkan.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Endpoint luar dan dalam harus berbeda.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Masukkan preset atau nama host yang valid untuk SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'Ukuran fragmen harus 0 hingga 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'Penundaan fragmen harus 0 hingga 1000 ms.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'Keepalive harus 0 hingga 120 detik.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Masukkan kode negara dipisahkan koma, mis. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Pilih setidaknya satu set CDN.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'Batas waktu siap harus 10 hingga 600 detik.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Beberapa pengaturan tidak valid. Periksa dan coba lagi.';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'Mesin memindai endpoint terbaik sendiri dan menyimpannya secara otomatis. Ini bisa memakan waktu beberapa menit.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return 'Memindai… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return 'Endpoint ditemukan dan disimpan ($elapsed).';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return 'Tidak ada endpoint ditemukan ($elapsed). Endpoint sebelumnya tetap dipakai.';
+  }
+
+  @override
+  String get psiphonScanCancelled =>
+      'Pemindaian dibatalkan. Endpoint sebelumnya tetap dipakai.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Konfigurasi';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Disediakan oleh layanan Anda. Perubahan Anda disimpan terpisah untuk setiap konfigurasi.';
+
+  @override
+  String get psiphonCatalogEdited => 'Diedit';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Pengaturan protokol ini kembali ke konfigurasi yang disediakan. Tidak ada yang disimpan sampai Anda mengetuk Simpan.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Semua pengaturan kembali ke konfigurasi yang disediakan, termasuk rute, protokol, dan negara. Tidak ada yang disimpan sampai Anda mengetuk Simpan.';
+
+  @override
+  String get psiphonSettings => 'Pengaturan Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Terhubung ke $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Tidak digunakan pada rute khusus WARP.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

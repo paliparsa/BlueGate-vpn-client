@@ -1,4 +1,10 @@
-# Tests every push and pull request. A tag "v<version>" (the version in
+# Tests pushes and pull requests to main. A same-repository pull
+# request and the push of its head branch share one concurrency group
+# (below), so the newer run cancels the older instead of building the
+# same head twice. Pushes to feature/psiphon-aether build
+# the same platform artifacts but publish nothing: the release job below is
+# tag-only, so a branch push is artifact-only and never a production
+# release. A tag "v<version>" (the version in
 # app/pubspec.yaml) also builds Windows, macOS, Android, Linux, and the Linux
 # core, and publishes them as a GitHub release under fixed names, which
 # the README's releases/latest/download links fetch. "Run workflow" builds without
@@ -19,7 +25,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/psiphon-aether]
     tags: ['v*']
     # A change to Markdown or documentation images alone
     # runs nothing; GitHub does not apply this filter to tags, so a release
@@ -27,6 +33,9 @@ on:
     # Executable relay examples under docs/relay still run the checks.
     paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
   pull_request:
+    branches: [main]
+    # The same documentation-only filter as pushes: a pull request
+    # that changes only Markdown or documentation images runs nothing.
     paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
   workflow_dispatch:
 
@@ -34,7 +43,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Key by head branch, not by ref: a pull request runs as
+  # refs/pull/<n>/merge while its head branch push runs as
+  # refs/heads/<branch>, and keying by ref built both. The head
+  # repository is part of the key so two forks with the same branch
+  # name never cancel each other. Tags keep their own group and are
+  # never cancelled.
+  group: build-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
@@ -158,9 +173,10 @@ jobs:
           # signature must be inside what users download.
           $stage = Join-Path $env:RUNNER_TEMP 'zip-check'
           Expand-Archive -Path $zip[0].FullName -DestinationPath $stage -Force
-          foreach ($needed in 'BlueGate VPN\bluegate-vpn.exe', 'BlueGate VPN\core\bluegate-vpn-core.exe', 'BlueGate VPN\core\bluegate-vpn-tun.exe') {
+          foreach ($needed in 'BlueGate VPN\bluegate-vpn.exe', 'BlueGate VPN\core\bluegate-vpn-core.exe', 'BlueGate VPN\core\bluegate-vpn-tun.exe', 'BlueGate VPN\core\aether.exe', 'BlueGate VPN\core\pt\psiphon-tunnel-core.exe', 'BlueGate VPN\core\capability.json') {
             if (-not (Test-Path (Join-Path $stage $needed))) { throw "the portable zip is missing $needed" }
           }
+          if (-not (Get-ChildItem -Recurse -File (Join-Path $stage 'BlueGate VPN\core\LICENSES') -ErrorAction SilentlyContinue)) { throw 'the portable zip is missing core\LICENSES files' }
           if ($env:HAS_SIGNING_KEY -eq 'true') { foreach ($sig in 'bluegate-vpn-core.exe.sig', 'bluegate-vpn-tun.exe.sig') { if (-not (Test-Path (Join-Path $stage "BlueGate VPN\core\$sig"))) { throw "the portable zip is missing $sig" } } }
       # A real TUN through the installed Windows service: install, pipe,
       # Wintun adapter, routes, FakeDNS, curl by name and by address,
@@ -213,15 +229,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
-          cache-dependency-path: |
-            app/android/**/*.gradle*
-            app/android/**/gradle-wrapper.properties
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # Dependencies only: no build outputs, daemon state, locks, signing
+      # files, APKs, or core.aar. Keep the complete module metadata and
+      # resource caches, not just descriptors: without them Gradle still
+      # sends HEAD requests to Maven Central on an exact cache hit and a
+      # 429 can fail the build before compilation. Saved explicitly after
+      # Build below, even when Maven rate-limits the job, so partial
+      # downloads are reused.
+      - name: Restore Android dependency cache
+        id: android-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/caches/modules-2/resources-*
+            ~/.gradle/wrapper/dists
+            ~/.pub-cache/hosted
+            ~/.pub-cache/hosted-hashes
+          key: android-deps-v2-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/**/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: |
+            android-deps-v2-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
+            android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
       - name: Cache gomobile
         id: gomobile-cache
         uses: actions/cache@v4
@@ -276,6 +310,7 @@ jobs:
         env:
           # The key the build profile is built with, when there is one.
           BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          ANDROID_CACHE_EXACT_HIT: ${{ steps.android-cache.outputs.cache-hit }}
         run: |
           v="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' app/pubspec.yaml)"
           mkdir -p app/android/app/libs
@@ -315,20 +350,107 @@ jobs:
               -ldflags "$flags" \
               -o ../app/android/app/libs/core.aar ./mobile)
           fi
-          # The WARP engine goes into the APK as libaether.so, which Android
-          # unpacks where the app may run it (scripts/build-android.ps1).
+          # The WARP engine and its Psiphon helper go into the APK as
+          # libaether.so and libpsiphon.so, which Android unpacks into the
+          # native library folder where the app may run them (minSdk 24;
+          # scripts/build-android.ps1). LICENSES/capability.json are assets.
           for abi in arm64-v8a armeabi-v7a x86_64; do
             install -D -m 0755 "third_party/aether/android-$abi/aether" "app/android/app/src/main/jniLibs/$abi/libaether.so"
+            install -D -m 0755 "third_party/aether/android-$abi/pt/psiphon-tunnel-core" "app/android/app/src/main/jniLibs/$abi/libpsiphon.so"
           done
+          rm -rf app/android/app/src/main/assets/aether
+          install -D -m 0644 third_party/aether/android-arm64-v8a/capability.json app/android/app/src/main/assets/aether/capability.json
+          mkdir -p app/android/app/src/main/assets/aether
+          cp -r third_party/aether/android-arm64-v8a/LICENSES app/android/app/src/main/assets/aether/LICENSES
           cd app
-          flutter pub get --enforce-lockfile
           mkdir -p ../out
-          flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk"
-          done
-          flutter build apk --release --dart-define=APP_VERSION=$v
-          cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
+          offline_init="$HOME/.gradle/init.d/bluegate-offline.gradle"
+          set_gradle_offline() {
+            if [ "$1" = offline ]; then
+              mkdir -p "$(dirname "$offline_init")"
+              printf '%s\n' 'gradle.startParameter.offline = true' > "$offline_init"
+            else
+              rm -f "$offline_init"
+              # Do not let a daemon started for the offline attempt serve
+              # the online fallback with stale start parameters.
+              (cd android && ./gradlew --stop >/dev/null 2>&1) || true
+            fi
+          }
+          build_apks() {
+            mode="$1"
+            rm -f ../out/BlueGate-VPN-Android-*.apk
+            set_gradle_offline "$mode"
+            if [ "$mode" = offline ]; then
+              flutter pub get --offline --enforce-lockfile || return
+            else
+              flutter pub get --enforce-lockfile || return
+            fi
+            flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v &&
+            for abi in arm64-v8a armeabi-v7a x86_64; do
+              cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk" || return
+            done &&
+            flutter build apk --release --dart-define=APP_VERSION=$v &&
+            cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
+          }
+          # Without pipefail the pipeline reports tee's success and masks a
+          # failed Gradle build (e.g. Maven HTTP 429), so the retry below
+          # never runs and Verify APKs sees an empty out/.
+          set -o pipefail
+          if [ "$ANDROID_CACHE_EXACT_HIT" = true ]; then
+            echo "Exact Android dependency cache hit; trying offline first."
+            log="$RUNNER_TEMP/android-build-offline.log"
+            if build_apks offline 2>&1 | tee "$log"; then
+              set_gradle_offline online
+            elif grep -Eiq 'No cached version|available for offline mode|Could not resolve|Failed to resolve|offline mode|not in cache|Could not find.*in cache' "$log"; then
+              echo "Offline cache is incomplete; falling back to online dependency resolution."
+              set_gradle_offline online
+            else
+              set_gradle_offline online
+              exit 1
+            fi
+          fi
+          if [ ! -f ../out/BlueGate-VPN-Android-universal.apk ]; then
+            attempt=1
+            while true; do
+              log="$RUNNER_TEMP/android-build-online-$attempt.log"
+              if build_apks online 2>&1 | tee "$log"; then
+                break
+              fi
+              if [ "$attempt" -ge 4 ] || ! grep -Eiq '429|Too Many Requests|Could not GET|Could not HEAD|Connection reset|timed out|Temporary failure|Network is unreachable' "$log"; then
+                exit 1
+              fi
+              case "$attempt" in
+                1) delay=120 ;;
+                2) delay=300 ;;
+                *) delay=600 ;;
+              esac
+              echo "Android dependency download hit a network/rate-limit error; retrying in ${delay}s (attempt $((attempt + 1))/4)."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          fi
+      - name: Prepare Android dependency cache paths
+        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        run: |
+          (cd app/android && ./gradlew --stop >/dev/null 2>&1) || true
+          mkdir -p ~/.gradle/caches/modules-2/files-2.1
+          mkdir -p ~/.gradle/caches/modules-2/metadata-cache
+          mkdir -p ~/.gradle/caches/modules-2/resources-cache
+          mkdir -p ~/.gradle/wrapper/dists
+          mkdir -p ~/.pub-cache/hosted ~/.pub-cache/hosted-hashes
+          du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists ~/.pub-cache 2>/dev/null || true
+      - name: Save Android dependency cache
+        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/caches/modules-2/resources-*
+            ~/.gradle/wrapper/dists
+            ~/.pub-cache/hosted
+            ~/.pub-cache/hosted-hashes
+          key: ${{ steps.android-cache.outputs.cache-primary-key }}
       - name: Verify APKs
         run: |
           ls out/*.apk | sort > "$RUNNER_TEMP/apks.txt"
@@ -343,11 +465,14 @@ jobs:
             test -s "$apk"
             unzip -t "$apk" >/dev/null
           done
-          # Each split carries only its own ABI (plus its WARP engine); the
-          # universal carries all three published ABIs and no 32-bit x86.
+          # Each split carries only its own ABI (plus its WARP engine and
+          # Psiphon helper); the universal carries all three published ABIs
+          # and no 32-bit x86. Every APK carries the LICENSES/capability
+          # assets and no libc++_shared.so (static C++ contract).
           for abi in arm64-v8a armeabi-v7a x86_64; do
             apk="out/BlueGate-VPN-Android-$abi.apk"
             unzip -l "$apk" | grep -q "lib/$abi/libaether.so"
+            unzip -l "$apk" | grep -q "lib/$abi/libpsiphon.so"
             for other in arm64-v8a armeabi-v7a x86_64 x86; do
               if [ "$other" != "$abi" ] && unzip -l "$apk" | grep -q "lib/$other/"; then
                 echo "::error::$apk also carries lib/$other"; exit 1
@@ -357,6 +482,14 @@ jobs:
           universal=out/BlueGate-VPN-Android-universal.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
             unzip -l "$universal" | grep -q "lib/$abi/libaether.so"
+            unzip -l "$universal" | grep -q "lib/$abi/libpsiphon.so"
+          done
+          for apk in out/*.apk; do
+            unzip -l "$apk" | grep -q 'assets/aether/capability.json'
+            unzip -l "$apk" | grep -q 'assets/aether/LICENSES/'
+            if unzip -l "$apk" | grep -q 'libc++_shared.so'; then
+              echo "::error::$apk carries libc++_shared.so; the engine/helper are static C++"; exit 1
+            fi
           done
           if unzip -l "$universal" | grep -q 'lib/x86/'; then
             echo '::error::universal APK still carries 32-bit x86 libraries'; exit 1
@@ -364,11 +497,22 @@ jobs:
           # Split and universal share one versionCode (gradle.properties
           # force-version-code-ignoring-abi), so universal never downgrades.
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          echo "aapt2: $aapt2"
+          "$aapt2" version || true
           codes=""
           for apk in out/*.apk; do
-            code="$("$aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
+            badging="$("$aapt2" dump badging "$apk")"
+            code="$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)"
             test -n "$code"
             codes="$codes $code"
+            # minSdk is 24: the core, engine, and helper are built for API 24.
+            # Older aapt2 prints sdkVersion; newer prints minSdkVersion.
+            sdk="$(printf '%s\n' "$badging" | sed -n "s/^\(minSdk\|sdk\)Version:'\([0-9]*\)'.*/\2/p" | head -1)"
+            if [ "$sdk" != 24 ]; then
+              echo "::error::$apk minSdkVersion $sdk, want 24"
+              printf '%s\n' "$badging" | grep -Ei 'sdkVersion' || true
+              exit 1
+            fi
           done
           test "$(printf '%s\n' $codes | sort -u | wc -l)" = 1
       - name: Remove the key
@@ -393,6 +537,12 @@ jobs:
           cache-dependency-path: core/go.sum
       # The optional build profile, when this repository has the secrets for
       # one; without them this does nothing and the ordinary client is built.
+      # The WARP engine/helper for the amd64/arm64 core tarballs (armv7 has
+      # no engine archive and stays core-only), pinned and allowlist-extracted.
+      - name: WARP engine
+        uses: ./.github/actions/warp-engine
+        with:
+          platforms: linux-x86_64.tar.gz=linux-amd64 linux-arm64.tar.gz=linux-arm64
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
@@ -404,6 +554,16 @@ jobs:
           # The key the build profile is built with, when there is one.
           BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
         run: bash scripts/build-linux-core.sh
+      - name: Verify core tarballs
+        run: |
+          for arch in amd64 arm64; do
+            tar -tzf "dist/bluegate-vpn-core-linux-$arch.tar.gz" > "$RUNNER_TEMP/core-$arch.txt"
+            for entry in "bluegate-vpn-core-linux-$arch/bluegate-vpn-core" "bluegate-vpn-core-linux-$arch/aether" "bluegate-vpn-core-linux-$arch/pt/psiphon-tunnel-core" "bluegate-vpn-core-linux-$arch/capability.json"; do
+              grep -qx "$entry" "$RUNNER_TEMP/core-$arch.txt"
+            done
+            grep -q "^bluegate-vpn-core-linux-$arch/LICENSES/" "$RUNNER_TEMP/core-$arch.txt"
+          done
+          tar -tzf dist/bluegate-vpn-core-linux-armv7.tar.gz | grep -qx 'bluegate-vpn-core-linux-armv7/bluegate-vpn-core'
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -505,9 +665,10 @@ jobs:
           HAS_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY != '' }}
         run: |
           tar -tzf out/BlueGate-VPN-Linux-${{ matrix.arch }}.tar.gz > "$RUNNER_TEMP/contents.txt"
-          for entry in bluegate-vpn/bluegate-vpn bluegate-vpn/core/bluegate-vpn-core bluegate-vpn/core/bluegate-vpn-tun bluegate-vpn/core/aether bluegate-vpn/LICENSE; do
+          for entry in bluegate-vpn/bluegate-vpn bluegate-vpn/core/bluegate-vpn-core bluegate-vpn/core/bluegate-vpn-tun bluegate-vpn/core/aether bluegate-vpn/core/pt/psiphon-tunnel-core bluegate-vpn/core/capability.json bluegate-vpn/LICENSE; do
             grep -qx "$entry" "$RUNNER_TEMP/contents.txt"
           done
+          grep -q '^bluegate-vpn/core/LICENSES/' "$RUNNER_TEMP/contents.txt"
           if [ "$HAS_SIGNING_KEY" = "true" ]; then grep -qx "bluegate-vpn/core/bluegate-vpn-core.sig" "$RUNNER_TEMP/contents.txt"; grep -qx "bluegate-vpn/core/bluegate-vpn-tun.sig" "$RUNNER_TEMP/contents.txt"; fi
       - uses: actions/upload-artifact@v7
         with:
@@ -606,6 +767,10 @@ jobs:
         run: |
           tar -tzf out/BlueGate-VPN-macOS.tar.gz > "$RUNNER_TEMP/mac-contents.txt"
           grep -qxF "BlueGate VPN.app/Contents/MacOS/bluegate-vpn-tun" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/MacOS/aether" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/MacOS/pt/psiphon-tunnel-core" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qxF "BlueGate VPN.app/Contents/Resources/aether/capability.json" "$RUNNER_TEMP/mac-contents.txt"
+          grep -qF "BlueGate VPN.app/Contents/Resources/aether/LICENSES/" "$RUNNER_TEMP/mac-contents.txt"
           if [ "$HAS_SIGNING_KEY" = "true" ]; then grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-core.sig" "$RUNNER_TEMP/mac-contents.txt"; grep -qxF "BlueGate VPN.app/Contents/Resources/bluegate-vpn-tun.sig" "$RUNNER_TEMP/mac-contents.txt"; fi
           test -s out/BlueGate-VPN-macOS.dmg
       - uses: actions/upload-artifact@v7

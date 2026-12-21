@@ -2724,4 +2724,447 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Ruta';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'País inicial de Psiphon';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return 'Salida final WARP: $country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'País WARP: automático';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP necesita un protocolo de capa MASQUE; se cambió a MASQUE.';
+
+  @override
+  String get psiphonCountry => 'País';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon elige el país de salida por ti.';
+
+  @override
+  String get psiphonCountryUnavailable => 'No disponible ahora';
+
+  @override
+  String get psiphonExitBadge => 'Salida';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Salida real: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Aún no hay países';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Conéctate una vez y los países disponibles aparecerán aquí.';
+
+  @override
+  String get psiphonProtocol => 'Protocolo';
+
+  @override
+  String get psiphonConnect => 'Conectar';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => 'Desconectar';
+
+  @override
+  String get psiphonAdvanced => 'Ajustes avanzados';
+
+  @override
+  String get psiphonUdpNote =>
+      'En las rutas Psiphon solo el DNS usa UDP; el resto del UDP (llamadas, juegos, QUIC) se bloquea y nunca se envía directo.';
+
+  @override
+  String get psiphonErrorBusy => 'Ya hay otra operación de Psiphon en curso.';
+
+  @override
+  String get psiphonErrorConnected => 'Desconéctate antes de esta acción.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'El motor Psiphon no está en esta versión.';
+
+  @override
+  String get psiphonErrorConfig =>
+      'La configuración de Psiphon no está disponible.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'La conexión no transportó tráfico. Prueba otro país o protocolo.';
+
+  @override
+  String get psiphonErrorStart => 'El motor de conexión no pudo iniciarse.';
+
+  @override
+  String get psiphonErrorGeneric => 'Algo salió mal. Inténtalo de nuevo.';
+
+  @override
+  String get psiphonPencilCommon => 'Común';
+
+  @override
+  String get psiphonPencilScan => 'Modo de escaneo';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Equilibrado';
+
+  @override
+  String get psiphonScanThorough => 'Exhaustivo';
+
+  @override
+  String get psiphonScanVerified => 'Verificado';
+
+  @override
+  String get psiphonScanIronclad => 'Blindado';
+
+  @override
+  String get psiphonPencilObfuscation => 'Ofuscación';
+
+  @override
+  String get psiphonValueAuto => 'Auto';
+
+  @override
+  String get psiphonValueOff => 'Desactivado';
+
+  @override
+  String get psiphonObfuscationLight => 'Ligero';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Cortafuegos';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresivo';
+
+  @override
+  String get psiphonPencilIpVersion => 'Versión IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS dentro del túnel';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Hasta 4 direcciones IP, separadas por comas. Vacío: predeterminado.';
+
+  @override
+  String get psiphonPencilExitCountry => 'País de salida WARP';
+
+  @override
+  String get psiphonPencilExitHint =>
+      'El país de salida WARP se elige automáticamente.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Reconexión rápida';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Reconectar rápido tras una caída.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'Retraso de reconexión (segundos)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 o vacío: predeterminado.';
+
+  @override
+  String get psiphonPencilTransport => 'Transporte';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Endpoint externo';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Endpoint interno';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:puerto. Vacío: automático.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Un preajuste o un nombre de host, p. ej. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'Fragmentación TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Tamaño del fragmento (bytes)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Retraso del fragmento (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (segundos)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Lista de países';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Códigos de país separados por comas, p. ej. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Conexión';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Directo';
+
+  @override
+  String get psiphonPencilCdnSets => 'Conjuntos CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'Elige al menos uno.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Tiempo de espera listo (segundos)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 a 600. Predeterminado: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'Restablecer $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Restablecer todos los ajustes avanzados';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Los ajustes avanzados de este protocolo vuelven a sus valores predeterminados. Nada se guarda hasta que pulses Guardar.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Todos los ajustes avanzados vuelven a sus valores predeterminados. La ruta, el protocolo y el país se quedan. Nada se guarda hasta que pulses Guardar.';
+
+  @override
+  String get psiphonPencilSaved => 'Ajustes avanzados guardados.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Guardado y aplicado. Los nuevos ajustes pasaron tráfico, así que se quedan.';
+
+  @override
+  String get psiphonPencilRolledBack => 'Tus ajustes anteriores siguen en uso.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'Introduce hasta 4 direcciones IP DNS válidas.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'El retraso de reconexión debe ser de 0 a 120 segundos.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Introduce un endpoint como IP:puerto o déjalo vacío.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Los endpoints externo e interno deben ser diferentes.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Introduce un preajuste o un nombre de host válido para SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'El tamaño del fragmento debe ser de 0 a 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'El retraso del fragmento debe ser de 0 a 1000 ms.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'Keepalive debe ser de 0 a 120 segundos.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Introduce códigos de país separados por comas, p. ej. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Elige al menos un conjunto CDN.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'El tiempo de espera listo debe ser de 10 a 600 segundos.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Algunos ajustes no son válidos. Revísalos e inténtalo de nuevo.';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'El motor busca por sí mismo el mejor endpoint y lo guarda automáticamente. Puede tardar unos minutos.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return 'Escaneando… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return 'Endpoint encontrado y guardado ($elapsed).';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return 'No se encontró ningún endpoint ($elapsed). Se mantiene tu endpoint anterior.';
+  }
+
+  @override
+  String get psiphonScanCancelled =>
+      'Escaneo cancelado. Se mantiene tu endpoint anterior.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Configuración';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Proporcionada por tu servicio. Tus cambios se guardan por separado para cada configuración.';
+
+  @override
+  String get psiphonCatalogEdited => 'Editada';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Los ajustes de este protocolo vuelven a la configuración proporcionada. Nada se guarda hasta que toques Guardar.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Todos los ajustes vuelven a la configuración proporcionada, incluidos la ruta, el protocolo y el país. Nada se guarda hasta que toques Guardar.';
+
+  @override
+  String get psiphonSettings => 'Ajustes de Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Conectado a $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'No se usa en la ruta solo WARP.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

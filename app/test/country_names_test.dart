@@ -6,13 +6,14 @@ import 'package:bluegate_vpn/l10n/app_localizations.dart';
 import 'package:bluegate_vpn/ui/local_country_names.dart';
 import 'package:bluegate_vpn/ui/widgets.dart';
 
-/// Every country in Mozilla's server list, and the others the exit or the
-/// user's region can be in.
+/// Every country in Mozilla's server list, the others the exit or the
+/// user's region can be in, and the Psiphon exit countries.
 const _codes = [
   ...['ZA', 'PE', 'BR', 'KR', 'GH', 'AR', 'PH', 'GB', 'FR', 'CA', 'SG'],
   ...['SE', 'FI', 'NZ', 'DK', 'CL', 'NO', 'NL', 'BE', 'MY', 'ES', 'AT'],
   ...['AU', 'PT', 'JP', 'MX', 'CO', 'IT', 'IE', 'DE', 'US', 'TH', 'BG'],
   ...['IR', 'TR', 'AE', 'CH', 'PL', 'IN', 'CN', 'HK', 'TW', 'RU', 'UA'],
+  ...['CZ', 'HU', 'LV', 'RO', 'RS', 'SK'],
 ];
 
 void main() {

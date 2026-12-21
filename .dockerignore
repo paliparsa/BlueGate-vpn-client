@@ -18,6 +18,7 @@ core/internal/evasion/ext.go
 user-data
 data
 **/*.md
+!third_party/aether/README.md
 **/*.apk
 **/*.aar
 **/*.exe

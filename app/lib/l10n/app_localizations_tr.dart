@@ -2713,4 +2713,445 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Rota';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Psiphon başlangıç ülkesi';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return 'Son WARP çıkışı: $country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'WARP ülkesi: otomatik';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP, MASQUE katmanı protokolü gerektirir; MASQUE\'a geçildi.';
+
+  @override
+  String get psiphonCountry => 'Ülke';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon çıkış ülkesini sizin için seçer.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Şu anda kullanılamıyor';
+
+  @override
+  String get psiphonExitBadge => 'Çıkış';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Gerçek çıkış: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Henüz ülke yok';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Bir kez bağlanın, kullanılabilir ülkeler burada görünsün.';
+
+  @override
+  String get psiphonProtocol => 'Protokol';
+
+  @override
+  String get psiphonConnect => 'Bağlan';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => 'Bağlantıyı kes';
+
+  @override
+  String get psiphonAdvanced => 'Gelişmiş ayarlar';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon rotalarında yalnızca DNS UDP kullanır; diğer UDP (aramalar, oyunlar, QUIC) engellenir ve asla doğrudan gönderilmez.';
+
+  @override
+  String get psiphonErrorBusy => 'Başka bir Psiphon işlemi zaten çalışıyor.';
+
+  @override
+  String get psiphonErrorConnected => 'Bu işlemden önce bağlantıyı kesin.';
+
+  @override
+  String get psiphonErrorEngineMissing => 'Psiphon motoru bu sürümde yok.';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon yapılandırması kullanılamıyor.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Bağlantı trafik taşımadı. Başka bir ülke veya protokol deneyin.';
+
+  @override
+  String get psiphonErrorStart => 'Bağlantı motoru başlatılamadı.';
+
+  @override
+  String get psiphonErrorGeneric => 'Bir şeyler ters gitti. Tekrar deneyin.';
+
+  @override
+  String get psiphonPencilCommon => 'Genel';
+
+  @override
+  String get psiphonPencilScan => 'Tarama modu';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Dengeli';
+
+  @override
+  String get psiphonScanThorough => 'Kapsamlı';
+
+  @override
+  String get psiphonScanVerified => 'Doğrulanmış';
+
+  @override
+  String get psiphonScanIronclad => 'Zırhlı';
+
+  @override
+  String get psiphonPencilObfuscation => 'Gizleme';
+
+  @override
+  String get psiphonValueAuto => 'Otomatik';
+
+  @override
+  String get psiphonValueOff => 'Kapalı';
+
+  @override
+  String get psiphonObfuscationLight => 'Hafif';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Güvenlik duvarı';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresif';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP sürümü';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'Tünel içinde DNS';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Virgülle ayrılmış en fazla 4 IP adresi. Boş: varsayılan.';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP çıkış ülkesi';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP çıkış ülkesi otomatik seçilir.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Hızlı yeniden bağlanma';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Kopmadan sonra hızlıca yeniden bağlan.';
+
+  @override
+  String get psiphonPencilReconnectDelay =>
+      'Yeniden bağlanma gecikmesi (saniye)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 veya boş: varsayılan.';
+
+  @override
+  String get psiphonPencilTransport => 'Taşıma';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Dış endpoint';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'İç endpoint';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Boş: otomatik.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Bir hazır ayar veya ana bilgisayar adı, örn. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'TLS parçalama';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Parça boyutu (bayt)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Parça gecikmesi (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (saniye)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Ülke listesi';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Virgülle ayrılmış ülke kodları, örn. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Bağlantı';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Doğrudan';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN kümeleri';
+
+  @override
+  String get psiphonPencilCdnHint => 'En az birini seçin.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Hazır olma zaman aşımı (saniye)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint =>
+      '10 ile 600 arası. Varsayılan: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '$protocol sıfırla';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Tüm gelişmiş ayarları sıfırla';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Bu protokolün gelişmiş ayarları varsayılanlara döner. Kaydet\'e basana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Tüm gelişmiş ayarlar varsayılanlara döner. Rota, protokol ve ülke kalır. Kaydet\'e basana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonPencilSaved => 'Gelişmiş ayarlar kaydedildi.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Kaydedildi ve uygulandı. Yeni ayarlar trafiği geçirdi, bu yüzden kalıyor.';
+
+  @override
+  String get psiphonPencilRolledBack => 'Önceki ayarlarınız hâlâ kullanılıyor.';
+
+  @override
+  String get psiphonPencilErrorDns => 'En fazla 4 geçerli DNS IP adresi girin.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Yeniden bağlanma gecikmesi 0 ile 120 saniye arasında olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Endpointi IP:port olarak girin veya boş bırakın.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Dış ve iç endpoint farklı olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'SNI için bir hazır ayar veya geçerli ana bilgisayar adı girin.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'Parça boyutu 0 ile 512 arasında olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'Parça gecikmesi 0 ile 1000 ms arasında olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'Keepalive 0 ile 120 saniye arasında olmalıdır.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Ülke kodlarını virgülle girin, örn. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'En az bir CDN kümesi seçin.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'Hazır olma zaman aşımı 10 ile 600 saniye arasında olmalıdır.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Bazı ayarlar geçerli değil. Kontrol edip tekrar deneyin.';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'Motor en iyi endpoint\'i kendisi tarar ve otomatik kaydeder. Birkaç dakika sürebilir.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return 'Taranıyor… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return 'Endpoint bulundu ve kaydedildi ($elapsed).';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return 'Endpoint bulunamadı ($elapsed). Önceki endpoint korundu.';
+  }
+
+  @override
+  String get psiphonScanCancelled =>
+      'Tarama iptal edildi. Önceki endpoint korundu.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Yapılandırma';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Hizmetiniz tarafından sağlanır. Değişiklikleriniz her yapılandırma için ayrı kaydedilir.';
+
+  @override
+  String get psiphonCatalogEdited => 'Düzenlendi';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Bu protokolün ayarları sağlanan yapılandırmaya döner. Kaydet\'e dokunana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Rota, protokol ve ülke dahil tüm ayarlar sağlanan yapılandırmaya döner. Kaydet\'e dokunana kadar hiçbir şey kaydedilmez.';
+
+  @override
+  String get psiphonSettings => 'Psiphon ayarları';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '$country ülkesine bağlı';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Yalnızca WARP rotasında kullanılmaz.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

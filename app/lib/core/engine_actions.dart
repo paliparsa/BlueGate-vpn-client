@@ -19,6 +19,18 @@ export 'connection.dart';
 /// Whether the connection is on in the store's current mode.
 bool engineOn(CoreController core, XrayProfileStore store) {
   if (store.mode == EngineMode.mozilla) return core.status?.proxyOn ?? false;
+  if (store.mode == EngineMode.aether) {
+    // Aether runs in the core on every platform (like Mozilla), so
+    // the core status names it; a proxy still on the previous engine
+    // is not Psiphon connected.
+    final status = core.status;
+    // Probing/rolling-back is not connected: only a passed session
+    // probe counts (an old core without the phase falls back).
+    final phase = status?.aetherPhase ?? '';
+    return (status?.proxyOn ?? false) &&
+        (status?.engine.isAether ?? false) &&
+        (phase.isEmpty || phase == 'connected');
+  }
   if (Platform.isAndroid) return store.xrayOn && store.xrayProbed;
   final status = core.status;
   return (status?.proxyOn ?? false) && (status?.engine.isXray ?? false);
@@ -59,9 +71,18 @@ ConnectionPhase connectionPhase(
           (status?.engine.probeOk ?? false) &&
           status!.engine.appliedIdentity.isNotEmpty &&
           status.engine.appliedIdentity == status.engine.desiredIdentity);
+  // Aether is applied when the core's running engine is the desired
+  // aether identity; the session probe happens inside the core
+  // before that engine exists, so identity alone proves it.
+  final aetherReady =
+      store.mode != EngineMode.aether ||
+      ((status?.engine.isAether ?? false) &&
+          status!.engine.appliedIdentity.isNotEmpty &&
+          status.engine.appliedIdentity == status.engine.desiredIdentity &&
+          (status.aetherPhase.isEmpty || status.aetherPhase == 'connected'));
   if ((on || (status?.proxyOn ?? false)) &&
       !Platform.isAndroid &&
-      (!desktopReady || !xrayReady) &&
+      (!desktopReady || !xrayReady || !aetherReady) &&
       (status?.proxyOn ?? false)) {
     // Desktop core accepted the power-on but Xray is not up yet.
     // Bounded: an engine that never comes up must not leave the
@@ -71,7 +92,20 @@ ConnectionPhase connectionPhase(
     // reconciles back to connected.
     final at = now ?? DateTime.now();
     _desktopConnectingSince ??= at;
-    if (at.difference(_desktopConnectingSince!) > const Duration(seconds: 40)) {
+    // Psiphon may legitimately take minutes to come up (its ready
+    // timeout is 180s); the other engines settle far sooner.
+    final deadlineMs = status?.aetherDeadlineAtMs ?? 0;
+    final bound = store.mode == EngineMode.aether && deadlineMs > 0
+        ? Duration(
+            milliseconds:
+                deadlineMs -
+                _desktopConnectingSince!.millisecondsSinceEpoch +
+                30000,
+          )
+        : store.mode == EngineMode.aether
+        ? const Duration(seconds: 330)
+        : const Duration(seconds: 40);
+    if (at.difference(_desktopConnectingSince!) > bound) {
       connectionMachine.observe(false);
       return ConnectionPhase.disconnected;
     }
@@ -99,6 +133,34 @@ ConnectionPhase connectionPhase(
   );
 }
 
+/// A running Aether connect wait that a disconnect/mode switch can
+/// cancel at once instead of queueing behind minutes of probing.
+class _AetherWait {
+  bool cancelled = false;
+}
+
+_AetherWait? _aetherWait;
+
+/// Cancels a probing Aether connect now: the Dart wait ends, the
+/// core operation is cancelled (no rollback), and the proxy is
+/// turned off. Fire-and-forget; the queued machine operation then
+/// settles the final state.
+void _cancelAetherConnect(CoreController core) {
+  _aetherWait?.cancelled = true;
+  unawaited(() async {
+    try {
+      await core.call((api) => api.cancelAetherOperation());
+    } on Object {
+      // The power-off below still stops the session.
+    }
+    try {
+      await core.call((api) => api.setPower(false));
+    } on Object {
+      // The queued disconnect retries through the machine.
+    }
+  }());
+}
+
 /// Turns the current mode's engine on or off through the shared
 /// state machine. Repeated identical taps coalesce into the one
 /// running operation; only the latest queued intent runs next, so
@@ -113,6 +175,11 @@ Future<void> setEngineOn(
   String? key,
 }) {
   final phase = connectionPhase(core, store);
+  if (!on && connectionMachine.busy && store.mode == EngineMode.aether) {
+    // Disconnect during a Psiphon/WG connect cancels the probe at
+    // once; it must not queue behind the whole candidate+rollback.
+    _cancelAetherConnect(core);
+  }
   if (!restart && !connectionMachine.busy) {
     if (on && phase == ConnectionPhase.connected) return Future.value();
     if (!on && phase == ConnectionPhase.disconnected) {
@@ -139,7 +206,23 @@ Future<void> toggleEngine(CoreController core, XrayProfileStore store) {
 /// live connection both pass through here, so switching engines
 /// can never carry a connection somewhere the user has no access
 /// to. Turning off never calls this.
+/// Whether Psiphon may connect at all: an active license whose
+/// entitlements open connectPsiphon. This is also what the core
+/// checks as connectCurrent+connectPsiphon once Psiphon is the
+/// selected engine (EntitlementSync reports connectCurrent from
+/// this gate), so the app and the core can never disagree.
+bool psiphonAllowed(XrayProfileStore store) =>
+    store.hasLicense &&
+    store.licenseActive &&
+    store.can(Entitlement.connectPsiphon);
+
 void checkConnectGate(XrayProfileStore store, EngineMode mode) {
+  if (mode == EngineMode.aether) {
+    if (!psiphonAllowed(store)) {
+      throw const EntitlementLockedException(Entitlement.connectPsiphon);
+    }
+    return;
+  }
   if (mode == EngineMode.mozilla) {
     if (!store.can(Entitlement.addAccount)) {
       throw const EntitlementLockedException(Entitlement.addAccount);
@@ -178,11 +261,14 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
 /// separate from the Mozilla core status.
 bool currentConnectionAllowed(CoreController core, XrayProfileStore store) {
   try {
-    final mode = Platform.isAndroid
-        ? (store.xrayOn ? EngineMode.xray : EngineMode.mozilla)
-        : ((core.status?.engine.isXray ?? false)
-              ? EngineMode.xray
-              : EngineMode.mozilla);
+    final engine = core.status?.engine;
+    final mode = Platform.isAndroid && store.xrayOn
+        ? EngineMode.xray
+        : (engine?.isAether ?? false) && (core.status?.proxyOn ?? false)
+        ? EngineMode.aether
+        : !Platform.isAndroid && (engine?.isXray ?? false)
+        ? EngineMode.xray
+        : EngineMode.mozilla;
     checkConnectGate(store, mode);
     return true;
   } on Object {
@@ -328,13 +414,88 @@ class EntitlementEnforcer {
   }
 }
 
+/// Reports the entitlement gate to the core now, with connectCurrent
+/// resolved for the store's selected engine. EntitlementSync does
+/// this on every change, but asynchronously: a Psiphon connect right
+/// after a mode switch must not race it and meet a core that still
+/// thinks the previous engine's gate is the current one.
+Future<void> reportConnectCurrent(
+  CoreController core,
+  XrayProfileStore store,
+) async {
+  var connectCurrent = false;
+  try {
+    checkConnectGate(store, store.mode);
+    connectCurrent = true;
+  } on Object {
+    connectCurrent = false;
+  }
+  final base = store.webEntitlements;
+  await core.call(
+    (api) => api.reportEntitlements({
+      ...base.open,
+      'connectCurrent': connectCurrent,
+    }, base.validUntil),
+  );
+}
+
 Future<void> _setEngineOnNow(
   CoreController core,
   XrayProfileStore store,
   bool on,
 ) async {
   if (on) checkConnectGate(store, store.mode);
+  if (store.mode == EngineMode.aether) {
+    if (!on) {
+      await core.setOn(false);
+      return;
+    }
+    await reportConnectCurrent(core, store);
+    // A running proxy on another engine (or a restart) stops first,
+    // so the new engine is what actually connects.
+    if (core.status?.proxyOn ?? false) await core.setOn(false);
+    final desired = await core.call((api) => api.setEngine('aether'));
+    if (Platform.isAndroid) {
+      // The VPN service gates and remembers the engine by name, so
+      // tile/widget reconnect and native expiry speak Psiphon too.
+      await AndroidCore.setOn(true, engine: 'aether');
+    } else {
+      await core.setOn(true);
+    }
+    final wait = _AetherWait();
+    _aetherWait = wait;
+    final applied = await _waitEngineApplied(
+      core,
+      desired,
+      requireRunning: false,
+      longWait: true,
+      cancelWait: wait,
+    );
+    if (identical(_aetherWait, wait)) _aetherWait = null;
+    if (!applied) {
+      throw const CoreApiException(
+        0,
+        'Connection failed: the selected engine did not start. '
+        'Please try again.',
+      );
+    }
+    return;
+  }
   if (store.mode == EngineMode.mozilla) {
+    if (on && Platform.isAndroid) {
+      // Name Mozilla in the core and in the VPN service: either one
+      // still holding Psiphon would restart it instead.
+      final desired = await core.call((api) => api.setEngine('mozilla'));
+      await AndroidCore.setOn(true, engine: 'mozilla');
+      if (!await _waitEngineApplied(core, desired, requireRunning: false)) {
+        throw const CoreApiException(
+          0,
+          'Connection failed: the selected engine did not start. '
+          'Please try again.',
+        );
+      }
+      return;
+    }
     if (on && !Platform.isAndroid) {
       // A stopped mode switch only changed the app's mode; the core
       // may still hold Xray. Name Mozilla and prove it applied.
@@ -426,37 +587,72 @@ Future<void> _setEngineOnNow(
 }
 
 /// Waits until the core reports the desired engine identity applied
-/// (and, for Xray, running). False on timeout: the caller fails
-/// clearly instead of showing connected on whatever engine happens
-/// to be up. A core too old to report identity never matches.
+/// (and, for Xray, running; for Aether, the session probe passed).
+/// False on timeout/cancel/failure: the caller fails clearly
+/// instead of showing connected on whatever engine happens to be
+/// up. The Aether wait follows the operation deadline the core
+/// publishes (candidate + rollback caps + cleanup), never a fixed
+/// shorter guess, and fails fast when the session errors.
 Future<bool> _waitEngineApplied(
   CoreController core,
   XrayEngineInfo desired, {
   required bool requireRunning,
+  bool longWait = false,
+  _AetherWait? cancelWait,
 }) async {
-  // Xray's probe budget is 30s in the core; wait past it so its clear
-  // probe error, not a shorter app timeout, ends a dead config.
-  final tries = requireRunning ? 175 : 75;
-  for (var i = 0; i < tries; i++) {
+  final started = DateTime.now();
+  var bound = longWait
+      ? const Duration(seconds: 330)
+      : requireRunning
+      ? const Duration(seconds: 35)
+      : const Duration(seconds: 15);
+  while (true) {
+    if (cancelWait?.cancelled ?? false) return false;
     await core.refresh();
     final status = core.status;
     final engine = status?.engine;
+    if (longWait && (status?.aetherDeadlineAtMs ?? 0) > 0) {
+      // Coordinated deadline + grace for the terminal publish.
+      final until = DateTime.fromMillisecondsSinceEpoch(
+        status!.aetherDeadlineAtMs,
+      ).add(const Duration(seconds: 30));
+      final remaining = until.difference(started);
+      if (remaining > bound) bound = remaining;
+    }
     if (requireRunning && (engine?.probeError.isNotEmpty ?? false)) {
       throw CoreApiException(
         0,
         'Connection failed: ${engine!.probeError}. Please try another config.',
       );
     }
+    final aetherConnected =
+        !longWait ||
+        (status?.aetherPhase.isEmpty ?? true) ||
+        status?.aetherPhase == 'connected';
     if ((status?.proxyOn ?? false) &&
         engine != null &&
         engine.mode == desired.mode &&
         engine.appliedMatches(desired) &&
+        aetherConnected &&
         (!requireRunning || (engine.running && engine.probeOk))) {
       return true;
     }
+    // Fail fast: the desired engine was applied and the core/session
+    // already gave up (probe failed, cancelled, engine died).
+    if (longWait &&
+        engine != null &&
+        engine.mode == desired.mode &&
+        engine.appliedMatches(desired) &&
+        (status?.state.phase == Phase.error ||
+            status?.aetherPhase == 'error' ||
+            (status?.aetherPhase == 'stopped' &&
+                (status?.aetherErrorCode.isNotEmpty ?? false)) ||
+            (status?.connectFailure.isNotEmpty ?? false))) {
+      return false;
+    }
+    if (DateTime.now().difference(started) >= bound) return false;
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
-  return false;
 }
 
 /// Switches the mode through the same state machine, so it can
@@ -470,6 +666,11 @@ Future<void> switchEngineMode(
 ) {
   if (store.mode == next) return Future.value();
   connectionPhase(core, store);
+  if (connectionMachine.busy &&
+      store.mode == EngineMode.aether &&
+      next != EngineMode.aether) {
+    _cancelAetherConnect(core);
+  }
   final wasOn = connectionMachine.desiredOn;
   return connectionMachine.run('mode:${next.name}', wasOn, () async {
     await _switchEngineModeNow(core, store, next, wasOn: wasOn);
@@ -521,20 +722,29 @@ Future<void> _switchEngineModeNow(
     // running proxy restarts on the other engine by itself. Wait for
     // the applied identity to prove the other engine is what runs;
     // a bare refresh used to report connected on the old engine.
-    final desired = next == EngineMode.xray
-        ? await core.call(
-            (api) => api.setEngine(
-              'xray',
-              link: store.selected!.link,
-              options: store.engineOptions,
-            ),
-          )
-        : await core.call((api) => api.setEngine('mozilla'));
-    if (!await _waitEngineApplied(
+    if (next == EngineMode.aether) await reportConnectCurrent(core, store);
+    final desired = switch (next) {
+      EngineMode.xray => await core.call(
+        (api) => api.setEngine(
+          'xray',
+          link: store.selected!.link,
+          options: store.engineOptions,
+        ),
+      ),
+      EngineMode.aether => await core.call((api) => api.setEngine('aether')),
+      EngineMode.mozilla => await core.call((api) => api.setEngine('mozilla')),
+    };
+    final wait = next == EngineMode.aether ? _AetherWait() : null;
+    if (wait != null) _aetherWait = wait;
+    final applied = await _waitEngineApplied(
       core,
       desired,
       requireRunning: next == EngineMode.xray,
-    )) {
+      longWait: next == EngineMode.aether,
+      cancelWait: wait,
+    );
+    if (identical(_aetherWait, wait)) _aetherWait = null;
+    if (!applied) {
       throw const CoreApiException(
         0,
         'Connection failed: the selected engine did not start. '
@@ -766,6 +976,7 @@ Future<void> completeTelegramLogin(
     configs: fetched.configs,
     entitlements: fetched.entitlements ?? poll.entitlements,
     licenses: fetched.licenses.isNotEmpty ? fetched.licenses : poll.licenses,
+    aetherCatalog: fetched.aetherCatalog ?? poll.aetherCatalog,
   );
   _requireUsableLicenseConfigs(result);
   store.applyLicense(result, selectFirst: true);
@@ -802,6 +1013,10 @@ Future<void> switchLicenseTo(
   final oldError = store.licenseError;
   final oldEntitlements = store.entitlementState;
   final oldLicenses = store.licenses;
+  final oldCatalog = store.aetherCatalog;
+  final oldCatalogSelected = store.aetherCatalogSelectedId;
+  final oldCatalogOverrides = store.aetherCatalogOverrides;
+  final oldCatalogInitialized = store.aetherCatalogInitialized;
   try {
     final c = client ?? LicenseClient();
     final switched = await c
@@ -824,6 +1039,7 @@ Future<void> switchLicenseTo(
         licenses: result.licenses.isNotEmpty
             ? result.licenses
             : switched.licenses,
+        aetherCatalog: result.aetherCatalog ?? switched.aetherCatalog,
       ),
       selectFirst: true,
     );
@@ -845,6 +1061,10 @@ Future<void> switchLicenseTo(
     store.licenseError = oldError;
     store.entitlementState = oldEntitlements;
     store.licenses = oldLicenses;
+    store.aetherCatalog = oldCatalog;
+    store.aetherCatalogSelectedId = oldCatalogSelected;
+    store.aetherCatalogOverrides = oldCatalogOverrides;
+    store.aetherCatalogInitialized = oldCatalogInitialized;
     store.noteRestored();
     rethrow;
   } finally {

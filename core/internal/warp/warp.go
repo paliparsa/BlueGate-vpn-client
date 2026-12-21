@@ -401,7 +401,7 @@ func (e *Engine) run(ctx context.Context, bin, dir, addr string, w evasion.Tunne
 	args := append([]string{"--masque", "--h2", "--bind", addr}, w.Args...)
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = dir
-	cmd.Env = engineEnv(bin, append(append([]string{}, engineTuning...), w.Env...)...)
+	cmd.Env = engineEnv(append(append([]string{}, engineTuning...), w.Env...)...)
 	hideWindow(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -430,12 +430,24 @@ func (e *Engine) run(ctx context.Context, bin, dir, addr string, w evasion.Tunne
 }
 
 // engineEnv is the environment the engine runs in, with extra.
-func engineEnv(bin string, extra ...string) []string {
-	env := append(os.Environ(), "NO_COLOR=1")
-	if runtime.GOOS == "android" {
-		// libaether.so needs libc++_shared.so from the same folder.
-		env = append(env, "LD_LIBRARY_PATH="+filepath.Dir(bin))
+func engineEnv(extra ...string) []string {
+	// No LD_LIBRARY_PATH: the pinned engine/helper are static C++
+	// (capability.json runtime.staticCpp, checked by the warp-engine action
+	// and warp.ParseCapability), so no libc++_shared.so is expected beside
+	// libaether.so/libpsiphon.so on Android.
+	// Scrub inherited AETHER_*/RUST_LOG: the new engine reads ~100 such
+	// variables, and an inherited AETHER_PSIPHON/AETHER_TOR must never start
+	// the helper or change the tunnel. Only explicit extra/tuning values,
+	// appended after, may set them; Psiphon/Tor stay off in package 1.
+	env := []string{}
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "AETHER_") || name == "RUST_LOG" {
+			continue
+		}
+		env = append(env, kv)
 	}
+	env = append(env, "NO_COLOR=1", "AETHER_PSIPHON=off", "AETHER_TOR=off")
 	return append(env, extra...)
 }
 
@@ -515,17 +527,61 @@ func stripANSI(s string) string {
 	return b.String()
 }
 
-// pickPort picks DefaultPort on loopback when it is free, another free
-// port otherwise.
 func pickPort() (string, error) {
-	for _, addr := range []string{fmt.Sprintf("127.0.0.1:%d", DefaultPort), "127.0.0.1:0"} {
-		ln, err := net.Listen("tcp", addr)
-		if err != nil {
-			continue
-		}
-		addr = ln.Addr().String()
-		_ = ln.Close()
-		return addr, nil
+	a, err := pickPortBlock(1)
+	if err != nil {
+		return "", err
 	}
-	return "", errors.New("no free port on loopback for the WARP engine")
+	return a[0], nil
+}
+
+// pickPortBlock reserves a deterministic distinct loopback block:
+// final/internal listeners are base, base+1, ... All ports are held
+// simultaneously while checking, so two listeners can never receive
+// the same address and an occupied port rejects that whole block.
+func pickPortBlock(n int) ([]string, error) {
+	if n < 1 {
+		return nil, errors.New("invalid port block")
+	}
+	for base := DefaultPort; base < DefaultPort+100; base++ {
+		var lns []net.Listener
+		ok := true
+		for i := 0; i < n; i++ {
+			ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", base+i))
+			if err != nil {
+				ok = false
+				break
+			}
+			lns = append(lns, ln)
+		}
+		if ok {
+			out := make([]string, n)
+			for i, ln := range lns {
+				out[i] = ln.Addr().String()
+				_ = ln.Close()
+			}
+			return out, nil
+		}
+		for _, ln := range lns {
+			_ = ln.Close()
+		}
+	}
+	// Ephemeral fallback, still held simultaneously and distinct.
+	var lns []net.Listener
+	for i := 0; i < n; i++ {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			for _, x := range lns {
+				_ = x.Close()
+			}
+			return nil, errors.New("no free port block on loopback for the WARP engine")
+		}
+		lns = append(lns, ln)
+	}
+	out := make([]string, n)
+	for i, ln := range lns {
+		out[i] = ln.Addr().String()
+		_ = ln.Close()
+	}
+	return out, nil
 }

@@ -16,6 +16,7 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.security.keystore.KeyGenParameterSpec
@@ -48,13 +49,24 @@ import java.util.concurrent.atomic.AtomicBoolean
 class CoreService : VpnService() {
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * The country/notification watcher runs here, never on the main
+     * looper: its Mobile bridge calls must not freeze the UI while
+     * a Psiphon/WG switch probes or rolls back in the core.
+     */
+    private val watchThread = HandlerThread("core-watch").apply { start() }
+    private val watch = Handler(watchThread.looper)
+
     /** The country the notification shows; "" for "Connecting…", NO_NETWORK for none. */
+    @Volatile
     private var shownCountry: String? = null
 
     /** The local proxy the notification names (proxy mode); "" for none. */
+    @Volatile
     private var shownProxy = ""
 
     /** The speed the notification shows (the user's choice); "" for none. */
+    @Volatile
     private var shownSpeed = ""
 
     /** Android reported that no network is connected (no Wi-Fi, no mobile data). */
@@ -104,7 +116,7 @@ class CoreService : VpnService() {
                     shownSpeed = ""
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(code))
                 }
-                main.postDelayed(this, COUNTRY_POLL_MS)
+                watch.postDelayed(this, COUNTRY_POLL_MS)
                 return
             }
             if (!mobile.Mobile.running()) {
@@ -146,7 +158,7 @@ class CoreService : VpnService() {
                 checkSuggested()
             }
             // The speed changes all the time: shown, it is read more often.
-            main.postDelayed(this, if (showSpeed(this@CoreService)) SPEED_POLL_MS else COUNTRY_POLL_MS)
+            watch.postDelayed(this, if (showSpeed(this@CoreService)) SPEED_POLL_MS else COUNTRY_POLL_MS)
         }
     }
 
@@ -235,9 +247,9 @@ class CoreService : VpnService() {
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .build()
-                connectivity.registerBestMatchingNetworkCallback(request, callback, main)
+                connectivity.registerBestMatchingNetworkCallback(request, callback, watch)
             } else {
-                connectivity.registerDefaultNetworkCallback(callback)
+                connectivity.registerDefaultNetworkCallback(callback, watch)
             }
             networkCallback = callback
             // With no network at all the callback reports nothing: say so now.
@@ -266,8 +278,8 @@ class CoreService : VpnService() {
     /** Shows the network state in the notification now, not at the next poll. */
     private fun refreshNotification() {
         if (destroyed) return
-        main.removeCallbacks(watchCountry)
-        main.post(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watch.post(watchCountry)
     }
 
     private fun stopWatchingNetwork() {
@@ -373,13 +385,13 @@ class CoreService : VpnService() {
             offline = reportedDown
             QuickTile.refresh(this)
             ConnectWidget.updateAll(this)
-            main.removeCallbacks(watchCountry)
-            main.post(watchCountry)
+            watch.removeCallbacks(watchCountry)
+            watch.post(watchCountry)
             watchNetwork()
             completeXrayStart(null)
             return START_STICKY
         }
-        if (!entitlementAllowed(this, ENGINE_MOZILLA)) {
+        if (!entitlementAllowed(this, engineMode(this))) {
             turnOff(this)
             return START_NOT_STICKY
         }
@@ -404,8 +416,8 @@ class CoreService : VpnService() {
         offline = reportedDown
         QuickTile.refresh(this)
         ConnectWidget.updateAll(this)
-        main.removeCallbacks(watchCountry)
-        main.post(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watch.post(watchCountry)
         watchNetwork()
         return START_STICKY
     }
@@ -436,7 +448,8 @@ class CoreService : VpnService() {
     override fun onDestroy() {
         CrashReport.note("the VPN service ends")
         destroyed = true
-        main.removeCallbacks(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watchThread.quitSafely()
         // A notification posted at the last moment goes too.
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopWatchingNetwork()
@@ -665,8 +678,12 @@ class CoreService : VpnService() {
 
         /** The Xray engine with a stored profile link (docs/xray-engine.md). */
         const val ENGINE_XRAY = "xray"
+
+        /** The Psiphon (Aether) engine, run by the core like Mozilla. */
+        const val ENGINE_AETHER = "aether"
         private const val GATE_MOZILLA = "entitlement_mozilla"
         private const val GATE_XRAY = "entitlement_xray"
+        private const val GATE_AETHER = "entitlement_aether"
         private const val GATE_VALID_UNTIL = "entitlement_valid_until"
         private val expiryHandler = Handler(Looper.getMainLooper())
 
@@ -675,16 +692,23 @@ class CoreService : VpnService() {
             context: Context,
             mozillaAllowed: Boolean,
             xrayAllowed: Boolean,
+            aetherAllowed: Boolean,
             validUntil: Long,
             clearXrayLink: Boolean,
         ) {
             val edit = prefs(context).edit()
                 .putBoolean(GATE_MOZILLA, mozillaAllowed)
                 .putBoolean(GATE_XRAY, xrayAllowed)
+                .putBoolean(GATE_AETHER, aetherAllowed)
                 .putLong(GATE_VALID_UNTIL, validUntil)
             if (clearXrayLink) {
                 edit.remove(XRAY_LINK).remove(XRAY_OPTIONS)
-                    .putString(ENGINE, ENGINE_MOZILLA)
+                // Only an Xray selection falls back to Mozilla; a
+                // Psiphon selection keeps its engine (its own gate
+                // above decides whether it may run).
+                if (engineMode(context) == ENGINE_XRAY) {
+                    edit.putString(ENGINE, ENGINE_MOZILLA)
+                }
             }
             edit.apply()
             // Native expiry: stop a running service at validUntil even
@@ -700,7 +724,9 @@ class CoreService : VpnService() {
             } else if (on) {
                 turnOff(context)
             }
-            if (clearXrayLink && on) turnOff(context)
+            if (clearXrayLink && on && engineMode(context) == ENGINE_XRAY) {
+                turnOff(context)
+            }
             QuickTile.refresh(context)
             ConnectWidget.updateAll(context)
         }
@@ -708,7 +734,14 @@ class CoreService : VpnService() {
         fun entitlementAllowed(context: Context, engine: String): Boolean {
             val p = prefs(context)
             if (p.getLong(GATE_VALID_UNTIL, 0) <= System.currentTimeMillis()) return false
-            return p.getBoolean(if (engine == ENGINE_XRAY) GATE_XRAY else GATE_MOZILLA, false)
+            return p.getBoolean(
+                when (engine) {
+                    ENGINE_XRAY -> GATE_XRAY
+                    ENGINE_AETHER -> GATE_AETHER
+                    else -> GATE_MOZILLA
+                },
+                false,
+            )
         }
 
         /** Tile/widget reconnect the stored engine, never force Mozilla. */
@@ -728,7 +761,7 @@ class CoreService : VpnService() {
                 ConnectWidget.updateAll(context)
                 return true
             }
-            return turnOn(context)
+            return turnOn(context, engine)
         }
 
         fun engineMode(context: Context): String =
@@ -1085,9 +1118,15 @@ class CoreService : VpnService() {
          * not let the service start now (from the background on Android 12
          * and later).
          */
-        fun turnOn(context: Context): Boolean {
-            if (!entitlementAllowed(context, ENGINE_MOZILLA)) return false
-            prefs(context).edit().putString(ENGINE, ENGINE_MOZILLA).apply()
+        fun turnOn(context: Context, engine: String? = null): Boolean {
+            val chosen = when (engine) {
+                ENGINE_AETHER -> ENGINE_AETHER
+                ENGINE_MOZILLA -> ENGINE_MOZILLA
+                else -> engineMode(context).takeIf { it != ENGINE_XRAY }
+                    ?: ENGINE_MOZILLA
+            }
+            if (!entitlementAllowed(context, chosen)) return false
+            prefs(context).edit().putString(ENGINE, chosen).apply()
             mobile.Mobile.stopXray()
             val intent = Intent(context, CoreService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1145,9 +1184,14 @@ class CoreService : VpnService() {
                     mobile.Mobile.setTimeZone(it.id, it.getOffset(System.currentTimeMillis()) / 1000)
                 }
                 // The WARP engine ships as libaether.so, an executable the
-                // core runs (internal/warp); Android unpacks it here.
+                // core runs (internal/warp); Android unpacks it here. Its
+                // Psiphon helper ships beside it as libpsiphon.so; the core
+                // only records that path for now (no Psiphon mode yet).
                 mobile.Mobile.setWarpEngine(
                     File(context.applicationInfo.nativeLibraryDir, "libaether.so").absolutePath,
+                )
+                mobile.Mobile.setWarpHelper(
+                    File(context.applicationInfo.nativeLibraryDir, "libpsiphon.so").absolutePath,
                 )
                 mobile.Mobile.start(dataDir(context).absolutePath, on)
                 CrashReport.noteDevice(context)

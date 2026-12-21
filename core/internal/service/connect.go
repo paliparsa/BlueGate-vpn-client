@@ -4,9 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/config"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/logx"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/netstate"
 	"github.com/paliparsa/BlueGate-vpn-client/core/internal/proxy"
+	"github.com/paliparsa/BlueGate-vpn-client/core/internal/warp"
 )
 
 // An explicit connect owns its first wake and one retry within connectWindow.
@@ -44,7 +46,14 @@ func (d *Daemon) Connect() {
 		return
 	}
 	window := connectWindow
-	switch n := d.config().Network; {
+	cfg := d.config()
+	switch n := cfg.Network; {
+	case cfg.Engine.Mode == config.EngineAether:
+		// The same budget the switch operation publishes as its
+		// deadline (candidate + rollback + bounded cleanup), so
+		// the connect is never given up while the probe it asked
+		// for is still legitimately running.
+		window = warp.SwitchBudget(cfg.Aether) + 30*time.Second
 	case warpOnly(n), warpAlways(n):
 		window = connectWindowWarpOnly
 	case warpWanted(n):
@@ -81,11 +90,19 @@ func (d *Daemon) markConnected(engine *proxyEngine, attempt *connectAttempt) {
 	d.mu.Unlock()
 }
 
-// ConnectPending reports that the explicit connection can still retry.
+// ConnectPending reports that the explicit connection can still
+// retry, or an Aether switch is still probing/rolling back. It
+// takes d.mu only briefly and reads the lock-free session snapshot,
+// so it never waits for a probe.
 func (d *Daemon) ConnectPending() bool {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.connectAttempt != nil
+	pending := d.connectAttempt != nil
+	off := d.off
+	d.mu.Unlock()
+	if pending {
+		return true
+	}
+	return !off && d.AetherStatus().Busy
 }
 
 // endConnect ends a connect attempt: the user acted.
@@ -109,7 +126,14 @@ func (d *Daemon) retryConnect(attempt *connectAttempt) {
 	defer ticker.Stop()
 	for attempt.ctx.Err() == nil {
 		if engine := d.currentEngine(); engine != nil {
-			if engine.xray != nil {
+			if engine.transport == "aether" {
+				// The session probe decides; the engine watcher
+				// completes/fails the attempt. Never wake Mozilla.
+				if d.AetherStatus().Phase == "connected" && d.engineApplied(engine) {
+					d.markConnected(engine, attempt)
+					return
+				}
+			} else if engine.xray != nil {
 				// Xray starts with the engine; there is no wake.
 				// Only the desired config counts: a still-running
 				// previous profile must not complete this connect.

@@ -120,20 +120,33 @@ try {
     Pop-Location
 }
 
-# The WARP engine (core/internal/warp) for each ABI, when this checkout has
-# it: third_party\aether\android-<abi>\aether, which CI builds and a local
-# build may put there. It goes into the APK as libaether.so, which Android
-# unpacks into the app's native library folder, where the core runs it.
-# Without it the app has no WARP.
+# The WARP engine (core/internal/warp) and its Psiphon helper for each ABI,
+# when this checkout has them: third_party\aether\android-<abi>\aether and
+# ...\pt\psiphon-tunnel-core, which CI extracts (allowlist, pinned
+# checksums) and a local build may put there. They go into the APK as
+# libaether.so and libpsiphon.so, which Android unpacks into the app's
+# native library folder, where the core runs them (minSdk 24; static C++, so
+# no libc++_shared.so is expected beside them). The archive's LICENSES and
+# capability.json go in as assets/aether/. Without them the app has no WARP.
+$assets = "$root\app\android\app\src\main\assets\aether"
+Remove-Item -Recurse -Force $assets -ErrorAction SilentlyContinue
 foreach ($abi in 'arm64-v8a', 'armeabi-v7a', 'x86_64') {
-    $engine = "$root\third_party\aether\android-$abi\aether"
+    $stage = "$root\third_party\aether\android-$abi"
+    $engine = "$stage\aether"
+    $helper = "$stage\pt\psiphon-tunnel-core"
     $libs = "$root\app\android\app\src\main\jniLibs\$abi"
-    if (Test-Path $engine) {
+    if ((Test-Path $engine) -and (Test-Path $helper) -and (Test-Path "$stage\capability.json") -and (Test-Path "$stage\LICENSES")) {
         New-Item -ItemType Directory -Force $libs | Out-Null
         Copy-Item $engine "$libs\libaether.so" -Force
+        Copy-Item $helper "$libs\libpsiphon.so" -Force
+        if ($abi -eq 'arm64-v8a') {
+            New-Item -ItemType Directory -Force $assets | Out-Null
+            Copy-Item "$stage\capability.json" "$assets\capability.json" -Force
+            Copy-Item "$stage\LICENSES" "$assets\LICENSES" -Recurse -Force
+        }
     } else {
-        Remove-Item "$libs\libaether.so" -ErrorAction SilentlyContinue
-        if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No WARP engine for $abi; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No WARP engine for $abi at $engine; refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
+        Remove-Item "$libs\libaether.so", "$libs\libpsiphon.so" -ErrorAction SilentlyContinue
+        if ($env:BLUEGATE_ALLOW_NO_WARP -eq '1') { Write-Host "No complete WARP engine/helper for $abi; continuing only because BLUEGATE_ALLOW_NO_WARP=1" } else { throw "No complete WARP engine/helper for $abi under $stage (need aether, pt\psiphon-tunnel-core, capability.json, LICENSES); refusing a silently degraded build (set BLUEGATE_ALLOW_NO_WARP=1 to opt out)" }
     }
 }
 

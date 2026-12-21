@@ -2710,4 +2710,444 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Tuyến';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Quốc gia bắt đầu Psiphon';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return 'Điểm ra WARP cuối: $country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'Quốc gia WARP: tự động';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP cần giao thức lớp MASQUE; đã chuyển sang MASQUE.';
+
+  @override
+  String get psiphonCountry => 'Quốc gia';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon chọn quốc gia thoát cho bạn.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Hiện không khả dụng';
+
+  @override
+  String get psiphonExitBadge => 'Thoát';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Thoát thực tế: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Chưa có quốc gia';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Kết nối một lần và các quốc gia khả dụng sẽ hiện ở đây.';
+
+  @override
+  String get psiphonProtocol => 'Giao thức';
+
+  @override
+  String get psiphonConnect => 'Kết nối';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => 'Ngắt kết nối';
+
+  @override
+  String get psiphonAdvanced => 'Cài đặt nâng cao';
+
+  @override
+  String get psiphonUdpNote =>
+      'Trên tuyến Psiphon chỉ DNS dùng UDP; UDP còn lại (cuộc gọi, trò chơi, QUIC) bị chặn và không bao giờ gửi trực tiếp.';
+
+  @override
+  String get psiphonErrorBusy => 'Một thao tác Psiphon khác đang chạy.';
+
+  @override
+  String get psiphonErrorConnected => 'Ngắt kết nối trước thao tác này.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'Công cụ Psiphon không có trong bản dựng này.';
+
+  @override
+  String get psiphonErrorConfig => 'Cấu hình Psiphon không khả dụng.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'Kết nối không truyền được lưu lượng. Thử quốc gia hoặc giao thức khác.';
+
+  @override
+  String get psiphonErrorStart => 'Công cụ kết nối không khởi động được.';
+
+  @override
+  String get psiphonErrorGeneric => 'Đã xảy ra lỗi. Hãy thử lại.';
+
+  @override
+  String get psiphonPencilCommon => 'Chung';
+
+  @override
+  String get psiphonPencilScan => 'Chế độ quét';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Cân bằng';
+
+  @override
+  String get psiphonScanThorough => 'Kỹ lưỡng';
+
+  @override
+  String get psiphonScanVerified => 'Đã xác minh';
+
+  @override
+  String get psiphonScanIronclad => 'Ironclad';
+
+  @override
+  String get psiphonPencilObfuscation => 'Làm rối';
+
+  @override
+  String get psiphonValueAuto => 'Tự động';
+
+  @override
+  String get psiphonValueOff => 'Tắt';
+
+  @override
+  String get psiphonObfuscationLight => 'Nhẹ';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Tường lửa';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Mạnh';
+
+  @override
+  String get psiphonPencilIpVersion => 'Phiên bản IP';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS trong đường hầm';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Tối đa 4 địa chỉ IP, cách nhau bằng dấu phẩy. Trống: mặc định.';
+
+  @override
+  String get psiphonPencilExitCountry => 'Quốc gia thoát WARP';
+
+  @override
+  String get psiphonPencilExitHint => 'Quốc gia ra WARP được chọn tự động.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Kết nối lại nhanh';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Kết nối lại nhanh sau khi rớt mạng.';
+
+  @override
+  String get psiphonPencilReconnectDelay => 'Độ trễ kết nối lại (giây)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 hoặc trống: mặc định.';
+
+  @override
+  String get psiphonPencilTransport => 'Truyền tải';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Endpoint ngoài';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Endpoint trong';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:cổng. Trống: tự động.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Một preset hoặc tên máy chủ, ví dụ example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'Phân mảnh TLS';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Kích thước mảnh (byte)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Độ trễ mảnh (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (giây)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Danh sách quốc gia';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Kết nối';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Trực tiếp';
+
+  @override
+  String get psiphonPencilCdnSets => 'Bộ CDN';
+
+  @override
+  String get psiphonPencilCdnHint => 'Chọn ít nhất một.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Thời gian chờ sẵn sàng (giây)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 đến 600. Mặc định: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return 'Đặt lại $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Đặt lại mọi cài đặt nâng cao';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Cài đặt nâng cao của giao thức này trở về mặc định. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Mọi cài đặt nâng cao trở về mặc định. Tuyến, giao thức và quốc gia vẫn giữ. Không có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonPencilSaved => 'Đã lưu cài đặt nâng cao.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Đã lưu và áp dụng. Cài đặt mới đã cho lưu lượng qua, nên được giữ lại.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'Cài đặt trước đây của bạn vẫn đang được dùng.';
+
+  @override
+  String get psiphonPencilErrorDns => 'Nhập tối đa 4 địa chỉ IP DNS hợp lệ.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Độ trễ kết nối lại phải từ 0 đến 120 giây.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Nhập endpoint dạng IP:cổng hoặc để trống.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'Endpoint ngoài và trong phải khác nhau.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Nhập preset hoặc tên máy chủ hợp lệ cho SNI.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'Kích thước mảnh phải từ 0 đến 512.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'Độ trễ mảnh phải từ 0 đến 1000 ms.';
+
+  @override
+  String get psiphonPencilErrorKeepalive => 'Keepalive phải từ 0 đến 120 giây.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Nhập mã quốc gia cách nhau bằng dấu phẩy, ví dụ DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Chọn ít nhất một bộ CDN.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'Thời gian chờ sẵn sàng phải từ 10 đến 600 giây.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Một số cài đặt không hợp lệ. Kiểm tra và thử lại.';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'Công cụ tự quét endpoint tốt nhất và lưu tự động. Có thể mất vài phút.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return 'Đang quét… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return 'Đã tìm thấy và lưu endpoint ($elapsed).';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return 'Không tìm thấy endpoint ($elapsed). Endpoint trước đó được giữ nguyên.';
+  }
+
+  @override
+  String get psiphonScanCancelled =>
+      'Đã hủy quét. Endpoint trước đó được giữ nguyên.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Cấu hình';
+
+  @override
+  String get psiphonCatalogHint =>
+      'Do dịch vụ của bạn cung cấp. Thay đổi của bạn được lưu riêng cho từng cấu hình.';
+
+  @override
+  String get psiphonCatalogEdited => 'Đã sửa';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Cài đặt của giao thức này sẽ trở về cấu hình được cung cấp. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Mọi cài đặt sẽ trở về cấu hình được cung cấp, bao gồm tuyến, giao thức và quốc gia. Chưa có gì được lưu cho đến khi bạn nhấn Lưu.';
+
+  @override
+  String get psiphonSettings => 'Cài đặt Psiphon';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Đã kết nối tới $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Không dùng trên tuyến chỉ WARP.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'aether.dart';
 import 'models.dart';
 import 'relay_test.dart';
+
+export 'aether.dart';
 
 /// Where the core's API listens and the local token that authorizes the
 /// app (`X-Local-Token`, read from `local-api.token` in the data folder).
@@ -276,6 +279,51 @@ class CoreApi {
   /// Sends one request through WARP, starting it for the test if needed.
   Future<WarpTest> warpTest() async => WarpTest.fromJson(
     await _json('POST', '/api/warp/test', const {}, _slowest),
+  );
+
+  /// Aether/Psiphon status, saved pencil settings, and action state
+  /// for the Psiphon tab. No config values or link.
+  Future<AetherStatus> aetherStatus() async =>
+      AetherStatus.fromJson(await _json('GET', '/api/aether/status'));
+
+  /// Saves settings; a live switch runs in the background in the
+  /// core and this returns at once with the busy operation status
+  /// (generation/phase/deadline). Poll [aetherStatus] for the
+  /// outcome; [cancelAetherOperation] stops it.
+  Future<AetherStatus> saveAetherSettings(AetherSettings settings) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether', settings.toJson()),
+      );
+
+  /// Cancels a running connect/country/pencil switch promptly,
+  /// without a rollback.
+  Future<AetherStatus> cancelAetherOperation() async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {'action': 'cancel-operation'}),
+  );
+
+  /// New WARP key (PattNG-like). The tab confirms first; the core
+  /// requires a disconnected session and rolls back on failure.
+  Future<AetherStatus> renewWarpKey({required bool confirm}) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether/actions', {
+          'action': 'renew-warp-key',
+          'confirm': confirm,
+        }),
+      );
+
+  /// Starts the endpoint scanner: one pinned engine run with the
+  /// endpoint(s) blanked; poll [aetherStatus] for the outcome. A
+  /// found endpoint is auto-saved by the core.
+  Future<AetherStatus> scanEndpoints({AetherSettings? settings}) async =>
+      AetherStatus.fromJson(
+        await _json('POST', '/api/aether/actions', {
+          'action': 'scan-endpoints',
+          if (settings != null) 'config': settings.toJson(),
+        }),
+      );
+
+  Future<AetherStatus> cancelAetherScan() async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {'action': 'cancel-scan'}),
   );
 
   /// Measures the delay again; [status] shows it.

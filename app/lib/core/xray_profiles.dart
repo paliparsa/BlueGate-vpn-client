@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'aether.dart';
 import 'connection.dart';
 import 'license.dart';
 import 'profile_editor.dart';
@@ -18,8 +19,9 @@ List<Object?> _listOrEmpty(Object? v) =>
     v is List ? v.cast<Object?>() : const [];
 
 /// Which connection engine the home power button drives: Mozilla's
-/// servers, or BlueGate (Xray) with the selected profile.
-enum EngineMode { mozilla, xray }
+/// servers, BlueGate (Xray) with the selected profile, or Psiphon
+/// (the Aether engine: WARP, Psiphon, or WARP+Psiphon).
+enum EngineMode { mozilla, xray, aether }
 
 /// How Xray routes traffic (package 6): everything through the
 /// profile, LAN/private direct, or China/Iran destinations direct.
@@ -1934,7 +1936,142 @@ class XrayProfileStore extends ChangeNotifier {
   /// Every active license on the account, for switching.
   List<LicenseSummary> licenses = const [];
 
+  /// The signed admin Aether catalog cache, sealed with the
+  /// license (never in settings, backups or exports: the configs
+  /// and their endpoints are the provider's, only remarks show).
+  AetherCatalogState? aetherCatalog;
+
+  /// The catalog config the user picked; resolved against the
+  /// trusted catalog with default/first fallback.
+  String? aetherCatalogSelectedId;
+
+  /// Per-config pencil overrides by catalog id: diffs against the
+  /// admin base (see aetherSettingsDiff), sealed with the license.
+  Map<String, Map<String, Object?>> aetherCatalogOverrides = {};
+
+  /// Whether the first trusted catalog has been reconciled with
+  /// the core's settings (applied, or the user's existing custom
+  /// settings captured as the default item's override).
+  bool aetherCatalogInitialized = false;
+
   bool get hasLicense => licenseToken != null;
+
+  /// Advances the catalog's persisted high-water mark (throttled,
+  /// like the entitlement's in [can]) so a rolled-back clock
+  /// cannot extend its signed window.
+  void _observeCatalog() {
+    final catalog = aetherCatalog;
+    if (catalog == null || catalog.items.isEmpty) return;
+    final now = DateTime.now();
+    if (now.millisecondsSinceEpoch - catalog.lastSeenAt > 60000) {
+      aetherCatalog = catalog.observedAt(now);
+      _queueSave();
+    }
+  }
+
+  /// Catalog items safe to show and apply right now.
+  List<AetherCatalogItem> get aetherCatalogItems {
+    _observeCatalog();
+    return (aetherCatalog?.trusted() ?? false)
+        ? aetherCatalog!.items
+        : const [];
+  }
+
+  /// The selected catalog config: the picked id when it is still
+  /// delivered, else the admin default, else the first item.
+  /// Null when no trusted catalog is held.
+  AetherCatalogItem? get selectedAetherCatalogItem {
+    _observeCatalog();
+    final catalog = aetherCatalog;
+    if (catalog == null || !catalog.trusted()) return null;
+    return catalog.itemById(aetherCatalogSelectedId) ?? catalog.defaultItem;
+  }
+
+  /// The override diff saved for [id], or null.
+  Map<String, Object?>? aetherCatalogOverride(String id) =>
+      aetherCatalogOverrides[id];
+
+  /// [item]'s admin base with the user's saved override merged:
+  /// what selecting it (or reconciling a catalog update) saves
+  /// through the core.
+  AetherSettings aetherCatalogEffectiveSettings(AetherCatalogItem item) {
+    final override = aetherCatalogOverrides[item.id];
+    if (override == null || override.isEmpty) return item.baseSettings;
+    return aetherCompleteSettings(
+      AetherSettings(aetherApplyOverride(item.config, override)),
+    );
+  }
+
+  /// Takes in a catalog delivery. A trusted catalog replaces the
+  /// cache and repairs the selection (first delivery auto-selects
+  /// the admin default; a deleted/disabled pick falls back to
+  /// the default, then the first item). An empty or untrusted
+  /// delivery clears the cache so nothing stale can apply, but
+  /// keeps the pick and overrides for when a trusted catalog
+  /// returns. Null (older shop sent none) keeps the cache unless
+  /// [clearWhenAbsent] — a license switch must not carry the old
+  /// license's catalog over.
+  void applyAetherCatalog(
+    AetherCatalogState? state, {
+    bool clearWhenAbsent = false,
+  }) {
+    if (state == null) {
+      if (clearWhenAbsent) {
+        aetherCatalog = aetherCatalog?.cleared();
+        _changed();
+      }
+      return;
+    }
+    if (!state.trusted()) {
+      aetherCatalog = state.cleared();
+      _changed();
+      return;
+    }
+    aetherCatalog = state;
+    if (state.itemById(aetherCatalogSelectedId) == null) {
+      aetherCatalogSelectedId = state.defaultItem?.id;
+    }
+    _changed();
+  }
+
+  /// Records the user's catalog pick. The caller applies its
+  /// effective settings through the core and reverts the pick on
+  /// a rollback.
+  void selectAetherCatalogItem(String? id) {
+    if (aetherCatalogSelectedId == id) return;
+    aetherCatalogSelectedId = id;
+    _changed();
+  }
+
+  /// Saves [edited] as [item]'s override (the diff against its
+  /// admin base; an edit equal to the base clears the override,
+  /// which is what a pencil reset produces).
+  void saveAetherCatalogOverride(
+    AetherCatalogItem item,
+    AetherSettings edited,
+  ) {
+    final diff = aetherSettingsDiff(
+      item.baseSettings.json,
+      aetherCompleteSettings(edited).json,
+    );
+    if (diff.isEmpty) {
+      if (aetherCatalogOverrides.remove(item.id) != null) _changed();
+      return;
+    }
+    aetherCatalogOverrides[item.id] = diff;
+    _changed();
+  }
+
+  /// Drops [id]'s override, back to the admin base.
+  void clearAetherCatalogOverride(String id) {
+    if (aetherCatalogOverrides.remove(id) != null) _changed();
+  }
+
+  void markAetherCatalogInitialized() {
+    if (aetherCatalogInitialized) return;
+    aetherCatalogInitialized = true;
+    _changed();
+  }
 
   /// Re-notifies after an external rollback restored fields directly.
   void noteRestored() => _changed();
@@ -1994,6 +2131,26 @@ class XrayProfileStore extends ChangeNotifier {
       deviceToken: licenseToken,
     );
     licenses = LicenseSummary.listFrom(license['licenses']);
+    aetherCatalog = AetherCatalogState.fromJson(
+      license['aether_catalog'],
+      deviceToken: licenseToken,
+    );
+    aetherCatalogSelectedId = _strOrNull(license['aether_catalog_selected_id']);
+    final overrides = license['aether_catalog_overrides'];
+    aetherCatalogOverrides = {
+      if (overrides is Map)
+        for (final e in overrides.entries)
+          if (e.key is String &&
+              (e.key as String).length <= 64 &&
+              e.value is Map<String, Object?>)
+            e.key as String: aetherDeepCopyMap(e.value as Map<String, Object?>),
+    };
+    if (aetherCatalogOverrides.length > 50) {
+      aetherCatalogOverrides = Map.fromEntries(
+        aetherCatalogOverrides.entries.take(50),
+      );
+    }
+    aetherCatalogInitialized = license['aether_catalog_initialized'] == true;
     final sealedProfiles = license['profiles'];
     if (sealedProfiles is List<Object?>) {
       profiles.addAll([
@@ -2529,6 +2686,12 @@ class XrayProfileStore extends ChangeNotifier {
       entitlementState = result.entitlements;
     }
     if (result.licenses.isNotEmpty) licenses = result.licenses;
+    // A new token (activation/switch) must not inherit the old
+    // license's catalog when the answer carried none.
+    applyAetherCatalog(
+      result.aetherCatalog,
+      clearWhenAbsent: result.token != null,
+    );
     const id = licenseSubscriptionId;
     final keptIds = <String, List<String>>{};
     for (final p in profiles) {
@@ -2594,6 +2757,7 @@ class XrayProfileStore extends ChangeNotifier {
       if (licenseActive) licenseError = null;
     }
     if (result.licenses.isNotEmpty) licenses = result.licenses;
+    applyAetherCatalog(result.aetherCatalog);
     licenseInfo = result.info;
     _changed();
   }
@@ -2604,6 +2768,9 @@ class XrayProfileStore extends ChangeNotifier {
   void markLicenseInactive(LicenseErrorKind kind) {
     licenseActive = false;
     licenseError = kind;
+    // The catalog stops applying with the entitlement; the pick
+    // and overrides stay for a renewal's fresh delivery.
+    aetherCatalog = aetherCatalog?.cleared();
     entitlementState =
         entitlementState?.closed(kind.name) ??
         EntitlementState(
@@ -2625,6 +2792,10 @@ class XrayProfileStore extends ChangeNotifier {
     licenseError = null;
     entitlementState = null;
     licenses = const [];
+    aetherCatalog = null;
+    aetherCatalogSelectedId = null;
+    aetherCatalogOverrides = {};
+    aetherCatalogInitialized = false;
     const id = licenseSubscriptionId;
     final gone = profiles
         .where((p) => p.subscriptionId == id)
@@ -2932,6 +3103,10 @@ class XrayProfileStore extends ChangeNotifier {
             'error': licenseError?.name,
             'entitlements': entitlementState?.toJson(),
             'licenses': [for (final s in licenses) s.toJson()],
+            'aether_catalog': aetherCatalog?.toJson(),
+            'aether_catalog_selected_id': aetherCatalogSelectedId,
+            'aether_catalog_overrides': aetherCatalogOverrides,
+            'aether_catalog_initialized': aetherCatalogInitialized,
             'profiles': [
               for (final p in profiles)
                 if (p.subscriptionId == licenseSubscriptionId) p.toJson(),

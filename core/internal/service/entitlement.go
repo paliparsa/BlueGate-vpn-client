@@ -50,6 +50,9 @@ func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 			wait = 0
 		}
 		d.entitlementTimer = time.AfterFunc(wait, func() {
+			// Expiry cancels a probing Aether switch too, not only
+			// a connected session.
+			d.aetherSetEntitled(false)
 			if !d.entitlementOpen("connectCurrent") && !d.isOff() {
 				d.setOn(false)
 			}
@@ -59,6 +62,9 @@ func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 	if d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") && !d.isOff() {
 		// License deleted/revoked/expired: stop carrying traffic.
 		d.setOn(false)
+	}
+	if d.entitlementGate.Load() {
+		d.aetherSetEntitled(d.entitlementOpen("connectCurrent") && d.entitlementOpen("connectPsiphon"))
 	}
 }
 
@@ -155,6 +161,11 @@ func entitlementArea(method, path string) string {
 		return "addAccount"
 	case path == "/api/status":
 		return "connectAny"
+	case path == "/api/aether", path == "/api/aether/status", path == "/api/aether/actions":
+		// App-only: settings carry pencil endpoints and actions renew
+		// the WARP key / scan. The daemon re-checks
+		// connectCurrent+connectPsiphon for every call.
+		return "local"
 	case path == "/api/power", path == "/api/retry",
 		path == "/api/proxy/restart", path == "/api/test",
 		path == "/api/location",

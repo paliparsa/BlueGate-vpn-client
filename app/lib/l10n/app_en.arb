@@ -1598,5 +1598,179 @@
   "backupPassphraseHint": "At least 12 characters. Anyone with this file and passphrase can use these accounts. If you lose the passphrase, the backup cannot be opened.",
   "backupPassphraseConfirm": "Repeat passphrase",
   "backupPassphraseMismatch": "Passphrases do not match or are too short.",
-  "backupLegacyWarning": "This is an old unencrypted backup. Anyone with this file can use these accounts."
+  "backupLegacyWarning": "This is an old unencrypted backup. Anyone with this file can use these accounts.",
+  "navPsiphon": "Psiphon",
+  "enginePsiphon": "Psiphon",
+  "psiphonRoute": "Route",
+  "psiphonRoutePsiphon": "Psiphon",
+  "psiphonRouteWarpPsiphon": "WARP -> Psiphon",
+  "psiphonRoutePsiphonWarp": "Psiphon -> WARP",
+  "psiphonStartCountry": "Psiphon start country",
+  "psiphonFinalWarpExit": "Final WARP exit: {country}",
+  "@psiphonFinalWarpExit": {"placeholders": {"country": {"type": "String"}}},
+  "psiphonWarpCountryAuto": "WARP country: automatic",
+  "psiphonReverseProtocolNote": "Psiphon → WARP needs a MASQUE-layer protocol; switched to MASQUE.",
+  "psiphonCountry": "Country",
+  "psiphonAutomaticHint": "Psiphon picks the exit country for you.",
+  "psiphonCountryUnavailable": "Not available now",
+  "psiphonExitBadge": "Exit",
+  "psiphonActualExit": "Actual exit: {country}",
+  "@psiphonActualExit": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonNoCountries": "No countries yet",
+  "psiphonNoCountriesHint": "Connect once and the available countries will appear here.",
+  "psiphonProtocol": "Protocol",
+  "psiphonConnect": "Connect",
+  "psiphonDetailQueued": "Waiting to start…",
+  "psiphonDetailStopping": "Stopping the previous connection…",
+  "psiphonDetailStarting": "Starting the engine…",
+  "psiphonDetailScanning": "Scanning for a server…",
+  "psiphonDetailHandshake": "Handshaking…",
+  "psiphonDetailExitLoc": "Looking for the chosen exit country…",
+  "psiphonDetailProbing": "Testing the connection…",
+  "psiphonDetailRollingBack": "That did not work; returning to the previous settings…",
+  "psiphonDetailCancelling": "Cancelling…",
+  "psiphonCancelled": "Cancelled.",
+  "psiphonDisconnect": "Disconnect",
+  "psiphonAdvanced": "Advanced settings",
+  "psiphonUdpNote": "On Psiphon routes only DNS uses UDP; other UDP (calls, games, QUIC) is blocked and never sent direct.",
+  "psiphonErrorBusy": "Another Psiphon operation is already running.",
+  "psiphonErrorConnected": "Disconnect before this action.",
+  "psiphonErrorEngineMissing": "The Psiphon engine is not available in this build.",
+  "psiphonErrorConfig": "The Psiphon configuration is not available.",
+  "psiphonErrorProbe": "The connection did not carry traffic. Try another country or protocol.",
+  "psiphonErrorStart": "The connection engine could not start.",
+  "psiphonErrorGeneric": "Something went wrong. Please try again.",
+  "psiphonPencilCommon": "Common",
+  "psiphonPencilScan": "Scan mode",
+  "psiphonScanTurbo": "Turbo",
+  "psiphonValueBalanced": "Balanced",
+  "psiphonScanThorough": "Thorough",
+  "psiphonScanVerified": "Verified",
+  "psiphonScanIronclad": "Ironclad",
+  "psiphonPencilObfuscation": "Obfuscation",
+  "psiphonValueAuto": "Auto",
+  "psiphonValueOff": "Off",
+  "psiphonObfuscationLight": "Light",
+  "psiphonObfuscationFirewall": "Firewall",
+  "psiphonObfuscationGfw": "GFW",
+  "psiphonObfuscationAggressive": "Aggressive",
+  "psiphonPencilIpVersion": "IP version",
+  "psiphonIpBoth": "IPv4 + IPv6",
+  "psiphonPencilDns": "DNS inside the tunnel",
+  "psiphonPencilDnsHint": "Up to 4 IP addresses, separated by commas. Empty: default.",
+  "psiphonPencilExitCountry": "WARP exit country",
+  "psiphonPencilExitHint": "The WARP exit country is chosen automatically.",
+  "psiphonPencilQuickReconnect": "Quick reconnect",
+  "psiphonPencilQuickReconnectHint": "Reconnect quickly after a drop.",
+  "psiphonPencilReconnectDelay": "Reconnect delay (seconds)",
+  "psiphonPencilZeroDefault": "0 or empty: default.",
+  "psiphonPencilTransport": "Transport",
+  "psiphonPencilEndpoint": "Endpoint",
+  "psiphonPencilOuterEndpoint": "Outer endpoint",
+  "psiphonPencilInnerEndpoint": "Inner endpoint",
+  "psiphonPencilEndpointHint": "IP:port. Empty: automatic.",
+  "psiphonPencilSni": "SNI",
+  "psiphonPencilSniHint": "A preset or a hostname, e.g. example.com.",
+  "psiphonPencilFragment": "TLS fragmentation",
+  "psiphonPencilFragmentSize": "Fragment size (bytes)",
+  "psiphonPencilFragmentDelay": "Fragment delay (ms)",
+  "psiphonPencilEch": "ECH",
+  "psiphonPencilOpener": "Opener",
+  "psiphonPencilKeepalive": "Keepalive (seconds)",
+  "psiphonPencilNat64": "NAT64",
+  "psiphonPencilNat64Custom": "Country list",
+  "psiphonPencilNat64Hint": "Country codes separated by commas, e.g. DE, NL.",
+  "psiphonPencilConnection": "Connection",
+  "psiphonConnectionCdn": "CDN",
+  "psiphonConnectionDirect": "Direct",
+  "psiphonPencilCdnSets": "CDN sets",
+  "psiphonPencilCdnHint": "Choose at least one.",
+  "psiphonPencilReadyTimeout": "Ready timeout (seconds)",
+  "psiphonPencilReadyTimeoutHint": "10 to 600. Default: 180.",
+  "psiphonPencilResetProtocol": "Reset {protocol}",
+  "@psiphonPencilResetProtocol": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonPencilResetAll": "Reset all advanced settings",
+  "psiphonPencilResetProtocolBody": "This protocol's advanced settings go back to their defaults. Nothing is saved until you tap Save.",
+  "psiphonPencilResetAllBody": "All advanced settings go back to their defaults. Route, protocol and country stay. Nothing is saved until you tap Save.",
+  "psiphonPencilSaved": "Advanced settings saved.",
+  "psiphonPencilSavedLive": "Saved and applied. The new settings carried traffic, so they stay.",
+  "psiphonPencilRolledBack": "Your previous settings are still in use.",
+  "psiphonPencilErrorDns": "Enter up to 4 valid DNS IP addresses.",
+  "psiphonPencilErrorReconnectDelay": "Reconnect delay must be 0 to 120 seconds.",
+  "psiphonPencilErrorEndpoint": "Enter an endpoint as IP:port, or leave it empty.",
+  "psiphonPencilErrorEndpointsDiffer": "Outer and inner endpoints must be different.",
+  "psiphonPencilErrorSni": "Enter a preset or a valid hostname for SNI.",
+  "psiphonPencilErrorFragmentSize": "Fragment size must be 0 to 512.",
+  "psiphonPencilErrorFragmentDelay": "Fragment delay must be 0 to 1000 ms.",
+  "psiphonPencilErrorKeepalive": "Keepalive must be 0 to 120 seconds.",
+  "psiphonPencilErrorNat64": "Enter country codes separated by commas, e.g. DE, NL.",
+  "psiphonPencilErrorCdnSets": "Choose at least one CDN set.",
+  "psiphonPencilErrorReadyTimeout": "Ready timeout must be 10 to 600 seconds.",
+  "psiphonErrorInvalidSettings": "Some settings are not valid. Check them and try again.",
+  "psiphonActions": "Actions",
+  "psiphonRenewKey": "New WARP key",
+  "psiphonRenewKeyHint": "Registers a fresh WARP identity. The key is never shown.",
+  "psiphonRenewConfirmTitle": "Get a new WARP key?",
+  "psiphonRenewConfirmBody": "Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.",
+  "psiphonRenewDone": "New WARP key is ready.",
+  "psiphonRenewFailed": "Could not get a new WARP key. Your old key still works.",
+  "psiphonScanEndpoints": "Scan endpoints",
+  "psiphonScanHint": "The engine scans for the best endpoint itself and saves it automatically. It can take a few minutes.",
+  "psiphonScanStart": "Start scan",
+  "psiphonScanCancel": "Cancel scan",
+  "psiphonScanRunning": "Scanning… {elapsed}",
+  "psiphonScanFound": "Endpoint found and saved ({elapsed}).",
+  "psiphonScanNotFound": "No endpoint found ({elapsed}). Your previous endpoint is kept.",
+  "psiphonScanCancelled": "Scan cancelled. Your previous endpoint is kept.",
+  "psiphonScanFailed": "The scan could not finish.",
+  "psiphonActionsDisconnectedOnly": "Disconnect before using these actions.",
+  "@psiphonScanRunning": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "@psiphonScanFound": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "@psiphonScanNotFound": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonCatalogConfig": "Config",
+  "psiphonCatalogHint": "Provided by your service. Your changes are saved separately for each config.",
+  "psiphonCatalogEdited": "Edited",
+  "psiphonCatalogResetProtocolBody": "This protocol's settings go back to the provided config. Nothing is saved until you tap Save.",
+  "psiphonCatalogResetAllBody": "All settings go back to the provided config, including route, protocol and country. Nothing is saved until you tap Save.",
+  "psiphonSettings": "Psiphon settings",
+  "psiphonConnectedTo": "Connected to {country}",
+  "@psiphonConnectedTo": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "psiphonCountryWarpOnly": "Not used on the WARP-only route.",
+  "psiphonErrorExitUnavailable": "The requested WARP country was not found on this network. Try WARP + Psiphon for that country."
 }

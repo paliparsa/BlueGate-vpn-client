@@ -15,21 +15,24 @@ import 'accounts_page.dart';
 import 'design.dart';
 import 'logs_page.dart';
 import 'overview_page.dart';
+import 'psiphon_page.dart';
 import 'profiles_page.dart';
 import 'reset_settings.dart';
 import 'servers_page.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
 
-/// The phone layout: two tabs, Home and Settings, as phone apps have. The
-/// rest (accounts, servers, each group of settings, logs, about) opens as a
-/// page of its own with the system's back button.
+/// The phone layout: two tabs, Home and Settings. Psiphon is a home
+/// capsule with country/settings boxes (package 2, v1.80.0), not a
+/// tab. The rest (accounts, servers, each group of settings, logs,
+/// about) opens as a page of its own with the system's back button.
 class MobileShell extends StatefulWidget {
   const MobileShell({
     super.key,
     required this.core,
     required this.settings,
     required this.profiles,
+    required this.psiphon,
     required this.banner,
     this.noCore,
   });
@@ -37,6 +40,9 @@ class MobileShell extends StatefulWidget {
   final CoreController core;
   final AppSettings settings;
   final XrayProfileStore profiles;
+
+  /// The shell's one shared Psiphon state.
+  final PsiphonController psiphon;
 
   /// Shown above the page when the core stopped answering.
   final Widget? banner;
@@ -122,6 +128,15 @@ class _MobileShellState extends State<MobileShell> {
         section: SettingsSection.connection,
       ),
     );
+    void openPsiphonSettings() => _push(
+      l.psiphonSettings,
+      () => PsiphonPage(
+        core: core,
+        store: widget.profiles,
+        controller: widget.psiphon,
+        showTitle: false,
+      ),
+    );
     void openUpstreamProxy() => _push(
       l.upstreamProxy,
       () => SettingsPage(
@@ -137,11 +152,13 @@ class _MobileShellState extends State<MobileShell> {
                 core: core,
                 settings: settings,
                 profiles: widget.profiles,
+                psiphon: widget.psiphon,
                 onOpenServers: openServers,
                 onOpenProfiles: openProfiles,
                 onOpenAccounts: openAccounts,
                 onOpenConnection: openConnection,
                 onOpenUpstreamProxy: openUpstreamProxy,
+                onOpenPsiphonSettings: openPsiphonSettings,
                 phone: true,
               )
             : _readable(
@@ -421,7 +438,7 @@ class _SettingsListState extends State<_SettingsList> {
                     status,
                     core.lastTest,
                     phoneLayout: true,
-                    xrayMode: widget.profiles.mode == EngineMode.xray,
+                    xrayMode: widget.profiles.mode != EngineMode.mozilla,
                     xrayOn: xrayState.on,
                     xrayConnecting: xrayState.connecting,
                     xrayDisconnecting: xrayState.disconnecting,

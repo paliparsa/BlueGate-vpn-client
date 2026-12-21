@@ -2631,6 +2631,425 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => '路线';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Psiphon 起始国家';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return '最终 WARP 出口：$country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'WARP 国家：自动';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP 需要 MASQUE 层协议；已切换到 MASQUE。';
+
+  @override
+  String get psiphonCountry => '国家';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon 会为您选择出口国家。';
+
+  @override
+  String get psiphonCountryUnavailable => '目前不可用';
+
+  @override
+  String get psiphonExitBadge => '出口';
+
+  @override
+  String psiphonActualExit(String country) {
+    return '实际出口：$country';
+  }
+
+  @override
+  String get psiphonNoCountries => '尚无国家';
+
+  @override
+  String get psiphonNoCountriesHint => '连接一次后，可用国家会显示在这里。';
+
+  @override
+  String get psiphonProtocol => '协议';
+
+  @override
+  String get psiphonConnect => '连接';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => '断开连接';
+
+  @override
+  String get psiphonAdvanced => '高级设置';
+
+  @override
+  String get psiphonUdpNote =>
+      '在 Psiphon 路线上只有 DNS 使用 UDP；其他 UDP（通话、游戏、QUIC）会被阻止，绝不直连。';
+
+  @override
+  String get psiphonErrorBusy => '另一个 Psiphon 操作已在运行。';
+
+  @override
+  String get psiphonErrorConnected => '请先断开连接再执行此操作。';
+
+  @override
+  String get psiphonErrorEngineMissing => '此版本不包含 Psiphon 引擎。';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon 配置不可用。';
+
+  @override
+  String get psiphonErrorProbe => '连接未能传输流量。请尝试其他国家或协议。';
+
+  @override
+  String get psiphonErrorStart => '连接引擎无法启动。';
+
+  @override
+  String get psiphonErrorGeneric => '出错了，请重试。';
+
+  @override
+  String get psiphonPencilCommon => '通用';
+
+  @override
+  String get psiphonPencilScan => '扫描模式';
+
+  @override
+  String get psiphonScanTurbo => '极速';
+
+  @override
+  String get psiphonValueBalanced => '均衡';
+
+  @override
+  String get psiphonScanThorough => '彻底';
+
+  @override
+  String get psiphonScanVerified => '已验证';
+
+  @override
+  String get psiphonScanIronclad => '铁壁';
+
+  @override
+  String get psiphonPencilObfuscation => '混淆';
+
+  @override
+  String get psiphonValueAuto => '自动';
+
+  @override
+  String get psiphonValueOff => '关闭';
+
+  @override
+  String get psiphonObfuscationLight => '轻度';
+
+  @override
+  String get psiphonObfuscationFirewall => '防火墙';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => '激进';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP 版本';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => '隧道内 DNS';
+
+  @override
+  String get psiphonPencilDnsHint => '最多 4 个 IP 地址，用逗号分隔。留空：默认。';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP 出口国家';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP 出口国家自动选择。';
+
+  @override
+  String get psiphonPencilQuickReconnect => '快速重连';
+
+  @override
+  String get psiphonPencilQuickReconnectHint => '断开后快速重新连接。';
+
+  @override
+  String get psiphonPencilReconnectDelay => '重连延迟（秒）';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 或留空：默认。';
+
+  @override
+  String get psiphonPencilTransport => '传输';
+
+  @override
+  String get psiphonPencilEndpoint => '端点';
+
+  @override
+  String get psiphonPencilOuterEndpoint => '外层端点';
+
+  @override
+  String get psiphonPencilInnerEndpoint => '内层端点';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:端口。留空：自动。';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => '预设或主机名，例如 example.com。';
+
+  @override
+  String get psiphonPencilFragment => 'TLS 分片';
+
+  @override
+  String get psiphonPencilFragmentSize => '分片大小（字节）';
+
+  @override
+  String get psiphonPencilFragmentDelay => '分片延迟（毫秒）';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => '保活（秒）';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => '国家列表';
+
+  @override
+  String get psiphonPencilNat64Hint => '用逗号分隔的国家代码，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilConnection => '连接';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => '直连';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN 集合';
+
+  @override
+  String get psiphonPencilCdnHint => '至少选择一个。';
+
+  @override
+  String get psiphonPencilReadyTimeout => '就绪超时（秒）';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 到 600。默认：180。';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '重置 $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => '重置所有高级设置';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      '此协议的高级设置将恢复默认。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      '所有高级设置将恢复默认。路由、协议和国家保持不变。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonPencilSaved => '高级设置已保存。';
+
+  @override
+  String get psiphonPencilSavedLive => '已保存并应用。新设置已通过流量，因此保留。';
+
+  @override
+  String get psiphonPencilRolledBack => '您之前的设置仍在使用。';
+
+  @override
+  String get psiphonPencilErrorDns => '请输入最多 4 个有效的 DNS IP 地址。';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay => '重连延迟必须为 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorEndpoint => '请以 IP:端口 形式输入端点，或留空。';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer => '外层和内层端点必须不同。';
+
+  @override
+  String get psiphonPencilErrorSni => '请为 SNI 输入预设或有效主机名。';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => '分片大小必须为 0 到 512。';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay => '分片延迟必须为 0 到 1000 毫秒。';
+
+  @override
+  String get psiphonPencilErrorKeepalive => '保活必须为 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorNat64 => '请输入用逗号分隔的国家代码，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilErrorCdnSets => '至少选择一个 CDN 集合。';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout => '就绪超时必须为 10 到 600 秒。';
+
+  @override
+  String get psiphonErrorInvalidSettings => '某些设置无效。请检查后重试。';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint => '引擎会自行扫描最佳 endpoint 并自动保存，可能需要几分钟。';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return '正在扫描… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return '已找到并保存 endpoint（$elapsed）。';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return '未找到 endpoint（$elapsed），已保留之前的 endpoint。';
+  }
+
+  @override
+  String get psiphonScanCancelled => '扫描已取消，已保留之前的 endpoint。';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => '配置';
+
+  @override
+  String get psiphonCatalogHint => '由您的服务提供。您的更改会按每个配置分别保存。';
+
+  @override
+  String get psiphonCatalogEdited => '已编辑';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      '此协议的设置将恢复为提供的配置。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      '所有设置都将恢复为提供的配置，包括路由、协议和国家/地区。在您点按“保存”之前不会保存任何内容。';
+
+  @override
+  String get psiphonSettings => 'Psiphon 设置';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '已连接到$country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => '仅 WARP 路线不使用。';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5260,4 +5679,392 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => '路線';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Psiphon 起始國家';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return '最終 WARP 出口：$country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'WARP 國家：自動';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'Psiphon → WARP 需要 MASQUE 層協定；已切換到 MASQUE。';
+
+  @override
+  String get psiphonCountry => '國家';
+
+  @override
+  String get psiphonAutomaticHint => 'Psiphon 會為您選擇出口國家。';
+
+  @override
+  String get psiphonCountryUnavailable => '目前不可用';
+
+  @override
+  String get psiphonExitBadge => '出口';
+
+  @override
+  String psiphonActualExit(String country) {
+    return '實際出口：$country';
+  }
+
+  @override
+  String get psiphonNoCountries => '尚無國家';
+
+  @override
+  String get psiphonNoCountriesHint => '連線一次後，可用國家會顯示在這裡。';
+
+  @override
+  String get psiphonProtocol => '協定';
+
+  @override
+  String get psiphonConnect => '連線';
+
+  @override
+  String get psiphonDisconnect => '中斷連線';
+
+  @override
+  String get psiphonAdvanced => '進階設定';
+
+  @override
+  String get psiphonUdpNote =>
+      '在 Psiphon 路線上只有 DNS 使用 UDP；其他 UDP（通話、遊戲、QUIC）會被阻止，絕不直連。';
+
+  @override
+  String get psiphonErrorBusy => '另一個 Psiphon 操作已在執行。';
+
+  @override
+  String get psiphonErrorConnected => '請先中斷連線再執行此操作。';
+
+  @override
+  String get psiphonErrorEngineMissing => '此版本不包含 Psiphon 引擎。';
+
+  @override
+  String get psiphonErrorConfig => 'Psiphon 設定不可用。';
+
+  @override
+  String get psiphonErrorProbe => '連線未能傳輸流量。請嘗試其他國家或協定。';
+
+  @override
+  String get psiphonErrorStart => '連線引擎無法啟動。';
+
+  @override
+  String get psiphonErrorGeneric => '發生錯誤，請重試。';
+
+  @override
+  String get psiphonPencilCommon => '通用';
+
+  @override
+  String get psiphonPencilScan => '掃描模式';
+
+  @override
+  String get psiphonScanTurbo => '極速';
+
+  @override
+  String get psiphonValueBalanced => '均衡';
+
+  @override
+  String get psiphonScanThorough => '徹底';
+
+  @override
+  String get psiphonScanVerified => '已驗證';
+
+  @override
+  String get psiphonScanIronclad => '鐵壁';
+
+  @override
+  String get psiphonPencilObfuscation => '混淆';
+
+  @override
+  String get psiphonValueAuto => '自動';
+
+  @override
+  String get psiphonValueOff => '關閉';
+
+  @override
+  String get psiphonObfuscationLight => '輕度';
+
+  @override
+  String get psiphonObfuscationFirewall => '防火牆';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => '激進';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP 版本';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => '通道內 DNS';
+
+  @override
+  String get psiphonPencilDnsHint => '最多 4 個 IP 位址，以逗號分隔。留空：預設。';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP 出口國家';
+
+  @override
+  String get psiphonPencilExitHint => 'WARP 出口國家自動選擇。';
+
+  @override
+  String get psiphonPencilQuickReconnect => '快速重新連線';
+
+  @override
+  String get psiphonPencilQuickReconnectHint => '中斷後快速重新連線。';
+
+  @override
+  String get psiphonPencilReconnectDelay => '重新連線延遲（秒）';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 或留空：預設。';
+
+  @override
+  String get psiphonPencilTransport => '傳輸';
+
+  @override
+  String get psiphonPencilEndpoint => '端點';
+
+  @override
+  String get psiphonPencilOuterEndpoint => '外層端點';
+
+  @override
+  String get psiphonPencilInnerEndpoint => '內層端點';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:連接埠。留空：自動。';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint => '預設或主機名稱，例如 example.com。';
+
+  @override
+  String get psiphonPencilFragment => 'TLS 分片';
+
+  @override
+  String get psiphonPencilFragmentSize => '分片大小（位元組）';
+
+  @override
+  String get psiphonPencilFragmentDelay => '分片延遲（毫秒）';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => '保活（秒）';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => '國家清單';
+
+  @override
+  String get psiphonPencilNat64Hint => '以逗號分隔的國家代碼，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilConnection => '連線';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => '直連';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN 集合';
+
+  @override
+  String get psiphonPencilCdnHint => '至少選擇一個。';
+
+  @override
+  String get psiphonPencilReadyTimeout => '就緒逾時（秒）';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint => '10 到 600。預設：180。';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '重設 $protocol';
+  }
+
+  @override
+  String get psiphonPencilResetAll => '重設所有進階設定';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      '此協定的進階設定將恢復預設。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      '所有進階設定將恢復預設。路由、協定和國家保持不變。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonPencilSaved => '進階設定已儲存。';
+
+  @override
+  String get psiphonPencilSavedLive => '已儲存並套用。新設定已通過流量，因此保留。';
+
+  @override
+  String get psiphonPencilRolledBack => '您之前的設定仍在使用。';
+
+  @override
+  String get psiphonPencilErrorDns => '請輸入最多 4 個有效的 DNS IP 位址。';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay => '重新連線延遲必須為 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorEndpoint => '請以 IP:連接埠 形式輸入端點，或留空。';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer => '外層和內層端點必須不同。';
+
+  @override
+  String get psiphonPencilErrorSni => '請為 SNI 輸入預設或有效主機名稱。';
+
+  @override
+  String get psiphonPencilErrorFragmentSize => '分片大小必須為 0 到 512。';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay => '分片延遲必須為 0 到 1000 毫秒。';
+
+  @override
+  String get psiphonPencilErrorKeepalive => '保活必須為 0 到 120 秒。';
+
+  @override
+  String get psiphonPencilErrorNat64 => '請輸入以逗號分隔的國家代碼，例如 DE, NL。';
+
+  @override
+  String get psiphonPencilErrorCdnSets => '至少選擇一個 CDN 集合。';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout => '就緒逾時必須為 10 到 600 秒。';
+
+  @override
+  String get psiphonErrorInvalidSettings => '某些設定無效。請檢查後重試。';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint => '引擎會自行掃描最佳 endpoint 並自動儲存，可能需要幾分鐘。';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return '正在掃描… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return '已找到並儲存 endpoint（$elapsed）。';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return '未找到 endpoint（$elapsed），已保留之前的 endpoint。';
+  }
+
+  @override
+  String get psiphonScanCancelled => '掃描已取消，已保留之前的 endpoint。';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => '設定';
+
+  @override
+  String get psiphonCatalogHint => '由您的服務提供。您的變更會依每個設定分別儲存。';
+
+  @override
+  String get psiphonCatalogEdited => '已編輯';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      '此通訊協定的設定將回復為提供的設定。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      '所有設定都將回復為提供的設定，包括路由、通訊協定和國家/地區。在您點按「儲存」之前不會儲存任何內容。';
+
+  @override
+  String get psiphonSettings => 'Psiphon 設定';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return '已連接到$country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => '僅 WARP 路線不使用。';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

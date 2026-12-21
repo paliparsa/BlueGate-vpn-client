@@ -2726,4 +2726,450 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get backupLegacyWarning =>
       'This is an old unencrypted backup. Anyone with this file can use these accounts.';
+
+  @override
+  String get navPsiphon => 'Psiphon';
+
+  @override
+  String get enginePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRoute => 'Útvonal';
+
+  @override
+  String get psiphonRoutePsiphon => 'Psiphon';
+
+  @override
+  String get psiphonRouteWarpPsiphon => 'WARP -> Psiphon';
+
+  @override
+  String get psiphonRoutePsiphonWarp => 'Psiphon -> WARP';
+
+  @override
+  String get psiphonStartCountry => 'Psiphon induló ország';
+
+  @override
+  String psiphonFinalWarpExit(String country) {
+    return 'Végső WARP kilépés: $country';
+  }
+
+  @override
+  String get psiphonWarpCountryAuto => 'WARP ország: automatikus';
+
+  @override
+  String get psiphonReverseProtocolNote =>
+      'A Psiphon → WARP MASQUE-réteg protokollt igényel; MASQUE-ra váltottunk.';
+
+  @override
+  String get psiphonCountry => 'Ország';
+
+  @override
+  String get psiphonAutomaticHint =>
+      'A Psiphon választja ki helyetted a kilépési országot.';
+
+  @override
+  String get psiphonCountryUnavailable => 'Most nem érhető el';
+
+  @override
+  String get psiphonExitBadge => 'Kilépés';
+
+  @override
+  String psiphonActualExit(String country) {
+    return 'Tényleges kilépés: $country';
+  }
+
+  @override
+  String get psiphonNoCountries => 'Még nincsenek országok';
+
+  @override
+  String get psiphonNoCountriesHint =>
+      'Csatlakozz egyszer, és az elérhető országok itt jelennek meg.';
+
+  @override
+  String get psiphonProtocol => 'Protokoll';
+
+  @override
+  String get psiphonConnect => 'Csatlakozás';
+
+  @override
+  String get psiphonDetailQueued => 'Waiting to start…';
+
+  @override
+  String get psiphonDetailStopping => 'Stopping the previous connection…';
+
+  @override
+  String get psiphonDetailStarting => 'Starting the engine…';
+
+  @override
+  String get psiphonDetailScanning => 'Scanning for a server…';
+
+  @override
+  String get psiphonDetailHandshake => 'Handshaking…';
+
+  @override
+  String get psiphonDetailExitLoc => 'Looking for the chosen exit country…';
+
+  @override
+  String get psiphonDetailProbing => 'Testing the connection…';
+
+  @override
+  String get psiphonDetailRollingBack =>
+      'That did not work; returning to the previous settings…';
+
+  @override
+  String get psiphonDetailCancelling => 'Cancelling…';
+
+  @override
+  String get psiphonCancelled => 'Cancelled.';
+
+  @override
+  String get psiphonDisconnect => 'Leválasztás';
+
+  @override
+  String get psiphonAdvanced => 'Speciális beállítások';
+
+  @override
+  String get psiphonUdpNote =>
+      'Psiphon útvonalakon csak a DNS használ UDP-t; a többi UDP (hívások, játékok, QUIC) blokkolva van, és soha nem megy közvetlenül.';
+
+  @override
+  String get psiphonErrorBusy => 'Már fut egy másik Psiphon-művelet.';
+
+  @override
+  String get psiphonErrorConnected => 'E művelet előtt válassz le.';
+
+  @override
+  String get psiphonErrorEngineMissing =>
+      'A Psiphon-motor nincs ebben a verzióban.';
+
+  @override
+  String get psiphonErrorConfig => 'A Psiphon-konfiguráció nem érhető el.';
+
+  @override
+  String get psiphonErrorProbe =>
+      'A kapcsolat nem vitt forgalmat. Próbálj másik országot vagy protokollt.';
+
+  @override
+  String get psiphonErrorStart => 'A kapcsolati motor nem tudott elindulni.';
+
+  @override
+  String get psiphonErrorGeneric => 'Valami hiba történt. Próbáld újra.';
+
+  @override
+  String get psiphonPencilCommon => 'Általános';
+
+  @override
+  String get psiphonPencilScan => 'Szkennelési mód';
+
+  @override
+  String get psiphonScanTurbo => 'Turbo';
+
+  @override
+  String get psiphonValueBalanced => 'Kiegyensúlyozott';
+
+  @override
+  String get psiphonScanThorough => 'Alapos';
+
+  @override
+  String get psiphonScanVerified => 'Ellenőrzött';
+
+  @override
+  String get psiphonScanIronclad => 'Páncélozott';
+
+  @override
+  String get psiphonPencilObfuscation => 'Obfuszkáció';
+
+  @override
+  String get psiphonValueAuto => 'Auto';
+
+  @override
+  String get psiphonValueOff => 'Ki';
+
+  @override
+  String get psiphonObfuscationLight => 'Enyhe';
+
+  @override
+  String get psiphonObfuscationFirewall => 'Tűzfal';
+
+  @override
+  String get psiphonObfuscationGfw => 'GFW';
+
+  @override
+  String get psiphonObfuscationAggressive => 'Agresszív';
+
+  @override
+  String get psiphonPencilIpVersion => 'IP-verzió';
+
+  @override
+  String get psiphonIpBoth => 'IPv4 + IPv6';
+
+  @override
+  String get psiphonPencilDns => 'DNS az alagútban';
+
+  @override
+  String get psiphonPencilDnsHint =>
+      'Legfeljebb 4 IP-cím, vesszővel elválasztva. Üres: alapértelmezett.';
+
+  @override
+  String get psiphonPencilExitCountry => 'WARP kilépő ország';
+
+  @override
+  String get psiphonPencilExitHint =>
+      'A WARP kilépési ország automatikusan választódik.';
+
+  @override
+  String get psiphonPencilQuickReconnect => 'Gyors újracsatlakozás';
+
+  @override
+  String get psiphonPencilQuickReconnectHint =>
+      'Szakadás után gyors újracsatlakozás.';
+
+  @override
+  String get psiphonPencilReconnectDelay =>
+      'Újracsatlakozási késleltetés (másodperc)';
+
+  @override
+  String get psiphonPencilZeroDefault => '0 vagy üres: alapértelmezett.';
+
+  @override
+  String get psiphonPencilTransport => 'Szállítás';
+
+  @override
+  String get psiphonPencilEndpoint => 'Endpoint';
+
+  @override
+  String get psiphonPencilOuterEndpoint => 'Külső endpoint';
+
+  @override
+  String get psiphonPencilInnerEndpoint => 'Belső endpoint';
+
+  @override
+  String get psiphonPencilEndpointHint => 'IP:port. Üres: automatikus.';
+
+  @override
+  String get psiphonPencilSni => 'SNI';
+
+  @override
+  String get psiphonPencilSniHint =>
+      'Előbeállítás vagy hosztnév, pl. example.com.';
+
+  @override
+  String get psiphonPencilFragment => 'TLS-töredezettség';
+
+  @override
+  String get psiphonPencilFragmentSize => 'Töredék mérete (bájt)';
+
+  @override
+  String get psiphonPencilFragmentDelay => 'Töredék késleltetése (ms)';
+
+  @override
+  String get psiphonPencilEch => 'ECH';
+
+  @override
+  String get psiphonPencilOpener => 'Opener';
+
+  @override
+  String get psiphonPencilKeepalive => 'Keepalive (másodperc)';
+
+  @override
+  String get psiphonPencilNat64 => 'NAT64';
+
+  @override
+  String get psiphonPencilNat64Custom => 'Országlista';
+
+  @override
+  String get psiphonPencilNat64Hint =>
+      'Országkódok vesszővel elválasztva, pl. DE, NL.';
+
+  @override
+  String get psiphonPencilConnection => 'Kapcsolat';
+
+  @override
+  String get psiphonConnectionCdn => 'CDN';
+
+  @override
+  String get psiphonConnectionDirect => 'Közvetlen';
+
+  @override
+  String get psiphonPencilCdnSets => 'CDN-készletek';
+
+  @override
+  String get psiphonPencilCdnHint => 'Válassz legalább egyet.';
+
+  @override
+  String get psiphonPencilReadyTimeout => 'Készültségi időkorlát (másodperc)';
+
+  @override
+  String get psiphonPencilReadyTimeoutHint =>
+      '10 és 600 között. Alapértelmezett: 180.';
+
+  @override
+  String psiphonPencilResetProtocol(String protocol) {
+    return '$protocol visszaállítása';
+  }
+
+  @override
+  String get psiphonPencilResetAll => 'Minden haladó beállítás visszaállítása';
+
+  @override
+  String get psiphonPencilResetProtocolBody =>
+      'Ennek a protokollnak a haladó beállításai alapértelmezetté válnak. Semmi nem mentődik, amíg meg nem nyomod a Mentést.';
+
+  @override
+  String get psiphonPencilResetAllBody =>
+      'Minden haladó beállítás alapértelmezetté válik. Az útvonal, a protokoll és az ország marad. Semmi nem mentődik, amíg meg nem nyomod a Mentést.';
+
+  @override
+  String get psiphonPencilSaved => 'Haladó beállítások mentve.';
+
+  @override
+  String get psiphonPencilSavedLive =>
+      'Mentve és alkalmazva. Az új beállítások átengedték a forgalmat, így maradnak.';
+
+  @override
+  String get psiphonPencilRolledBack =>
+      'A korábbi beállításaid vannak továbbra is használatban.';
+
+  @override
+  String get psiphonPencilErrorDns =>
+      'Adj meg legfeljebb 4 érvényes DNS IP-címet.';
+
+  @override
+  String get psiphonPencilErrorReconnectDelay =>
+      'Az újracsatlakozási késleltetés 0 és 120 másodperc között legyen.';
+
+  @override
+  String get psiphonPencilErrorEndpoint =>
+      'Add meg az endpointot IP:port formában, vagy hagyd üresen.';
+
+  @override
+  String get psiphonPencilErrorEndpointsDiffer =>
+      'A külső és belső endpointnak különböznie kell.';
+
+  @override
+  String get psiphonPencilErrorSni =>
+      'Adj meg előbeállítást vagy érvényes hosztnevet az SNI-hez.';
+
+  @override
+  String get psiphonPencilErrorFragmentSize =>
+      'A töredék mérete 0 és 512 között legyen.';
+
+  @override
+  String get psiphonPencilErrorFragmentDelay =>
+      'A töredék késleltetése 0 és 1000 ms között legyen.';
+
+  @override
+  String get psiphonPencilErrorKeepalive =>
+      'A keepalive 0 és 120 másodperc között legyen.';
+
+  @override
+  String get psiphonPencilErrorNat64 =>
+      'Add meg az országkódokat vesszővel elválasztva, pl. DE, NL.';
+
+  @override
+  String get psiphonPencilErrorCdnSets => 'Válassz legalább egy CDN-készletet.';
+
+  @override
+  String get psiphonPencilErrorReadyTimeout =>
+      'A készültségi időkorlát 10 és 600 másodperc között legyen.';
+
+  @override
+  String get psiphonErrorInvalidSettings =>
+      'Néhány beállítás érvénytelen. Ellenőrizd őket, és próbáld újra.';
+
+  @override
+  String get psiphonActions => 'Actions';
+
+  @override
+  String get psiphonRenewKey => 'New WARP key';
+
+  @override
+  String get psiphonRenewKeyHint =>
+      'Registers a fresh WARP identity. The key is never shown.';
+
+  @override
+  String get psiphonRenewConfirmTitle => 'Get a new WARP key?';
+
+  @override
+  String get psiphonRenewConfirmBody =>
+      'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.';
+
+  @override
+  String get psiphonRenewDone => 'New WARP key is ready.';
+
+  @override
+  String get psiphonRenewFailed =>
+      'Could not get a new WARP key. Your old key still works.';
+
+  @override
+  String get psiphonScanEndpoints => 'Scan endpoints';
+
+  @override
+  String get psiphonScanHint =>
+      'A motor maga keresi meg a legjobb endpointot, és automatikusan elmenti. Néhány percig is eltarthat.';
+
+  @override
+  String get psiphonScanStart => 'Start scan';
+
+  @override
+  String get psiphonScanCancel => 'Cancel scan';
+
+  @override
+  String psiphonScanRunning(String elapsed) {
+    return 'Keresés… $elapsed';
+  }
+
+  @override
+  String psiphonScanFound(String elapsed) {
+    return 'Endpoint megtalálva és elmentve ($elapsed).';
+  }
+
+  @override
+  String psiphonScanNotFound(String elapsed) {
+    return 'Nem található endpoint ($elapsed). Az előző endpoint megmarad.';
+  }
+
+  @override
+  String get psiphonScanCancelled =>
+      'A keresés megszakítva. Az előző endpoint megmarad.';
+
+  @override
+  String get psiphonScanFailed => 'The scan could not finish.';
+
+  @override
+  String get psiphonActionsDisconnectedOnly =>
+      'Disconnect before using these actions.';
+
+  @override
+  String get psiphonCatalogConfig => 'Konfiguráció';
+
+  @override
+  String get psiphonCatalogHint =>
+      'A szolgáltatója adja. A módosításai minden konfigurációhoz külön mentődnek.';
+
+  @override
+  String get psiphonCatalogEdited => 'Módosítva';
+
+  @override
+  String get psiphonCatalogResetProtocolBody =>
+      'Ennek a protokollnak a beállításai visszaállnak a kapott konfigurációra. Semmi sem mentődik, amíg a Mentésre nem koppint.';
+
+  @override
+  String get psiphonCatalogResetAllBody =>
+      'Minden beállítás visszaáll a kapott konfigurációra, az útvonalat, a protokollt és az országot is beleértve. Semmi sem mentődik, amíg a Mentésre nem koppint.';
+
+  @override
+  String get psiphonSettings => 'Psiphon-beállítások';
+
+  @override
+  String psiphonConnectedTo(String country) {
+    return 'Csatlakozva: $country';
+  }
+
+  @override
+  String get psiphonCountryWarpOnly => 'Csak WARP útvonalon nem használatos.';
+
+  @override
+  String get psiphonErrorExitUnavailable =>
+      'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.';
 }

@@ -22,9 +22,9 @@
 
 ## What is BlueGate VPN?
 
-**BlueGate VPN** is a free, open-source VPN that works with a Firefox Account. It carries your internet traffic through Mozilla's servers, on **Fastly**'s infrastructure, over secure **HTTP/1.1, HTTP/2, and HTTP/3** tunnels.
+**BlueGate VPN** is an open-source VPN app with three engines. **Mozilla** mode works with a Firefox Account and carries your traffic through Mozilla's servers, on **Fastly**'s infrastructure, over secure **HTTP/1.1, HTTP/2, and HTTP/3** tunnels. **BlueGate** mode uses your own profiles and subscriptions, or a BlueGate license. **Psiphon** mode (WARP and Psiphon routes) needs an active BlueGate license with Psiphon access enabled.
 
-For **Android, Windows, macOS, and Linux**; completely free, with no ads.
+For **Android, Windows, macOS, and Linux**, with no ads.
 
 <p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp" target="_blank"><img src="docs/screenshots/main.webp" width="720" alt="BlueGate VPN"></a></p>
 
@@ -36,7 +36,7 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 ⭐ Very easy to use, with a simple interface
 
-🆓 Free: 50 GB a month for every Firefox Account
+🆓 Mozilla mode: 50 GB a month for every Firefox Account
 
 🌐 Mozilla's servers: choose a country with a ping test, or let the app pick the best server
 
@@ -62,6 +62,28 @@ For **Android, Windows, macOS, and Linux**; completely free, with no ads.
 
 
 🛡 BlueGate mode: VLESS/VMess/Trojan/Shadowsocks profiles and subscriptions (Xray engine), or a BlueGate license code from the shop — license configs are stored encrypted and cannot be copied out of the app
+
+🧭 Psiphon mode: WARP, WARP → Psiphon, Psiphon → WARP, or Psiphon only, with a selectable Psiphon country and an always-automatic WARP exit country — needs a BlueGate license with Psiphon access; see [Psiphon / WARP](#psiphon--warp)
+
+## Psiphon / WARP
+
+The Psiphon capsule on the home screen opens two boxes: the Psiphon
+country and Psiphon settings. Connecting always uses the main home
+power button. Four routes are available — **WARP**, **WARP →
+Psiphon**, **Psiphon → WARP**, and **Psiphon** — and the final exit
+is the last name in the route. In Psiphon → WARP the country you pick
+is only where the path starts; the app shows the actual final WARP
+exit country after connecting. The WARP exit country itself is
+always automatic and cannot be chosen.
+
+This mode requires an active BlueGate license whose Psiphon access is
+enabled; a trial or paid license without that access leaves it
+locked. Shop catalog configs, when your license receives them, are
+listed by name in Psiphon settings and cannot be copied out of the
+app. On routes that use Psiphon, non-DNS UDP is dropped instead of
+leaving the tunnel, so some calls and games may not work there.
+Country availability depends on the network and is never guaranteed.
+Technical details: [docs/aether-engine.md](docs/aether-engine.md).
 
 ## 📸 Screenshots
 
@@ -200,3 +222,5 @@ Thanks also to everyone who has contributed to this project, by reporting a prob
 This app is an independent, unofficial client, made and maintained by its own developer. It is not a Mozilla product: Mozilla did not make it, does not own, sponsor, or endorse it, and has no part in its development or support. Questions and problems about the app belong in this repository, not with Mozilla.
 
 You sign in with your own Mozilla account. The account's terms, data limit, and availability are set by Mozilla. Your password and sign-in tokens stay on your device.
+
+Psiphon mode is likewise independent: this app is not made, owned, sponsored, or endorsed by Psiphon Inc. or Cloudflare, and WARP/Psiphon country availability is not guaranteed.

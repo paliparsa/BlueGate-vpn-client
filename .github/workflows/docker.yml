@@ -2,15 +2,19 @@
 # .github/workflows/build.yml publishes as a GitHub release) builds the
 # headless core image and publishes it to GHCR. Image tags:
 #   <version>  v<version>  <major>.<minor>  <major>  latest
-# "Run workflow" builds without pushing unless Push is checked, and then
-# the tags are <version>-edge and edge, not latest.
+# "Run workflow" on main builds without pushing unless Push is checked, and
+# then the tags are <version>-edge and edge, not latest. Pushes to
+# feature/psiphon-aether (and "Run workflow" there) only build the image
+# (cacheonly): a branch never publishes, whatever Push says.
 #
-# The image is the Linux core only (SOCKS5/HTTP proxy and the web panel).
-# amd64 and arm64. armv7 stays the OpenWrt tarball from the GitHub release.
+# The image is the Linux core (SOCKS5/HTTP proxy and the web panel) with the
+# WARP engine and its Psiphon helper beside it. amd64 and arm64. armv7
+# stays the OpenWrt tarball from the GitHub release.
 name: Docker
 
 on:
   push:
+    branches: [feature/psiphon-aether]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -25,7 +29,7 @@ permissions:
 
 concurrency:
   group: docker-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   image:
@@ -66,7 +70,10 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           else
             push=false
-            if [ "${{ inputs.push }}" = "true" ]; then
+            # Edge pushes only from main by hand; a branch build (in
+            # particular feature/psiphon-aether) is artifact/cacheonly and
+            # never publishes an image.
+            if [ "${{ inputs.push }}" = "true" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
               push=true
             fi
             {
@@ -116,6 +123,14 @@ jobs:
             (cd core && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -tags "bluegate_server,$local_tags" -ldflags "$flags" -o "$root/docker-prebuilt/linux-$arch/bluegate-vpn-core" ./cmd/bluegate-vpn-core)
           done
 
+      # The WARP engine/helper for both image architectures, pinned and
+      # allowlist-extracted into third_party/aether/linux-<arch>/, where the
+      # Dockerfile picks them up (and fails closed when they are absent).
+      - name: WARP engine
+        uses: ./.github/actions/warp-engine
+        with:
+          platforms: linux-x86_64.tar.gz=linux-amd64 linux-arm64.tar.gz=linux-arm64
+
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
@@ -141,6 +156,7 @@ jobs:
             CORE=${{ steps.profile.outputs.enabled == 'true' && 'prebuilt' || 'build' }}
             VERSION=${{ steps.version.outputs.version }}
             SOURCE=https://github.com/${{ github.repository }}
+            ALLOW_NO_WARP=0
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}

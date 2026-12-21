@@ -4844,6 +4844,792 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is an old unencrypted backup. Anyone with this file can use these accounts.'**
   String get backupLegacyWarning;
+
+  /// No description provided for @navPsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get navPsiphon;
+
+  /// No description provided for @enginePsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get enginePsiphon;
+
+  /// No description provided for @psiphonRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get psiphonRoute;
+
+  /// No description provided for @psiphonRoutePsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon'**
+  String get psiphonRoutePsiphon;
+
+  /// No description provided for @psiphonRouteWarpPsiphon.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP -> Psiphon'**
+  String get psiphonRouteWarpPsiphon;
+
+  /// No description provided for @psiphonRoutePsiphonWarp.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon -> WARP'**
+  String get psiphonRoutePsiphonWarp;
+
+  /// No description provided for @psiphonStartCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon start country'**
+  String get psiphonStartCountry;
+
+  /// No description provided for @psiphonFinalWarpExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Final WARP exit: {country}'**
+  String psiphonFinalWarpExit(String country);
+
+  /// No description provided for @psiphonWarpCountryAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP country: automatic'**
+  String get psiphonWarpCountryAuto;
+
+  /// No description provided for @psiphonReverseProtocolNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon → WARP needs a MASQUE-layer protocol; switched to MASQUE.'**
+  String get psiphonReverseProtocolNote;
+
+  /// No description provided for @psiphonCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get psiphonCountry;
+
+  /// No description provided for @psiphonAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon picks the exit country for you.'**
+  String get psiphonAutomaticHint;
+
+  /// No description provided for @psiphonCountryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available now'**
+  String get psiphonCountryUnavailable;
+
+  /// No description provided for @psiphonExitBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get psiphonExitBadge;
+
+  /// No description provided for @psiphonActualExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual exit: {country}'**
+  String psiphonActualExit(String country);
+
+  /// No description provided for @psiphonNoCountries.
+  ///
+  /// In en, this message translates to:
+  /// **'No countries yet'**
+  String get psiphonNoCountries;
+
+  /// No description provided for @psiphonNoCountriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect once and the available countries will appear here.'**
+  String get psiphonNoCountriesHint;
+
+  /// No description provided for @psiphonProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get psiphonProtocol;
+
+  /// No description provided for @psiphonConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get psiphonConnect;
+
+  /// No description provided for @psiphonDetailQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to start…'**
+  String get psiphonDetailQueued;
+
+  /// No description provided for @psiphonDetailStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the previous connection…'**
+  String get psiphonDetailStopping;
+
+  /// No description provided for @psiphonDetailStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting the engine…'**
+  String get psiphonDetailStarting;
+
+  /// No description provided for @psiphonDetailScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning for a server…'**
+  String get psiphonDetailScanning;
+
+  /// No description provided for @psiphonDetailHandshake.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshaking…'**
+  String get psiphonDetailHandshake;
+
+  /// No description provided for @psiphonDetailExitLoc.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for the chosen exit country…'**
+  String get psiphonDetailExitLoc;
+
+  /// No description provided for @psiphonDetailProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing the connection…'**
+  String get psiphonDetailProbing;
+
+  /// No description provided for @psiphonDetailRollingBack.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work; returning to the previous settings…'**
+  String get psiphonDetailRollingBack;
+
+  /// No description provided for @psiphonDetailCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get psiphonDetailCancelling;
+
+  /// No description provided for @psiphonCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled.'**
+  String get psiphonCancelled;
+
+  /// No description provided for @psiphonDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get psiphonDisconnect;
+
+  /// No description provided for @psiphonAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get psiphonAdvanced;
+
+  /// No description provided for @psiphonUdpNote.
+  ///
+  /// In en, this message translates to:
+  /// **'On Psiphon routes only DNS uses UDP; other UDP (calls, games, QUIC) is blocked and never sent direct.'**
+  String get psiphonUdpNote;
+
+  /// No description provided for @psiphonErrorBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Psiphon operation is already running.'**
+  String get psiphonErrorBusy;
+
+  /// No description provided for @psiphonErrorConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect before this action.'**
+  String get psiphonErrorConnected;
+
+  /// No description provided for @psiphonErrorEngineMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The Psiphon engine is not available in this build.'**
+  String get psiphonErrorEngineMissing;
+
+  /// No description provided for @psiphonErrorConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'The Psiphon configuration is not available.'**
+  String get psiphonErrorConfig;
+
+  /// No description provided for @psiphonErrorProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection did not carry traffic. Try another country or protocol.'**
+  String get psiphonErrorProbe;
+
+  /// No description provided for @psiphonErrorStart.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection engine could not start.'**
+  String get psiphonErrorStart;
+
+  /// No description provided for @psiphonErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get psiphonErrorGeneric;
+
+  /// No description provided for @psiphonPencilCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'Common'**
+  String get psiphonPencilCommon;
+
+  /// No description provided for @psiphonPencilScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan mode'**
+  String get psiphonPencilScan;
+
+  /// No description provided for @psiphonScanTurbo.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo'**
+  String get psiphonScanTurbo;
+
+  /// No description provided for @psiphonValueBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get psiphonValueBalanced;
+
+  /// No description provided for @psiphonScanThorough.
+  ///
+  /// In en, this message translates to:
+  /// **'Thorough'**
+  String get psiphonScanThorough;
+
+  /// No description provided for @psiphonScanVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get psiphonScanVerified;
+
+  /// No description provided for @psiphonScanIronclad.
+  ///
+  /// In en, this message translates to:
+  /// **'Ironclad'**
+  String get psiphonScanIronclad;
+
+  /// No description provided for @psiphonPencilObfuscation.
+  ///
+  /// In en, this message translates to:
+  /// **'Obfuscation'**
+  String get psiphonPencilObfuscation;
+
+  /// No description provided for @psiphonValueAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get psiphonValueAuto;
+
+  /// No description provided for @psiphonValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get psiphonValueOff;
+
+  /// No description provided for @psiphonObfuscationLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get psiphonObfuscationLight;
+
+  /// No description provided for @psiphonObfuscationFirewall.
+  ///
+  /// In en, this message translates to:
+  /// **'Firewall'**
+  String get psiphonObfuscationFirewall;
+
+  /// No description provided for @psiphonObfuscationGfw.
+  ///
+  /// In en, this message translates to:
+  /// **'GFW'**
+  String get psiphonObfuscationGfw;
+
+  /// No description provided for @psiphonObfuscationAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggressive'**
+  String get psiphonObfuscationAggressive;
+
+  /// No description provided for @psiphonPencilIpVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'IP version'**
+  String get psiphonPencilIpVersion;
+
+  /// No description provided for @psiphonIpBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv4 + IPv6'**
+  String get psiphonIpBoth;
+
+  /// No description provided for @psiphonPencilDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS inside the tunnel'**
+  String get psiphonPencilDns;
+
+  /// No description provided for @psiphonPencilDnsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 4 IP addresses, separated by commas. Empty: default.'**
+  String get psiphonPencilDnsHint;
+
+  /// No description provided for @psiphonPencilExitCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'WARP exit country'**
+  String get psiphonPencilExitCountry;
+
+  /// No description provided for @psiphonPencilExitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The WARP exit country is chosen automatically.'**
+  String get psiphonPencilExitHint;
+
+  /// No description provided for @psiphonPencilQuickReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick reconnect'**
+  String get psiphonPencilQuickReconnect;
+
+  /// No description provided for @psiphonPencilQuickReconnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect quickly after a drop.'**
+  String get psiphonPencilQuickReconnectHint;
+
+  /// No description provided for @psiphonPencilReconnectDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect delay (seconds)'**
+  String get psiphonPencilReconnectDelay;
+
+  /// No description provided for @psiphonPencilZeroDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'0 or empty: default.'**
+  String get psiphonPencilZeroDefault;
+
+  /// No description provided for @psiphonPencilTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get psiphonPencilTransport;
+
+  /// No description provided for @psiphonPencilEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint'**
+  String get psiphonPencilEndpoint;
+
+  /// No description provided for @psiphonPencilOuterEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer endpoint'**
+  String get psiphonPencilOuterEndpoint;
+
+  /// No description provided for @psiphonPencilInnerEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inner endpoint'**
+  String get psiphonPencilInnerEndpoint;
+
+  /// No description provided for @psiphonPencilEndpointHint.
+  ///
+  /// In en, this message translates to:
+  /// **'IP:port. Empty: automatic.'**
+  String get psiphonPencilEndpointHint;
+
+  /// No description provided for @psiphonPencilSni.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI'**
+  String get psiphonPencilSni;
+
+  /// No description provided for @psiphonPencilSniHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A preset or a hostname, e.g. example.com.'**
+  String get psiphonPencilSniHint;
+
+  /// No description provided for @psiphonPencilFragment.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS fragmentation'**
+  String get psiphonPencilFragment;
+
+  /// No description provided for @psiphonPencilFragmentSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment size (bytes)'**
+  String get psiphonPencilFragmentSize;
+
+  /// No description provided for @psiphonPencilFragmentDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment delay (ms)'**
+  String get psiphonPencilFragmentDelay;
+
+  /// No description provided for @psiphonPencilEch.
+  ///
+  /// In en, this message translates to:
+  /// **'ECH'**
+  String get psiphonPencilEch;
+
+  /// No description provided for @psiphonPencilOpener.
+  ///
+  /// In en, this message translates to:
+  /// **'Opener'**
+  String get psiphonPencilOpener;
+
+  /// No description provided for @psiphonPencilKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Keepalive (seconds)'**
+  String get psiphonPencilKeepalive;
+
+  /// No description provided for @psiphonPencilNat64.
+  ///
+  /// In en, this message translates to:
+  /// **'NAT64'**
+  String get psiphonPencilNat64;
+
+  /// No description provided for @psiphonPencilNat64Custom.
+  ///
+  /// In en, this message translates to:
+  /// **'Country list'**
+  String get psiphonPencilNat64Custom;
+
+  /// No description provided for @psiphonPencilNat64Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Country codes separated by commas, e.g. DE, NL.'**
+  String get psiphonPencilNat64Hint;
+
+  /// No description provided for @psiphonPencilConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get psiphonPencilConnection;
+
+  /// No description provided for @psiphonConnectionCdn.
+  ///
+  /// In en, this message translates to:
+  /// **'CDN'**
+  String get psiphonConnectionCdn;
+
+  /// No description provided for @psiphonConnectionDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get psiphonConnectionDirect;
+
+  /// No description provided for @psiphonPencilCdnSets.
+  ///
+  /// In en, this message translates to:
+  /// **'CDN sets'**
+  String get psiphonPencilCdnSets;
+
+  /// No description provided for @psiphonPencilCdnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one.'**
+  String get psiphonPencilCdnHint;
+
+  /// No description provided for @psiphonPencilReadyTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready timeout (seconds)'**
+  String get psiphonPencilReadyTimeout;
+
+  /// No description provided for @psiphonPencilReadyTimeoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'10 to 600. Default: 180.'**
+  String get psiphonPencilReadyTimeoutHint;
+
+  /// No description provided for @psiphonPencilResetProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset {protocol}'**
+  String psiphonPencilResetProtocol(String protocol);
+
+  /// No description provided for @psiphonPencilResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all advanced settings'**
+  String get psiphonPencilResetAll;
+
+  /// No description provided for @psiphonPencilResetProtocolBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This protocol\'s advanced settings go back to their defaults. Nothing is saved until you tap Save.'**
+  String get psiphonPencilResetProtocolBody;
+
+  /// No description provided for @psiphonPencilResetAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All advanced settings go back to their defaults. Route, protocol and country stay. Nothing is saved until you tap Save.'**
+  String get psiphonPencilResetAllBody;
+
+  /// No description provided for @psiphonPencilSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings saved.'**
+  String get psiphonPencilSaved;
+
+  /// No description provided for @psiphonPencilSavedLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved and applied. The new settings carried traffic, so they stay.'**
+  String get psiphonPencilSavedLive;
+
+  /// No description provided for @psiphonPencilRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Your previous settings are still in use.'**
+  String get psiphonPencilRolledBack;
+
+  /// No description provided for @psiphonPencilErrorDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter up to 4 valid DNS IP addresses.'**
+  String get psiphonPencilErrorDns;
+
+  /// No description provided for @psiphonPencilErrorReconnectDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect delay must be 0 to 120 seconds.'**
+  String get psiphonPencilErrorReconnectDelay;
+
+  /// No description provided for @psiphonPencilErrorEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an endpoint as IP:port, or leave it empty.'**
+  String get psiphonPencilErrorEndpoint;
+
+  /// No description provided for @psiphonPencilErrorEndpointsDiffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Outer and inner endpoints must be different.'**
+  String get psiphonPencilErrorEndpointsDiffer;
+
+  /// No description provided for @psiphonPencilErrorSni.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a preset or a valid hostname for SNI.'**
+  String get psiphonPencilErrorSni;
+
+  /// No description provided for @psiphonPencilErrorFragmentSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment size must be 0 to 512.'**
+  String get psiphonPencilErrorFragmentSize;
+
+  /// No description provided for @psiphonPencilErrorFragmentDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment delay must be 0 to 1000 ms.'**
+  String get psiphonPencilErrorFragmentDelay;
+
+  /// No description provided for @psiphonPencilErrorKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Keepalive must be 0 to 120 seconds.'**
+  String get psiphonPencilErrorKeepalive;
+
+  /// No description provided for @psiphonPencilErrorNat64.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter country codes separated by commas, e.g. DE, NL.'**
+  String get psiphonPencilErrorNat64;
+
+  /// No description provided for @psiphonPencilErrorCdnSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one CDN set.'**
+  String get psiphonPencilErrorCdnSets;
+
+  /// No description provided for @psiphonPencilErrorReadyTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready timeout must be 10 to 600 seconds.'**
+  String get psiphonPencilErrorReadyTimeout;
+
+  /// No description provided for @psiphonErrorInvalidSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Some settings are not valid. Check them and try again.'**
+  String get psiphonErrorInvalidSettings;
+
+  /// No description provided for @psiphonActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get psiphonActions;
+
+  /// No description provided for @psiphonRenewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New WARP key'**
+  String get psiphonRenewKey;
+
+  /// No description provided for @psiphonRenewKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Registers a fresh WARP identity. The key is never shown.'**
+  String get psiphonRenewKeyHint;
+
+  /// No description provided for @psiphonRenewConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new WARP key?'**
+  String get psiphonRenewConfirmTitle;
+
+  /// No description provided for @psiphonRenewConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current WARP identity is replaced only after the new one registers successfully. Stay disconnected while it runs.'**
+  String get psiphonRenewConfirmBody;
+
+  /// No description provided for @psiphonRenewDone.
+  ///
+  /// In en, this message translates to:
+  /// **'New WARP key is ready.'**
+  String get psiphonRenewDone;
+
+  /// No description provided for @psiphonRenewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get a new WARP key. Your old key still works.'**
+  String get psiphonRenewFailed;
+
+  /// No description provided for @psiphonScanEndpoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan endpoints'**
+  String get psiphonScanEndpoints;
+
+  /// No description provided for @psiphonScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The engine scans for the best endpoint itself and saves it automatically. It can take a few minutes.'**
+  String get psiphonScanHint;
+
+  /// No description provided for @psiphonScanStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start scan'**
+  String get psiphonScanStart;
+
+  /// No description provided for @psiphonScanCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel scan'**
+  String get psiphonScanCancel;
+
+  /// No description provided for @psiphonScanRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning… {elapsed}'**
+  String psiphonScanRunning(String elapsed);
+
+  /// No description provided for @psiphonScanFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint found and saved ({elapsed}).'**
+  String psiphonScanFound(String elapsed);
+
+  /// No description provided for @psiphonScanNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No endpoint found ({elapsed}). Your previous endpoint is kept.'**
+  String psiphonScanNotFound(String elapsed);
+
+  /// No description provided for @psiphonScanCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan cancelled. Your previous endpoint is kept.'**
+  String get psiphonScanCancelled;
+
+  /// No description provided for @psiphonScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan could not finish.'**
+  String get psiphonScanFailed;
+
+  /// No description provided for @psiphonActionsDisconnectedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect before using these actions.'**
+  String get psiphonActionsDisconnectedOnly;
+
+  /// No description provided for @psiphonCatalogConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Config'**
+  String get psiphonCatalogConfig;
+
+  /// No description provided for @psiphonCatalogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided by your service. Your changes are saved separately for each config.'**
+  String get psiphonCatalogHint;
+
+  /// No description provided for @psiphonCatalogEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get psiphonCatalogEdited;
+
+  /// No description provided for @psiphonCatalogResetProtocolBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This protocol\'s settings go back to the provided config. Nothing is saved until you tap Save.'**
+  String get psiphonCatalogResetProtocolBody;
+
+  /// No description provided for @psiphonCatalogResetAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All settings go back to the provided config, including route, protocol and country. Nothing is saved until you tap Save.'**
+  String get psiphonCatalogResetAllBody;
+
+  /// No description provided for @psiphonSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Psiphon settings'**
+  String get psiphonSettings;
+
+  /// No description provided for @psiphonConnectedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {country}'**
+  String psiphonConnectedTo(String country);
+
+  /// No description provided for @psiphonCountryWarpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used on the WARP-only route.'**
+  String get psiphonCountryWarpOnly;
+
+  /// No description provided for @psiphonErrorExitUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The requested WARP country was not found on this network. Try WARP + Psiphon for that country.'**
+  String get psiphonErrorExitUnavailable;
 }
 
 class _AppLocalizationsDelegate

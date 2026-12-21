@@ -152,10 +152,12 @@ val decodeIcons = tasks.register<Exec>("decodeIcons") {
     }
 }
 // implementation(files(...)) silently ignores a missing core.aar, and a
-// missing libaether.so would silently ship an APK without WARP. Fail at
-// preBuild with the actual missing input instead of an unresolved Kotlin
-// symbol or a degraded release. BLUEGATE_ALLOW_NO_WARP=1 is the explicit
-// local opt-out the build scripts already use.
+// missing libaether.so/libpsiphon.so would silently ship an APK without
+// WARP or its Psiphon helper. Fail at preBuild with the actual missing
+// input instead of an unresolved Kotlin symbol or a degraded release.
+// BLUEGATE_ALLOW_NO_WARP=1 is the explicit local opt-out the build scripts
+// already use. minSdk stays 24 (above): the engine/helper are built for
+// API 24, and CI verifies the APKs report sdkVersion 24.
 val verifyAndroidNativeInputs = tasks.register("verifyAndroidNativeInputs") {
     doLast {
         val core = file("libs/core.aar")
@@ -166,13 +168,24 @@ val verifyAndroidNativeInputs = tasks.register("verifyAndroidNativeInputs") {
             )
         }
         if (System.getenv("BLUEGATE_ALLOW_NO_WARP") != "1") {
-            val missing = listOf("arm64-v8a", "armeabi-v7a", "x86_64").filter { abi ->
-                val engine = file("src/main/jniLibs/$abi/libaether.so")
-                !engine.isFile || engine.length() == 0L
+            val missing = mutableListOf<String>()
+            for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86_64")) {
+                for (lib in listOf("libaether.so", "libpsiphon.so")) {
+                    val f = file("src/main/jniLibs/$abi/$lib")
+                    if (!f.isFile || f.length() == 0L) missing += "$abi/$lib"
+                }
+            }
+            val capability = file("src/main/assets/aether/capability.json")
+            if (!capability.isFile || capability.length() == 0L) {
+                missing += "assets/aether/capability.json"
+            }
+            val licenses = file("src/main/assets/aether/LICENSES")
+            if (!licenses.isDirectory || licenses.walkTopDown().none { it.isFile && it.length() > 0L }) {
+                missing += "assets/aether/LICENSES/**"
             }
             if (missing.isNotEmpty()) {
                 throw GradleException(
-                    "Missing WARP engine libaether.so for: ${missing.joinToString(", ")}; " +
+                    "Missing WARP engine/helper inputs: ${missing.joinToString(", ")}; " +
                         "refusing a silently degraded APK " +
                         "(set BLUEGATE_ALLOW_NO_WARP=1 to opt out)."
                 )

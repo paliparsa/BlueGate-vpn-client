@@ -163,6 +163,22 @@ func (d *Daemon) writeBackup(w io.Writer, passphrase string) error {
 			return err
 		}
 		defer f.Close()
+		if rel == "config.json" {
+			// Aether/Psiphon settings (hidden preset endpoint, pencil
+			// endpoints) never travel in a backup.
+			data, err := io.ReadAll(io.LimitReader(f, maxBackupFile))
+			if err != nil {
+				return err
+			}
+			var obj map[string]json.RawMessage
+			if json.Unmarshal(data, &obj) == nil {
+				delete(obj, "aether")
+				if cleaned, err := json.Marshal(obj); err == nil {
+					data = cleaned
+				}
+			}
+			return writeZipEntry(zw, rel, stat.ModTime(), bytes.NewReader(data))
+		}
 		return writeZipEntry(zw, rel, stat.ModTime(), f)
 	})
 	if err != nil {

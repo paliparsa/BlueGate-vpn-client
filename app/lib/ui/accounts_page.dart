@@ -47,7 +47,7 @@ class _AccountsPageState extends State<AccountsPage> {
   @override
   void initState() {
     super.initState();
-    _tab = widget.store?.mode == EngineMode.xray ? 0 : 1;
+    _tab = widget.store?.mode == EngineMode.mozilla ? 1 : 0;
     // A quota figure a day old or more is read again when this page opens:
     // an account that is not in use is read nowhere else, so its figure would
     // keep a limit that no longer applies.
@@ -85,7 +85,8 @@ class _AccountsPageState extends State<AccountsPage> {
         Row(
           children: [
             Expanded(child: PageTitle(l.navAccounts)),
-            if (widget.store?.mode == EngineMode.xray)
+            if (widget.store != null &&
+                widget.store!.mode != EngineMode.mozilla)
               FilledButton.icon(
                 onPressed: () {
                   widget.store!.openBlueGateTabOnce = true;
