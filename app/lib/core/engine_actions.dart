@@ -1171,7 +1171,8 @@ Future<void> completeTelegramLogin(
   var attempt = 0;
   while (true) {
     try {
-      fetched = await (client ?? LicenseClient()).configs(token);
+      fetched = await (client ?? LicenseClient())
+          .configs(token, deviceId: store.ensureDeviceId());
       break;
     } on LicenseException catch (e) {
       attempt++;
@@ -1246,7 +1247,7 @@ Future<void> switchLicenseTo(
         .timeout(const Duration(seconds: 30));
     serverSwitched = true;
     final result = await c
-        .configs(switched.token!)
+        .configs(switched.token!, deviceId: store.ensureDeviceId())
         .timeout(const Duration(seconds: 30));
     final wasOn = engineOn(core, store);
     final merged = LicenseResult(
@@ -1336,7 +1337,8 @@ Future<LicenseErrorKind?> refreshLicense(
   // refresh (force) always goes through.
   if (!force && !store.licenseRefreshDue(at)) return null;
   try {
-    final result = await (client ?? LicenseClient()).configs(token);
+    final result = await (client ?? LicenseClient())
+        .configs(token, deviceId: store.ensureDeviceId());
     // Signed out or switched license while this was in flight:
     // the answer belongs to the old token and must not resurrect
     // it (audit necessary 4).
@@ -1409,7 +1411,8 @@ Future<void> refreshEntitlements(
   }
   if (!force && !store.entitlementRefreshDue(at)) return;
   try {
-    final result = await (client ?? LicenseClient()).entitlements(token);
+    final result = await (client ?? LicenseClient())
+        .entitlements(token, deviceId: store.ensureDeviceId());
     if (store.licenseToken != token) return;
     store.licenseRefreshFailures = 0;
     store.licenseRefreshNotBefore = null;

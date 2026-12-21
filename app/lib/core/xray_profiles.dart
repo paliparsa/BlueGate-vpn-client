@@ -2103,6 +2103,7 @@ class XrayProfileStore extends ChangeNotifier {
       }
       return;
     }
+    state = state.withPreviousPins(aetherCatalog?.signingKeys ?? const {});
     if (!state.trusted()) {
       aetherCatalog = state.cleared();
       _changed();
@@ -2283,12 +2284,14 @@ class XrayProfileStore extends ChangeNotifier {
     entitlementState = EntitlementState.fromJson(
       license['entitlements'],
       deviceToken: licenseToken,
+      deviceId: deviceId,
     );
     licenses = LicenseSummary.listFrom(license['licenses']);
     licenseDevices = LicenseDevice.listFrom(license['devices']);
     aetherCatalog = AetherCatalogState.fromJson(
       license['aether_catalog'],
       deviceToken: licenseToken,
+      deviceId: deviceId,
     );
     aetherCatalogSelectedId = _strOrNull(license['aether_catalog_selected_id']);
     final overrides = license['aether_catalog_overrides'];
@@ -2847,7 +2850,12 @@ class XrayProfileStore extends ChangeNotifier {
     // Security package 1: an answer without signed entitlements
     // clears the previous state. A weaker/new license (or an old
     // shop answer) must never inherit stale gates.
-    entitlementState = result.entitlements;
+    // Security package 2: pins carry forward; an open answer that
+    // lost its Ed25519 token after pinning locks (no HMAC
+    // downgrade), while a pre-key shop keeps the HMAC transition.
+    entitlementState = result.entitlements?.withPreviousPins(
+      entitlementState?.signingKeys ?? const {},
+    );
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     if (result.devices.isNotEmpty) {
       licenseDevices = _markCurrentDevice(result.devices);
@@ -2991,7 +2999,9 @@ class XrayProfileStore extends ChangeNotifier {
   void applyEntitlements(LicenseResult result) {
     // No signed entitlements in the answer: clear stale gates and
     // treat the license as inactive until a signed refresh.
-    entitlementState = result.entitlements;
+    entitlementState = result.entitlements?.withPreviousPins(
+      entitlementState?.signingKeys ?? const {},
+    );
     licenseActive = result.entitlements?.isActive ?? false;
     if (licenseActive) licenseError = null;
     if (result.licenses.isNotEmpty) licenses = result.licenses;

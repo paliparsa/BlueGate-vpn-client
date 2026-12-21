@@ -274,7 +274,10 @@ class _TelegramLoginDialogState extends State<_TelegramLoginDialog>
         if (_cancelled || !mounted) return;
         final AppLoginPoll poll;
         try {
-          poll = await _client.pollAppLogin(start.code);
+          poll = await _client.pollAppLogin(
+            start.code,
+            deviceId: widget.store.ensureDeviceId(),
+          );
         } on LicenseException catch (e) {
           if (e.isTransient &&
               DateTime.now().millisecondsSinceEpoch < deadline) {

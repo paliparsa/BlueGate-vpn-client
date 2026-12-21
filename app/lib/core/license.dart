@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../app_info.dart';
 import 'aether.dart';
+import 'ed25519.dart';
 import 'profile_editor.dart' show sha256Hex;
 
 /// A malformed shop answer must read as a server error, never a
@@ -20,6 +21,64 @@ Map<String, bool> _accessesFrom(Object? v) => {
 };
 
 bool? _boolOrNull(Object? v) => v is bool ? v : null;
+
+/// Security package 2 (app 1.87): pinned shop Ed25519 public keys,
+/// kid -> base64url raw key. The pin is taken from an authenticated
+/// shop answer (TLS + device token / license code) and persisted in
+/// the sealed license; offline tokens must verify under a pinned
+/// key. Rotation/recovery re-pins the same online way; the previous
+/// pins are kept (max 3) so tokens issued before a rotation verify
+/// until they expire (<=72h). A kid is only accepted when it is the
+/// shop's derivation from the key itself, so a response cannot pair
+/// a known kid with a different key.
+Map<String, String> _signingKeysFrom(Object? v) {
+  final out = <String, String>{};
+  if (v is Map) {
+    for (final e in v.entries) {
+      if (e.key is String &&
+          e.value is String &&
+          _kidMatchesKey(e.key as String, e.value as String)) {
+        out[e.key as String] = e.value as String;
+      }
+      if (out.length >= 3) break;
+    }
+  }
+  return out;
+}
+
+bool _kidMatchesKey(String kid, String publicKeyB64) {
+  try {
+    final raw = base64Url.decode(
+      publicKeyB64.padRight((publicKeyB64.length + 3) ~/ 4 * 4, '='),
+    );
+    return raw.length == 32 && kid == 'bg1-${sha256Hex(raw).substring(0, 16)}';
+  } on Exception {
+    return false;
+  }
+}
+
+/// The `signingKey` object riding a shop answer, as a one-entry pin
+/// set; empty when absent/invalid (pre-key shop, closed license).
+Map<String, String> _signingKeyFromResponse(Map<String, Object?> j) {
+  final raw = j['signingKey'];
+  if (raw is Map && raw['alg'] == 'EdDSA') {
+    return _signingKeysFrom({raw['kid']: raw['publicKey']});
+  }
+  return const {};
+}
+
+/// Current pins first, then previous ones, capped at 3.
+Map<String, String> mergeSigningKeys(
+  Map<String, String> current,
+  Map<String, String> previous,
+) {
+  final out = <String, String>{...current};
+  for (final e in previous.entries) {
+    if (out.length >= 3) break;
+    out.putIfAbsent(e.key, () => e.value);
+  }
+  return out;
+}
 
 /// BlueGate license activation against the BlueGateShop API. The shop
 /// validates the code, caps devices, and returns the customer's
@@ -471,6 +530,8 @@ class EntitlementState {
     required this.open,
     required this.validUntil,
     this.token,
+    this.tokenEd25519,
+    this.signingKeys = const {},
     this.issuedAt = 0,
     this.receivedAt = 0,
     this.lastSeenAt = 0,
@@ -500,7 +561,18 @@ class EntitlementState {
 
   /// Milliseconds since epoch; the signed offline window's end.
   final int validUntil;
+
+  /// Legacy HMAC token (dual-verify transition only).
   final String? token;
+
+  /// Ed25519 token (app 1.87+): verified offline under [signingKeys].
+  /// When present it is authoritative — an invalid Ed25519 token
+  /// locks every gate and never falls back to HMAC. When absent
+  /// while pins exist, the state is a downgrade and also locks.
+  final String? tokenEd25519;
+
+  /// Pinned shop public keys (kid -> base64url raw), max 3.
+  final Map<String, String> signingKeys;
 
   /// Server issue time from the signed payload (ms since epoch).
   final int issuedAt;
@@ -577,6 +649,8 @@ class EntitlementState {
       open: open,
       validUntil: validUntil,
       token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: signingKeys,
       issuedAt: issuedAt,
       receivedAt: receivedAt,
       lastSeenAt: ms,
@@ -604,6 +678,7 @@ class EntitlementState {
     status: status,
     open: {for (final e in Entitlement.values) e: false},
     validUntil: 0,
+    signingKeys: signingKeys,
     issuedAt: issuedAt,
     receivedAt: receivedAt,
     lastSeenAt: lastSeenAt,
@@ -629,6 +704,8 @@ class EntitlementState {
     'open': {for (final e in Entitlement.values) e.name: open[e] ?? false},
     'valid_until': validUntil,
     'token': token,
+    'token_ed25519': tokenEd25519,
+    'signing_keys': signingKeys,
     'issued_at': issuedAt,
     'received_at': receivedAt,
     'last_seen_at': lastSeenAt,
@@ -648,7 +725,11 @@ class EntitlementState {
     'remaining_bytes': remainingBytes,
   };
 
-  static EntitlementState? fromJson(Object? j, {String? deviceToken}) {
+  static EntitlementState? fromJson(
+    Object? j, {
+    String? deviceToken,
+    String? deviceId,
+  }) {
     if (j is! Map<String, Object?>) return null;
     final open = j['open'];
     int num_(Object? v) => v is num ? v.toInt() : 0;
@@ -661,6 +742,8 @@ class EntitlementState {
       },
       validUntil: num_(j['valid_until']),
       token: _strOrNull(j['token']),
+      tokenEd25519: _strOrNull(j['token_ed25519']),
+      signingKeys: _signingKeysFrom(j['signing_keys']),
       issuedAt: num_(j['issued_at']),
       receivedAt: num_(j['received_at']),
       lastSeenAt: num_(j['last_seen_at']),
@@ -681,7 +764,7 @@ class EntitlementState {
           ? num_(j['remaining_bytes'])
           : null,
     );
-    return state._verified(deviceToken);
+    return state._verified(deviceToken, deviceId: deviceId);
   }
 
   /// Parses the entitlement fields riding on activate/configs/
@@ -689,6 +772,7 @@ class EntitlementState {
   static EntitlementState? fromResponse(
     Map<String, Object?> j, {
     String? deviceToken,
+    String? deviceId,
   }) {
     final raw = j['entitlements'];
     if (raw is! Map) return null;
@@ -707,6 +791,8 @@ class EntitlementState {
           ? (j['entitlementValidUntil'] as num).toInt()
           : 0,
       token: _strOrNull(j['entitlementToken']),
+      tokenEd25519: _strOrNull(j['entitlementTokenEd25519']),
+      signingKeys: _signingKeyFromResponse(j),
       receivedAt: nowMs,
       lastSeenAt: nowMs,
       accesses: _accessesFrom(
@@ -728,20 +814,54 @@ class EntitlementState {
           ? num_(pick('remainingBytes'))
           : null,
     );
-    return state._verified(deviceToken ?? _strOrNull(j['token']));
+    return state._verified(
+      deviceToken ?? _strOrNull(j['token']),
+      deviceId: deviceId,
+    );
   }
 
   /// This state with [signatureValid] set from verifying [token]
   /// against [deviceToken] and matching the payload to the fields.
   /// A state with no token (locally closed) needs no signature.
-  EntitlementState _verified(String? deviceToken) {
+  EntitlementState _verified(String? deviceToken, {String? deviceId}) {
+    final anyOpen = open.values.any((v) => v);
+    // Security package 2: an Ed25519 token, when present, is the
+    // only authority. Invalid/forged/expired-window/wrong-device
+    // locks every gate — no HMAC fallback (downgrade defence). A
+    // pinned state that arrives without its Ed25519 token (shop
+    // key revoked, or a stripped stored state) locks the same way
+    // until an online refresh re-pins; a locally closed state
+    // (nothing open, no window) needs no signature.
+    if (tokenEd25519 != null && tokenEd25519!.isNotEmpty) {
+      final payload = verifyEd25519Token(
+        tokenEd25519!,
+        signingKeys,
+        typ: 'BG-ENT',
+        deviceId: deviceId,
+      );
+      if (payload == null) return _withValid(false);
+      return _fromSignedPayload(payload, ed25519: true);
+    }
+    if (signingKeys.isNotEmpty && (anyOpen || validUntil > 0)) {
+      return _withValid(false);
+    }
     if (token == null || token!.isEmpty) {
       // An open state without a signed token is not trusted.
-      final anyOpen = open.values.any((v) => v);
       return _withValid(!anyOpen && validUntil <= 0);
     }
     final payload = verifyEntitlementToken(token!, deviceToken);
     if (payload == null) return _withValid(false);
+    return _fromSignedPayload(payload, ed25519: false);
+  }
+
+  /// Shared payload matching for the HMAC (v2/v3) and Ed25519 (v4)
+  /// entitlement tokens: kind/status/exp and every signed gate and
+  /// access must match the state, the signed snapshot is
+  /// authoritative, and unsigned data never widens it.
+  EntitlementState _fromSignedPayload(
+    Map<String, Object?> payload, {
+    required bool ed25519,
+  }) {
     final ents = payload['entitlements'];
     if (ents is! Map) return _withValid(false);
     // Security package 1: a gate absent from the signed payload is
@@ -754,7 +874,9 @@ class EntitlementState {
         e: ents.containsKey(e.name) && ents[e.name] == true,
     };
     final matches =
-        (payload['v'] == 2 || payload['v'] == 3) &&
+        (ed25519
+            ? payload['v'] == 4 && payload['type'] == 'entitlement'
+            : payload['v'] == 2 || payload['v'] == 3) &&
         payload['kind'] == kind &&
         payload['status'] == status &&
         payload['exp'] == validUntil &&
@@ -785,7 +907,8 @@ class EntitlementState {
       'decoy',
       'catalog',
     };
-    final hasSnapshot = payload['v'] == 3 || payload['accessSnapshot'] is Map;
+    final hasSnapshot =
+        ed25519 || payload['v'] == 3 || payload['accessSnapshot'] is Map;
     if (hasSnapshot && !accessKeys.every(signedAccesses.containsKey)) {
       return _withValid(false);
     }
@@ -809,6 +932,8 @@ class EntitlementState {
       open: signedOpen,
       validUntil: validUntil,
       token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: signingKeys,
       issuedAt: iat,
       receivedAt: receivedAt == 0 ? iat : receivedAt,
       lastSeenAt: max(lastSeenAt, iat),
@@ -848,12 +973,55 @@ class EntitlementState {
     );
   }
 
+  /// Store-side transition guard: carries [previous] pins forward
+  /// (rotation window) and locks an open state that lost its
+  /// Ed25519 token after this shop was pinned (revoked key or a
+  /// downgrade answer). Pre-key shops (no pins anywhere) keep the
+  /// legacy HMAC path untouched, so 1.86-era shops/apps and this
+  /// app stay coordinated until the admin generates a key.
+  EntitlementState withPreviousPins(Map<String, String> previous) {
+    if (previous.isEmpty) return this;
+    final merged = mergeSigningKeys(signingKeys, previous);
+    final downgrade =
+        (tokenEd25519 == null || tokenEd25519!.isEmpty) &&
+        (open.values.any((v) => v) || validUntil > 0);
+    return EntitlementState(
+      kind: kind,
+      status: status,
+      open: open,
+      validUntil: validUntil,
+      token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: merged,
+      issuedAt: issuedAt,
+      receivedAt: receivedAt,
+      lastSeenAt: lastSeenAt,
+      signatureValid: signatureValid && !downgrade,
+      accesses: accesses,
+      planKind: planKind,
+      trafficMode: trafficMode,
+      configsExpected: configsExpected,
+      expiryTime: expiryTime,
+      totalBytes: totalBytes,
+      usedBytes: usedBytes,
+      deviceCap: deviceCap,
+      deviceCount: deviceCount,
+      reason: reason,
+      deliveryMode: deliveryMode,
+      catalogAudience: catalogAudience,
+      durationDays: durationDays,
+      remainingBytes: remainingBytes,
+    );
+  }
+
   EntitlementState _withValid(bool valid) => EntitlementState(
     kind: kind,
     status: status,
     open: open,
     validUntil: validUntil,
     token: token,
+    tokenEd25519: tokenEd25519,
+    signingKeys: signingKeys,
     issuedAt: issuedAt,
     receivedAt: receivedAt,
     lastSeenAt: lastSeenAt,
@@ -940,6 +1108,72 @@ Map<String, Object?>? verifyAetherCatalogToken(
   String? deviceToken,
 ) => _verifySignedToken(token, deviceToken, 'aether-catalog-signing:v1');
 
+/// Verifies a shop Ed25519 token (security package 2) against the
+/// pinned public keys: JWS-compact shape, alg EdDSA, exact [typ]
+/// (BG-ENT entitlement / BG-CAT catalog, never interchangeable),
+/// kid pinned and bound to its key, signature, audience
+/// 'bluegate-app', a signed window of at most 72h, a jti, and the
+/// device binding (hash of this device's id) when [deviceId] is
+/// known. Expiry itself is enforced by the state's allows/trusted
+/// checks with the persisted high-water mark, like the HMAC path.
+/// Returns the payload, or null on any mismatch. A legacy HMAC
+/// token (two segments) can never pass.
+Map<String, Object?>? verifyEd25519Token(
+  String token,
+  Map<String, String> pinnedKeysByKid, {
+  required String typ,
+  String? deviceId,
+}) {
+  try {
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    List<int> b64url(String v) =>
+        base64Url.decode(v.padRight((v.length + 3) ~/ 4 * 4, '='));
+    final header = jsonDecode(utf8.decode(b64url(parts[0])));
+    if (header is! Map<String, Object?> ||
+        header['alg'] != 'EdDSA' ||
+        header['typ'] != typ ||
+        header['kid'] is! String) {
+      return null;
+    }
+    final kid = header['kid'] as String;
+    final publicKeyB64 = pinnedKeysByKid[kid];
+    if (publicKeyB64 == null || !_kidMatchesKey(kid, publicKeyB64)) {
+      return null;
+    }
+    final signature = b64url(parts[2]);
+    if (signature.length != 64) return null;
+    final ok = ed25519Verify(
+      publicKey: b64url(publicKeyB64),
+      message: utf8.encode('${parts[0]}.${parts[1]}'),
+      signature: signature,
+    );
+    if (!ok) return null;
+    final payload = jsonDecode(utf8.decode(b64url(parts[1])));
+    if (payload is! Map<String, Object?>) return null;
+    if (payload['aud'] != 'bluegate-app') return null;
+    final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
+    final exp = payload['exp'] is num ? (payload['exp'] as num).toInt() : 0;
+    if (iat <= 0 ||
+        exp <= iat ||
+        exp - iat > const Duration(hours: 72).inMilliseconds) {
+      return null;
+    }
+    if (payload['jti'] is! String || (payload['jti'] as String).isEmpty) {
+      return null;
+    }
+    if (deviceId != null && deviceId.isNotEmpty) {
+      final expected = sha256Hex(
+        utf8.encode('bluegate-ed25519-device:v1:$deviceId'),
+      );
+      if (payload['deviceHash'] != expected) return null;
+    }
+    return payload;
+  } on Exception {
+    return null;
+  }
+}
+
 /// One admin Aether config from the shop catalog: an id, the
 /// remark the user sees, and the structured schema-v2 config.
 /// The config (endpoints included) is never shown for copying,
@@ -984,6 +1218,8 @@ class AetherCatalogState {
     required this.items,
     required this.expiresAt,
     this.token,
+    this.tokenEd25519,
+    this.signingKeys = const {},
     this.kind = '',
     this.issuedAt = 0,
     this.receivedAt = 0,
@@ -997,7 +1233,16 @@ class AetherCatalogState {
 
   /// Milliseconds since epoch; the signed window's end.
   final int expiresAt;
+
+  /// Legacy HMAC token (dual-verify transition only).
   final String? token;
+
+  /// Ed25519 catalog token (app 1.87+), authoritative when present:
+  /// invalid locks the catalog, no HMAC fallback. Absent while pins
+  /// exist = downgrade, also untrusted (empty deliveries excepted:
+  /// they carry nothing to apply).
+  final String? tokenEd25519;
+  final Map<String, String> signingKeys;
 
   /// The license kind the items were filtered for.
   final String kind;
@@ -1044,6 +1289,8 @@ class AetherCatalogState {
       items: items,
       expiresAt: expiresAt,
       token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: signingKeys,
       kind: kind,
       issuedAt: issuedAt,
       receivedAt: receivedAt,
@@ -1060,6 +1307,7 @@ class AetherCatalogState {
     defaultId: null,
     items: const [],
     expiresAt: 0,
+    signingKeys: signingKeys,
     kind: kind,
     receivedAt: receivedAt,
     lastSeenAt: lastSeenAt,
@@ -1071,6 +1319,8 @@ class AetherCatalogState {
     'default_id': defaultId,
     'items': [for (final i in items) i.toJson()],
     'token': token,
+    'token_ed25519': tokenEd25519,
+    'signing_keys': signingKeys,
     'expires_at': expiresAt,
     'kind': kind,
     'issued_at': issuedAt,
@@ -1078,7 +1328,11 @@ class AetherCatalogState {
     'last_seen_at': lastSeenAt,
   };
 
-  static AetherCatalogState? fromJson(Object? j, {String? deviceToken}) {
+  static AetherCatalogState? fromJson(
+    Object? j, {
+    String? deviceToken,
+    String? deviceId,
+  }) {
     if (j is! Map<String, Object?>) return null;
     int num_(Object? v) => v is num ? v.toInt() : 0;
     return _parse(
@@ -1086,11 +1340,14 @@ class AetherCatalogState {
       defaultId: _strOrNull(j['default_id']),
       rawItems: j['items'],
       token: _strOrNull(j['token']),
+      tokenEd25519: _strOrNull(j['token_ed25519']),
+      signingKeys: _signingKeysFrom(j['signing_keys']),
       expiresAt: num_(j['expires_at']),
       kind: '${j['kind'] ?? ''}',
       receivedAt: num_(j['received_at']),
       lastSeenAt: num_(j['last_seen_at']),
       deviceToken: deviceToken,
+      deviceId: deviceId,
     );
   }
 
@@ -1099,6 +1356,7 @@ class AetherCatalogState {
   static AetherCatalogState? fromResponse(
     Map<String, Object?> j, {
     String? deviceToken,
+    String? deviceId,
   }) {
     final raw = j['aetherCatalog'];
     if (raw is! Map<String, Object?>) return null;
@@ -1109,11 +1367,38 @@ class AetherCatalogState {
       defaultId: _strOrNull(raw['defaultId']),
       rawItems: raw['items'],
       token: _strOrNull(raw['token']),
+      tokenEd25519: _strOrNull(raw['tokenEd25519']),
+      signingKeys: _signingKeyFromResponse(j),
       expiresAt: num_(raw['expiresAt']),
       kind: '${j['kind'] ?? ''}',
       receivedAt: nowMs,
       lastSeenAt: nowMs,
       deviceToken: deviceToken ?? _strOrNull(j['token']),
+      deviceId: deviceId,
+    );
+  }
+
+  /// Store-side transition guard, mirroring the entitlement's:
+  /// carry previous pins forward; a non-empty delivery that lost
+  /// its Ed25519 token after pinning is untrusted. Empty
+  /// deliveries (gate closed / catalog cleared) stay empty.
+  AetherCatalogState withPreviousPins(Map<String, String> previous) {
+    if (previous.isEmpty) return this;
+    final downgrade =
+        items.isNotEmpty && (tokenEd25519 == null || tokenEd25519!.isEmpty);
+    return AetherCatalogState(
+      revision: revision,
+      defaultId: defaultId,
+      items: items,
+      expiresAt: expiresAt,
+      token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: mergeSigningKeys(signingKeys, previous),
+      kind: kind,
+      issuedAt: issuedAt,
+      receivedAt: receivedAt,
+      lastSeenAt: lastSeenAt,
+      signatureValid: signatureValid && !downgrade,
     );
   }
 
@@ -1130,11 +1415,14 @@ class AetherCatalogState {
     required String? defaultId,
     required Object? rawItems,
     required String? token,
+    required String? tokenEd25519,
+    required Map<String, String> signingKeys,
     required int expiresAt,
     required String kind,
     required int receivedAt,
     required int lastSeenAt,
     required String? deviceToken,
+    required String? deviceId,
   }) {
     AetherCatalogState untrusted(List<AetherCatalogItem> items) =>
         AetherCatalogState(
@@ -1143,6 +1431,8 @@ class AetherCatalogState {
           items: items,
           expiresAt: expiresAt,
           token: token,
+          tokenEd25519: tokenEd25519,
+          signingKeys: signingKeys,
           kind: kind,
           receivedAt: receivedAt,
           lastSeenAt: lastSeenAt,
@@ -1160,6 +1450,7 @@ class AetherCatalogState {
         defaultId: null,
         items: const [],
         expiresAt: expiresAt,
+        signingKeys: signingKeys,
         kind: kind,
         receivedAt: receivedAt,
         lastSeenAt: lastSeenAt,
@@ -1188,8 +1479,26 @@ class AetherCatalogState {
         ),
       );
     }
-    if (token == null || token.isEmpty) return untrusted(items);
-    final payload = verifyAetherCatalogToken(token, deviceToken);
+    // Security package 2: Ed25519 when present is authoritative;
+    // absent while pinned is a downgrade. HMAC only pre-key.
+    final Map<String, Object?>? payload;
+    final bool ed25519;
+    final edToken = tokenEd25519;
+    if (edToken != null && edToken.isNotEmpty) {
+      ed25519 = true;
+      payload = verifyEd25519Token(
+        edToken,
+        signingKeys,
+        typ: 'BG-CAT',
+        deviceId: deviceId,
+      );
+    } else if (signingKeys.isNotEmpty) {
+      return untrusted(items);
+    } else {
+      ed25519 = false;
+      if (token == null || token.isEmpty) return untrusted(items);
+      payload = verifyAetherCatalogToken(token, deviceToken);
+    }
     if (payload == null) return untrusted(items);
     // The items hash covers the items exactly as delivered
     // (id/remark/config, config key order preserved by the JSON
@@ -1212,12 +1521,37 @@ class AetherCatalogState {
     );
     final iat = payload['iat'] is num ? (payload['iat'] as num).toInt() : 0;
     final exp = payload['exp'] is num ? (payload['exp'] as num).toInt() : 0;
+    // Ed25519 deliveries also bind every item individually.
+    var itemHashesOk = true;
+    if (ed25519) {
+      final signed = payload['itemHashes'];
+      itemHashesOk =
+          signed is List &&
+          signed.length == rawItems.length &&
+          [
+            for (var i = 0; i < rawItems.length; i++)
+              signed[i] is Map &&
+                  (signed[i] as Map)['id'] ==
+                      (rawItems[i] as Map<String, Object?>)['id'] &&
+                  (signed[i] as Map)['hash'] ==
+                      sha256Hex(
+                        utf8.encode(
+                          jsonEncode({
+                            'id': (rawItems[i] as Map<String, Object?>)['id'],
+                            'remark': rawItems[i]['remark'],
+                            'config': rawItems[i]['config'],
+                          }),
+                        ),
+                      ),
+          ].every((v) => v);
+    }
     final matches =
-        payload['v'] == 1 &&
+        (ed25519 ? payload['v'] == 2 : payload['v'] == 1) &&
         payload['type'] == 'aether-catalog' &&
         payload['revision'] == revision &&
         payload['defaultId'] == defaultId &&
         payload['itemsHash'] == itemsHash &&
+        itemHashesOk &&
         exp == expiresAt &&
         exp > iat &&
         exp - iat <= const Duration(hours: 72, minutes: 5).inMilliseconds &&
@@ -1229,6 +1563,8 @@ class AetherCatalogState {
       items: items,
       expiresAt: expiresAt,
       token: token,
+      tokenEd25519: tokenEd25519,
+      signingKeys: signingKeys,
       kind: '${payload['kind'] ?? kind}',
       issuedAt: iat,
       receivedAt: receivedAt == 0 ? iat : receivedAt,
@@ -1483,17 +1819,17 @@ class LicenseClient {
         'appVersion': appVersion,
       },
     );
-    return _result(j, needToken: true);
+    return _result(j, needToken: true, deviceId: deviceId);
   }
 
-  Future<LicenseResult> configs(String token) async {
+  Future<LicenseResult> configs(String token, {String? deviceId}) async {
     final j = await _call(
       'POST',
       '/api/license/configs',
       token: token,
       body: await _deviceInfo(),
     );
-    return _result(j, deviceToken: token);
+    return _result(j, deviceToken: token, deviceId: deviceId);
   }
 
   /// Starts a Telegram app-login for this device. A momentary
@@ -1542,7 +1878,7 @@ class LicenseClient {
   /// Polls an app-login. Rejected/expired/failed answers are normal
   /// outcomes here, not exceptions; only transport/server problems
   /// throw.
-  Future<AppLoginPoll> pollAppLogin(String code) async {
+  Future<AppLoginPoll> pollAppLogin(String code, {String? deviceId}) async {
     final j = (await _callRaw(
       'POST',
       '/api/license/app-login/status',
@@ -1583,9 +1919,9 @@ class LicenseClient {
               ),
             )
           : null,
-      entitlements: EntitlementState.fromResponse(j),
+      entitlements: EntitlementState.fromResponse(j, deviceId: deviceId),
       licenses: LicenseSummary.listFrom(j['licenses']),
-      aetherCatalog: AetherCatalogState.fromResponse(j),
+      aetherCatalog: AetherCatalogState.fromResponse(j, deviceId: deviceId),
       retryAfter: _retryAfter(j),
       devices: LicenseDevice.listFrom(
         j['devices'] ??
@@ -1598,14 +1934,14 @@ class LicenseClient {
 
   /// Current entitlements + license list for a device token, without
   /// fetching configs. Admin changes land here on refresh.
-  Future<LicenseResult> entitlements(String token) async {
+  Future<LicenseResult> entitlements(String token, {String? deviceId}) async {
     final j = await _call(
       'POST',
       '/api/license/entitlements',
       token: token,
       body: await _deviceInfo(),
     );
-    return _result(j, deviceToken: token);
+    return _result(j, deviceToken: token, deviceId: deviceId);
   }
 
   /// Moves this device to another active license on the same
@@ -1627,7 +1963,7 @@ class LicenseClient {
         'appVersion': appVersion,
       },
     );
-    return _result(j, needToken: true);
+    return _result(j, needToken: true, deviceId: deviceId);
   }
 
   Future<({int deviceCount, int deviceCap})> deactivate(String token) async {
@@ -1769,6 +2105,7 @@ class LicenseClient {
     Map<String, Object?> j, {
     bool needToken = false,
     String? deviceToken,
+    String? deviceId,
   }) {
     int num_(Object? v) => v is num ? v.toInt() : 0;
     final sub = j['subscription'];
@@ -1814,11 +2151,13 @@ class LicenseClient {
       entitlements: EntitlementState.fromResponse(
         j,
         deviceToken: deviceToken ?? token,
+        deviceId: deviceId,
       ),
       licenses: LicenseSummary.listFrom(j['licenses']),
       aetherCatalog: AetherCatalogState.fromResponse(
         j,
         deviceToken: deviceToken ?? token,
+        deviceId: deviceId,
       ),
       devices: LicenseDevice.listFrom(
         j['devices'] ??
