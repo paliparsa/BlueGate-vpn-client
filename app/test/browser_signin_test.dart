@@ -13,12 +13,13 @@ void main() {
     // map, Android's channel a JSON string.
     Map<String, Object?> message(String command, [Object? data]) => {
       'kind': 'webchannel',
-      'origin': 'https://accounts.firefox.com',
       'detail': {
         'id': 'account_updates',
         'message': {'messageId': 'm1', 'command': command, 'data': data},
       },
     };
+
+    const accounts = 'https://accounts.firefox.com/';
 
     final first = 'ab' * 32;
     final second = 'cd' * 32;
@@ -33,8 +34,11 @@ void main() {
     });
 
     test('answers that no one is signed in, and that linking is fine', () {
-      channel.handle(message('fxaccounts:fxa_status'));
-      channel.handle(jsonEncode(message('fxaccounts:can_link_account')));
+      channel.handle(message('fxaccounts:fxa_status'), currentUrl: accounts);
+      channel.handle(
+        jsonEncode(message('fxaccounts:can_link_account')),
+        currentUrl: accounts,
+      );
       expect(replies, hasLength(2));
       expect(replies[0], contains('"signedInUser":null'));
       expect(replies[1], contains('{"ok":true}'));
@@ -49,6 +53,7 @@ void main() {
           'verified': false,
           'verificationMethod': 'email-otp',
         }),
+        currentUrl: accounts,
       );
       expect(sessions, [('new@example.com', first)]);
     });
@@ -58,8 +63,8 @@ void main() {
         'email': 'new@example.com',
         'sessionToken': first,
       });
-      channel.handle(login);
-      channel.handle(jsonEncode(login));
+      channel.handle(login, currentUrl: accounts);
+      channel.handle(jsonEncode(login), currentUrl: accounts);
       expect(sessions, hasLength(1));
       channel.handle(
         message('fxaccounts:login', {
@@ -67,18 +72,33 @@ void main() {
           'sessionToken': second,
           'verified': true,
         }),
+        currentUrl: accounts,
       );
       expect(sessions.map((s) => s.$2), [first, second]);
     });
 
-    test('ignores another origin and limits navigation', () {
-      final evil = message('fxaccounts:login', {
+    test('declared origin is ignored; caller URL decides', () {
+      // Security package 5: a forged origin field proves nothing.
+      // Off the accounts page the message is dropped however it
+      // labels itself; on it, the label does not matter.
+      final forged = message('fxaccounts:login', {
         'email': 'evil@example.com',
         'sessionToken': first,
       });
-      evil['origin'] = 'https://evil.example';
-      channel.handle(evil);
+      forged['origin'] = 'https://accounts.firefox.com';
+      channel.handle(forged, currentUrl: 'https://evil.example/');
+      channel.handle(forged, currentUrl: null);
+      channel.handle(
+        forged,
+        currentUrl: 'https://accounts.firefox.com.evil.example/',
+      );
       expect(sessions, isEmpty);
+      forged['origin'] = 'https://evil.example';
+      channel.handle(forged, currentUrl: accounts);
+      expect(sessions, [('evil@example.com', first)]);
+    });
+
+    test('limits navigation', () {
       expect(
         signInNavigationAllowed(Uri.parse('https://accounts.firefox.com/')),
         isTrue,
@@ -101,13 +121,20 @@ void main() {
         FxaWebChannel.hookJs('post'),
         contains("location.origin !== 'https://accounts.firefox.com'"),
       );
+      expect(FxaWebChannel.hookJs('post'), isNot(contains('origin:')));
     });
 
     test('ignores what is no session', () {
-      channel.handle(message('fxaccounts:login', {'sessionToken': 'short'}));
-      channel.handle(message('fxaccounts:login', 'not a map'));
-      channel.handle('not json');
-      channel.handle({'kind': 'other'});
+      channel.handle(
+        message('fxaccounts:login', {'sessionToken': 'short'}),
+        currentUrl: accounts,
+      );
+      channel.handle(
+        message('fxaccounts:login', 'not a map'),
+        currentUrl: accounts,
+      );
+      channel.handle('not json', currentUrl: accounts);
+      channel.handle({'kind': 'other'}, currentUrl: accounts);
       expect(sessions, isEmpty);
     });
   });

@@ -109,7 +109,7 @@ func configureAPIRelay(n config.Network) error {
 	case viaWarp:
 		logx.Info("connections to Mozilla and the control plane go through WARP socks=%s", proxyAddress)
 	case proxyAddress != "":
-		logx.Info("connections to Mozilla and the control plane go through the upstream proxy=%s kind=%s", proxyAddress, proxyKind)
+		logx.Info("connections to Mozilla and the control plane go through the upstream proxy=%s kind=%s", logx.Server(proxyAddress), proxyKind)
 	}
 	raw := strings.TrimSpace(n.APIRelayInUse())
 	if raw != "" {

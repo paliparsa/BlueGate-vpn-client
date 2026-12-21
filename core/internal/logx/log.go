@@ -1,6 +1,8 @@
 package logx
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -74,6 +76,40 @@ func Email(name string) string {
 		shown = 1
 	}
 	return local[:shown] + "****" + domain
+}
+
+// Server is a user-configured server address (or profile name) for
+// a log line: masked to its first/last characters plus a short hash
+// for correlating lines about the same server, unless the log is
+// verbose (Detailed logs), so shared logs do not carry the address
+// of the user's own server. The port stays: it identifies the
+// protocol shape, not the server.
+func Server(addr string) string {
+	if Verbose.Load() || addr == "" {
+		return addr
+	}
+	host, port := addr, ""
+	if h, p, err := net.SplitHostPort(addr); err == nil {
+		host, port = h, p
+	}
+	sum := sha256.Sum256([]byte(addr))
+	masked := maskHost(host) + "#" + hex.EncodeToString(sum[:3])
+	if port != "" {
+		masked += ":" + port
+	}
+	return masked
+}
+
+func maskHost(host string) string {
+	runes := []rune(host)
+	switch {
+	case len(runes) == 0:
+		return "****"
+	case len(runes) <= 4:
+		return string(runes[:1]) + "****"
+	default:
+		return string(runes[:2]) + "****" + string(runes[len(runes)-2:])
+	}
 }
 
 func Target(target string) string {

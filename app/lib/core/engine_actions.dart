@@ -1294,8 +1294,10 @@ Future<void> switchLicenseTo(
   final oldUpgradeFor = store.licenseUpgradeForVersion;
   final oldMode = store.mode;
   var serverSwitched = false;
+  var switchAttempted = false;
   try {
     final c = client ?? LicenseClient();
+    switchAttempted = true;
     final switched = await c
         .switchLicense(
           token,
@@ -1349,7 +1351,21 @@ Future<void> switchLicenseTo(
     store.licenseError = oldError;
     // If the shop already switched, the old token/entitlement may
     // be revoked server-side; do not resurrect its gates offline.
-    store.entitlementState = serverSwitched ? null : oldEntitlements;
+    // Security package 5: the same when the switch call itself
+    // failed ambiguously (timeout/network/unreadable answer): the
+    // shop may have committed before the answer was lost, so the
+    // old gates stay closed until a refresh proves which license
+    // this device is on. A definitive shop refusal (busy, rate
+    // limited, entitlement error) restores the old state.
+    final mayHaveSwitched =
+        serverSwitched ||
+        (switchAttempted &&
+            (e is TimeoutException ||
+                (e is LicenseException &&
+                    (e.kind == LicenseErrorKind.network ||
+                        e.kind == LicenseErrorKind.server ||
+                        e.kind == LicenseErrorKind.unknown))));
+    store.entitlementState = mayHaveSwitched ? null : oldEntitlements;
     store.licenses = oldLicenses;
     store.licenseDevices = oldDevices;
     store.aetherCatalog = oldCatalog;
@@ -1372,6 +1388,15 @@ Future<void> switchLicenseTo(
       store.markLicenseInactive(e.kind, minAppVersion: e.minAppVersion);
       await enforceEntitlements(core, store);
       await store.flushSaves();
+    } else if (mayHaveSwitched) {
+      // Persist the cleared gates: an in-memory-only rollback
+      // would resurrect the stale entitlement from disk if the
+      // process died before the next save.
+      try {
+        await store.flushSaves();
+      } catch (_) {
+        // The original switch failure is the one to report.
+      }
     }
     rethrow;
   } finally {

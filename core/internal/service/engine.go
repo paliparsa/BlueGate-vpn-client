@@ -51,9 +51,14 @@ type proxyEngine struct {
 	// socks serves the local SOCKS5/HTTP listener; tunSOCKS serves the
 	// TUN listener's connections (tun.go). Both are closed with the
 	// engine so no client flow survives a switch on the old exit.
-	socks     *proxy.SOCKSServer
-	tunSOCKS  *proxy.SOCKSServer
-	transport string
+	socks    *proxy.SOCKSServer
+	tunSOCKS *proxy.SOCKSServer
+	// proxyUser/proxyPassword are the main listener's effective
+	// login (proxyauth.go); proxyAuthKnown separates "open on
+	// purpose" (system proxy set) from an engine built by hand.
+	proxyUser, proxyPassword string
+	proxyAuthKnown           bool
+	transport                string
 	// lastController is the last controller the engine ran, kept after it
 	// sleeps: its transport, which may differ from proxy.transport when
 	// that did not connect (proxy.TransportOrder), is where the next wake
@@ -161,12 +166,9 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 	routed.SetRouter(d.currentRouter())
 	engine.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
-	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
+	d.applyProxyAuth(cfg, engine, socks)
 	socks.Notices = d.notices
 	socks.Conns, socks.Transport = d.conns, engine.currentTransport
-	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
-		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
-	}
 	engine.socks = socks
 	go proxy.ServeSOCKS(ln, socks)
 	tunUser, tunPassword := d.tunCredentials()

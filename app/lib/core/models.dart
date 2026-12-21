@@ -91,7 +91,9 @@ class ProxyInfo {
       wakeError = _str(j['wake_error']),
       wakeErrorCode = _str(j['wake_error_code']),
       wakeFailedAt = _time(j['wake_failed_at']),
-      loginRequired = _bool(j['login_required']);
+      loginRequired = _bool(j['login_required']),
+      username = _str(j['username']),
+      password = _str(j['password']);
 
   final String listen;
   final String upstream;
@@ -110,6 +112,11 @@ class ProxyInfo {
   final String wakeErrorCode;
   final DateTime? wakeFailedAt;
   final bool loginRequired;
+
+  /// The listener's effective login (the user's own, or the core's
+  /// per-process random one), for manual proxy clients.
+  final String username;
+  final String password;
 }
 
 /// The public IP websites see (Mozilla's exit).

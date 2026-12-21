@@ -1906,6 +1906,14 @@ class XrayProfileStore extends ChangeNotifier {
   Future<List<XraySubscription>> autoUpdateSubscriptions({
     DateTime? now,
   }) async {
+    // Security package 5: background auto-update is personal
+    // subscription use, gated like the manual update/import.
+    // Locked means silently nothing (no fetch, data preserved);
+    // a later unlock resumes on the next due check.
+    if (!can(Entitlement.personalProfiles) ||
+        !can(Entitlement.personalSubscriptions)) {
+      return const [];
+    }
     final updated = <XraySubscription>[];
     for (final sub in dueSubscriptions(now ?? DateTime.now())) {
       try {

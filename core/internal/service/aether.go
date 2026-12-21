@@ -323,7 +323,7 @@ func (d *Daemon) startAetherEngine(cfg config.Config, ln net.Listener) (*proxyEn
 	routed.SetUDPAllPorts(true)
 	engine.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
-	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
+	d.applyProxyAuth(cfg, engine, socks)
 	socks.Notices = d.notices
 	socks.Conns, socks.Transport = d.conns, engine.currentTransport
 	engine.socks = socks

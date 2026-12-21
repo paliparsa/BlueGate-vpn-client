@@ -398,6 +398,7 @@ void main() {
           return (body: vless, headers: const <String, String>{});
         },
       );
+      openAllEntitlements(store);
       await store.addSubscription('Sub', 'https://example.com/sub');
       expect(fetches, 1);
       // Default interval is 6 hours.
@@ -423,6 +424,27 @@ void main() {
       );
       await store.updateSubscription(store.subscriptions.single.id);
       expect(fetches, 3);
+    });
+    test('auto-update is entitlement-gated (security package 5)', () async {
+      var fetches = 0;
+      final store = XrayProfileStore(
+        fetcher: (_) async {
+          fetches++;
+          return (body: vless, headers: const <String, String>{});
+        },
+      );
+      // No license: a due subscription is not fetched in the
+      // background, and its data is preserved.
+      await store.addSubscription('Sub', 'https://example.com/sub');
+      expect(fetches, 1);
+      final later = DateTime.now().add(const Duration(days: 2));
+      expect(await store.autoUpdateSubscriptions(now: later), isEmpty);
+      expect(fetches, 1);
+      expect(store.subscriptions, hasLength(1));
+      // Unlocked: the same due check updates it.
+      openAllEntitlements(store);
+      expect((await store.autoUpdateSubscriptions(now: later)).length, 1);
+      expect(fetches, 2);
     });
   });
 
@@ -983,6 +1005,7 @@ void main() {
           return (body: vless, headers: const <String, String>{});
         },
       );
+      openAllEntitlements(store);
       final a = await store.addSubscription('A', 'https://a.example/s');
       final b = await store.addSubscription('B', 'https://b.example/s');
       store.setSubAutoUpdateHours(24);

@@ -36,6 +36,14 @@ type proxyView struct {
 	StartedAt       time.Time `json:"started_at"`
 	// LoginRequired is set when SOCKS clients must authenticate.
 	LoginRequired bool `json:"login_required"`
+	// Username/Password are the listener's effective login (the
+	// user's own, or the per-daemon random one, proxyauth.go), so
+	// the UI can show what a client must enter. It rides the
+	// status API's own guard (dashboard login / local token where
+	// those are on); the password is never in the settings view
+	// or the logs.
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
 	// SleepingSince is set while the proxy holds no upstream session:
 	// from its start until it is first used, and after proxy.idle_sleep.
 	// Zero while connected to Mozilla.
@@ -289,6 +297,7 @@ func (d *Daemon) StatusView() (StatusView, error) {
 			view.Pass = &status
 		}
 		selected, source := engine.selection()
+		proxyUser, proxyPassword := engineProxyCredentials(engine)
 		view.Proxy = &proxyView{
 			SleepingSince:   engine.asleepSince(),
 			Listen:          engine.listener.Addr().String(),
@@ -299,7 +308,9 @@ func (d *Daemon) StatusView() (StatusView, error) {
 			SelectionSource: source,
 			Transport:       engine.currentTransport(),
 			StartedAt:       engine.startedAt,
-			LoginRequired:   cfg.Proxy.Username != "",
+			LoginRequired:   proxyUser != "",
+			Username:        proxyUser,
+			Password:        proxyPassword,
 		}
 		view.ExitMismatch = exitMismatch(engine.cfg.Proxy, selected, view.Exit)
 		if at, code, err := engine.wakeFailure(); err != nil {
@@ -331,11 +342,14 @@ func (d *Daemon) StatusView() (StatusView, error) {
 		listen = addr
 	}
 	view.Dashboard = map[string]any{
-		"listen":                      listen,
-		"login_required":              cfg.Dashboard.Username != "" || d.tokenOnly.Load(),
-		"exposed_without_login":       !d.privateDashboard && dashboardExposedWithoutLogin(cfg),
-		"plaintext_over_network":      !d.privateDashboard && !hostIsLoopbackListen(listen),
-		"socks_exposed_without_login": cfg.Proxy.Username == "" && !hostIsLoopbackListen(cfg.Proxy.Listen),
+		"listen":                 listen,
+		"login_required":         cfg.Dashboard.Username != "" || d.tokenOnly.Load(),
+		"exposed_without_login":  !d.privateDashboard && dashboardExposedWithoutLogin(cfg),
+		"plaintext_over_network": !d.privateDashboard && !hostIsLoopbackListen(listen),
+		// Without a user login the random per-daemon one still
+		// guards a LAN listen; only system-proxy "set" leaves it
+		// open (proxyauth.go).
+		"socks_exposed_without_login": cfg.Proxy.Username == "" && cfg.SystemProxy.Mode == config.SystemProxySet && !hostIsLoopbackListen(cfg.Proxy.Listen),
 	}
 	return view, nil
 }

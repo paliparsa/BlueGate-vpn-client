@@ -111,10 +111,26 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// Clears the running test-all's own testing marks on Stop.
   void Function()? _cancelPingAll;
 
+  /// Security package 5: personal edit/delete/import check the
+  /// same entitlement as add/connect. The locked tab already
+  /// hides these actions; this also covers a gate closing while
+  /// a dialog is open. Locked UX matches add: the locked hint.
+  bool _personalOpen({bool subscription = false}) {
+    if (_store.can(Entitlement.personalProfiles) &&
+        (!subscription || _store.can(Entitlement.personalSubscriptions))) {
+      return true;
+    }
+    if (mounted) {
+      showError(context, AppLocalizations.of(context).lockedHint);
+    }
+    return false;
+  }
+
   /// Deletes, then moves a live connection off whatever was
   /// deleted (audit necessary 2): the engine never keeps running
   /// a removed config while the UI shows another one.
   Future<void> _deleteAndReapply(void Function() delete) async {
+    if (!_personalOpen()) return;
     final before = selectionSignature(_store);
     delete();
     if (!mounted) return;
@@ -185,6 +201,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// Edits a hand-added profile in the full field editor; the link
   /// is rebuilt from the fields. A selected live profile re-applies.
   Future<void> _editProfile(XrayProfile profile) async {
+    if (!_personalOpen()) return;
     final l = AppLocalizations.of(context);
     final ProfileFields fields;
     try {
@@ -206,6 +223,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
       canDelete: !running,
     );
     if (result == null || !mounted) return;
+    // The gate may have closed while the editor was open.
+    if (!_personalOpen()) return;
     if (result.deleted) {
       await _deleteAndReapply(() => _store.deleteProfile(profile.id));
       return;
@@ -335,6 +354,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
   /// subscription link, config links, a base64 blob) is sorted out
   /// and imported; the report says what landed and what was skipped.
   Future<void> _importFromClipboard() async {
+    // Gate before reading the clipboard, not after.
+    if (!_personalOpen()) return;
     final l = AppLocalizations.of(context);
     final String? text;
     try {
@@ -410,6 +431,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     bool quiet = false,
     String? beforeSignature,
   }) async {
+    if (!_personalOpen(subscription: true)) return;
     if (!_updating.add(sub.id)) return;
     setState(() {});
     try {
@@ -575,6 +597,8 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Future<void> _scanQr() async {
+    // Gate before opening the camera, not after the scan.
+    if (!_personalOpen()) return;
     final text = await XrayAndroid.scanQr();
     if (text == null || !mounted) return;
     await _importText(text);
@@ -2111,6 +2135,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
   }
 
   Future<void> _subscriptionSettings(XraySubscription sub) async {
+    if (!_personalOpen(subscription: true)) return;
     final l = AppLocalizations.of(context);
     final beforeSettings = selectionSignature(_store);
     final first = _store.profiles
@@ -2134,6 +2159,12 @@ class _ProfilesPageState extends State<ProfilesPage> {
               required overrideAddress,
               required overridePort,
             }) {
+              // The gate may have closed while the dialog was open;
+              // the dialog reports a FormatException in place.
+              if (!_store.can(Entitlement.personalProfiles) ||
+                  !_store.can(Entitlement.personalSubscriptions)) {
+                throw const FormatException('locked');
+              }
               _store.updateSubscriptionSettings(
                 sub.id,
                 name: name,
@@ -2480,10 +2511,13 @@ class _ProfilesPageState extends State<ProfilesPage> {
                 BgMenuAction(
                   label: l.duplicateProfile,
                   icon: Icons.copy_rounded,
-                  onTap: () => _store.duplicateProfile(
-                    profile.id,
-                    l.profileCopyName(profile.name),
-                  ),
+                  onTap: () {
+                    if (!_personalOpen()) return;
+                    _store.duplicateProfile(
+                      profile.id,
+                      l.profileCopyName(profile.name),
+                    );
+                  },
                 ),
                 BgMenuAction(
                   label: l.copyProfileLink,

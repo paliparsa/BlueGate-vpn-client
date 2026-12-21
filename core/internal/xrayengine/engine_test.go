@@ -70,7 +70,13 @@ func TestEngineFreedomThroughSocks(t *testing.T) {
 	if !e.Running() {
 		t.Fatal("not running after Start")
 	}
-	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, proxy.Direct)
+	// The inbound's per-start login; without it the dial is refused.
+	user, password := e.SocksCredentials()
+	if user == "" || password == "" {
+		t.Fatal("no inbound credentials after Start")
+	}
+	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port),
+		&proxy.Auth{User: user, Password: password}, proxy.Direct)
 	if err != nil {
 		t.Fatal(err)
 	}

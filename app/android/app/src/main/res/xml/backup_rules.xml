@@ -19,4 +19,9 @@
     <exclude domain="file" path="core/xray-license.key" />
     <exclude domain="file" path="core/dashboard.key" />
     <exclude domain="file" path="core/tun2socks-xray.yml" />
+    <exclude domain="file" path="core/aether/" />
+    <exclude domain="file" path="core/warp/" />
+    <exclude domain="file" path="core/crash-go.txt" />
+    <exclude domain="file" path="core/crash-app.txt" />
+    <exclude domain="file" path="core/android-log.txt" />
 </full-backup-content>

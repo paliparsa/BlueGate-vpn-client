@@ -552,17 +552,18 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 		selectionSource: "xray_profile",
 	}
 	engine.idle.lastUsed = engine.startedAt
-	routed := proxy.NewRoutedOpener(&xrayUpstream{socksAddr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))})
+	socksUser, socksPassword := xray.SocksCredentials()
+	routed := proxy.NewRoutedOpener(&xrayUpstream{
+		socksAddr: net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		user:      socksUser, password: socksPassword,
+	})
 	routed.SetRouter(d.currentRouter())
 	routed.SetUDPAllPorts(true)
 	engine.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
-	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
+	d.applyProxyAuth(cfg, engine, socks)
 	socks.Notices = d.notices
 	socks.Conns, socks.Transport = d.conns, engine.currentTransport
-	if socks.Auth == nil && !hostIsLoopbackListen(cfg.Proxy.Listen) {
-		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
-	}
 	engine.socks = socks
 	go proxy.ServeSOCKS(ln, socks)
 	tunUser, tunPassword := d.tunCredentials()
@@ -575,7 +576,7 @@ func (d *Daemon) startXrayEngine(cfg config.Config, ln net.Listener) (*proxyEngi
 	if err := proxy.WriteIdleStatus(engine.statusFile, proxy.StatusSleeping); err != nil {
 		logx.Warn("writing status file failed path=%s err=%s", engine.statusFile, logx.Err(err))
 	}
-	logx.Info("Xray engine started listen=%s profile=%q protocol=%s server=%s", ln.Addr().String(), profile.Name, profile.Protocol, engine.selected.Addr)
+	logx.Info("Xray engine started listen=%s profile=%q protocol=%s server=%s", ln.Addr().String(), logx.Server(profile.Name), profile.Protocol, logx.Server(engine.selected.Addr))
 	go d.autoTest(engine, "xray engine started")
 	return engine, nil
 }
@@ -589,15 +590,21 @@ func freeLoopbackPort() (int, error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// xrayUpstream opens tunnels through the embedded Xray's socks inbound.
+// xrayUpstream opens tunnels through the embedded Xray's socks inbound
+// (or the Aether session's exit, which takes no login: user is "").
 // The destination name travels in the socks request, so it is resolved by
 // Xray/the server, never locally.
 type xrayUpstream struct {
-	socksAddr string
+	socksAddr      string
+	user, password string
 }
 
 func (u *xrayUpstream) OpenTunnel(authority string) (net.Conn, error) {
-	dialer, err := socksproxy.SOCKS5("tcp", u.socksAddr, nil, &net.Dialer{Timeout: 10 * time.Second})
+	var auth *socksproxy.Auth
+	if u.user != "" {
+		auth = &socksproxy.Auth{User: u.user, Password: u.password}
+	}
+	dialer, err := socksproxy.SOCKS5("tcp", u.socksAddr, auth, &net.Dialer{Timeout: 10 * time.Second})
 	if err != nil {
 		return nil, err
 	}
@@ -630,12 +637,8 @@ func (u *xrayUpstream) OpenUDP(authority, _ string) (proxy.UDPTunnel, error) {
 		return nil, proxy.NotConnected(fmt.Errorf("through the Xray profile: %w", err))
 	}
 	_ = ctrl.SetDeadline(time.Now().Add(10 * time.Second))
-	if _, err := ctrl.Write([]byte{5, 1, 0}); err != nil {
+	if err := u.socksHandshake(ctrl); err != nil {
 		return fail(err)
-	}
-	reply := make([]byte, 2)
-	if _, err := readFull(ctrl, reply); err != nil || reply[0] != 5 || reply[1] != 0 {
-		return fail(errors.New("socks5 handshake refused"))
 	}
 	if _, err := ctrl.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {
 		return fail(err)
@@ -660,6 +663,45 @@ func (u *xrayUpstream) OpenUDP(authority, _ string) (proxy.UDPTunnel, error) {
 		return fail(err)
 	}
 	return &xrayUDPTunnel{ctrl: ctrl, udp: udp, header: header}, nil
+}
+
+// socksHandshake is the RFC 1928 greeting plus, when the inbound
+// asks for it, the RFC 1929 username/password subnegotiation. The
+// Xray inbound always asks (its per-start login); the Aether exit
+// does not, and no login is offered there.
+func (u *xrayUpstream) socksHandshake(ctrl net.Conn) error {
+	methods := []byte{5, 1, 0}
+	if u.user != "" {
+		methods = []byte{5, 2, 0, 2}
+	}
+	if _, err := ctrl.Write(methods); err != nil {
+		return err
+	}
+	reply := make([]byte, 2)
+	if _, err := readFull(ctrl, reply); err != nil || reply[0] != 5 {
+		return errors.New("socks5 handshake refused")
+	}
+	switch reply[1] {
+	case 0: // no authentication
+		return nil
+	case 2: // username/password
+		if u.user == "" || len(u.user) > 255 || len(u.password) > 255 {
+			return errors.New("socks5 handshake refused")
+		}
+		auth := []byte{1, byte(len(u.user))}
+		auth = append(auth, u.user...)
+		auth = append(auth, byte(len(u.password)))
+		auth = append(auth, u.password...)
+		if _, err := ctrl.Write(auth); err != nil {
+			return err
+		}
+		if _, err := readFull(ctrl, reply); err != nil || reply[0] != 1 || reply[1] != 0 {
+			return errors.New("socks5 login refused")
+		}
+		return nil
+	default:
+		return errors.New("socks5 handshake refused")
+	}
 }
 
 func readFull(conn net.Conn, buf []byte) (int, error) {

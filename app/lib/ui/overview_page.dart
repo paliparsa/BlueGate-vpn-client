@@ -2350,7 +2350,7 @@ class _PhoneHome extends StatelessWidget {
                 child: _HomePill(
                   palette: p,
                   child: Text(
-                    '${l.modeProxyOnly} ${ltr('127.0.0.1:${portOf(proxy.listen) ?? 10810}')}',
+                    '${l.modeProxyOnly} ${ltr('127.0.0.1:${portOf(proxy.listen) ?? 10810}')}${proxy.loginRequired && proxy.username.isNotEmpty ? ' · ${ltr('${proxy.username}:${proxy.password}')}' : ''}',
                     style: theme.textTheme.labelLarge?.copyWith(color: p.muted),
                   ),
                 ),

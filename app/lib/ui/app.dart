@@ -424,12 +424,52 @@ class _ShellState extends State<Shell> {
     AndroidCore.shortcutActions.addListener(_shortcutAction);
   }
 
+  /// A shortcut confirmation is already on screen: further
+  /// shortcut intents are dropped, not queued behind it.
+  bool _shortcutConfirming = false;
+
   /// An Android app-shortcut tap (connect/disconnect/test), run
-  /// through the same engine paths as the power button.
-  void _shortcutAction() {
+  /// through the same engine paths as the power button. The
+  /// activity is exported, so another app can forge the shortcut
+  /// extra: nothing runs until the user confirms in the app
+  /// (security package 5). A real launcher shortcut costs one
+  /// extra tap; a forged one can do nothing on its own.
+  Future<void> _shortcutAction() async {
     final action = AndroidCore.shortcutActions.value;
     if (action == null) return;
     AndroidCore.shortcutActions.value = null;
+    if (_shortcutConfirming) return;
+    final l = AppLocalizations.of(context);
+    final label = switch (action) {
+      'connect' => l.psiphonConnect,
+      'disconnect' => l.psiphonDisconnect,
+      'test' => l.testAllProfiles,
+      _ => null,
+    };
+    if (label == null) return;
+    _shortcutConfirming = true;
+    final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('$label?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(label),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _shortcutConfirming = false;
+    }
+    if (confirmed != true || !mounted) return;
     switch (action) {
       case 'connect':
         _runShortcut(() async {

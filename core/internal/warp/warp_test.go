@@ -44,11 +44,20 @@ func TestNoteLine(t *testing.T) {
 	}
 }
 
-// The default port when it is free.
+// A random ephemeral loopback port; a block's ports are distinct.
 func TestPickPort(t *testing.T) {
 	addr, err := pickPort()
 	if err != nil || !strings.HasPrefix(addr, "127.0.0.1:") {
 		t.Fatalf("%q %v", addr, err)
+	}
+	block, err := pickPortBlock(2)
+	if err != nil || len(block) != 2 || block[0] == block[1] {
+		t.Fatalf("block %q %v", block, err)
+	}
+	for _, a := range block {
+		if !strings.HasPrefix(a, "127.0.0.1:") || a == "127.0.0.1:10830" || a == "127.0.0.1:10831" {
+			t.Fatalf("block port %q is not ephemeral", a)
+		}
 	}
 }
 

@@ -702,8 +702,8 @@ func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation
 	}
 	opts := LaunchOptions{BindAddr: ports[0], HelperPath: HelperPath(), StateDir: m.dir}
 	if cfg.Route == RouteWarpPsiphon {
-		// PattNG-style deterministic block: final Psiphon exit is
-		// base, internal WARP listener is base+1.
+		// Two distinct random ephemeral ports: the final Psiphon
+		// exit is ports[0], the internal WARP listener ports[1].
 		opts.PsiphonBind, opts.BindAddr = ports[0], ports[1]
 	}
 	var cleanup []string

@@ -70,10 +70,6 @@ func Available() bool {
 // gateway, or the network may be gone for a while.
 var restartSteps = []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute}
 
-// DefaultPort is the engine's SOCKS5 port when it is free; another free
-// one otherwise.
-const DefaultPort = 10830
-
 // The ways the engine reaches WARP's gateways (evasion.Tunnels) are the
 // build's profile's, the engine's own way alone by default. A network that
 // answers no gateway one way is tried the next way (supervise), and the
@@ -535,38 +531,19 @@ func pickPort() (string, error) {
 	return a[0], nil
 }
 
-// pickPortBlock reserves a deterministic distinct loopback block:
-// final/internal listeners are base, base+1, ... All ports are held
-// simultaneously while checking, so two listeners can never receive
-// the same address and an occupied port rejects that whole block.
+// pickPortBlock reserves n distinct random ephemeral loopback
+// ports: all are held simultaneously while choosing, so two
+// listeners can never receive the same address. The ports are
+// deliberately not a predictable block (the old 10830.. scan): a
+// local process should not be able to find the helper's no-login
+// socks listener by guessing its port. The caller closes the
+// reservations by handing the addresses to the helper at once; the
+// small race between release and the helper's bind is the same as
+// before and a lost race fails the start, never silently shares.
 func pickPortBlock(n int) ([]string, error) {
 	if n < 1 {
 		return nil, errors.New("invalid port block")
 	}
-	for base := DefaultPort; base < DefaultPort+100; base++ {
-		var lns []net.Listener
-		ok := true
-		for i := 0; i < n; i++ {
-			ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", base+i))
-			if err != nil {
-				ok = false
-				break
-			}
-			lns = append(lns, ln)
-		}
-		if ok {
-			out := make([]string, n)
-			for i, ln := range lns {
-				out[i] = ln.Addr().String()
-				_ = ln.Close()
-			}
-			return out, nil
-		}
-		for _, ln := range lns {
-			_ = ln.Close()
-		}
-	}
-	// Ephemeral fallback, still held simultaneously and distinct.
 	var lns []net.Listener
 	for i := 0; i < n; i++ {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")

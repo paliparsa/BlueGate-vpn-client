@@ -61,14 +61,22 @@ class MainActivity : FlutterActivity() {
     // A QR scan waiting for the camera permission, then the scanner.
     private var pendingQr: Result? = null
     // An app-shortcut action from the cold-start intent, until the
-    // UI asks for it (package 9).
+    // UI asks for it (package 9). MainActivity is exported (the
+    // launcher needs it), so any app can forge this extra: only the
+    // three known actions pass, and the UI still asks the user to
+    // confirm before acting on any of them (security package 5).
     private var pendingShortcut: String? = null
+
+    private fun shortcutAction(intent: Intent?): String? =
+        intent?.getStringExtra("shortcut")?.takeIf {
+            it == "connect" || it == "disconnect" || it == "test"
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         holdPhoneUpright(resources.configuration)
         super.onCreate(savedInstanceState)
         removeOtherCards()
-        pendingShortcut = intent?.getStringExtra("shortcut")
+        pendingShortcut = shortcutAction(intent)
     }
 
     /** A tile long-press returns an already open UI to its home page. */
@@ -78,7 +86,7 @@ class MainActivity : FlutterActivity() {
         if (intent.action == TileService.ACTION_QS_TILE_PREFERENCES) {
             androidChannel?.invokeMethod("openHome", null)
         }
-        intent.getStringExtra("shortcut")?.let { action ->
+        shortcutAction(intent)?.let { action ->
             val channel = androidChannel
             if (channel != null) {
                 channel.invokeMethod("shortcutAction", action)

@@ -110,7 +110,7 @@ func TestDirectAppsFollowTheRouting(t *testing.T) {
 func TestNetworkChangeReconnects(t *testing.T) {
 	d, f := runLazyDaemon(t)
 	view, _ := d.StatusView()
-	if err := lazyEcho(t, view.Proxy.Listen, "before"); err != nil {
+	if err := lazyEcho(t, d, "before"); err != nil {
 		t.Fatal(err)
 	}
 	before := f.connects.Load()
@@ -119,7 +119,7 @@ func TestNetworkChangeReconnects(t *testing.T) {
 	if view.NetworkChangedAt.IsZero() || time.Since(view.NetworkChangedAt) > time.Minute {
 		t.Fatalf("network change time %v", view.NetworkChangedAt)
 	}
-	if err := lazyEcho(t, view.Proxy.Listen, "after"); err != nil {
+	if err := lazyEcho(t, d, "after"); err != nil {
 		t.Fatalf("after the change: %v", err)
 	}
 	if f.passes.Load() != 1 {

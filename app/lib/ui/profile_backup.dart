@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/android_core.dart';
 import '../core/core_api.dart';
+import '../core/license.dart';
 import '../core/xray_profiles.dart';
+import '../l10n/app_localizations.dart';
 import 'design.dart';
 import 'widgets.dart';
 
@@ -71,6 +73,27 @@ class ProfileBackupTile extends StatelessWidget {
       }
       return;
     }
+    // Security package 5: importing is personal-profile use,
+    // gated like clipboard/QR import (the tile itself only
+    // checks the backup entitlement). What the backup holds
+    // decides: profiles, subscriptions, groups/chains and
+    // WireGuard each need their own gate.
+    final locked =
+        (backup.profiles.isNotEmpty &&
+            !store.can(Entitlement.personalProfiles)) ||
+        (backup.subscriptions.isNotEmpty &&
+            (!store.can(Entitlement.personalProfiles) ||
+                !store.can(Entitlement.personalSubscriptions))) ||
+        ((backup.groupCount > 0 || backup.chainCount > 0) &&
+            !store.can(Entitlement.groupsChains)) ||
+        (!store.can(Entitlement.wireGuard) &&
+            backup.profiles.any((p) => p.protocol == 'wireguard'));
+    if (locked) {
+      if (context.mounted) {
+        showError(context, AppLocalizations.of(context).lockedHint);
+      }
+      return;
+    }
     final apply = await showDialog<bool>(
       context: context,
       builder: (context) => _ImportPreviewDialog(backup: backup),
@@ -85,14 +108,21 @@ class ProfileBackupTile extends StatelessWidget {
     })
     done;
     try {
-      done = store.importBackup(backup, applySettings: apply);
+      // Routing/DNS/core settings need their gate too: without
+      // it the profiles still import, the settings do not apply.
+      done = store.importBackup(
+        backup,
+        applySettings: apply && store.can(Entitlement.routingDnsCore),
+      );
     } catch (_) {
       if (context.mounted) {
         showError(context, 'That backup could not be imported.');
       }
       return;
     }
-    if (apply) await onChanged();
+    if (apply && store.can(Entitlement.routingDnsCore)) {
+      await onChanged();
+    }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -106,7 +106,11 @@ func XrayDelay(link string) (int64, error) {
 // returns the file's path (the app runs the library with it, as TunConfig).
 // The daemon need not run; the file lives in the core's data folder.
 func XrayTunConfig(dataDir string, mtu int32) (string, error) {
-	config, err := tun2socksConfig(mtu, fmt.Sprintf("127.0.0.1:%d", xrayengine.SocksPort), "", "")
+	// The inbound's per-start login (the engine is started before
+	// the tunnel, CoreService.kt); without it hev-socks5-tunnel
+	// would be refused by our own inbound.
+	user, password := xray.SocksCredentials()
+	config, err := tun2socksConfig(mtu, fmt.Sprintf("127.0.0.1:%d", xrayengine.SocksPort), user, password)
 	if err != nil {
 		return "", err
 	}

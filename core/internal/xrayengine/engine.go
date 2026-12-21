@@ -11,7 +11,6 @@ package xrayengine
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -91,11 +90,15 @@ func SetProtector(p Protector) error {
 // Engine is one running Xray instance. The zero value is ready; Start
 // replaces any instance already running.
 type Engine struct {
-	mu        sync.Mutex
-	inst      *core.Instance
-	config    []byte
-	connected atomic.Bool
-	gen       int
+	mu   sync.Mutex
+	inst *core.Instance
+	// config is the running config as started (inbound auth
+	// injected); socksUser/socksPassword are that login, for the
+	// TUN stack and the desktop upstream. Guarded by mu.
+	config                   []byte
+	socksUser, socksPassword string
+	connected                atomic.Bool
+	gen                      int
 	// probeErr is why the connection probe gave up ("" while it runs or
 	// after it succeeded); guarded by mu.
 	probeErr string
@@ -120,6 +123,12 @@ var (
 // restarted.
 func (e *Engine) Start(configJSON []byte) error {
 	ensureEgressDialer()
+	// A random login per start on every socks/http inbound that
+	// lacks one (generated and custom configs alike), so the
+	// loopback inbound is not open to any local process that
+	// knows its port. Restart reuses the stored config, whose
+	// injected login is kept, so consumers holding it stay valid.
+	configJSON, socksUser, socksPassword := injectInboundAuth(configJSON)
 	cfg, err := core.LoadConfig("json", bytes.NewReader(configJSON))
 	if err != nil {
 		return err
@@ -131,6 +140,7 @@ func (e *Engine) Start(configJSON []byte) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	prevConfig := e.config
+	prevUser, prevPassword := e.socksUser, e.socksPassword
 	e.stopLocked()
 	if err := inst.Start(); err != nil {
 		closeInstance(inst)
@@ -138,6 +148,7 @@ func (e *Engine) Start(configJSON []byte) error {
 			if prev, perr := core.StartInstance("json", prevConfig); perr == nil {
 				e.inst = prev
 				e.config = prevConfig
+				e.socksUser, e.socksPassword = prevUser, prevPassword
 				e.gen++
 				e.probeErr = ""
 				e.connected.Store(false)
@@ -148,6 +159,7 @@ func (e *Engine) Start(configJSON []byte) error {
 	}
 	e.inst = inst
 	e.config = append([]byte(nil), configJSON...)
+	e.socksUser, e.socksPassword = socksUser, socksPassword
 	e.gen++
 	e.probeErr = ""
 	e.connected.Store(false)
@@ -172,7 +184,7 @@ func (e *Engine) ProbeError() string {
 // probe budget runs out; then ProbeError says so instead of leaving
 // the UI "connecting" (and the system proxy unset) forever.
 func (e *Engine) probeConnected(gen int, configJSON []byte) {
-	port := socksPortOf(configJSON)
+	port, user, password := socksEndpointOf(configJSON)
 	if port <= 0 {
 		return
 	}
@@ -193,7 +205,7 @@ func (e *Engine) probeConnected(gen int, configJSON []byte) {
 		if remaining < attempt {
 			attempt = remaining
 		}
-		if lastErr = probeSocks(port, attempt); lastErr == nil {
+		if lastErr = probeSocks(port, user, password, attempt); lastErr == nil {
 			e.mu.Lock()
 			if e.gen == gen && e.inst != nil {
 				e.connected.Store(true)
@@ -216,29 +228,12 @@ func (e *Engine) probeConnected(gen int, configJSON []byte) {
 	e.mu.Unlock()
 }
 
-func socksPortOf(configJSON []byte) int {
-	var cfg struct {
-		Inbounds []struct {
-			Port     int    `json:"port"`
-			Protocol string `json:"protocol"`
-		} `json:"inbounds"`
+func probeSocks(port int, user, password string, timeout time.Duration) error {
+	var auth *proxy.Auth
+	if user != "" {
+		auth = &proxy.Auth{User: user, Password: password}
 	}
-	if json.Unmarshal(configJSON, &cfg) != nil {
-		return 0
-	}
-	for _, in := range cfg.Inbounds {
-		if in.Protocol == "socks" && in.Port > 0 {
-			return in.Port
-		}
-	}
-	if len(cfg.Inbounds) > 0 {
-		return cfg.Inbounds[0].Port
-	}
-	return 0
-}
-
-func probeSocks(port int, timeout time.Duration) error {
-	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, proxy.Direct)
+	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), auth, proxy.Direct)
 	if err != nil {
 		return err
 	}
@@ -407,12 +402,26 @@ func (e *Engine) Restart() error {
 	return e.Start(cfg)
 }
 
+// SocksCredentials is the running instance's socks inbound login
+// (injected at Start, or the custom config's own); "","" while
+// stopped or when the config has no socks/http inbound. The TUN
+// stack and the desktop upstream dial with it.
+func (e *Engine) SocksCredentials() (user, password string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.inst == nil {
+		return "", ""
+	}
+	return e.socksUser, e.socksPassword
+}
+
 // Stop shuts the instance down; safe when not running.
 func (e *Engine) Stop() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.stopLocked()
 	e.config = nil
+	e.socksUser, e.socksPassword = "", ""
 	e.gen++
 }
 
@@ -510,12 +519,16 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 	if err := tcpPrecheck(p); err != nil {
 		return -1, err
 	}
-	inst, port, err := startThrowaway(p)
+	inst, port, user, password, err := startThrowaway(p)
 	if err != nil {
 		return -1, err
 	}
 	defer inst.Close()
-	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), nil, proxy.Direct)
+	var auth *proxy.Auth
+	if user != "" {
+		auth = &proxy.Auth{User: user, Password: password}
+	}
+	dialer, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", port), auth, proxy.Direct)
 	if err != nil {
 		return -1, err
 	}
@@ -534,13 +547,13 @@ func MeasureDelay(link string, timeout time.Duration) (int64, error) {
 // startThrowaway starts a throwaway instance on a free loopback port,
 // retrying with a fresh port when the chosen one is taken between
 // probing and binding (TOCTOU).
-func startThrowaway(p *xrayprofile.Profile) (*core.Instance, int, error) {
+func startThrowaway(p *xrayprofile.Profile) (*core.Instance, int, string, string, error) {
 	ensureEgressDialer()
 	var lastErr error
 	for attempt := 0; attempt < 5; attempt++ {
 		port, err := freePort()
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, "", "", err
 		}
 		cfg, err := xrayprofile.BuildConfig(p, xrayprofile.ConfigOptions{
 			SocksPort: port,
@@ -548,18 +561,22 @@ func startThrowaway(p *xrayprofile.Profile) (*core.Instance, int, error) {
 			NoStats:   true,
 		})
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, "", "", err
 		}
+		// Even a throwaway delay-test inbound gets a login: it
+		// lives for seconds on a guessable-free port, but no
+		// loopback listener of ours is left open.
+		cfg, user, password := injectInboundAuth(cfg)
 		inst, err := core.StartInstance("json", cfg)
 		if err == nil {
-			return inst, port, nil
+			return inst, port, user, password, nil
 		}
 		lastErr = err
 		if !strings.Contains(err.Error(), "address already in use") {
-			return nil, 0, err
+			return nil, 0, "", "", err
 		}
 	}
-	return nil, 0, lastErr
+	return nil, 0, "", "", lastErr
 }
 
 // tcpPrecheck is PattNG's reachability gate before the real-delay test:

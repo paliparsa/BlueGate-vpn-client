@@ -470,6 +470,38 @@ void main() {
       expect(store.aetherCatalog?.items ?? const [], isEmpty);
       expect(store.can(Entitlement.connectBlueGate), isFalse);
     });
+    test('ambiguous switch failure does not resurrect old gates', () async {
+      // Security package 5: the switch call's answer was lost
+      // (proxy 502, not the license API): the shop may already
+      // have switched, so the old entitlement must not come back.
+      final store = licensedStore();
+      expect(store.can(Entitlement.connectBlueGate), isTrue);
+      await expectLater(
+        switchLicenseTo(
+          deadCore(),
+          store,
+          'l2',
+          client: clientAnswering(502, '<html>bad gateway</html>'),
+        ),
+        throwsA(isA<LicenseException>()),
+      );
+      expect(store.entitlementState, isNull);
+      expect(store.can(Entitlement.connectBlueGate), isFalse);
+      expect(store.licenseToken, 'tok-1');
+
+      // A definitive shop refusal did not switch: old gates stay.
+      final refused = licensedStore();
+      await expectLater(
+        switchLicenseTo(
+          deadCore(),
+          refused,
+          'l2',
+          client: clientAnswering(503, {'ok': false, 'error': 'busy'}),
+        ),
+        throwsA(isA<LicenseException>()),
+      );
+      expect(refused.can(Entitlement.connectBlueGate), isTrue);
+    });
   });
 
   group('locked card message', () {

@@ -199,6 +199,8 @@ type Daemon struct {
 	// Updater installs new versions of the desktop app (update.go); nil
 	// when this copy does not update itself (update.Supported).
 	Updater *update.Manager
+	// proxyAuth is the main listener's effective login (proxyauth.go).
+	proxyAuth proxyAuth
 	// tun is the TUN mode's listener and state (tun.go).
 	tun struct {
 		mu             sync.Mutex
@@ -683,7 +685,8 @@ func (d *Daemon) ProxyEndpoint() (addr, user, password string) {
 	cfg := d.config()
 	engine := d.currentEngine()
 	if engine == nil {
-		return "", cfg.Proxy.Username, cfg.Proxy.Password
+		user, password = d.effectiveProxyCredentials(cfg, false)
+		return "", user, password
 	}
 	addr = engine.listener.Addr().String()
 	if host, port, err := net.SplitHostPort(addr); err == nil {
@@ -691,9 +694,11 @@ func (d *Daemon) ProxyEndpoint() (addr, user, password string) {
 			addr = net.JoinHostPort("127.0.0.1", port)
 		}
 	}
-	// The login that engine's server was built with: a new one in the
-	// config takes effect when the engine restarts.
-	return addr, engine.cfg.Proxy.Username, engine.cfg.Proxy.Password
+	// The login that engine's server was built with (the user's, or
+	// the per-daemon random one): a new one in the config takes
+	// effect when the engine restarts.
+	user, password = engineProxyCredentials(engine)
+	return addr, user, password
 }
 
 // NetworkChanged takes the phone's network state from Android: up after a
@@ -1285,8 +1290,13 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 
 	logx.Verbose.Store(next.Logging.Verbose || d.forceVerbose)
 	d.mgr.SetPolicy(accounts.Policy{ThresholdPercent: next.Accounts.SwitchThresholdPercent})
+	// Crossing into/out of system-proxy "set" flips whether the
+	// main listener may enforce its random login (proxyauth.go);
+	// the running listener must be rebuilt for the new rule.
+	authRuleChanged := next.Proxy.Username == "" &&
+		(next.SystemProxy.Mode == config.SystemProxySet) != (prev.SystemProxy.Mode == config.SystemProxySet)
 	change := settingsChange{
-		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network || !reflect.DeepEqual(next.Engine, prev.Engine),
+		restartEngine:    next.Proxy != prev.Proxy || next.Network != prev.Network || !reflect.DeepEqual(next.Engine, prev.Engine) || authRuleChanged,
 		restartDashboard: !d.privateDashboard && next.Dashboard.Listen != prev.Dashboard.Listen,
 	}
 	logx.Info("settings saved restart_proxy=%v restart_dashboard=%v", change.restartEngine, change.restartDashboard)

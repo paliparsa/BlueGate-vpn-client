@@ -163,7 +163,7 @@ class FxaWebChannel {
   var onChannel = function (e) {
     var d = e.detail;
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
-    if (d && d.message) send({ kind: 'webchannel', origin: location.origin, detail: d });
+    if (d && d.message) send({ kind: 'webchannel', detail: d });
   };
   window.addEventListener('WebChannelMessageToChrome', onChannel);
   document.addEventListener('WebChannelMessageToChrome', onChannel);
@@ -177,7 +177,13 @@ class FxaWebChannel {
 
   /// A message from the injected JavaScript: a JSON string (webview_flutter's
   /// channel) or an already decoded map (WebView2's web messages).
-  void handle(Object? raw) {
+  ///
+  /// Security package 5: the sender-declared origin field is not
+  /// trusted (any frame can post a forged one) and is ignored.
+  /// [currentUrl] is the caller-verified main-frame URL; the
+  /// message counts only while that is accounts.firefox.com.
+  void handle(Object? raw, {required String? currentUrl}) {
+    if (!isFirefoxAccountsUrl(currentUrl)) return;
     Object? m = raw;
     if (m is String) {
       try {
@@ -187,7 +193,6 @@ class FxaWebChannel {
       }
     }
     if (m is! Map || m['kind'] != 'webchannel') return;
-    if (m['origin'] != 'https://accounts.firefox.com') return;
     _webchannel(m['detail']);
   }
 
@@ -353,6 +358,9 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
     await c.addScriptToExecuteOnDocumentCreated(
       FxaWebChannel.hookJs('window.chrome.webview.postMessage(o);'),
     );
+    // WebView2's Source is the main frame's URL: subframe
+    // navigation never changes it, so it cannot spoof the
+    // accounts origin the channel check relies on.
     _urlSub = c.url.listen((url) {
       _currentUrl = url;
       if (!signInNavigationAllowed(Uri.parse(url))) {
@@ -361,7 +369,7 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
       }
     });
     _messages = c.webMessage.listen((m) {
-      if (isFirefoxAccountsUrl(_currentUrl)) _channel.handle(m);
+      _channel.handle(m, currentUrl: _currentUrl);
     });
     c.loadingState.listen((s) {
       if (mounted && s == ww.LoadingState.navigationCompleted) {
@@ -397,16 +405,26 @@ class _BrowserSignInPageState extends State<BrowserSignInPage> {
       ..addJavaScriptChannel(
         'BlueGateFxa',
         onMessageReceived: (m) {
-          if (isFirefoxAccountsUrl(_currentUrl)) _channel.handle(m.message);
+          _channel.handle(m.message, currentUrl: _currentUrl);
         },
       )
       ..setNavigationDelegate(
         wf.NavigationDelegate(
-          onNavigationRequest: (request) =>
-              !request.isMainFrame ||
-                  signInNavigationAllowed(Uri.parse(request.url))
-              ? wf.NavigationDecision.navigate
-              : wf.NavigationDecision.prevent,
+          onNavigationRequest: (request) {
+            // Only a main-frame navigation may move the URL the
+            // channel check trusts; a subframe (captcha, Google)
+            // navigating must never spoof the accounts origin.
+            if (!request.isMainFrame) {
+              return wf.NavigationDecision.navigate;
+            }
+            if (!signInNavigationAllowed(Uri.parse(request.url))) {
+              return wf.NavigationDecision.prevent;
+            }
+            _currentUrl = request.url;
+            return wf.NavigationDecision.navigate;
+          },
+          // onPageStarted/onPageFinished are main-frame callbacks
+          // on both platforms (redirects included).
           onPageStarted: (url) {
             _currentUrl = url;
             if (isFirefoxAccountsUrl(url)) c.runJavaScript(hook);
