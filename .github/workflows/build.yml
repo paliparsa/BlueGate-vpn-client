@@ -222,20 +222,26 @@ jobs:
           channel: stable
           cache: true
       # Dependencies only: no build outputs, daemon state, locks, signing
-      # files, APKs, or core.aar. Saved explicitly after Build below, even
-      # when Maven rate-limits the job, so partial downloads are reused.
+      # files, APKs, or core.aar. Keep the complete module metadata and
+      # resource caches, not just descriptors: without them Gradle still
+      # sends HEAD requests to Maven Central on an exact cache hit and a
+      # 429 can fail the build before compilation. Saved explicitly after
+      # Build below, even when Maven rate-limits the job, so partial
+      # downloads are reused.
       - name: Restore Android dependency cache
         id: android-cache
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2/files-2.1
-            ~/.gradle/caches/modules-2/metadata-*/descriptors
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/caches/modules-2/resources-*
             ~/.gradle/wrapper/dists
             ~/.pub-cache/hosted
             ~/.pub-cache/hosted-hashes
-          key: android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/**/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          key: android-deps-v2-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/**/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: |
+            android-deps-v2-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
             android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
       - name: Cache gomobile
         id: gomobile-cache
@@ -291,6 +297,7 @@ jobs:
         env:
           # The key the build profile is built with, when there is one.
           BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          ANDROID_CACHE_EXACT_HIT: ${{ steps.android-cache.outputs.cache-hit }}
         run: |
           v="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' app/pubspec.yaml)"
           mkdir -p app/android/app/libs
@@ -343,9 +350,28 @@ jobs:
           mkdir -p app/android/app/src/main/assets/aether
           cp -r third_party/aether/android-arm64-v8a/LICENSES app/android/app/src/main/assets/aether/LICENSES
           cd app
-          flutter pub get --enforce-lockfile
           mkdir -p ../out
+          offline_init="$HOME/.gradle/init.d/bluegate-offline.gradle"
+          set_gradle_offline() {
+            if [ "$1" = offline ]; then
+              mkdir -p "$(dirname "$offline_init")"
+              printf '%s\n' 'gradle.startParameter.offline = true' > "$offline_init"
+            else
+              rm -f "$offline_init"
+              # Do not let a daemon started for the offline attempt serve
+              # the online fallback with stale start parameters.
+              (cd android && ./gradlew --stop >/dev/null 2>&1) || true
+            fi
+          }
           build_apks() {
+            mode="$1"
+            rm -f ../out/BlueGate-VPN-Android-*.apk
+            set_gradle_offline "$mode"
+            if [ "$mode" = offline ]; then
+              flutter pub get --offline --enforce-lockfile || return
+            else
+              flutter pub get --enforce-lockfile || return
+            fi
             flutter build apk --release --split-per-abi --dart-define=APP_VERSION=$v &&
             for abi in arm64-v8a armeabi-v7a x86_64; do
               cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../out/BlueGate-VPN-Android-$abi.apk" || return
@@ -353,29 +379,50 @@ jobs:
             flutter build apk --release --dart-define=APP_VERSION=$v &&
             cp build/app/outputs/flutter-apk/app-release.apk ../out/BlueGate-VPN-Android-universal.apk
           }
-          attempt=1
           # Without pipefail the pipeline reports tee's success and masks a
-          # failed Gradle build (e.g. Google Maven HTTP 429), so the retry
-          # below never runs and Verify APKs sees an empty out/.
+          # failed Gradle build (e.g. Maven HTTP 429), so the retry below
+          # never runs and Verify APKs sees an empty out/.
           set -o pipefail
-          while true; do
-            log="$RUNNER_TEMP/android-build-$attempt.log"
-            if build_apks 2>&1 | tee "$log"; then
-              break
-            fi
-            if [ "$attempt" -ge 3 ] || ! grep -Eiq '429|Too Many Requests|Could not GET|Connection reset|timed out|Temporary failure|Network is unreachable' "$log"; then
+          if [ "$ANDROID_CACHE_EXACT_HIT" = true ]; then
+            echo "Exact Android dependency cache hit; trying offline first."
+            log="$RUNNER_TEMP/android-build-offline.log"
+            if build_apks offline 2>&1 | tee "$log"; then
+              set_gradle_offline online
+            elif grep -Eiq 'No cached version|available for offline mode|Could not resolve|Failed to resolve|offline mode|not in cache|Could not find.*in cache' "$log"; then
+              echo "Offline cache is incomplete; falling back to online dependency resolution."
+              set_gradle_offline online
+            else
+              set_gradle_offline online
               exit 1
             fi
-            if [ "$attempt" -eq 1 ]; then delay=60; else delay=180; fi
-            echo "Android dependency download hit a network/rate-limit error; retrying in ${delay}s (attempt $((attempt + 1))/3)."
-            sleep "$delay"
-            attempt=$((attempt + 1))
-          done
+          fi
+          if [ ! -f ../out/BlueGate-VPN-Android-universal.apk ]; then
+            attempt=1
+            while true; do
+              log="$RUNNER_TEMP/android-build-online-$attempt.log"
+              if build_apks online 2>&1 | tee "$log"; then
+                break
+              fi
+              if [ "$attempt" -ge 4 ] || ! grep -Eiq '429|Too Many Requests|Could not GET|Could not HEAD|Connection reset|timed out|Temporary failure|Network is unreachable' "$log"; then
+                exit 1
+              fi
+              case "$attempt" in
+                1) delay=120 ;;
+                2) delay=300 ;;
+                *) delay=600 ;;
+              esac
+              echo "Android dependency download hit a network/rate-limit error; retrying in ${delay}s (attempt $((attempt + 1))/4)."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          fi
       - name: Prepare Android dependency cache paths
         if: always() && steps.android-cache.outputs.cache-hit != 'true'
         run: |
+          (cd app/android && ./gradlew --stop >/dev/null 2>&1) || true
           mkdir -p ~/.gradle/caches/modules-2/files-2.1
-          mkdir -p ~/.gradle/caches/modules-2/metadata-cache/descriptors
+          mkdir -p ~/.gradle/caches/modules-2/metadata-cache
+          mkdir -p ~/.gradle/caches/modules-2/resources-cache
           mkdir -p ~/.gradle/wrapper/dists
           mkdir -p ~/.pub-cache/hosted ~/.pub-cache/hosted-hashes
           du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists ~/.pub-cache 2>/dev/null || true
@@ -385,7 +432,8 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2/files-2.1
-            ~/.gradle/caches/modules-2/metadata-*/descriptors
+            ~/.gradle/caches/modules-2/metadata-*
+            ~/.gradle/caches/modules-2/resources-*
             ~/.gradle/wrapper/dists
             ~/.pub-cache/hosted
             ~/.pub-cache/hosted-hashes
