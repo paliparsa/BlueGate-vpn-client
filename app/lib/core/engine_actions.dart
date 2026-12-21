@@ -24,7 +24,12 @@ bool engineOn(CoreController core, XrayProfileStore store) {
     // the core status names it; a proxy still on the previous engine
     // is not Psiphon connected.
     final status = core.status;
-    return (status?.proxyOn ?? false) && (status?.engine.isAether ?? false);
+    // Probing/rolling-back is not connected: only a passed session
+    // probe counts (an old core without the phase falls back).
+    final phase = status?.aetherPhase ?? '';
+    return (status?.proxyOn ?? false) &&
+        (status?.engine.isAether ?? false) &&
+        (phase.isEmpty || phase == 'connected');
   }
   if (Platform.isAndroid) return store.xrayOn && store.xrayProbed;
   final status = core.status;
@@ -71,10 +76,10 @@ ConnectionPhase connectionPhase(
   // before that engine exists, so identity alone proves it.
   final aetherReady =
       store.mode != EngineMode.aether ||
-      Platform.isAndroid ||
       ((status?.engine.isAether ?? false) &&
           status!.engine.appliedIdentity.isNotEmpty &&
-          status.engine.appliedIdentity == status.engine.desiredIdentity);
+          status.engine.appliedIdentity == status.engine.desiredIdentity &&
+          (status.aetherPhase.isEmpty || status.aetherPhase == 'connected'));
   if ((on || (status?.proxyOn ?? false)) &&
       !Platform.isAndroid &&
       (!desktopReady || !xrayReady || !aetherReady) &&
@@ -89,8 +94,16 @@ ConnectionPhase connectionPhase(
     _desktopConnectingSince ??= at;
     // Psiphon may legitimately take minutes to come up (its ready
     // timeout is 180s); the other engines settle far sooner.
-    final bound = store.mode == EngineMode.aether
-        ? const Duration(seconds: 210)
+    final deadlineMs = status?.aetherDeadlineAtMs ?? 0;
+    final bound = store.mode == EngineMode.aether && deadlineMs > 0
+        ? Duration(
+            milliseconds:
+                deadlineMs -
+                _desktopConnectingSince!.millisecondsSinceEpoch +
+                30000,
+          )
+        : store.mode == EngineMode.aether
+        ? const Duration(seconds: 330)
         : const Duration(seconds: 40);
     if (at.difference(_desktopConnectingSince!) > bound) {
       connectionMachine.observe(false);
@@ -120,6 +133,34 @@ ConnectionPhase connectionPhase(
   );
 }
 
+/// A running Aether connect wait that a disconnect/mode switch can
+/// cancel at once instead of queueing behind minutes of probing.
+class _AetherWait {
+  bool cancelled = false;
+}
+
+_AetherWait? _aetherWait;
+
+/// Cancels a probing Aether connect now: the Dart wait ends, the
+/// core operation is cancelled (no rollback), and the proxy is
+/// turned off. Fire-and-forget; the queued machine operation then
+/// settles the final state.
+void _cancelAetherConnect(CoreController core) {
+  _aetherWait?.cancelled = true;
+  unawaited(() async {
+    try {
+      await core.call((api) => api.cancelAetherOperation());
+    } on Object {
+      // The power-off below still stops the session.
+    }
+    try {
+      await core.call((api) => api.setPower(false));
+    } on Object {
+      // The queued disconnect retries through the machine.
+    }
+  }());
+}
+
 /// Turns the current mode's engine on or off through the shared
 /// state machine. Repeated identical taps coalesce into the one
 /// running operation; only the latest queued intent runs next, so
@@ -134,6 +175,11 @@ Future<void> setEngineOn(
   String? key,
 }) {
   final phase = connectionPhase(core, store);
+  if (!on && connectionMachine.busy && store.mode == EngineMode.aether) {
+    // Disconnect during a Psiphon/WG connect cancels the probe at
+    // once; it must not queue behind the whole candidate+rollback.
+    _cancelAetherConnect(core);
+  }
   if (!restart && !connectionMachine.busy) {
     if (on && phase == ConnectionPhase.connected) return Future.value();
     if (!on && phase == ConnectionPhase.disconnected) {
@@ -416,12 +462,17 @@ Future<void> _setEngineOnNow(
     } else {
       await core.setOn(true);
     }
-    if (!await _waitEngineApplied(
+    final wait = _AetherWait();
+    _aetherWait = wait;
+    final applied = await _waitEngineApplied(
       core,
       desired,
       requireRunning: false,
       longWait: true,
-    )) {
+      cancelWait: wait,
+    );
+    if (identical(_aetherWait, wait)) _aetherWait = null;
+    if (!applied) {
       throw const CoreApiException(
         0,
         'Connection failed: the selected engine did not start. '
@@ -536,48 +587,72 @@ Future<void> _setEngineOnNow(
 }
 
 /// Waits until the core reports the desired engine identity applied
-/// (and, for Xray, running). False on timeout: the caller fails
-/// clearly instead of showing connected on whatever engine happens
-/// to be up. A core too old to report identity never matches.
+/// (and, for Xray, running; for Aether, the session probe passed).
+/// False on timeout/cancel/failure: the caller fails clearly
+/// instead of showing connected on whatever engine happens to be
+/// up. The Aether wait follows the operation deadline the core
+/// publishes (candidate + rollback caps + cleanup), never a fixed
+/// shorter guess, and fails fast when the session errors.
 Future<bool> _waitEngineApplied(
   CoreController core,
   XrayEngineInfo desired, {
   required bool requireRunning,
   bool longWait = false,
+  _AetherWait? cancelWait,
 }) async {
-  // Xray's probe budget is 30s in the core; wait past it so its clear
-  // probe error, not a shorter app timeout, ends a dead config.
-  // Psiphon's ready timeout is 180s, so its wait is longer still.
-  final tries = longWait ? 1050 : (requireRunning ? 175 : 75);
-  for (var i = 0; i < tries; i++) {
+  final started = DateTime.now();
+  var bound = longWait
+      ? const Duration(seconds: 330)
+      : requireRunning
+      ? const Duration(seconds: 35)
+      : const Duration(seconds: 15);
+  while (true) {
+    if (cancelWait?.cancelled ?? false) return false;
     await core.refresh();
     final status = core.status;
     final engine = status?.engine;
+    if (longWait && (status?.aetherDeadlineAtMs ?? 0) > 0) {
+      // Coordinated deadline + grace for the terminal publish.
+      final until = DateTime.fromMillisecondsSinceEpoch(
+        status!.aetherDeadlineAtMs,
+      ).add(const Duration(seconds: 30));
+      final remaining = until.difference(started);
+      if (remaining > bound) bound = remaining;
+    }
     if (requireRunning && (engine?.probeError.isNotEmpty ?? false)) {
       throw CoreApiException(
         0,
         'Connection failed: ${engine!.probeError}. Please try another config.',
       );
     }
+    final aetherConnected =
+        !longWait ||
+        (status?.aetherPhase.isEmpty ?? true) ||
+        status?.aetherPhase == 'connected';
     if ((status?.proxyOn ?? false) &&
         engine != null &&
         engine.mode == desired.mode &&
         engine.appliedMatches(desired) &&
+        aetherConnected &&
         (!requireRunning || (engine.running && engine.probeOk))) {
       return true;
     }
-    // The desired engine was applied and the core already gave up:
-    // fail now instead of waiting out the whole budget.
+    // Fail fast: the desired engine was applied and the core/session
+    // already gave up (probe failed, cancelled, engine died).
     if (longWait &&
         engine != null &&
         engine.mode == desired.mode &&
         engine.appliedMatches(desired) &&
-        status?.state.phase == Phase.error) {
+        (status?.state.phase == Phase.error ||
+            status?.aetherPhase == 'error' ||
+            (status?.aetherPhase == 'stopped' &&
+                (status?.aetherErrorCode.isNotEmpty ?? false)) ||
+            (status?.connectFailure.isNotEmpty ?? false))) {
       return false;
     }
+    if (DateTime.now().difference(started) >= bound) return false;
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
-  return false;
 }
 
 /// Switches the mode through the same state machine, so it can
@@ -591,6 +666,11 @@ Future<void> switchEngineMode(
 ) {
   if (store.mode == next) return Future.value();
   connectionPhase(core, store);
+  if (connectionMachine.busy &&
+      store.mode == EngineMode.aether &&
+      next != EngineMode.aether) {
+    _cancelAetherConnect(core);
+  }
   final wasOn = connectionMachine.desiredOn;
   return connectionMachine.run('mode:${next.name}', wasOn, () async {
     await _switchEngineModeNow(core, store, next, wasOn: wasOn);
@@ -654,12 +734,17 @@ Future<void> _switchEngineModeNow(
       EngineMode.aether => await core.call((api) => api.setEngine('aether')),
       EngineMode.mozilla => await core.call((api) => api.setEngine('mozilla')),
     };
-    if (!await _waitEngineApplied(
+    final wait = next == EngineMode.aether ? _AetherWait() : null;
+    if (wait != null) _aetherWait = wait;
+    final applied = await _waitEngineApplied(
       core,
       desired,
       requireRunning: next == EngineMode.xray,
       longWait: next == EngineMode.aether,
-    )) {
+      cancelWait: wait,
+    );
+    if (identical(_aetherWait, wait)) _aetherWait = null;
+    if (!applied) {
       throw const CoreApiException(
         0,
         'Connection failed: the selected engine did not start. '

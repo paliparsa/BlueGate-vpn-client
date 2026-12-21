@@ -64,8 +64,11 @@ type proxyEngine struct {
 	// Mozilla mode. xrayProfile is the profile it runs (no link kept).
 	xray *xrayengine.Engine
 	// aetherStop stops the Aether session (aether mode).
-	aetherStop  func()
-	xrayProfile *xrayprofile.Profile
+	aetherStop func()
+	// aetherGeneration is the session operation this engine's
+	// connect started (0 in other modes).
+	aetherGeneration uint64
+	xrayProfile      *xrayprofile.Profile
 	// generation and identity are the desired pair this engine was
 	// started for (Daemon.engineGeneration/engineIdentity at start).
 	generation uint64
@@ -75,6 +78,12 @@ type proxyEngine struct {
 	// the first wake replaces with the real one.
 	selected        proxy.Candidate
 	selectionSource string
+}
+
+// routedOnly: the engine carries traffic through its routed opener
+// with no Mozilla controller to wake (Xray, Aether).
+func (e *proxyEngine) routedOnly() bool {
+	return e.xray != nil || e.transport == "aether"
 }
 
 // selection returns the engine's location and how it was chosen.

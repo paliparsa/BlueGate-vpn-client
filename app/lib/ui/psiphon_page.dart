@@ -97,6 +97,8 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     'authorized_config_invalid' ||
     'authorized_config_expired' ||
     'dedicated_broken' => l.psiphonErrorConfig,
+    'cancelled' => l.psiphonCancelled,
+    'engine_exited' => l.psiphonErrorStart,
     'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
     'engine_start_failed' => l.psiphonErrorStart,
     'warp_key_register_failed' ||
@@ -105,6 +107,20 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     _ => l.psiphonErrorGeneric,
   };
 }
+
+/// The safe operation detail code in the user's words.
+String psiphonDetailText(AppLocalizations l, String detail) => switch (detail) {
+  'queued' => l.psiphonDetailQueued,
+  'stopping-previous' => l.psiphonDetailStopping,
+  'starting-engine' => l.psiphonDetailStarting,
+  'scanning' => l.psiphonDetailScanning,
+  'handshake' => l.psiphonDetailHandshake,
+  'exit-loc' => l.psiphonDetailExitLoc,
+  'probing' => l.psiphonDetailProbing,
+  'rolling-back' => l.psiphonDetailRollingBack,
+  'cancelling' => l.psiphonDetailCancelling,
+  _ => l.stateConnecting,
+};
 
 class _PsiphonPageState extends State<PsiphonPage> {
   AetherStatus? _status;
@@ -233,7 +249,13 @@ class _PsiphonPageState extends State<PsiphonPage> {
         status = await _core.call((api) => api.saveAetherSettings(next));
       }
       if (mounted) setState(() => _status = status);
-      return null;
+      // A live country/protocol/pencil switch runs in the core;
+      // wait for its terminal state by polling (the UI stays
+      // responsive and Cancel/Back can stop it), following the
+      // operation deadline the core published.
+      final outcome = await _waitOperation(status);
+      if (outcome == null) return null;
+      return psiphonErrorText(l, outcome);
     } on CoreApiException catch (e) {
       await _fetch();
       return psiphonErrorText(l, e.message);
@@ -249,6 +271,49 @@ class _PsiphonPageState extends State<PsiphonPage> {
         });
         _schedulePoll();
       }
+    }
+  }
+
+  /// Polls until operation [started] finishes; returns its error
+  /// code, or null on success. A disconnected save starts no
+  /// operation and succeeds at once.
+  Future<String?> _waitOperation(AetherStatus started) async {
+    if (!started.operationBusy) return null;
+    final gen = started.operationGeneration;
+    final deadline = started.deadlineAtMs > 0
+        ? DateTime.fromMillisecondsSinceEpoch(started.deadlineAtMs)
+              .add(const Duration(seconds: 30))
+        : DateTime.now().add(const Duration(seconds: 330));
+    var status = started;
+    while (status.operationBusy && status.operationGeneration == gen) {
+      if (DateTime.now().isAfter(deadline)) return 'connection_probe_failed';
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      try {
+        status = await _core.call((api) => api.aetherStatus());
+      } on Object {
+        continue; // the shell shows a lost core; keep waiting
+      }
+      if (mounted) setState(() => _status = status);
+    }
+    if (status.phase == 'connected' && status.errorCode.isEmpty) {
+      return null;
+    }
+    if (status.errorCode.isNotEmpty) return status.errorCode;
+    return status.phase == 'connected' ? null : 'connection_failed';
+  }
+
+  /// Cancel/Stop for a running connect or save: cancels the core
+  /// operation at once (no rollback) and, for a connect, turns the
+  /// engine off through the machine.
+  Future<void> _cancelOperation() async {
+    try {
+      final status = await _core.call((api) => api.cancelAetherOperation());
+      if (mounted) setState(() => _status = status);
+    } on Object {
+      // Disconnect below still stops the session.
+    }
+    if (connectionMachine.desiredOn) {
+      unawaited(setEngineOn(_core, _store, false));
     }
   }
 
@@ -374,6 +439,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
           settings: settings,
           protocolLabel: psiphonProtocolLabel(protocol),
           onSave: _savePencil,
+          onCancel: _cancelOperation,
           catalogBase: _store.selectedAetherCatalogItem?.baseSettings,
           catalogRemark: _store.selectedAetherCatalogItem?.remark,
         ),
@@ -388,7 +454,11 @@ class _PsiphonPageState extends State<PsiphonPage> {
 
   Future<void> _toggle() async {
     final l = AppLocalizations.of(context);
-    if (_busy) return;
+    if (_busy || (_status?.operationBusy ?? false)) {
+      // The button reads Cancel while connecting/saving.
+      await _cancelOperation();
+      return;
+    }
     if (!_aetherOn) {
       // A catalog update that landed while the tab was closed
       // applies before connecting, never after.
@@ -487,6 +557,24 @@ class _PsiphonPageState extends State<PsiphonPage> {
   }
 
   Future<void> _renewKey() async {
+    // The core runs renewal in the background; _runAction returns
+    // when it starts, so wait for its terminal state here.
+    await _renewKeyInner();
+    final deadline = DateTime.now().add(const Duration(minutes: 4));
+    while (mounted &&
+        (_status?.actions.renewWarpKey.busy ?? false) &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await _fetch();
+    }
+    if (!mounted) return;
+    final renew = _status?.actions.renewWarpKey;
+    if (renew?.state == 'error' || renew?.state == 'cancelled') {
+      showError(context, AppLocalizations.of(context).psiphonRenewFailed);
+    }
+  }
+
+  Future<void> _renewKeyInner() async {
     final l = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
@@ -621,7 +709,7 @@ class _PsiphonPageState extends State<PsiphonPage> {
           on: _aetherOn,
           busy: busy,
           error: _error,
-          onToggle: _busy ? null : _toggle,
+          onToggle: _toggle,
           catalogRemark: _store.selectedAetherCatalogItem?.remark,
         ),
         if (_store.aetherCatalogItems.isNotEmpty) ...[
@@ -935,21 +1023,21 @@ class _StatusCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final phase = status.phase;
     final connecting =
-        busy && !on ||
+        status.operationBusy ||
         phase == 'starting' ||
         phase == 'probing' ||
         phase == 'rolling-back';
-    final label = on
-        ? l.stateConnected
-        : connecting
+    final label = connecting
         ? l.stateConnecting
+        : on
+        ? l.stateConnected
         : phase == 'error'
         ? l.stateError
         : l.stateOff;
-    final kind = on
-        ? BgStatusKind.connected
-        : connecting
+    final kind = connecting
         ? BgStatusKind.busy
+        : on
+        ? BgStatusKind.connected
         : phase == 'error'
         ? BgStatusKind.error
         : BgStatusKind.idle;
@@ -1005,7 +1093,17 @@ class _StatusCard extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            if (connecting) ...[
+              const SizedBox(height: 4),
+              Text(
+                psiphonDetailText(l, status.detail),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (on &&
+                !connecting &&
                 status.actualRegion.isNotEmpty &&
                 settings.route != 'warp') ...[
               const SizedBox(height: 4),
@@ -1016,7 +1114,7 @@ class _StatusCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (errorText != null && !on) ...[
+            if (errorText != null && !on && !connecting) ...[
               const SizedBox(height: 8),
               Text(
                 errorText,
@@ -1028,7 +1126,13 @@ class _StatusCard extends StatelessWidget {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: on
+              child: connecting
+                  ? OutlinedButton.icon(
+                      onPressed: onToggle,
+                      icon: const Icon(Icons.close_rounded),
+                      label: Text(l.cancel),
+                    )
+                  : on
                   ? OutlinedButton.icon(
                       onPressed: onToggle,
                       icon: const Icon(Icons.power_settings_new_rounded),
@@ -1042,9 +1146,7 @@ class _StatusCard extends StatelessWidget {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.power_settings_new_rounded),
-                      label: Text(
-                        connecting ? l.stateConnecting : l.psiphonConnect,
-                      ),
+                      label: Text(l.psiphonConnect),
                     ),
             ),
           ],

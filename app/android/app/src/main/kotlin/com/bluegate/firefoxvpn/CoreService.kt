@@ -16,6 +16,7 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.security.keystore.KeyGenParameterSpec
@@ -48,13 +49,24 @@ import java.util.concurrent.atomic.AtomicBoolean
 class CoreService : VpnService() {
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * The country/notification watcher runs here, never on the main
+     * looper: its Mobile bridge calls must not freeze the UI while
+     * a Psiphon/WG switch probes or rolls back in the core.
+     */
+    private val watchThread = HandlerThread("core-watch").apply { start() }
+    private val watch = Handler(watchThread.looper)
+
     /** The country the notification shows; "" for "Connecting…", NO_NETWORK for none. */
+    @Volatile
     private var shownCountry: String? = null
 
     /** The local proxy the notification names (proxy mode); "" for none. */
+    @Volatile
     private var shownProxy = ""
 
     /** The speed the notification shows (the user's choice); "" for none. */
+    @Volatile
     private var shownSpeed = ""
 
     /** Android reported that no network is connected (no Wi-Fi, no mobile data). */
@@ -104,7 +116,7 @@ class CoreService : VpnService() {
                     shownSpeed = ""
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(code))
                 }
-                main.postDelayed(this, COUNTRY_POLL_MS)
+                watch.postDelayed(this, COUNTRY_POLL_MS)
                 return
             }
             if (!mobile.Mobile.running()) {
@@ -146,7 +158,7 @@ class CoreService : VpnService() {
                 checkSuggested()
             }
             // The speed changes all the time: shown, it is read more often.
-            main.postDelayed(this, if (showSpeed(this@CoreService)) SPEED_POLL_MS else COUNTRY_POLL_MS)
+            watch.postDelayed(this, if (showSpeed(this@CoreService)) SPEED_POLL_MS else COUNTRY_POLL_MS)
         }
     }
 
@@ -235,9 +247,9 @@ class CoreService : VpnService() {
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .build()
-                connectivity.registerBestMatchingNetworkCallback(request, callback, main)
+                connectivity.registerBestMatchingNetworkCallback(request, callback, watch)
             } else {
-                connectivity.registerDefaultNetworkCallback(callback)
+                connectivity.registerDefaultNetworkCallback(callback, watch)
             }
             networkCallback = callback
             // With no network at all the callback reports nothing: say so now.
@@ -266,8 +278,8 @@ class CoreService : VpnService() {
     /** Shows the network state in the notification now, not at the next poll. */
     private fun refreshNotification() {
         if (destroyed) return
-        main.removeCallbacks(watchCountry)
-        main.post(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watch.post(watchCountry)
     }
 
     private fun stopWatchingNetwork() {
@@ -373,8 +385,8 @@ class CoreService : VpnService() {
             offline = reportedDown
             QuickTile.refresh(this)
             ConnectWidget.updateAll(this)
-            main.removeCallbacks(watchCountry)
-            main.post(watchCountry)
+            watch.removeCallbacks(watchCountry)
+            watch.post(watchCountry)
             watchNetwork()
             completeXrayStart(null)
             return START_STICKY
@@ -404,8 +416,8 @@ class CoreService : VpnService() {
         offline = reportedDown
         QuickTile.refresh(this)
         ConnectWidget.updateAll(this)
-        main.removeCallbacks(watchCountry)
-        main.post(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watch.post(watchCountry)
         watchNetwork()
         return START_STICKY
     }
@@ -436,7 +448,8 @@ class CoreService : VpnService() {
     override fun onDestroy() {
         CrashReport.note("the VPN service ends")
         destroyed = true
-        main.removeCallbacks(watchCountry)
+        watch.removeCallbacks(watchCountry)
+        watchThread.quitSafely()
         // A notification posted at the last moment goes too.
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopWatchingNetwork()

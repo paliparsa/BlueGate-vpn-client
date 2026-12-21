@@ -50,6 +50,9 @@ func (d *Daemon) setEntitlements(open map[string]bool, validUntil int64) {
 			wait = 0
 		}
 		d.entitlementTimer = time.AfterFunc(wait, func() {
+			// Expiry cancels a probing Aether switch too, not only
+			// a connected session.
+			d.aetherSetEntitled(false)
 			if !d.entitlementOpen("connectCurrent") && !d.isOff() {
 				d.setOn(false)
 			}

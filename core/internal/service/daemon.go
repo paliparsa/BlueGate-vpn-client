@@ -248,16 +248,19 @@ type Daemon struct {
 	// overwrite each other with the older config winning.
 	engineMu sync.Mutex
 	// aether is the Psiphon/Aether session manager (aether.go), lazy.
-	aetherMu    sync.Mutex
-	aether      *warp.SessionManager
-	state       engineState
-	countries   []serverlist.Country
-	locationsMu sync.Mutex
-	exit        *proxy.ExitProbeResult
-	lastTest    *proxy.ConnectionTestResult
-	dashboard   *dashboardServer
-	pings       []proxy.LocationPing
-	pingedAt    time.Time
+	aetherMu sync.Mutex
+	// aetherSettingsMu serializes pencil saves so a save's async
+	// rollback cannot overwrite a newer save.
+	aetherSettingsMu sync.Mutex
+	aether           *warp.SessionManager
+	state            engineState
+	countries        []serverlist.Country
+	locationsMu      sync.Mutex
+	exit             *proxy.ExitProbeResult
+	lastTest         *proxy.ConnectionTestResult
+	dashboard        *dashboardServer
+	pings            []proxy.LocationPing
+	pingedAt         time.Time
 
 	// ffVersion is the Firefox version the server list is evaluated for.
 	ffVersion   string
@@ -418,6 +421,9 @@ func (d *Daemon) Run() error {
 // Shutdown stops the proxy engine and the dashboard and waits (bounded)
 // for run to return.
 func (d *Daemon) Shutdown() {
+	// App close cancels a running Aether switch at once; its
+	// bounded cleanup finishes in the background.
+	d.aetherStop()
 	d.stopOnce.Do(func() { close(d.stop) })
 	select {
 	case <-d.finished:
@@ -466,7 +472,12 @@ func (d *Daemon) superviseEngine() {
 			// The public IP is found again once the new engine connects.
 			d.exit = nil
 			d.mu.Unlock()
-			if engine.xray != nil && !engine.xray.Connected() {
+			if engine.transport == "aether" {
+				// The session probes in the background; the
+				// watcher moves Connecting -> Running/Error.
+				d.setState(PhaseStarting, "Connecting", time.Time{})
+				go d.watchAetherEngine(engine)
+			} else if engine.xray != nil && !engine.xray.Connected() {
 				// Xray is up but no probe has carried traffic yet:
 				// "Connecting", not connected, until it does.
 				d.setState(PhaseStarting, "Connecting", time.Time{})
@@ -608,6 +619,12 @@ func (d *Daemon) SetOn(on bool) {
 }
 
 func (d *Daemon) setOn(on bool) {
+	if !on {
+		// Disconnect cancels a probing/rolling-back Aether switch
+		// promptly instead of waiting for the supervisor to stop
+		// the engine; the session ends stopped and fail-closed.
+		d.aetherStop()
+	}
 	if on && d.entitlementGate.Load() && !d.entitlementOpen("connectCurrent") {
 		logx.Warn("proxy power-on refused: no valid entitlement")
 		on = false
@@ -855,6 +872,15 @@ func (d *Daemon) reconnectOnNewNetwork(engine *proxyEngine, controller *proxy.Co
 func (d *Daemon) ExitCountry() string {
 	engine := d.currentEngine()
 	if engine == nil {
+		return ""
+	}
+	if engine.transport == "aether" {
+		// The probed Psiphon/WARP exit, from the lock-free
+		// snapshot; "" while probing/switching.
+		status := d.AetherStatus()
+		if status.Phase == "connected" && len(status.ActualRegion) == 2 {
+			return strings.ToUpper(status.ActualRegion)
+		}
 		return ""
 	}
 	selected, _ := engine.selection()
@@ -1276,6 +1302,9 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 		if next.Proxy.Country != prev.Proxy.Country || next.Proxy.Server != prev.Proxy.Server {
 			// A new location must not reuse the persisted hostname.
 			_ = removeFile(d.paths.Selection)
+		}
+		if prev.Engine.Mode == config.EngineAether || next.Engine.Mode == config.EngineAether {
+			d.aetherStop()
 		}
 		d.RequestRestart()
 	}

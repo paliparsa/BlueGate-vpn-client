@@ -75,6 +75,8 @@ func (m *SessionManager) setScan(fn func(*ScanStatus)) {
 }
 
 // OperationBusy reports whether a switch/renew/scan is in flight.
+// Lock-free for the switch half (the published snapshot), so asking
+// never waits for a probe or rollback.
 func (m *SessionManager) OperationBusy() bool {
 	m.actionMu.Lock()
 	busy := m.actions.RenewWarpKey.State == "running" || m.actions.ScanEndpoints.State == "running"
@@ -82,9 +84,8 @@ func (m *SessionManager) OperationBusy() bool {
 	if busy {
 		return true
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.status.Phase == "starting" || m.status.Phase == "probing" || m.status.Phase == "rolling-back"
+	status := m.Status()
+	return status.Busy || status.Phase == "starting" || status.Phase == "probing" || status.Phase == "rolling-back"
 }
 
 // CancelAction cancels a running scan/renewal, if any.
@@ -457,14 +458,11 @@ func (m *SessionManager) probeEndpointCandidate(ctx context.Context, cfg AetherC
 		if clean := SanitizeLogLine(line); clean != "" {
 			logScanLine(clean)
 		}
-	})
+	}, nil)
 	if err != nil {
 		return 0, &Error{Code: "engine_start_failed", Msg: "the connection engine could not start"}
 	}
-	defer func() {
-		proc.Kill()
-		_ = proc.Wait()
-	}()
+	defer killWaitBounded(proc, m.killWaitBound())
 	for {
 		probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		_, perr := m.probe(probeCtx, launch.ExitAddr)

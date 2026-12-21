@@ -173,34 +173,41 @@ func (d *Daemon) engineApplied(engine *proxyEngine) bool {
 // xrayViewLocked is the status view's Xray section; d.mu is held, engine
 // is d.engine.
 func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
+	return xrayView(d.cfg, d.engineGeneration, d.engineIdentity, engine)
+}
+
+// xrayView builds the engine section from a config snapshot, so
+// StatusView can call it after releasing d.mu (the Xray engine's
+// Connected/Stats reads are external calls).
+func xrayView(cfg config.Config, generation uint64, identity string, engine *proxyEngine) XrayView {
 	view := XrayView{
-		Mode:               d.cfg.Engine.Mode,
-		Routing:            d.cfg.Engine.Routing,
-		Rules:              d.cfg.Engine.Rules,
-		RemoteDNS:          d.cfg.Engine.RemoteDNS,
-		DirectDNS:          d.cfg.Engine.DirectDNS,
-		BootstrapDNS:       d.cfg.Engine.BootstrapDNS,
-		DNSHosts:           d.cfg.Engine.DNSHosts,
-		DNSQueryStrategy:   d.cfg.Engine.DNSQueryStrategy,
-		DNSParallel:        d.cfg.Engine.DNSParallel,
-		DNSServeStale:      d.cfg.Engine.DNSServeStale,
-		Sniffing:           !d.cfg.Engine.NoSniffing,
-		Mux:                d.cfg.Engine.Mux,
-		Fragment:           d.cfg.Engine.Fragment,
-		FragmentPackets:    d.cfg.Engine.FragmentPackets,
-		FragmentLength:     d.cfg.Engine.FragmentLength,
-		FragmentInterval:   d.cfg.Engine.FragmentInterval,
-		FragmentMaxSplit:   d.cfg.Engine.FragmentMaxSplit,
-		MuxConcurrency:     d.cfg.Engine.MuxConcurrency,
-		MuxXudpConcurrency: d.cfg.Engine.MuxXudpConcurrency,
-		MuxXudpProxyUDP443: d.cfg.Engine.MuxXudpProxyUDP443,
-		SniffDestOverride:  d.cfg.Engine.SniffDestOverride,
-		SniffRouteOnly:     d.cfg.Engine.SniffRouteOnly,
-		LogLevel:           d.cfg.Engine.LogLevel,
-		DomainStrategy:     d.cfg.Engine.DomainStrategy,
-		PolicyStrategy:     d.cfg.Engine.PolicyStrategy,
-		PolicyCount:        len(d.cfg.Engine.PolicyLinks),
-		ChainCount:         len(d.cfg.Engine.ChainLinks),
+		Mode:               cfg.Engine.Mode,
+		Routing:            cfg.Engine.Routing,
+		Rules:              cfg.Engine.Rules,
+		RemoteDNS:          cfg.Engine.RemoteDNS,
+		DirectDNS:          cfg.Engine.DirectDNS,
+		BootstrapDNS:       cfg.Engine.BootstrapDNS,
+		DNSHosts:           cfg.Engine.DNSHosts,
+		DNSQueryStrategy:   cfg.Engine.DNSQueryStrategy,
+		DNSParallel:        cfg.Engine.DNSParallel,
+		DNSServeStale:      cfg.Engine.DNSServeStale,
+		Sniffing:           !cfg.Engine.NoSniffing,
+		Mux:                cfg.Engine.Mux,
+		Fragment:           cfg.Engine.Fragment,
+		FragmentPackets:    cfg.Engine.FragmentPackets,
+		FragmentLength:     cfg.Engine.FragmentLength,
+		FragmentInterval:   cfg.Engine.FragmentInterval,
+		FragmentMaxSplit:   cfg.Engine.FragmentMaxSplit,
+		MuxConcurrency:     cfg.Engine.MuxConcurrency,
+		MuxXudpConcurrency: cfg.Engine.MuxXudpConcurrency,
+		MuxXudpProxyUDP443: cfg.Engine.MuxXudpProxyUDP443,
+		SniffDestOverride:  cfg.Engine.SniffDestOverride,
+		SniffRouteOnly:     cfg.Engine.SniffRouteOnly,
+		LogLevel:           cfg.Engine.LogLevel,
+		DomainStrategy:     cfg.Engine.DomainStrategy,
+		PolicyStrategy:     cfg.Engine.PolicyStrategy,
+		PolicyCount:        len(cfg.Engine.PolicyLinks),
+		ChainCount:         len(cfg.Engine.ChainLinks),
 	}
 	if view.Routing == "" {
 		view.Routing = config.RoutingGlobal
@@ -208,10 +215,10 @@ func (d *Daemon) xrayViewLocked(engine *proxyEngine) XrayView {
 	if view.Mode == "" {
 		view.Mode = config.EngineMozilla
 	}
-	view.DesiredGeneration = d.engineGeneration
-	view.DesiredIdentity = d.engineIdentity
+	view.DesiredGeneration = generation
+	view.DesiredIdentity = identity
 	if view.DesiredIdentity == "" {
-		view.DesiredIdentity = engineIdentity(d.cfg.Engine)
+		view.DesiredIdentity = engineIdentity(cfg.Engine)
 	}
 	if engine != nil {
 		view.AppliedGeneration = engine.generation
@@ -389,6 +396,10 @@ func (d *Daemon) SetEngine(mode, link string, options EngineOptions) (XrayView, 
 	d.mu.Unlock()
 	if changed || !applied {
 		logx.Info("engine mode=%s generation=%d", mode, view.DesiredGeneration)
+		// A mode switch (or re-apply) cancels a probing/rolling-back
+		// Aether switch at once; the restart's new switch queues
+		// behind its bounded cleanup instead of failing busy.
+		d.aetherStop()
 		d.RequestRestart()
 	}
 	return view, nil

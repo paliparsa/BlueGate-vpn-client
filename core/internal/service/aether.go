@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -84,8 +85,16 @@ func (d *Daemon) aetherEntitled() bool {
 var errAetherEntitlement = errors.New("entitlement_closed: this connection is not included in the current license")
 var errAetherConnected = errors.New("aether_connected: disconnect before this action")
 
-// SetAetherSettings validates, saves, and (when aether mode is selected)
-// applies new settings with probe/rollback in the session manager.
+// SetAetherSettings validates, saves, and (when aether mode is
+// selected and on) starts applying the new settings in the
+// background with probe/rollback. It returns at once with the busy
+// operation status (generation/phase/deadline); the caller polls
+// AetherStatus for the outcome. On a probe/start failure the
+// session rolls back to the previous config and the stored
+// settings roll back with it, so what the tab shows, what carries
+// traffic, and what the next connect uses stay the same config. A
+// cancelled operation keeps the saved settings for the next
+// connect (the user stopped this attempt, not the edit).
 func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, error) {
 	normalized, err := cfg.Normalize()
 	if err != nil {
@@ -94,7 +103,10 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 	if !d.aetherEntitled() {
 		return warp.SessionStatus{}, errAetherEntitlement
 	}
-	if d.aetherManager().OperationBusy() {
+	d.aetherSettingsMu.Lock()
+	defer d.aetherSettingsMu.Unlock()
+	manager := d.aetherManager()
+	if manager.OperationBusy() {
 		return d.AetherStatus(), errors.New("aether_busy: another Aether operation is already running")
 	}
 	d.mu.Lock()
@@ -112,26 +124,53 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 	d.cfg = next
 	d.mu.Unlock()
 	if aetherMode(next) && !d.isOff() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-		if err := d.aetherManager().Switch(ctx, normalized); err != nil {
-			// The session rolled back to the previous config; the
-			// stored settings roll back with it, so what the tab
-			// shows, what carries traffic, and what the next
-			// connect uses stay the same config.
-			if config.Save(d.paths.Config, previous) == nil {
-				d.mu.Lock()
-				d.cfg = previous
-				d.mu.Unlock()
+		_, err := manager.SwitchAsync(context.Background(), normalized, func(switchErr error) {
+			if switchErr == nil || warp.IsCancelled(switchErr) {
+				return
 			}
+			d.rollbackAetherSettings(previous, normalized)
+		})
+		if err != nil {
+			// Never started (busy/entitlement raced the save):
+			// the stored settings roll back at once.
+			d.rollbackAetherSettingsLocked(previous, normalized)
 			return d.AetherStatus(), err
 		}
 	}
 	return d.AetherStatus(), nil
 }
 
+// rollbackAetherSettings restores previous as the stored config,
+// unless a newer save has already replaced the failed settings.
+func (d *Daemon) rollbackAetherSettings(previous config.Config, failed warp.AetherConfig) {
+	d.aetherSettingsMu.Lock()
+	defer d.aetherSettingsMu.Unlock()
+	d.rollbackAetherSettingsLocked(previous, failed)
+}
+
+func (d *Daemon) rollbackAetherSettingsLocked(previous config.Config, failed warp.AetherConfig) {
+	d.mu.Lock()
+	current := d.cfg
+	d.mu.Unlock()
+	if !reflect.DeepEqual(current.Aether, failed) {
+		return
+	}
+	restored := current
+	restored.Aether = previous.Aether
+	if config.Save(d.paths.Config, restored) == nil {
+		d.mu.Lock()
+		// Keep any unrelated change that landed meanwhile.
+		if reflect.DeepEqual(d.cfg.Aether, failed) {
+			d.cfg.Aether = previous.Aether
+		}
+		d.mu.Unlock()
+	}
+}
+
 // RenewWarpKey is the future tab's "new WARP key" button. Explicit
 // confirmation, entitlement, and a disconnected core are required.
+// It runs in the background (registration can take minutes) and
+// returns at once; progress/outcome ride in the action status.
 func (d *Daemon) RenewWarpKey(ctx context.Context, confirm bool) (AetherView, error) {
 	if !d.aetherEntitled() {
 		return d.AetherView(), errAetherEntitlement
@@ -139,8 +178,22 @@ func (d *Daemon) RenewWarpKey(ctx context.Context, confirm bool) (AetherView, er
 	if !d.isOff() {
 		return d.AetherView(), errAetherConnected
 	}
-	err := d.aetherManager().RenewWarpKey(ctx, confirm)
-	return d.AetherView(), err
+	if !confirm {
+		return d.AetherView(), errors.New("confirmation_required: renewing the WARP key needs confirmation")
+	}
+	manager := d.aetherManager()
+	if manager.OperationBusy() {
+		return d.AetherView(), errors.New("aether_busy: another Aether operation is already running")
+	}
+	go func() {
+		_ = manager.RenewWarpKey(context.Background(), confirm)
+	}()
+	// Give the goroutine a moment to publish "running" so the
+	// caller's first poll does not read the previous idle state.
+	for i := 0; i < 50 && !manager.OperationBusy(); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return d.AetherView(), nil
 }
 
 // StartEndpointScan is the future tab's endpoint scanner button.
@@ -161,6 +214,39 @@ func (d *Daemon) StartEndpointScan(req warp.ScanRequest) (AetherView, error) {
 func (d *Daemon) CancelAetherAction() AetherView {
 	d.aetherManager().CancelAction()
 	return d.AetherView()
+}
+
+// CancelAetherOperation cancels a running switch (connect or
+// pencil save) promptly, without a rollback. The session ends
+// stopped and fail-closed; the engine watcher turns the proxy off
+// if this was its connect.
+func (d *Daemon) CancelAetherOperation() AetherView {
+	d.aetherManager().CancelOperation()
+	return d.AetherView()
+}
+
+// aetherCancel stops any in-flight switch/scan/renew at once
+// (disconnect, mode switch, entitlement loss, shutdown). It never
+// waits for cleanup.
+func (d *Daemon) aetherCancel() {
+	d.aetherMu.Lock()
+	m := d.aether
+	d.aetherMu.Unlock()
+	if m != nil {
+		m.CancelAction()
+		m.CancelOperation()
+	}
+}
+
+// aetherStop cancels and stops the session (published stopped at
+// once, cleanup bounded in the background).
+func (d *Daemon) aetherStop() {
+	d.aetherMu.Lock()
+	m := d.aether
+	d.aetherMu.Unlock()
+	if m != nil {
+		m.Stop()
+	}
 }
 
 // ApplyScannedEndpoint saves a successful scan result into the pencil
@@ -188,9 +274,14 @@ func (d *Daemon) startAetherEngine(cfg config.Config, ln net.Listener) (*proxyEn
 		return nil, errors.New("entitlement_closed: this connection is not included in the current license")
 	}
 	manager := d.aetherManager()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	err := manager.Switch(ctx, cfg.Aether)
-	cancel()
+	// A scan/renewal only runs while disconnected; connecting
+	// cancels it instead of queueing behind it.
+	manager.CancelAction()
+	// The switch runs in the background: the engine (and its
+	// fail-closed listener) exists at once, status answers during
+	// the probe, and disconnect/mode-switch/entitlement loss cancel
+	// the operation. watchAetherEngine follows the outcome.
+	gen, err := manager.SwitchAsync(context.Background(), cfg.Aether, nil)
 	if err != nil {
 		_ = ln.Close()
 		return nil, err
@@ -198,7 +289,7 @@ func (d *Daemon) startAetherEngine(cfg config.Config, ln net.Listener) (*proxyEn
 	engine := &proxyEngine{
 		cfg: cfg, statusFile: d.paths.Status, listener: ln,
 		transport: "aether", startedAt: time.Now(),
-		aetherStop: manager.Stop,
+		aetherStop: manager.Stop, aetherGeneration: gen,
 	}
 	engine.idle.lastUsed = engine.startedAt
 	upstream := &aetherUpstream{manager: manager, route: cfg.Aether.Route}
@@ -219,9 +310,99 @@ func (d *Daemon) startAetherEngine(cfg config.Config, ln net.Listener) (*proxyEn
 	tunSOCKS.Conns, tunSOCKS.Inbound, tunSOCKS.Transport = d.conns, "tun", engine.currentTransport
 	tunSOCKS.Allow, tunSOCKS.AllowUDP = d.TunnelAllows, d.TunnelAllowsUDP
 	engine.tunSOCKS = tunSOCKS
-	engine.connected = true
-	logx.Info("Aether engine started listen=%s route=%s protocol=%s", ln.Addr().String(), cfg.Aether.Route, cfg.Aether.Protocol)
+	// Not connected until the session probe passes (watcher).
+	engine.connected = false
+	logx.Info("Aether engine starting listen=%s route=%s protocol=%s operation_gen=%d", ln.Addr().String(), cfg.Aether.Route, cfg.Aether.Protocol, gen)
 	return engine, nil
+}
+
+// watchAetherEngine follows the session for one aether engine's
+// whole life: probing/rolling-back shows Connecting, a passed
+// probe shows Running and completes an explicit connect, and a
+// failed/cancelled/dead session fails the connect (or, without an
+// explicit attempt, retries the engine start after a pause, as the
+// old synchronous start failure did). It reads only the lock-free
+// session snapshot.
+func (d *Daemon) watchAetherEngine(engine *proxyEngine) {
+	manager := d.aetherManager()
+	lastPhase := ""
+	failedGen := uint64(0)
+	for {
+		if d.currentEngine() != engine || d.isOff() {
+			return
+		}
+		select {
+		case <-d.stop:
+			return
+		default:
+		}
+		status := manager.Status()
+		switch {
+		case status.Phase == "connected":
+			if lastPhase != "connected" {
+				engine.connected = true
+				d.setState(PhaseRunning, "Proxy running", time.Time{})
+				d.mu.Lock()
+				attempt := d.connectAttempt
+				d.mu.Unlock()
+				if attempt != nil {
+					d.markConnected(engine, attempt)
+				}
+				logx.Info("Aether engine connected operation_gen=%d", status.OperationGeneration)
+			}
+		case status.Busy || status.Phase == "starting" || status.Phase == "probing" || status.Phase == "rolling-back":
+			if lastPhase != "busy" {
+				engine.connected = false
+				d.setState(PhaseStarting, "Connecting", time.Time{})
+			}
+		case status.Phase == "error" || status.Phase == "stopped":
+			// Terminal for this operation. A stopped session with
+			// no error is a plain stop (disconnect already
+			// handled by the off/superseded checks above).
+			if status.OperationGeneration != failedGen && status.ErrorCode != "" {
+				failedGen = status.OperationGeneration
+				engine.connected = false
+				d.setState(PhaseError, "Connection failed: "+status.ErrorCode, time.Time{})
+				d.mu.Lock()
+				attempt := d.connectAttempt
+				d.mu.Unlock()
+				if attempt != nil {
+					d.failConnect(attempt, proxy.FailureOther)
+					return
+				}
+				if status.ErrorCode == "cancelled" {
+					// The user cancelled this connect: off, not a
+					// silent retry.
+					d.setOn(false)
+					return
+				}
+				// No explicit attempt (desktop auto-on): retry
+				// the start after a pause, like the old
+				// synchronous failure path.
+				select {
+				case <-d.stop:
+					return
+				case <-time.After(engineStartRetry):
+				}
+				if d.currentEngine() == engine && !d.isOff() {
+					d.RequestRestart()
+				}
+				return
+			}
+		}
+		if status.Phase == "connected" {
+			lastPhase = "connected"
+		} else if status.Busy {
+			lastPhase = "busy"
+		} else {
+			lastPhase = status.Phase
+		}
+		select {
+		case <-d.stop:
+			return
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
 }
 
 // aetherUpstream dials through the session's final-exit SOCKS. No exit
@@ -286,7 +467,8 @@ func (s *dashboardServer) handleAether(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAetherAction runs the tab actions: renew-warp-key,
-// scan-endpoints, cancel-scan, apply-endpoint. Local token only via
+// scan-endpoints, cancel-scan, cancel-operation, apply-endpoint.
+// Local token only via
 // entitlementArea; entitlement is re-checked in the daemon methods.
 func (s *dashboardServer) handleAetherAction(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -314,6 +496,8 @@ func (s *dashboardServer) handleAetherAction(w http.ResponseWriter, r *http.Requ
 		})
 	case "cancel-scan", "cancel-action":
 		view = s.d.CancelAetherAction()
+	case "cancel-operation":
+		view = s.d.CancelAetherOperation()
 	case "apply-endpoint":
 		view, err = s.d.ApplyScannedEndpoint(in.Slot, in.Endpoint)
 	default:

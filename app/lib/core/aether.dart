@@ -374,6 +374,16 @@ class AetherStatus {
     required this.errorCode,
     required this.actions,
     required this.settings,
+    this.operationGeneration = 0,
+    this.desiredGeneration = 0,
+    this.appliedGeneration = 0,
+    this.operationBusy = false,
+    this.cancellable = false,
+    this.cancelRequested = false,
+    this.startedAtMs = 0,
+    this.updatedAtMs = 0,
+    this.deadlineAtMs = 0,
+    this.detail = '',
   });
 
   final String phase;
@@ -390,8 +400,23 @@ class AetherStatus {
   final AetherActionState actions;
   final AetherSettings settings;
 
+  /// The switch operation (connect / country / pencil save) the
+  /// busy/cancel fields belong to, its safe phase detail, and its
+  /// coordinated deadline (unix ms; 0 when no operation ran).
+  final int operationGeneration;
+  final int desiredGeneration;
+  final int appliedGeneration;
+  final bool operationBusy;
+  final bool cancellable;
+  final bool cancelRequested;
+  final int startedAtMs;
+  final int updatedAtMs;
+  final int deadlineAtMs;
+  final String detail;
+
   bool get connected => phase == 'connected';
   bool get busy =>
+      operationBusy ||
       actions.busy ||
       phase == 'starting' ||
       phase == 'probing' ||
@@ -412,6 +437,16 @@ class AetherStatus {
     errorCode: _str(j['error_code']),
     actions: AetherActionState.fromJson(j['actions']),
     settings: AetherSettings(_map(j['settings'])),
+    operationGeneration: _int(j['operation_generation']),
+    desiredGeneration: _int(j['desired_generation']),
+    appliedGeneration: _int(j['applied_generation']),
+    operationBusy: _bool(j['busy']),
+    cancellable: _bool(j['cancellable']),
+    cancelRequested: _bool(j['cancel_requested']),
+    startedAtMs: _int(j['started_at']),
+    updatedAtMs: _int(j['updated_at']),
+    deadlineAtMs: _int(j['deadline_at']),
+    detail: _str(j['detail']),
   );
 }
 

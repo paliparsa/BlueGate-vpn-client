@@ -286,10 +286,20 @@ class CoreApi {
   Future<AetherStatus> aetherStatus() async =>
       AetherStatus.fromJson(await _json('GET', '/api/aether/status'));
 
+  /// Saves settings; a live switch runs in the background in the
+  /// core and this returns at once with the busy operation status
+  /// (generation/phase/deadline). Poll [aetherStatus] for the
+  /// outcome; [cancelAetherOperation] stops it.
   Future<AetherStatus> saveAetherSettings(AetherSettings settings) async =>
       AetherStatus.fromJson(
-        await _json('POST', '/api/aether', settings.toJson(), _slowest),
+        await _json('POST', '/api/aether', settings.toJson()),
       );
+
+  /// Cancels a running connect/country/pencil switch promptly,
+  /// without a rollback.
+  Future<AetherStatus> cancelAetherOperation() async => AetherStatus.fromJson(
+    await _json('POST', '/api/aether/actions', {'action': 'cancel-operation'}),
+  );
 
   /// New WARP key (PattNG-like). The tab confirms first; the core
   /// requires a disconnected session and rolls back on failure.
@@ -298,7 +308,7 @@ class CoreApi {
         await _json('POST', '/api/aether/actions', {
           'action': 'renew-warp-key',
           'confirm': confirm,
-        }, _slowest),
+        }),
       );
 
   /// Starts the endpoint scanner; poll [aetherStatus] for progress

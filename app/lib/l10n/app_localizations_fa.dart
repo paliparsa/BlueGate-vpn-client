@@ -2743,6 +2743,36 @@ class AppLocalizationsFa extends AppLocalizations {
   String get psiphonConnect => 'اتصال';
 
   @override
+  String get psiphonDetailQueued => 'در انتظار شروع…';
+
+  @override
+  String get psiphonDetailStopping => 'در حال قطع اتصال قبلی…';
+
+  @override
+  String get psiphonDetailStarting => 'در حال روشن کردن موتور…';
+
+  @override
+  String get psiphonDetailScanning => 'در حال پیدا کردن سرور…';
+
+  @override
+  String get psiphonDetailHandshake => 'در حال دست‌دهی…';
+
+  @override
+  String get psiphonDetailExitLoc => 'در حال پیدا کردن کشور خروجی انتخاب‌شده…';
+
+  @override
+  String get psiphonDetailProbing => 'در حال تست اتصال…';
+
+  @override
+  String get psiphonDetailRollingBack => 'نشد؛ در حال برگشت به تنظیمات قبلی…';
+
+  @override
+  String get psiphonDetailCancelling => 'در حال لغو…';
+
+  @override
+  String get psiphonCancelled => 'لغو شد.';
+
+  @override
   String get psiphonDisconnect => 'قطع اتصال';
 
   @override

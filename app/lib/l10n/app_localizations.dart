@@ -4929,6 +4929,66 @@ abstract class AppLocalizations {
   /// **'Connect'**
   String get psiphonConnect;
 
+  /// No description provided for @psiphonDetailQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to start…'**
+  String get psiphonDetailQueued;
+
+  /// No description provided for @psiphonDetailStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the previous connection…'**
+  String get psiphonDetailStopping;
+
+  /// No description provided for @psiphonDetailStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting the engine…'**
+  String get psiphonDetailStarting;
+
+  /// No description provided for @psiphonDetailScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning for a server…'**
+  String get psiphonDetailScanning;
+
+  /// No description provided for @psiphonDetailHandshake.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshaking…'**
+  String get psiphonDetailHandshake;
+
+  /// No description provided for @psiphonDetailExitLoc.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for the chosen exit country…'**
+  String get psiphonDetailExitLoc;
+
+  /// No description provided for @psiphonDetailProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing the connection…'**
+  String get psiphonDetailProbing;
+
+  /// No description provided for @psiphonDetailRollingBack.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work; returning to the previous settings…'**
+  String get psiphonDetailRollingBack;
+
+  /// No description provided for @psiphonDetailCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling…'**
+  String get psiphonDetailCancelling;
+
+  /// No description provided for @psiphonCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled.'**
+  String get psiphonCancelled;
+
   /// No description provided for @psiphonDisconnect.
   ///
   /// In en, this message translates to:

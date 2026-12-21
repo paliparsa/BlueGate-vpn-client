@@ -31,6 +31,7 @@ class PsiphonPencilPage extends StatefulWidget {
     required this.settings,
     required this.protocolLabel,
     required this.onSave,
+    this.onCancel,
     this.catalogBase,
     this.catalogRemark,
   });
@@ -53,6 +54,10 @@ class PsiphonPencilPage extends StatefulWidget {
   /// Saves through the core; the page closes on success.
   final Future<PsiphonPencilSaveOutcome> Function(AetherSettings settings)
   onSave;
+
+  /// Cancels a running save's core operation (Back / Cancel while
+  /// saving); the save then ends cancelled instead of probing on.
+  final Future<void> Function()? onCancel;
 
   @override
   State<PsiphonPencilPage> createState() => _PsiphonPencilPageState();
@@ -844,20 +849,28 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
     ];
 
     return PopScope(
-      canPop: !_saving,
+      // Back while saving cancels the operation and leaves; it
+      // never traps the user on a probing save.
+      canPop: true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && _saving) {
+          final cancel = widget.onCancel;
+          if (cancel != null) {
+            // Fire and forget: the page is already gone.
+            cancel();
+          }
+        }
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Text(l.psiphonAdvanced),
           actions: [
             IconButton(
-              tooltip: l.save,
+              tooltip: _saving ? l.cancel : l.save,
               icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const Icon(Icons.close_rounded)
                   : const Icon(Icons.check_rounded),
-              onPressed: _saving ? null : _save,
+              onPressed: _saving ? () => widget.onCancel?.call() : _save,
             ),
           ],
         ),

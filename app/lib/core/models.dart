@@ -655,6 +655,15 @@ class CoreStatus {
       warpOnly = _bool(_map(j['warp'])['only']),
       warpStarting = _bool(_map(j['warp'])['starting']),
       networkChangedAt = _time(j['network_changed_at']),
+      aetherPhase = _str(_map(j['aether'])['phase']),
+      aetherBusy = _bool(_map(j['aether'])['busy']),
+      aetherDetail = _str(_map(j['aether'])['detail']),
+      aetherErrorCode = _str(_map(j['aether'])['error_code']),
+      aetherActualRegion = _str(_map(j['aether'])['actual_region']),
+      aetherOperationGeneration = _int(
+        _map(j['aether'])['operation_generation'],
+      ),
+      aetherDeadlineAtMs = _int(_map(j['aether'])['deadline_at']),
       engine = XrayEngineInfo.fromJson(_mapOrNull(j['engine']) ?? const {}),
       dataDir = _str(j['data_dir']);
 
@@ -752,6 +761,19 @@ class CoreStatus {
 
   /// When the phone last reported a network change.
   final DateTime? networkChangedAt;
+
+  /// The Aether/Psiphon session summary from `/api/status`: phase,
+  /// whether a switch operation is probing/rolling back, its safe
+  /// detail code, error, probed exit region, operation generation
+  /// and coordinated deadline (unix ms). Waits follow the deadline
+  /// instead of a fixed guess.
+  final String aetherPhase;
+  final bool aetherBusy;
+  final String aetherDetail;
+  final String aetherErrorCode;
+  final String aetherActualRegion;
+  final int aetherOperationGeneration;
+  final int aetherDeadlineAtMs;
 
   /// Whether [test] confirms the running proxy works: it passed, since the
   /// proxy started, and no connection to Mozilla failed after it. The phone

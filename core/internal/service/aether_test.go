@@ -73,9 +73,19 @@ func TestSetAetherSettingsRollsBackStoredConfigOnSwitchFailure(t *testing.T) {
 	next := warp.DefaultAetherConfig()
 	next.Route = warp.RouteWarp
 	next.PsiphonRegion = "DE"
-	if _, err := d.SetAetherSettings(next); err == nil {
-		t.Fatal("switch without engine accepted")
+	// The live switch runs in the background now: the save returns
+	// at once with the busy operation, then the failure rolls the
+	// stored settings back.
+	st, err := d.SetAetherSettings(next)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if !st.Busy {
+		t.Fatalf("save did not start a background switch: %+v", st)
+	}
+	waitAether(t, d, "switch failure", func(s warp.SessionStatus) bool {
+		return !s.Busy && s.Phase == "error"
+	})
 	// Stored settings rolled back with the session: the tab, the
 	// traffic, and the next connect all keep the previous config.
 	if got := d.config().Aether; got.Route != warp.RouteWarpPsiphon || got.PsiphonRegion != "RO" {

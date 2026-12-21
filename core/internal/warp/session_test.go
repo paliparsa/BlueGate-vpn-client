@@ -19,7 +19,7 @@ func testManager(t *testing.T, probe func(context.Context, string) (string, erro
 	m := NewSessionManager(t.TempDir(), nil)
 	m.probeEvery = time.Millisecond
 	m.probe = probe
-	m.starter = func(launch Launch, dir string, onLine func(string)) (runningProcess, error) {
+	m.starter = func(launch Launch, dir string, onLine func(string), onExit func()) (runningProcess, error) {
 		onLine("[*] psiphon can leave from: DE NL")
 		return &fakeProc{}, nil
 	}
@@ -118,7 +118,7 @@ func TestSessionAuthorizedFilesPrivateAndRemoved(t *testing.T) {
 	m.probeEvery = time.Millisecond
 	m.probe = func(context.Context, string) (string, error) { return "DE", nil }
 	var configPath string
-	m.starter = func(launch Launch, dir string, onLine func(string)) (runningProcess, error) {
+	m.starter = func(launch Launch, dir string, onLine func(string), onExit func()) (runningProcess, error) {
 		for i, a := range launch.Args {
 			if a == "--psiphon-config" {
 				configPath = launch.Args[i+1]
@@ -158,7 +158,7 @@ func TestAvailableRegionsPersistAcrossManagers(t *testing.T) {
 	m := NewSessionManager(dir, nil)
 	m.probeEvery = time.Millisecond
 	m.probe = func(context.Context, string) (string, error) { return "DE", nil }
-	m.starter = func(launch Launch, dir string, onLine func(string)) (runningProcess, error) {
+	m.starter = func(launch Launch, dir string, onLine func(string), onExit func()) (runningProcess, error) {
 		onLine("[*] psiphon can leave from: DE NL DE xx")
 		return &fakeProc{}, nil
 	}

@@ -211,7 +211,10 @@ func (s *dashboardServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // StatusView summarizes the service for the dashboard and the terminal
-// screen.
+// screen. It copies what it needs under d.mu and releases it before
+// any external read (Aether snapshot, TUN service, Xray engine,
+// updater, traffic), so a long Aether probe/rollback can never make
+// status — or anything queued behind d.mu — wait.
 func (d *Daemon) StatusView() (StatusView, error) {
 	cfg := d.config()
 	d.mu.Lock()
@@ -226,35 +229,59 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	view.ConnectFailure = d.connectFailure
 	view.Selection = cfg.Proxy.Country
 	view.NetworkChangedAt = d.networkChangedAt
-	view.NoNetwork = netstate.ReportedDown()
 	view.UpstreamProxy = cfg.Network.UpstreamProxyInUse()
-	view.Warp = warpStatus(cfg.Network)
-	view.Aether = d.AetherStatus()
-	if code := strings.ToUpper(cfg.Proxy.Country); len(code) == 2 {
-		view.SelectionName = d.countryNameLocked(code)
-	}
+	off := d.off
+	countries := d.countries
+	engine := d.engine
+	generation, identity := d.engineGeneration, d.engineIdentity
+	exit := d.exit
+	updater := d.Updater
 	view.SystemProxySupported = runtime.GOOS == "windows" || d.SystemProxySupported
 	view.SystemProxyByHost = d.SystemProxySupported
+	view.TunSupported = d.TunSupported
+	d.mu.Unlock()
+
+	view.NoNetwork = netstate.ReportedDown()
+	view.Warp = warpStatus(cfg.Network)
+	view.Aether = d.AetherStatus()
+	if !off && view.Aether.Busy {
+		view.ConnectPending = true
+	}
+	countryName := func(code string) string {
+		for _, c := range countries {
+			if strings.EqualFold(c.Code, code) && c.Name != "" {
+				return c.Name
+			}
+		}
+		return code
+	}
+	if code := strings.ToUpper(cfg.Proxy.Country); len(code) == 2 {
+		view.SelectionName = countryName(code)
+	}
 	view.SystemProxyTaken = d.systemProxyTaken.Load()
 	view.SystemProxyApplied = d.systemProxyApplied.Load() && view.SystemProxyTaken == nil
 	view.SystemProxyRetake = d.systemProxyRetakes.Load()
-	view.TunSupported = d.TunSupported
 	view.Tun = d.tunStatus(cfg)
-	if d.Updater != nil {
-		status := d.Updater.Status()
+	if updater != nil {
+		status := updater.Status()
 		view.Update = &status
 	}
 	view.Notices = d.notices.Since(time.Now().Add(-noticeWindow))
-	engine := d.engine
-	view.Engine = d.xrayViewLocked(engine)
-	if engine != nil {
+	view.Engine = xrayView(cfg, generation, identity, engine)
+	if engine != nil && engine.transport == "aether" {
+		view.Engine.Running = view.Aether.Phase == "connected"
+		view.Engine.ProbeOK = view.Aether.Phase == "connected"
+		if view.Aether.Phase == "error" {
+			view.Engine.ProbeError = view.Aether.ErrorCode
+		}
+	}
+	if engine != nil && engine.routed != nil {
 		traffic := engine.routed.Traffic()
 		view.Traffic = &traffic
 	}
-	if d.exit != nil && engine != nil {
-		view.Exit = &exitView{IPv4: d.exit.IPv4, IPv6: d.exit.IPv6, CountryCode: d.exit.CountryCode, CountryName: d.countryNameLocked(d.exit.CountryCode), City: d.exit.City, Network: d.exit.Network, ProbeHost: d.exit.ProbeHost, LatencyMS: d.exit.Latency.Milliseconds()}
+	if exit != nil && engine != nil {
+		view.Exit = &exitView{IPv4: exit.IPv4, IPv6: exit.IPv6, CountryCode: exit.CountryCode, CountryName: countryName(exit.CountryCode), City: exit.City, Network: exit.Network, ProbeHost: exit.ProbeHost, LatencyMS: exit.Latency.Milliseconds()}
 	}
-	d.mu.Unlock()
 
 	if engine != nil {
 		if controller := engine.currentController(); controller != nil {
@@ -828,7 +855,7 @@ func (d *Daemon) ConnectionTest() (proxy.ConnectionTestResult, error) {
 	if engine == nil {
 		return proxy.ConnectionTestResult{}, errProxyNotRunning
 	}
-	if engine.xray != nil {
+	if engine.routedOnly() {
 		return d.runConnectionTest(engine, engine.routed, "requested"), nil
 	}
 	controller, release, err := d.useController(engine, wakeForTest)
@@ -854,7 +881,7 @@ func (d *Daemon) RefreshDelay() {
 	if engine == nil {
 		return
 	}
-	if engine.xray != nil {
+	if engine.routedOnly() {
 		result := proxy.RunConnectionTest(engine.routed, proxy.ConnectionTestURL, 0, proxy.ConnectionTestTimeout)
 		if !result.OK {
 			d.runConnectionTest(engine, engine.routed, "delay not measured")
@@ -906,7 +933,7 @@ func (d *Daemon) autoTest(engine *proxyEngine, why string) {
 	if d.currentEngine() != engine {
 		return
 	}
-	if engine.xray != nil {
+	if engine.routedOnly() {
 		d.runConnectionTest(engine, engine.routed, why)
 		return
 	}
