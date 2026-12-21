@@ -123,3 +123,23 @@ func TestSaveScannedAetherSettings(t *testing.T) {
 		t.Fatal("previous endpoint not kept")
 	}
 }
+
+func TestSetAetherSettingsResetAllowedWhenEntitlementClosed(t *testing.T) {
+	dir := t.TempDir()
+	d := &Daemon{paths: DataPaths{Dir: dir, Config: filepath.Join(dir, "config.json")}, off: true}
+	d.cfg = config.Default()
+	d.cfg.Aether.PsiphonRegion = "DE"
+	d.RequireEntitlement()
+	d.setEntitlements(map[string]bool{}, 9999999999999)
+	next := warp.DefaultAetherConfig()
+	next.PsiphonRegion = "FR"
+	if _, err := d.SetAetherSettings(next); err == nil || !strings.Contains(err.Error(), "entitlement_closed") {
+		t.Fatalf("non-preset save while closed: %v", err)
+	}
+	if _, err := d.SetAetherSettings(warp.DefaultAetherConfig()); err != nil {
+		t.Fatalf("preset reset while closed: %v", err)
+	}
+	if got := d.config().Aether; got.PsiphonRegion != "RO" {
+		t.Fatalf("reset region %q", got.PsiphonRegion)
+	}
+}

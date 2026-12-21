@@ -154,7 +154,7 @@ void main() {
           'kind': 'paid',
           'licenseStatus': 'active',
           'entitlements': {for (final e in Entitlement.values) e.name: true},
-          'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.xRXGreczpDhMMlKZCGgQ-mLtAU6KXYuwd-NbonLr6RE',
+          'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWUsImNvbm5lY3RNb3ppbGxhIjp0cnVlLCJjb25uZWN0RGVjb3kiOnRydWUsImNvbm5lY3RDYXRhbG9nIjp0cnVlfSwiZGV2aWNlSWQiOiJkMSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.kmykzNbuLBYSxv95Isne9VZ41SLH0xf4Q_9iwGAOyLs',
           'entitlementValidUntil': 1893456000000,
         }, deviceToken: 'token'),
       ),

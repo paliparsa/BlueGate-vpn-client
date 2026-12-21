@@ -101,7 +101,14 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 	if err != nil {
 		return warp.SessionStatus{}, err
 	}
-	if !d.aetherEntitled() {
+	entitled := d.aetherEntitled()
+	// Security package 1: resetting to the exact hidden preset is
+	// always allowed, even after catalog/Psiphon revocation, so
+	// stale catalog settings cannot remain in the core. It never
+	// live-switches a connection while entitlement is closed.
+	preset, _ := warp.DefaultAetherConfig().Normalize()
+	resetting := reflect.DeepEqual(normalized, preset)
+	if !entitled && !resetting {
 		return warp.SessionStatus{}, errAetherEntitlement
 	}
 	d.aetherSettingsMu.Lock()
@@ -124,7 +131,7 @@ func (d *Daemon) SetAetherSettings(cfg warp.AetherConfig) (warp.SessionStatus, e
 	d.mu.Lock()
 	d.cfg = next
 	d.mu.Unlock()
-	if aetherMode(next) && !d.isOff() {
+	if entitled && aetherMode(next) && !d.isOff() {
 		_, err := manager.SwitchAsync(context.Background(), normalized, func(switchErr error) {
 			if switchErr == nil || warp.IsCancelled(switchErr) {
 				return

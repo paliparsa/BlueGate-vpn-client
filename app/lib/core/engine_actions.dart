@@ -226,8 +226,8 @@ void checkConnectGate(XrayProfileStore store, EngineMode mode) {
     return;
   }
   if (mode == EngineMode.mozilla) {
-    if (!store.can(Entitlement.addAccount)) {
-      throw const EntitlementLockedException(Entitlement.addAccount);
+    if (!store.canMozilla) {
+      throw const EntitlementLockedException(Entitlement.connectMozilla);
     }
     return;
   }
@@ -272,6 +272,17 @@ bool currentConnectionAllowed(CoreController core, XrayProfileStore store) {
         ? EngineMode.xray
         : EngineMode.mozilla;
     checkConnectGate(store, mode);
+    // Recheck the exact feature a live connection is using:
+    // revoking Decoy or the catalog must not leave that variant /
+    // catalog config carrying traffic under a broader gate.
+    if (mode == EngineMode.xray && store.decoy222Active && !store.canDecoy) {
+      return false;
+    }
+    if (mode == EngineMode.aether &&
+        store.aetherCatalogInitialized &&
+        store.selectedAetherCatalogItem == null) {
+      return false;
+    }
     return true;
   } on Object {
     return false;
@@ -1027,7 +1038,7 @@ bool _zeroConfigModeAllowed(
 ) {
   return switch (mode) {
     EngineMode.mozilla =>
-      _planAccessAllows(result, 'mozilla') && store.can(Entitlement.addAccount),
+      _planAccessAllows(result, 'mozilla') && store.canMozilla,
     EngineMode.aether =>
       _planAccessAllows(result, 'psiphon') && psiphonAllowed(store),
     EngineMode.xray =>
@@ -1223,6 +1234,7 @@ Future<void> switchLicenseTo(
   final oldCatalogOverrides = store.aetherCatalogOverrides;
   final oldCatalogInitialized = store.aetherCatalogInitialized;
   final oldMode = store.mode;
+  var serverSwitched = false;
   try {
     final c = client ?? LicenseClient();
     final switched = await c
@@ -1232,6 +1244,7 @@ Future<void> switchLicenseTo(
           deviceId: store.ensureDeviceId(),
         )
         .timeout(const Duration(seconds: 30));
+    serverSwitched = true;
     final result = await c
         .configs(switched.token!)
         .timeout(const Duration(seconds: 30));
@@ -1275,7 +1288,9 @@ Future<void> switchLicenseTo(
     store.licenseInfo = oldInfo;
     store.licenseActive = oldActive;
     store.licenseError = oldError;
-    store.entitlementState = oldEntitlements;
+    // If the shop already switched, the old token/entitlement may
+    // be revoked server-side; do not resurrect its gates offline.
+    store.entitlementState = serverSwitched ? null : oldEntitlements;
     store.licenses = oldLicenses;
     store.licenseDevices = oldDevices;
     store.aetherCatalog = oldCatalog;

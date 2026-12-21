@@ -391,7 +391,9 @@ void main() {
 
     test('empty and untrusted deliveries clear items, keep overrides', () {
       final s = catalogStore();
+      expect(s.entitlementState?.signatureValid, isTrue, reason: '${s.entitlementState?.open} ${s.canCatalog}');
       s.applyAetherCatalog(signedCatalog());
+      expect(s.canCatalog, isTrue, reason: '${s.aetherCatalog?.trusted()} ${s.aetherCatalogItems}');
       final item = s.selectedAetherCatalogItem!;
       s.saveAetherCatalogOverride(
         item,
@@ -471,11 +473,20 @@ void main() {
         ),
         configs: const [],
       );
+      final signed = s.entitlementState;
       s.applyLicense(result);
       expect(s.aetherCatalogItems, isEmpty);
-      // Same-token refresh without a catalog keeps the cache.
+      // Same-token signed refresh without a catalog keeps cache.
+      s.entitlementState = signed;
+      s.licenseActive = true;
       s.applyAetherCatalog(signedCatalog());
-      s.applyEntitlements(LicenseResult(info: result.info, configs: const []));
+      s.applyEntitlements(
+        LicenseResult(
+          info: result.info,
+          configs: const [],
+          entitlements: s.entitlementState,
+        ),
+      );
       expect(s.aetherCatalogItems, isNotEmpty);
       s.markLicenseInactive(LicenseErrorKind.revoked);
       expect(s.aetherCatalogItems, isEmpty);
@@ -509,7 +520,7 @@ void main() {
         'kind': 'paid',
         'licenseStatus': 'active',
         'entitlements': {for (final e in Entitlement.values) e.name: true},
-        'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZGV2MSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.SdqB1DtDiB6q4lrCTq6-DDFy7D_c1y1mNHl5GUojOcg',
+        'entitlementToken': 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWUsImNvbm5lY3RNb3ppbGxhIjp0cnVlLCJjb25uZWN0RGVjb3kiOnRydWUsImNvbm5lY3RDYXRhbG9nIjp0cnVlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImRldjEiLCJpYXQiOjE3MDAwMDAwMDAwMDAsImV4cCI6MTg5MzQ1NjAwMDAwMH0.MKZsJ8wzuIN8DM8dsEc1QAqrvnCMUOZNx9RGwawUSMg',
         'entitlementValidUntil': 1893456000000,
       }, deviceToken: deviceToken);
       s.applyAetherCatalog(signedCatalog());

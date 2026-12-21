@@ -48,7 +48,7 @@ class EntitlementSync {
       validUntil: base.validUntil,
     );
     if (Platform.isAndroid) {
-      final mozillaAllowed = store.can(Entitlement.addAccount);
+      final mozillaAllowed = store.canMozilla;
       var xrayAllowed = false;
       try {
         checkConnectGate(store, EngineMode.xray);

@@ -2155,6 +2155,15 @@ class XrayProfileStore extends ChangeNotifier {
     _changed();
   }
 
+  /// The catalog settings in the core were reset to the hidden
+  /// preset after revoke/switch/expiry; a later trusted catalog
+  /// reconciles from that clean state.
+  void clearAetherCatalogInitialized() {
+    if (!aetherCatalogInitialized) return;
+    aetherCatalogInitialized = false;
+    _changed();
+  }
+
   /// Re-notifies after an external rollback restored fields directly.
   void noteRestored() => _changed();
 
@@ -2171,7 +2180,9 @@ class XrayProfileStore extends ChangeNotifier {
     if (signed.isNotEmpty) return signed[key] == true;
     final info = licenseInfo?.accesses ?? const {};
     if (info.isNotEmpty) return info[key] == true;
-    return true;
+    // Legacy signed entitlements may omit accesses; no signed
+    // state at all is closed, never legacy-open.
+    return entitlementState != null;
   }
 
   /// The plan's accesses as shown in the license card (empty =
@@ -2833,9 +2844,10 @@ class XrayProfileStore extends ChangeNotifier {
     licenseInfo = result.info;
     licenseActive = true;
     licenseError = null;
-    if (result.entitlements != null) {
-      entitlementState = result.entitlements;
-    }
+    // Security package 1: an answer without signed entitlements
+    // clears the previous state. A weaker/new license (or an old
+    // shop answer) must never inherit stale gates.
+    entitlementState = result.entitlements;
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     if (result.devices.isNotEmpty) {
       licenseDevices = _markCurrentDevice(result.devices);
@@ -2977,11 +2989,11 @@ class XrayProfileStore extends ChangeNotifier {
   /// the license is no longer active or no longer carries
   /// BlueGate configs (package 3 cutoff).
   void applyEntitlements(LicenseResult result) {
-    if (result.entitlements != null) {
-      entitlementState = result.entitlements;
-      licenseActive = result.entitlements!.isActive;
-      if (licenseActive) licenseError = null;
-    }
+    // No signed entitlements in the answer: clear stale gates and
+    // treat the license as inactive until a signed refresh.
+    entitlementState = result.entitlements;
+    licenseActive = result.entitlements?.isActive ?? false;
+    if (licenseActive) licenseError = null;
     if (result.licenses.isNotEmpty) licenses = result.licenses;
     if (result.devices.isNotEmpty) {
       licenseDevices = _markCurrentDevice(result.devices);

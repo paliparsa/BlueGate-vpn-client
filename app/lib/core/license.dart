@@ -437,7 +437,7 @@ enum Entitlement {
   backup,
   connectPsiphon,
   // Package 3 (shop v1.82): exact per-plan gates. Absent from an
-  // older signed token means legacy-open; accesses still govern.
+  // older signed token means closed until a refresh supplies them.
   connectMozilla,
   connectDecoy,
   connectCatalog;
@@ -541,8 +541,9 @@ class EntitlementState {
   final int durationDays;
   final int? remainingBytes;
 
-  /// Whether [key] access is open. Unstated (legacy) means open;
-  /// the entitlement gates still apply on top.
+  /// Whether [key] access is open. An unstated legacy snapshot
+  /// leaves the signed entitlement gates to decide; a stated
+  /// snapshot is exact, so a missing key is closed.
   bool accessAllowed(String key) => accesses.isEmpty || accesses[key] == true;
 
   bool get configsNotExpected => configsExpected != null
@@ -743,21 +744,14 @@ class EntitlementState {
     if (payload == null) return _withValid(false);
     final ents = payload['entitlements'];
     if (ents is! Map) return _withValid(false);
-    // Backward compatibility for entitlements added after a token was
-    // signed (connectPsiphon in 1.72): a key absent from the signed
-    // payload is closed, whatever a stored/response map built from the
-    // newer enum says. Keys the shop did sign must match exactly, so
-    // tampering with any signed field still locks every gate.
-    const legacyOpen = {
-      Entitlement.connectMozilla,
-      Entitlement.connectDecoy,
-      Entitlement.connectCatalog,
-    };
+    // Security package 1: a gate absent from the signed payload is
+    // closed, whatever a stored/response map built from the newer
+    // enum says. Older tokens therefore lose only the newer
+    // Mozilla/Decoy/catalog gates until the next shop refresh;
+    // keys the shop did sign must match exactly.
     final signedOpen = <Entitlement, bool>{
       for (final e in Entitlement.values)
-        e: ents.containsKey(e.name)
-            ? ents[e.name] == true
-            : legacyOpen.contains(e),
+        e: ents.containsKey(e.name) && ents[e.name] == true,
     };
     final matches =
         (payload['v'] == 2 || payload['v'] == 3) &&
@@ -780,6 +774,21 @@ class EntitlementState {
     final signedAccesses = _accessesFrom(
       snap['effectiveAccesses'] ?? snap['accesses'],
     );
+    // A v3/accessSnapshot token must carry the complete exact
+    // access map. Missing/partial signed accesses fail closed
+    // instead of falling back to unsigned response/storage data.
+    const accessKeys = {
+      'blueGate',
+      'mozilla',
+      'psiphon',
+      'personal',
+      'decoy',
+      'catalog',
+    };
+    final hasSnapshot = payload['v'] == 3 || payload['accessSnapshot'] is Map;
+    if (hasSnapshot && !accessKeys.every(signedAccesses.containsKey)) {
+      return _withValid(false);
+    }
     bool mapEq(Map<String, bool> a, Map<String, bool> b) =>
         a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
     if (signedAccesses.isNotEmpty &&
@@ -804,7 +813,9 @@ class EntitlementState {
       receivedAt: receivedAt == 0 ? iat : receivedAt,
       lastSeenAt: max(lastSeenAt, iat),
       signatureValid: true,
-      accesses: signedAccesses.isNotEmpty ? signedAccesses : accesses,
+      // Unsigned accesses never widen a legacy token. Only the
+      // signed snapshot (when present) is authoritative.
+      accesses: signedAccesses,
       planKind: pstr('planKind').isNotEmpty ? pstr('planKind') : planKind,
       trafficMode: pstr('trafficMode').isNotEmpty
           ? pstr('trafficMode')

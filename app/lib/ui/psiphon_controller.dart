@@ -246,7 +246,13 @@ class PsiphonController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    if (!allowed || _fetching || _disposed) return;
+    // Even after Psiphon/catalog revocation, a previously applied
+    // catalog must be read once so it can be reset in the core.
+    if ((!allowed && !store.aetherCatalogInitialized) ||
+        _fetching ||
+        _disposed) {
+      return;
+    }
     _fetching = true;
     try {
       final next = await core.call((api) => api.aetherStatus());
@@ -273,6 +279,9 @@ class PsiphonController extends ChangeNotifier {
   Future<String?> prepareConnect(AppLocalizations l) async {
     bindLocalizations(l);
     if (!allowed) {
+      // Reset any revoked catalog settings before reporting locked.
+      await refresh();
+      if (status != null) await reconcileCatalog(l, force: true);
       error = l.lockedHint;
       _notify();
       return error;
@@ -324,6 +333,7 @@ class PsiphonController extends ChangeNotifier {
         // moved by a settings edit.
         final nothing = !connectionMachine.desiredOn && !engineOn(core, store);
         if (!e.message.startsWith('entitlement_closed') ||
+            aetherSettingsEqual(next, aetherDefaultPresetSettings()) ||
             !allowed ||
             store.mode == EngineMode.aether ||
             !nothing) {
@@ -514,8 +524,35 @@ class PsiphonController extends ChangeNotifier {
     bindLocalizations(l);
     final item = store.selectedAetherCatalogItem;
     final current = settings;
-    if (item == null || current == null || busy || _reconciling) {
-      return null;
+    if (current == null || busy || _reconciling) return null;
+    if (item == null) {
+      // Security package 1: catalog revoked/expired, license
+      // switched, or admin catalog emptied. If catalog settings
+      // were applied to the core, restore the hidden preset so a
+      // later Psiphon connect cannot reuse the old catalog config.
+      if (!store.aetherCatalogInitialized) return null;
+      final preset = aetherDefaultPresetSettings();
+      if (aetherSettingsEqual(preset, current)) {
+        _catalogKey = null;
+        _catalogFailedKey = null;
+        store.clearAetherCatalogInitialized();
+        return null;
+      }
+      _reconciling = true;
+      try {
+        final failure = await save(l, preset);
+        if (failure == null) {
+          _catalogKey = null;
+          _catalogFailedKey = null;
+          store.clearAetherCatalogInitialized();
+        } else {
+          error = failure;
+          _notify();
+        }
+        return failure;
+      } finally {
+        _reconciling = false;
+      }
     }
     final key = _currentCatalogKey(item);
     if (!force && (key == _catalogKey || key == _catalogFailedKey)) {

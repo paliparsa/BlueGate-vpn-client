@@ -428,11 +428,13 @@ void main() {
           for (final e in Entitlement.values)
             e.name:
                 (e != Entitlement.backup || psiphonEntitlement) &&
-                (e != Entitlement.connectPsiphon || psiphonEntitlement),
+                (e != Entitlement.connectPsiphon || psiphonEntitlement) &&
+                (e != Entitlement.connectDecoy || psiphonEntitlement) &&
+                (e != Entitlement.connectCatalog || psiphonEntitlement),
         },
         'entitlementToken': psiphonEntitlement
-            ? 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWV9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZGV2MSIsImlhdCI6MTcwMDAwMDAwMDAwMCwiZXhwIjoxODkzNDU2MDAwMDAwfQ.SdqB1DtDiB6q4lrCTq6-DDFy7D_c1y1mNHl5GUojOcg'
-            : 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.agexVtrplwlQ2tS_KY-G35rat6xR1ADPRRQebGpPaTA',
+            ? 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImFjdGl2ZSIsImVudGl0bGVtZW50cyI6eyJwZXJzb25hbFByb2ZpbGVzIjp0cnVlLCJhZGRBY2NvdW50Ijp0cnVlLCJjb25uZWN0Qmx1ZUdhdGUiOnRydWUsImNvbm5lY3RQZXJzb25hbCI6dHJ1ZSwicGVyc29uYWxTdWJzY3JpcHRpb25zIjp0cnVlLCJ3aXJlR3VhcmQiOnRydWUsImdyb3Vwc0NoYWlucyI6dHJ1ZSwicm91dGluZ0Ruc0NvcmUiOnRydWUsImJhY2t1cCI6dHJ1ZSwiY29ubmVjdFBzaXBob24iOnRydWUsImNvbm5lY3RNb3ppbGxhIjp0cnVlLCJjb25uZWN0RGVjb3kiOnRydWUsImNvbm5lY3RDYXRhbG9nIjp0cnVlfSwidXNhZ2VDb21wbGV0ZSI6dHJ1ZSwidXNhZ2VVbmNlcnRhaW4iOmZhbHNlLCJkZXZpY2VJZCI6ImRldjEiLCJpYXQiOjE3MDAwMDAwMDAwMDAsImV4cCI6MTg5MzQ1NjAwMDAwMH0.MKZsJ8wzuIN8DM8dsEc1QAqrvnCMUOZNx9RGwawUSMg'
+            : 'eyJ2IjoyLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoidHJpYWwiLCJzdGF0dXMiOiJhY3RpdmUiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdEJsdWVHYXRlIjp0cnVlLCJjb25uZWN0UGVyc29uYWwiOnRydWUsInBlcnNvbmFsU3Vic2NyaXB0aW9ucyI6dHJ1ZSwid2lyZUd1YXJkIjp0cnVlLCJncm91cHNDaGFpbnMiOnRydWUsInJvdXRpbmdEbnNDb3JlIjp0cnVlLCJiYWNrdXAiOmZhbHNlLCJjb25uZWN0UHNpcGhvbiI6ZmFsc2UsImNvbm5lY3RNb3ppbGxhIjp0cnVlLCJjb25uZWN0RGVjb3kiOmZhbHNlLCJjb25uZWN0Q2F0YWxvZyI6ZmFsc2V9LCJ1c2FnZUNvbXBsZXRlIjp0cnVlLCJ1c2FnZVVuY2VydGFpbiI6ZmFsc2UsImRldmljZUlkIjoiZDEiLCJpYXQiOjE3MDAwMDAwMDAwMDAsImV4cCI6MTg5MzQ1NjAwMDAwMH0.yMaRTZZ-Ru2Ddt1V5tTJJoYeO5wXfdR8KYdefz1E1ik',
         'entitlementValidUntil': 1893456000000,
       });
       return body;
@@ -754,7 +756,35 @@ void main() {
       expect(state.allows(Entitlement.connectPsiphon), isTrue);
     });
 
-    test('access combos gate every area; legacy stays open', () {
+    test('security pkg1: Mozilla gate, legacy gates, stale clear', () {
+      final store = XrayProfileStore()..addLinks(manual);
+      store.licenseToken = 'tok';
+      store.licenseActive = true;
+      store.entitlementState = EntitlementState(
+        kind: 'paid',
+        status: 'active',
+        open: {
+          for (final e in Entitlement.values)
+            e: e != Entitlement.connectMozilla,
+        },
+        validUntil: DateTime.now()
+            .add(const Duration(days: 1))
+            .millisecondsSinceEpoch,
+      );
+      expect(store.can(Entitlement.addAccount), isTrue);
+      expect(store.canMozilla, isFalse);
+      expect(
+        () => checkConnectGate(store, EngineMode.mozilla),
+        throwsA(isA<EntitlementLockedException>()),
+      );
+      // An answer with no signed entitlements clears stale gates.
+      store.applyLicense(result([vless], token: 'tok-new'));
+      expect(store.entitlementState, isNull);
+      expect(store.can(Entitlement.connectBlueGate), isFalse);
+      expect(store.accessAllowed('mozilla'), isFalse);
+    });
+
+    test('access combos gate every area; signed legacy accesses stay open', () {
       final store = XrayProfileStore()..addLinks(manual);
       store.licenseToken = 'tok';
       store.licenseActive = true;
