@@ -297,17 +297,14 @@ void main() {
       expect(field('nat64'), findsNothing);
     });
 
-    testWidgets('gool: NAT64 with country list', (tester) async {
+    testWidgets('gool: NAT64 auto/off only', (tester) async {
       final log = await pumpPencil(tester, settingsFor('gool'));
       expect(field('outerEndpoint'), findsOneWidget);
       expect(field('keepalive'), findsOneWidget);
       expect(field('nat64'), findsOneWidget);
       expect(field('nat64Custom'), findsNothing);
-      await chooseDropdown(tester, 'nat64', 'Country list');
-      expect(field('nat64Custom'), findsOneWidget);
-      await tester.enterText(field('nat64Custom'), 'de, nl');
       await tapSave(tester);
-      expect(log.saved.single.protocolSettings('gool')['nat64'], 'DE,NL');
+      expect(log.saved.single.protocolSettings('gool')['nat64'], 'auto');
     });
   });
 
@@ -546,25 +543,11 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('exit country choice uses the country list design', (
-      tester,
-    ) async {
+    testWidgets('WARP country is a fixed automatic row', (tester) async {
       final log = await pumpPencil(tester, settingsFor('masque'));
-      await tester.tap(find.text('Automatic').first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('WARP exit country'), findsWidgets);
-      await tester.enterText(
-        find.byKey(const ValueKey('exit-country-search')),
-        'Germ',
-      );
-      await tester.pump();
-      await tester.tap(find.text('Germany'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Germany'), findsOneWidget);
+      expect(find.text('WARP country: automatic'), findsOneWidget);
       await tapSave(tester);
-      expect(log.saved.single.common['exitLoc'], 'DE');
+      expect(log.saved.single.common['exitLoc'], 'auto');
     });
   });
 }

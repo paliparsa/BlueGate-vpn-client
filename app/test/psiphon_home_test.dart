@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Country'), findsOneWidget);
     expect(find.text('Romania'), findsOneWidget);
     expect(find.text('Psiphon settings'), findsOneWidget);
-    expect(find.text('WARP + Psiphon'), findsOneWidget);
+    expect(find.text('WARP -> Psiphon'), findsOneWidget);
     expect(find.text('MASQUE'), findsOneWidget);
     await unpumpHome(tester, core);
   });

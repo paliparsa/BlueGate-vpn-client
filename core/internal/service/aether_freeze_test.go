@@ -80,14 +80,15 @@ func waitAether(t *testing.T, d *Daemon, what string, ok func(warp.SessionStatus
 	return warp.SessionStatus{}
 }
 
-// While a WG/WARP-only exitLoc switch probes, every status read the
+// While a WG/WARP-only settings switch probes, every status read the
 // UI/Android watcher makes answers at once, and cancel/disconnect
 // stop the operation promptly.
 func TestDaemonStatusDoesNotBlockDuringAetherProbe(t *testing.T) {
 	sleepEngine(t)
 	d := freezeDaemon(t, false)
 	next := d.cfg.Aether
-	next.Common.ExitLoc = "NL" // WARP-only manual country change
+	next.Common.ExitLoc = "NL" // old manual value, normalized to auto
+	next.Common.Scan = warp.ScanThorough
 	start := time.Now()
 	st, err := d.SetAetherSettings(next)
 	if err != nil {
@@ -127,7 +128,7 @@ func TestDaemonStatusDoesNotBlockDuringAetherProbe(t *testing.T) {
 	if st.ErrorCode != "cancelled" || st.Phase != "stopped" {
 		t.Fatalf("after cancel = %+v", st)
 	}
-	if got := d.config().Aether.Common.ExitLoc; got != "NL" {
+	if got := d.config().Aether.Common.ExitLoc; got != "auto" {
 		t.Fatalf("cancelled save lost settings: exitLoc %q", got)
 	}
 }
@@ -174,7 +175,7 @@ func TestDisconnectedCountrySaveStartsNoOperation(t *testing.T) {
 		if st.Busy {
 			t.Fatalf("%s disconnected save started an operation: %+v", protocol, st)
 		}
-		if got := d.config().Aether; got.Common.ExitLoc != "FR" || got.Protocol != protocol {
+		if got := d.config().Aether; got.Common.ExitLoc != "auto" || got.Protocol != protocol {
 			t.Fatalf("%s stored = %+v", protocol, got)
 		}
 	}

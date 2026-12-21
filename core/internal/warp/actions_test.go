@@ -163,7 +163,7 @@ func TestScanConfigLaunchPerProtocol(t *testing.T) {
 		}
 		args := strings.Join(launch.Args, " ")
 		for _, banned := range []string{
-			"--psiphon", "--quick-reconnect ", "162.159.198.60:500", "162.159.198.2:443",
+			"--psiphon", "--quick-reconnect ", "162.159.198.60:500", "162.159.198.2:443", "--exit-loc",
 		} {
 			if strings.Contains(args+" ", banned) {
 				t.Fatalf("%s launch carries %q: %s", protocol, banned, args)
@@ -171,7 +171,7 @@ func TestScanConfigLaunchPerProtocol(t *testing.T) {
 		}
 		wants := []string{
 			"--no-quick-reconnect", "--scan thorough", "--ip both",
-			"--noize gfw", "--dns 1.1.1.1", "--exit-loc DE",
+			"--noize gfw", "--dns 1.1.1.1",
 		}
 		if protocol != ProtocolMASQUE {
 			wants = append(wants, "--keepalive 25")
@@ -329,36 +329,21 @@ func TestEndpointScanPairAutoSaves(t *testing.T) {
 	}
 }
 
-// Exit-location filter: a probed exit outside it (or unknown) is
-// never saved; the previous endpoint stays.
-func TestEndpointScanExitLocMismatchKeepsPrevious(t *testing.T) {
-	for _, country := range []string{"NL", ""} {
+// WARP country is automatic: a probed exit in any country saves.
+func TestEndpointScanAutoCountrySaves(t *testing.T) {
+	for _, country := range []string{"NL", "DE", ""} {
 		m, _, _ := scanTestManager(t,
 			[]string{"using cloudflare edge 162.159.197.2:443"}, country)
 		saves := 0
 		m.SetScanSaver(func(AetherConfig) error { saves++; return nil })
 		cfg := DefaultAetherConfig()
-		cfg.Common.ExitLoc = "DE"
+		cfg.Common.ExitLoc = "DE" // old manual value: inert
 		if _, err := m.StartEndpointScan(ScanRequest{Config: cfg}); err != nil {
 			t.Fatal(err)
 		}
-		scan := waitScan(t, m)
-		if scan.State != "not-found" || scan.ErrorCode != "scan_exit_loc_mismatch" || saves != 0 {
+		if scan := waitScan(t, m); scan.State != "found" || saves != 1 {
 			t.Fatalf("country %q scan %+v saves %d", country, scan, saves)
 		}
-	}
-	// Matching exit location saves.
-	m, _, _ := scanTestManager(t,
-		[]string{"using cloudflare edge 162.159.197.2:443"}, "DE")
-	saves := 0
-	m.SetScanSaver(func(AetherConfig) error { saves++; return nil })
-	cfg := DefaultAetherConfig()
-	cfg.Common.ExitLoc = "DE"
-	if _, err := m.StartEndpointScan(ScanRequest{Config: cfg}); err != nil {
-		t.Fatal(err)
-	}
-	if scan := waitScan(t, m); scan.State != "found" || saves != 1 {
-		t.Fatalf("matching exit-loc scan %+v saves %d", scan, saves)
 	}
 }
 

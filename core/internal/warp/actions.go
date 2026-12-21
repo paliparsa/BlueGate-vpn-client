@@ -273,11 +273,12 @@ func (m *SessionManager) SetScanSaver(fn func(AetherConfig) error) {
 	m.actionMu.Unlock()
 }
 
-// scanConfig is the config one scan run launches: route warp (never
-// the Psiphon chain), quick-reconnect off so the selection stays put,
+// scanConfig is the config one scan run launches: route warp, except
+// psiphon-warp which keeps its Psiphon carrier like PattNG (the
+// endpoint must work from inside Psiphon). Quick-reconnect off,
 // and the endpoint(s) the scan is looking for blanked so the engine
 // scans and selects itself. Everything else — scan mode, IP version,
-// obfuscation, DNS, exit location, SNI, fragment, ECH, opener, NAT64,
+// obfuscation, DNS, SNI, fragment, ECH, opener, NAT64,
 // keepalive — is preserved from the saved settings. MASQUE/WG scan
 // one endpoint; GOOL-classic/MIM scan both hops; WG-over-MASQUE scans
 // the outer hop and keeps the inner endpoint.
@@ -286,7 +287,9 @@ func scanConfig(cfg AetherConfig) (AetherConfig, error) {
 	if err != nil {
 		return AetherConfig{}, err
 	}
-	out.Route = RouteWarp
+	if out.Route != RoutePsiphonWarp {
+		out.Route = RouteWarp
+	}
 	out.Common.QuickReconnect = false
 	settings := out.settingsFor(out.Protocol)
 	switch out.Protocol {
@@ -473,10 +476,9 @@ func (m *SessionManager) StartEndpointScan(req ScanRequest) (ActionStatus, error
 }
 
 // runEndpointScan is the one pinned engine run. A selection is only
-// accepted once real traffic probes through the scan SOCKS and the
-// probed exit country satisfies the saved exit-location filter; then
-// the endpoint(s) auto-save. Engine exit, the cap, a mismatched exit
-// location, or a cancel all keep the previous endpoint.
+// accepted once real traffic probes through the scan SOCKS; then the
+// endpoint(s) auto-save. Engine exit, the cap, or a cancel keep the
+// previous endpoint.
 func (m *SessionManager) runEndpointScan(userCtx, ctx context.Context, cfg AetherConfig) {
 	finish := func(state, code string, found scanFound) {
 		m.setScan(func(s *ScanStatus) {
@@ -494,9 +496,33 @@ func (m *SessionManager) runEndpointScan(userCtx, ctx context.Context, cfg Aethe
 		finish("error", "engine_start_failed", scanFound{})
 		return
 	}
-	launch, err := BuildLaunch(scanCfg, LaunchOptions{
-		BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir,
-	})
+	opts := LaunchOptions{BindAddr: bind, HelperPath: HelperPath(), StateDir: m.dir}
+	if scanCfg.UsesPsiphon() {
+		m.mu.Lock()
+		provider := m.provider
+		m.mu.Unlock()
+		ac, err := resolveConfig(provider)
+		if err != nil {
+			finish("error", errorCode(err), scanFound{})
+			return
+		}
+		configPath, entriesPath, err := writeAuthorizedFiles(filepath.Join(m.dir, "authorized"), ac)
+		if err != nil {
+			finish("error", errorCode(err), scanFound{})
+			return
+		}
+		defer os.Remove(configPath)
+		if entriesPath != "" {
+			defer os.Remove(entriesPath)
+		}
+		opts.ConfigPath, opts.ServerEntries = configPath, entriesPath
+		if cp := CapabilityPath(); cp != "" {
+			if _, err := os.Stat(cp); err == nil {
+				opts.CapabilityPath = cp
+			}
+		}
+	}
+	launch, err := BuildLaunch(scanCfg, opts)
 	if err != nil {
 		finish("error", errorCode(err), scanFound{})
 		return
@@ -565,7 +591,7 @@ func (m *SessionManager) runEndpointScan(userCtx, ctx context.Context, cfg Aethe
 			continue
 		}
 		probeCtx, probeCancel := context.WithTimeout(ctx, 8*time.Second)
-		country, probeErr := m.probe(probeCtx, launch.ExitAddr)
+		_, probeErr := m.probe(probeCtx, launch.ExitAddr)
 		probeCancel()
 		if probeErr != nil || ctx.Err() != nil {
 			continue // not carrying traffic yet; the cap/cancel decides
@@ -575,14 +601,6 @@ func (m *SessionManager) runEndpointScan(userCtx, ctx context.Context, cfg Aethe
 		mu.Unlock()
 		if !unchanged {
 			continue // selection moved during the probe; re-verify it
-		}
-		if cfg.Common.ExitLoc != "auto" && country != cfg.Common.ExitLoc {
-			// The engine selected an endpoint whose exit is outside
-			// the saved filter (or unknown): never save it. With
-			// quick-reconnect off the selection will not move, so
-			// waiting out the cap would only waste the user's time.
-			finish("not-found", "scan_exit_loc_mismatch", current)
-			return
 		}
 		saved, err := applyFound(cfg, current).Normalize()
 		if err != nil {

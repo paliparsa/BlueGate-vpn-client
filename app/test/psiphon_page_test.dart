@@ -259,7 +259,8 @@ void main() {
     final s = store();
     final (core, api) = await pumpPage(tester, s);
     expect(find.text('Psiphon settings'), findsOneWidget);
-    expect(find.text('WARP + Psiphon'), findsWidgets);
+    expect(find.text('WARP -> Psiphon'), findsWidgets);
+    expect(find.text('Psiphon -> WARP'), findsOneWidget);
     expect(find.text('MASQUE'), findsOneWidget);
     // Connecting is the home power button's job; the country is the
     // home country box's. Neither lives in settings any more.
@@ -289,6 +290,29 @@ void main() {
     expect(api.aetherSettings['common'], isA<Map<String, Object?>>());
     expect(find.text('Advanced settings saved.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+    await unpump(tester, core);
+  });
+
+  testWidgets('reverse route switches incompatible protocol to MASQUE', (
+    tester,
+  ) async {
+    final api = FakeAetherApi()
+      ..aetherSettings = {
+        'schemaVersion': 2,
+        'route': 'warp',
+        'protocol': 'wg',
+        'psiphonRegion': 'DE',
+      };
+    final (core, _) = await pumpPage(tester, store(), api: api);
+    await tester.tap(find.text('Psiphon -> WARP'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.aetherSettings['route'], 'psiphon-warp');
+    expect(api.aetherSettings['protocol'], 'masque');
+    expect(
+      find.textContaining('MASQUE-layer protocol'),
+      findsOneWidget,
+    );
     await unpump(tester, core);
   });
 

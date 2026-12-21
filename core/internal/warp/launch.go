@@ -11,8 +11,8 @@ import (
 
 // Launch is one structured engine invocation: argv only, never a shell
 // string. ExitAddr is the SOCKS address that carries the final exit:
-// the main bind for warp/psiphon, the psiphon bind for warp-psiphon
-// (there the main bind is WARP-only and must not be used as the exit).
+// the main bind for warp/psiphon/psiphon-warp, the psiphon bind for
+// warp-psiphon (there the main bind is WARP-only, never the exit).
 type Launch struct {
 	Args     []string
 	Env      []string
@@ -29,7 +29,6 @@ type LaunchOptions struct {
 	ServerEntries  string // sanitized authorized entries file, optional
 	StateDir       string // private engine/psiphon state dir
 	CapabilityPath string // capability.json to validate at runtime
-	HandshakeVia   string // manual WARP country helper region (core-owned)
 }
 
 // BuildLaunch maps normalized settings to engine argv/env. Psiphon routes
@@ -45,12 +44,12 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 	if o.PsiphonBind != "" && o.PsiphonBind == o.BindAddr {
 		return Launch{}, &Error{Code: "bind_conflict", Msg: "the WARP and Psiphon listeners cannot share a port"}
 	}
-	if o.HandshakeVia != "" && (!validCountry(o.HandshakeVia) || cfg.Route != RouteWarp || cfg.Common.ExitLoc != o.HandshakeVia) {
-		return Launch{}, errors.New("aether launch: invalid handshake-via country")
-	}
 	args := []string{"--bind", o.BindAddr}
 	exit := o.BindAddr
 	s := cfg.Settings()
+	if cfg.Route == RoutePsiphonWarp {
+		s.Transport = TransportH2 // Psiphon carrier is TCP-only; engine forces h2
+	}
 	if cfg.Route != RoutePsiphon {
 		switch cfg.Protocol {
 		case ProtocolMASQUE:
@@ -76,12 +75,7 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if len(cfg.Common.DNS) > 0 {
 			args = append(args, "--dns", strings.Join(cfg.Common.DNS, ","))
 		}
-		if cfg.Common.ExitLoc != "auto" {
-			args = append(args, "--exit-loc", cfg.Common.ExitLoc)
-		}
-		if o.HandshakeVia != "" {
-			args = append(args, "--handshake-via", o.HandshakeVia)
-		}
+		// No --exit-loc: WARP country is always automatic.
 		if cfg.Common.QuickReconnect {
 			args = append(args, "--quick-reconnect")
 		} else {
@@ -151,7 +145,7 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		}
 	}
 	env := []string{"AETHER_TOR=off"}
-	if cfg.UsesPsiphon() || o.HandshakeVia != "" {
+	if cfg.UsesPsiphon() {
 		if o.HelperPath == "" {
 			return Launch{}, &Error{Code: "psiphon_helper_missing", Msg: "the Psiphon helper is not part of this build"}
 		}
@@ -170,11 +164,14 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if o.ConfigPath == "" {
 			return Launch{}, ErrAuthorizedConfigMissing
 		}
-		if o.HandshakeVia != "" {
-			env = append(env, "AETHER_PSIPHON=off")
-		} else if cfg.Route == RoutePsiphon {
+		if cfg.Route == RoutePsiphon {
 			args = append(args, "--psiphon-only")
 			env = append(env, "AETHER_PSIPHON=only")
+		} else if cfg.Route == RoutePsiphonWarp {
+			// Psiphon carries the WARP tunnel; its listener is internal
+			// and ephemeral, the main bind (WARP) is the final exit.
+			args = append(args, "--psiphon-reverse", "--psiphon-bind", "127.0.0.1:0")
+			env = append(env, "AETHER_PSIPHON=reverse")
 		} else {
 			if o.PsiphonBind == "" {
 				return Launch{}, errors.New("aether launch: psiphon bind is required for warp-psiphon")
@@ -190,13 +187,13 @@ func BuildLaunch(cfg AetherConfig, o LaunchOptions) (Launch, error) {
 		if o.StateDir != "" {
 			args = append(args, "--psiphon-dir", filepath.Join(o.StateDir, "psiphon"))
 		}
-		if o.HandshakeVia == "" && cfg.PsiphonRegion != "auto" {
+		if cfg.PsiphonRegion != "auto" {
 			args = append(args, "--psiphon-region", cfg.PsiphonRegion)
 		}
-		if o.HandshakeVia == "" && cfg.Psiphon.Connection != PsiphonAuto {
+		if cfg.Psiphon.Connection != PsiphonAuto {
 			args = append(args, "--psiphon-mode", cfg.Psiphon.Connection)
 		}
-		if o.HandshakeVia == "" && cfg.Psiphon.Connection != PsiphonDirect && len(cfg.Psiphon.CDNSets) > 0 {
+		if cfg.Psiphon.Connection != PsiphonDirect && len(cfg.Psiphon.CDNSets) > 0 {
 			args = append(args, "--psiphon-cdn-sets", strings.Join(cfg.Psiphon.CDNSets, ","))
 		}
 		env = append(env, "AETHER_PSIPHON_READY_SECS="+strconv.Itoa(cfg.Psiphon.ReadyTimeoutSeconds))

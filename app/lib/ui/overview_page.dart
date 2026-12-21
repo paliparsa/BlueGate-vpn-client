@@ -660,6 +660,7 @@ class _PsiphonCountryBox extends StatelessWidget {
       final locked = !psiphon.allowed;
       final route = settings?.route ?? '';
       final warpOnly = route == 'warp';
+      final reverse = route == 'psiphon-warp';
       final region = settings?.psiphonRegion ?? '';
       final auto = region.isEmpty || region == 'auto';
       final connecting =
@@ -684,12 +685,14 @@ class _PsiphonCountryBox extends StatelessWidget {
           ? psiphonDetailText(l, status?.detail ?? '')
           : connected
           ? (actual.isNotEmpty
-                ? l.psiphonConnectedTo(countryName(l, actual))
+                ? (reverse
+                      ? l.psiphonFinalWarpExit(countryName(l, actual))
+                      : l.psiphonConnectedTo(countryName(l, actual)))
                 : l.stateConnected)
           : auto && settings != null
           ? l.psiphonAutomaticHint
           : null;
-      final flag = connected && actual.isNotEmpty
+      final flag = connected && actual.isNotEmpty && !reverse
           ? actual
           : auto || settings == null
           ? 'REC'
@@ -720,7 +723,7 @@ class _PsiphonCountryBox extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l.psiphonCountry,
+                        reverse ? l.psiphonStartCountry : l.psiphonCountry,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: p.muted,
                         ),

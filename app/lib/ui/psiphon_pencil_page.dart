@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/aether.dart';
 import '../l10n/app_localizations.dart';
 import 'country_choice.dart';
-import 'country_names.dart';
 import 'design.dart';
 import 'widgets.dart';
 
@@ -100,7 +99,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
   String _scan = 'balanced';
   String _obfuscation = 'auto';
   String _ipVersion = 'v4';
-  String _exitLoc = 'auto';
   bool _quickReconnect = true;
 
   // Selected-protocol state.
@@ -108,7 +106,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
   bool _fragment = false;
   String _ech = 'off';
   String _opener = 'auto';
-  String _nat64Mode = 'auto'; // auto | off | custom
+  String _nat64Mode = 'auto'; // auto | off
 
   // Psiphon state.
   String _connection = 'direct';
@@ -123,7 +121,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
   final _fragmentSize = TextEditingController();
   final _fragmentDelay = TextEditingController();
   final _keepalive = TextEditingController();
-  final _nat64Custom = TextEditingController();
   final _readyTimeout = TextEditingController();
 
   final Map<String, GlobalKey> _fieldKeys = {};
@@ -151,7 +148,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
       _fragmentSize,
       _fragmentDelay,
       _keepalive,
-      _nat64Custom,
       _readyTimeout,
     ]) {
       c.dispose();
@@ -168,8 +164,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
     _scan = _str(_common, 'scan');
     _obfuscation = _str(_common, 'obfuscation');
     _ipVersion = _str(_common, 'ipVersion');
-    _exitLoc = _str(_common, 'exitLoc');
-    if (_exitLoc.isEmpty) _exitLoc = 'auto';
     _quickReconnect = _bool(_common, 'quickReconnect');
     _dns.text = _strList(_common, 'dns').join(', ');
     _reconnectDelay.text = _numText(_int(_common, 'reconnectDelaySeconds'));
@@ -196,8 +190,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
     _fragmentDelay.text = _numText(_int(_proto, 'fragmentDelayMs'));
     _keepalive.text = _numText(_int(_proto, 'keepaliveSeconds'));
     final nat64 = _str(_proto, 'nat64');
-    _nat64Mode = nat64 == 'auto' || nat64 == 'off' ? nat64 : 'custom';
-    _nat64Custom.text = _nat64Mode == 'custom' ? nat64 : '';
+    _nat64Mode = nat64 == 'off' ? 'off' : 'auto'; // old country lists are inert
   }
 
   int _num(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
@@ -255,20 +248,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
     if (_protocol != 'masque' && (keepalive < 0 || keepalive > 120)) {
       return fail('keepalive', l.psiphonPencilErrorKeepalive);
     }
-    var nat64 = 'auto';
-    if (_protocol == 'gool') {
-      if (_nat64Mode == 'custom') {
-        if (!aetherValidNat64List(_nat64Custom.text)) {
-          return fail('nat64', l.psiphonPencilErrorNat64);
-        }
-        nat64 = _nat64Custom.text
-            .split(',')
-            .map((c) => c.trim().toUpperCase())
-            .join(',');
-      } else {
-        nat64 = _nat64Mode;
-      }
-    }
+    final nat64 = _protocol == 'gool' ? _nat64Mode : 'auto';
 
     if (_connection != 'direct' && _cdnSets.isEmpty) {
       return fail('cdnSets', l.psiphonPencilErrorCdnSets);
@@ -284,7 +264,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
       'obfuscation': _obfuscation,
       'ipVersion': _ipVersion,
       'dns': dns,
-      'exitLoc': _exitLoc,
+      'exitLoc': 'auto', // WARP country is always automatic
       'quickReconnect': _quickReconnect,
       'reconnectDelaySeconds': reconnectDelay,
     };
@@ -442,17 +422,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
     });
   }
 
-  Future<void> _openExitCountries() async {
-    final chosen = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (context) => _ExitCountryPage(selected: _exitLoc),
-      ),
-    );
-    if (chosen != null && mounted) {
-      setState(() => _exitLoc = chosen);
-    }
-  }
-
   InputDecoration _decoration(
     String label,
     String keyName, {
@@ -564,9 +533,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final exitTitle = _exitLoc == 'auto'
-        ? l.autoSection
-        : countryName(l, _exitLoc);
 
     final fields = <Widget>[
       if (widget.catalogRemark != null) ...[
@@ -613,19 +579,15 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
         _dns,
         helperText: l.psiphonPencilDnsHint,
       ),
-      CountrySectionHeader(title: l.psiphonPencilExitCountry),
       CountryChoiceCard(
         children: [
           CountryChoiceRow(
-            leading: CountryFlag(
-              code: _exitLoc == 'auto' ? 'REC' : _exitLoc,
-              width: 36,
-            ),
-            title: exitTitle,
+            leading: const CountryFlag(code: 'REC', width: 36),
+            title: l.psiphonWarpCountryAuto,
             subtitle: l.psiphonPencilExitHint,
             selected: false,
             busy: false,
-            onTap: _openExitCountries,
+            onTap: null,
           ),
         ],
       ),
@@ -764,15 +726,7 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
         _dropdown('nat64', l.psiphonPencilNat64, _nat64Mode, [
           ('auto', l.psiphonValueAuto),
           ('off', l.psiphonValueOff),
-          ('custom', l.psiphonPencilNat64Custom),
         ], (v) => _nat64Mode = v),
-        if (_nat64Mode == 'custom')
-          _techField(
-            'nat64Custom',
-            l.psiphonPencilNat64Custom,
-            _nat64Custom,
-            helperText: l.psiphonPencilNat64Hint,
-          ),
       ],
       const SizedBox(height: BgSpacing.md),
       CountrySectionHeader(title: l.psiphonRoutePsiphon),
@@ -892,139 +846,6 @@ class _PsiphonPencilPageState extends State<PsiphonPencilPage> {
                     ],
                   ),
                 ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The WARP exit-country choice, in the same design as the Psiphon
-/// country page: Automatic first, then every country alphabetical
-/// in the app's language, with search. Choosing only sets the
-/// pencil field; nothing saves until the pencil page saves.
-class _ExitCountryPage extends StatefulWidget {
-  const _ExitCountryPage({required this.selected});
-
-  /// `auto` or a country code.
-  final String selected;
-
-  @override
-  State<_ExitCountryPage> createState() => _ExitCountryPageState();
-}
-
-class _ExitCountryPageState extends State<_ExitCountryPage> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final selected = widget.selected.toUpperCase();
-    final query = _query.trim().toLowerCase();
-    final codes = countryNames.keys.toList()
-      ..sort(
-        (a, b) => nameSortKey(
-          l.localeName,
-          countryName(l, a),
-        ).compareTo(nameSortKey(l.localeName, countryName(l, b))),
-      );
-    final shown = [
-      for (final code in codes)
-        if (query.isEmpty ||
-            code.toLowerCase().contains(query) ||
-            countryName(l, code).toLowerCase().contains(query))
-          code,
-    ];
-    final showAuto =
-        query.isEmpty || l.autoSection.toLowerCase().contains(query);
-    final padding = pagePadding(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.psiphonPencilExitCountry)),
-      body: SafeArea(
-        top: false,
-        child: OwnTopBar(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      padding.left,
-                      padding.top,
-                      padding.right,
-                      BgSpacing.sm,
-                    ),
-                    child: TextField(
-                      key: const ValueKey('exit-country-search'),
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: l.search,
-                        prefixIcon: const Icon(Icons.search_rounded),
-                      ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        padding.left,
-                        0,
-                        padding.right,
-                        padding.bottom,
-                      ),
-                      child: Card(
-                        margin: EdgeInsets.zero,
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(BgRadius.lg),
-                          side: BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: ListView.builder(
-                          itemCount: shown.length + (showAuto ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            final Widget row;
-                            if (showAuto && index == 0) {
-                              row = CountryChoiceRow(
-                                leading: const CountryFlag(
-                                  code: 'REC',
-                                  width: 36,
-                                ),
-                                title: l.autoSection,
-                                subtitle: l.psiphonPencilExitHint,
-                                selected: selected == 'AUTO',
-                                busy: false,
-                                onTap: () => Navigator.of(context).pop('auto'),
-                              );
-                            } else {
-                              final code = shown[index - (showAuto ? 1 : 0)];
-                              row = CountryChoiceRow(
-                                key: ValueKey(code),
-                                leading: CountryFlag(code: code, width: 36),
-                                title: countryName(l, code),
-                                selected: code == selected,
-                                busy: false,
-                                onTap: () => Navigator.of(context).pop(code),
-                              );
-                            }
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (index > 0) const Divider(height: 1),
-                                row,
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),

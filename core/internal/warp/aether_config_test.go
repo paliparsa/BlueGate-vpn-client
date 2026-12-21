@@ -95,8 +95,9 @@ func TestMigrateV1(t *testing.T) {
 	if cfg.Route != RouteWarpPsiphon || cfg.Mim.Transport != TransportH3 || cfg.PsiphonRegion != "auto" || cfg.Psiphon.ReadyTimeoutSeconds != 90 {
 		t.Fatalf("migrated: %+v", cfg)
 	}
-	if _, err := ParseAetherConfig([]byte(`{"schemaVersion":1,"placement":"psiphon-first"}`)); err == nil {
-		t.Fatal("psiphon-first migrated")
+	rev, err := ParseAetherConfig([]byte(`{"schemaVersion":1,"placement":"psiphon-first"}`))
+	if err != nil || rev.Route != RoutePsiphonWarp {
+		t.Fatalf("psiphon-first migrated: %+v %v", rev, err)
 	}
 }
 

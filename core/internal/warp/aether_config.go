@@ -28,12 +28,13 @@ const (
 	HelperRelativeDir         = "pt"
 )
 
-// Routes. Psiphon-first (Psiphon -> WARP) is deliberately not offered: the
-// chosen Psiphon country would not be the final exit.
+// Routes in PattNG display order. In psiphon-warp the chosen Psiphon
+// country is only where the path starts; WARP is the final exit.
 const (
 	RouteWarp        = "warp"
-	RoutePsiphon     = "psiphon"
 	RouteWarpPsiphon = "warp-psiphon"
+	RoutePsiphonWarp = "psiphon-warp"
+	RoutePsiphon     = "psiphon"
 )
 
 // Protocols. Internal names are explicit so an engine update cannot change
@@ -83,7 +84,7 @@ const (
 )
 
 var (
-	aetherRoutes    = []string{RouteWarp, RoutePsiphon, RouteWarpPsiphon}
+	aetherRoutes    = []string{RouteWarp, RouteWarpPsiphon, RoutePsiphonWarp, RoutePsiphon}
 	aetherScans     = []string{ScanTurbo, ScanBalanced, ScanThorough, ScanVerified, ScanIronclad}
 	aetherIPVers    = []string{IPVersionIPv4, IPVersionIPv6, IPVersionBoth}
 	obfuscationProf = []string{ObfuscationAuto, ObfuscationOff, ObfuscationLight, ObfuscationFirewall, ObfuscationBalanced, ObfuscationGFW, ObfuscationAggressive}
@@ -115,7 +116,7 @@ type CommonSettings struct {
 	Obfuscation           string   `json:"obfuscation"`
 	IPVersion             string   `json:"ipVersion"`
 	DNS                   []string `json:"dns"`     // resolver IPs inside the tunnel; empty = engine default
-	ExitLoc               string   `json:"exitLoc"` // WARP exit filter: auto or CC
+	ExitLoc               string   `json:"exitLoc"` // always normalized to auto (WARP country is automatic)
 	QuickReconnect        bool     `json:"quickReconnect"`
 	ReconnectDelaySeconds int      `json:"reconnectDelaySeconds"` // 0 = engine default
 }
@@ -135,7 +136,7 @@ type ProtocolSettings struct {
 	ECH              string `json:"ech"`             // auto | off
 	Opener           string `json:"opener"`          // auto | stun | quic-v2 | off (h3 only)
 	KeepaliveSeconds int    `json:"keepaliveSeconds"`
-	NAT64            string `json:"nat64"` // gool only: auto | off | CC list
+	NAT64            string `json:"nat64"` // gool only: auto | off (country lists normalize to auto)
 }
 
 // PsiphonSettings are the pencil settings for the Psiphon leg. No tactics
@@ -348,8 +349,7 @@ func (c *AetherConfig) UnmarshalJSON(data []byte) error {
 }
 
 // migrateV1 converts the package-1 schema. Continent region is dropped
-// (Psiphon needs a country); psiphon-first is rejected, not silently
-// turned into another route.
+// (Psiphon needs a country); psiphon-first maps to psiphon-warp.
 func migrateV1(data []byte) (AetherConfig, error) {
 	var v1 struct {
 		Protocol    string `json:"protocol"`
@@ -392,7 +392,7 @@ func migrateV1(data []byte) (AetherConfig, error) {
 	case "psiphon-only":
 		out.Route = RoutePsiphon
 	case "psiphon-first":
-		return AetherConfig{}, errors.New("aether config: placement psiphon-first is not offered; choose warp, psiphon, or warp-psiphon")
+		out.Route = RoutePsiphonWarp
 	default:
 		return AetherConfig{}, fmt.Errorf("aether config: placement %q is not valid", v1.Placement)
 	}
@@ -408,9 +408,7 @@ func migrateV1(data []byte) (AetherConfig, error) {
 	if ip := lower(v1.IPVersion); ip != "" {
 		out.Common.IPVersion = ip
 	}
-	if e := strings.TrimSpace(v1.ExitLoc); e != "" {
-		out.Common.ExitLoc = e
-	}
+	// v1 exitLoc is ignored: WARP country is always automatic.
 	if m := lower(v1.Mode); m != "" {
 		out.Psiphon.Connection = m
 	}
@@ -482,7 +480,7 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 	out.Route, out.Protocol = lower(out.Route), lower(out.Protocol)
 	out.PsiphonRegion = normalizeCountry(out.PsiphonRegion)
 	out.Common.Scan, out.Common.Obfuscation, out.Common.IPVersion = lower(out.Common.Scan), lower(out.Common.Obfuscation), lower(out.Common.IPVersion)
-	out.Common.ExitLoc = normalizeCountry(out.Common.ExitLoc)
+	out.Common.ExitLoc = "auto" // WARP country is always automatic; old/catalog values are inert
 	out.Psiphon.Connection = lower(out.Psiphon.Connection)
 	if out.Common.DNS == nil {
 		out.Common.DNS = []string{}
@@ -515,8 +513,8 @@ func (c AetherConfig) Normalize() (AetherConfig, error) {
 	if !slices.Contains(aetherIPVers, out.Common.IPVersion) {
 		return AetherConfig{}, fmt.Errorf("aether config: common.ipVersion %q is not valid", out.Common.IPVersion)
 	}
-	if out.Common.ExitLoc != "auto" && !validCountry(out.Common.ExitLoc) {
-		return AetherConfig{}, fmt.Errorf("aether config: common.exitLoc %q is not \"auto\" or a country code", out.Common.ExitLoc)
+	if out.Route == RoutePsiphonWarp && out.Protocol != ProtocolMASQUE && out.Protocol != ProtocolMim && out.Protocol != ProtocolGool {
+		return AetherConfig{}, fmt.Errorf("aether config: psiphon-warp needs a MASQUE-layer protocol (masque, mim, gool), not %q", out.Protocol)
 	}
 	if len(out.Common.DNS) > 4 {
 		return AetherConfig{}, errors.New("aether config: common.dns lists more than 4 resolvers")
@@ -667,12 +665,7 @@ func normalizeProtocolSettings(protocol string, s ProtocolSettings) (ProtocolSet
 		return s, fmt.Errorf("aether config: %s.nat64 applies only to gool (WG-over-MASQUE)", protocol)
 	}
 	if protocol == ProtocolGool && s.NAT64 != NAT64Auto && s.NAT64 != NAT64Off {
-		for _, cc := range strings.Split(s.NAT64, ",") {
-			if !validCountry(strings.ToUpper(strings.TrimSpace(cc))) {
-				return s, fmt.Errorf("aether config: gool.nat64 %q is not auto, off, or a country list", s.NAT64)
-			}
-		}
-		s.NAT64 = strings.ToUpper(s.NAT64)
+		s.NAT64 = NAT64Auto // old country lists are inert: WARP country is automatic
 	}
 	return s, nil
 }

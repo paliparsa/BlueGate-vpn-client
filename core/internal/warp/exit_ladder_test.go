@@ -1,142 +1,104 @@
 package warp
 
 import (
-	"context"
-	"errors"
-	"fmt"
-	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
-func TestPickPortBlockDistinctAndOccupied(t *testing.T) {
-	ports, err := pickPortBlock(2)
+// 1.83: WARP country always automatic; old values inert.
+func TestWarpCountryAlwaysAuto(t *testing.T) {
+	cfg := DefaultAetherConfig()
+	cfg.Common.ExitLoc = "DE"
+	cfg.Gool.NAT64 = "NL,GB"
+	n, err := cfg.Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ports[0] == ports[1] {
-		t.Fatalf("same port %v", ports)
+	if n.Common.ExitLoc != "auto" || n.Gool.NAT64 != NAT64Auto {
+		t.Fatalf("exitLoc=%q nat64=%q", n.Common.ExitLoc, n.Gool.NAT64)
 	}
-	// Occupy DefaultPort+1: block must move, never reuse occupied.
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", DefaultPort+1))
-	if err != nil {
-		t.Skip(err)
-	}
-	defer ln.Close()
-	ports, err = pickPortBlock(2)
+	launch, err := BuildLaunch(n, LaunchOptions{BindAddr: "127.0.0.1:9", PsiphonBind: "127.0.0.1:10",
+		HelperPath: helperFile(t), ConfigPath: "cfg.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range ports {
-		if p == ln.Addr().String() {
-			t.Fatalf("occupied port reused %v", ports)
+	if strings.Contains(strings.Join(launch.Args, " "), "--exit-loc") {
+		t.Fatalf("launch carries exit-loc: %v", launch.Args)
+	}
+}
+
+func helperFile(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), HelperName)
+	if err := os.WriteFile(p, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// Psiphon -> WARP: reverse flag, ephemeral internal bind, final exit
+// is the main WARP bind, transport forced h2, region still sent.
+func TestPsiphonWarpLaunch(t *testing.T) {
+	for _, protocol := range []string{ProtocolMASQUE, ProtocolMim, ProtocolGool} {
+		cfg := DefaultAetherConfig()
+		cfg.Route = RoutePsiphonWarp
+		cfg.Protocol = protocol
+		cfg.PsiphonRegion = "DE"
+		s := cfg.settingsFor(protocol)
+		s.Transport = TransportH3
+		cfg.setSettings(protocol, s)
+		launch, err := BuildLaunch(cfg, LaunchOptions{BindAddr: "127.0.0.1:9",
+			HelperPath: helperFile(t), ConfigPath: "cfg.json"})
+		if err != nil {
+			t.Fatalf("%s: %v", protocol, err)
+		}
+		args := strings.Join(launch.Args, " ")
+		for _, want := range []string{"--psiphon-reverse", "--psiphon-bind 127.0.0.1:0", "--h2", "--psiphon-region DE"} {
+			if !strings.Contains(args, want) {
+				t.Fatalf("%s missing %q: %s", protocol, want, args)
+			}
+		}
+		if strings.Contains(args, "--h3") || launch.ExitAddr != "127.0.0.1:9" {
+			t.Fatalf("%s h3/exit: %s %s", protocol, args, launch.ExitAddr)
+		}
+		if !strings.Contains(strings.Join(launch.Env, " "), "AETHER_PSIPHON=reverse") {
+			t.Fatalf("%s env %v", protocol, launch.Env)
+		}
+	}
+	for _, protocol := range []string{ProtocolWG, ProtocolGoolClassic} {
+		cfg := DefaultAetherConfig()
+		cfg.Route = RoutePsiphonWarp
+		cfg.Protocol = protocol
+		if _, err := cfg.Normalize(); err == nil {
+			t.Fatalf("%s reverse accepted", protocol)
 		}
 	}
 }
-func TestBuildLaunchBindConflictAndHandshake(t *testing.T) {
+
+// Scanner keeps the Psiphon carrier only in psiphon-warp.
+func TestScanConfigReverseCarrier(t *testing.T) {
 	cfg := DefaultAetherConfig()
+	cfg.Route = RoutePsiphonWarp
+	scan, err := scanConfig(cfg)
+	if err != nil || scan.Route != RoutePsiphonWarp || scan.Masque.Endpoint != "" {
+		t.Fatalf("reverse scan %+v %v", scan, err)
+	}
 	cfg.Route = RouteWarpPsiphon
-	_, err := BuildLaunch(cfg, LaunchOptions{BindAddr: "127.0.0.1:1", PsiphonBind: "127.0.0.1:1", HelperPath: "/nope", ConfigPath: "/nope"})
-	var e *Error
-	if !errors.As(err, &e) || e.Code != "bind_conflict" {
-		t.Fatalf("err=%v", err)
-	}
-	cfg = DefaultAetherConfig()
-	cfg.Route = RouteWarp
-	cfg.Common.ExitLoc = "DE"
-	cfg.Masque.Transport = TransportH3
-	cfg.Masque.Endpoint = ""
-	// helper/config missing must fail closed before launch
-	_, err = BuildLaunch(cfg, LaunchOptions{BindAddr: "127.0.0.1:1", HandshakeVia: "DE"})
-	if err == nil {
-		t.Fatal("handshake without helper/config accepted")
+	scan, err = scanConfig(cfg)
+	if err != nil || scan.Route != RouteWarp {
+		t.Fatalf("chain scan %+v %v", scan, err)
 	}
 }
-func TestExitAttemptsLadder(t *testing.T) {
-	cfg := DefaultAetherConfig()
-	cfg.Route = RouteWarp
-	cfg.Common.ExitLoc = "NL"
-	a := exitAttempts(cfg, true)
-	if len(a) != 3 || a[0].method != "direct" || a[1].method != "handshake-via" || a[2].method != "nat64" {
-		t.Fatalf("%+v", a)
-	}
-	if a[0].cfg.Masque.Endpoint != "" || a[0].cfg.Common.QuickReconnect {
-		t.Fatal("direct not fresh")
-	}
-	if a[1].cfg.Masque.Transport != TransportH3 || a[1].handshake != "NL" {
-		t.Fatal("handshake variant")
-	}
-	if a[2].cfg.Protocol != ProtocolGool || a[2].cfg.Gool.NAT64 != "NL" {
-		t.Fatal("nat64 variant")
-	}
-	if cfg.Masque.Endpoint == "" || !cfg.Common.QuickReconnect {
-		t.Fatal("saved cfg mutated")
-	}
-	cfg.Common.ExitLoc = "DE"
-	a = exitAttempts(cfg, false)
-	if len(a) != 1 {
-		t.Fatalf("unentitled/non-nat64 attempts %+v", a)
-	}
-}
-func TestWarpPsiphonDistinctBindsAndEngineExited(t *testing.T) {
-	m := freezeManager(t)
-	m.probeTimeout = 200 * time.Millisecond
-	m.probeEvery = 10 * time.Millisecond
-	var launch Launch
-	m.probe = func(context.Context, string) (string, error) { return "", errors.New("dead") }
-	m.starter = func(l Launch, _ string, onLine func(string), onExit func()) (runningProcess, error) {
-		launch = l
-		onLine("ERROR bind address already in use")
-		go onExit()
-		return &freezeProc{}, nil
-	}
-	cfg := freezeCfg(RouteWarpPsiphon, ProtocolMASQUE)
-	err := m.Switch(context.Background(), cfg)
-	var e *Error
-	if !errors.As(err, &e) || e.Code != "bind_conflict" {
-		t.Fatalf("err=%v", err)
-	}
-	args := strings.Join(launch.Args, " ")
-	if !strings.Contains(args, "--psiphon-bind 127.0.0.1:") || launch.ExitAddr == "" || launch.BindAddr == launch.ExitAddr {
-		t.Fatalf("launch %+v", launch)
-	}
-}
-func TestExitLadderHandshakeSuccessAndUnavailable(t *testing.T) {
-	m := freezeManager(t)
-	m.probeTimeout = 150 * time.Millisecond
-	m.probeEvery = 10 * time.Millisecond
-	starts := 0
-	m.starter = func(Launch, string, func(string), func()) (runningProcess, error) {
-		starts++
-		return &freezeProc{}, nil
-	}
-	m.probe = func(context.Context, string) (string, error) {
-		if starts >= 2 {
-			return "DE", nil
-		}
-		return "TR", nil
-	}
-	cfg := freezeCfg(RouteWarp, ProtocolMASQUE)
-	cfg.Common.ExitLoc = "DE"
-	if err := m.Switch(context.Background(), cfg); err != nil {
+
+// v1 psiphon-first migrates to psiphon-warp; exitLoc ignored.
+func TestMigratePsiphonFirst(t *testing.T) {
+	cfg, err := ParseAetherConfig([]byte(`{"schemaVersion":1,"protocol":"masque","placement":"psiphon-first","exitLoc":"DE"}`))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if starts != 2 || m.Status().ActualRegion != "DE" {
-		t.Fatalf("starts=%d status=%+v", starts, m.Status())
-	}
-	if m.cachedExitMethod("DE") != "handshake-via" {
-		t.Fatal("method not cached")
-	}
-	// All attempts wrong country -> honest unavailable, no silent fallback.
-	m2 := freezeManager(t)
-	m2.probeTimeout = 60 * time.Millisecond
-	m2.probeEvery = 10 * time.Millisecond
-	m2.starter = func(Launch, string, func(string), func()) (runningProcess, error) { return &freezeProc{}, nil }
-	m2.probe = func(context.Context, string) (string, error) { return "TR", nil }
-	err := m2.Switch(context.Background(), cfg)
-	var e *Error
-	if !errors.As(err, &e) || e.Code != "exit_loc_unavailable" {
-		t.Fatalf("err=%v", err)
+	if cfg.Route != RoutePsiphonWarp || cfg.Common.ExitLoc != "auto" {
+		t.Fatalf("migrated %+v", cfg)
 	}
 }

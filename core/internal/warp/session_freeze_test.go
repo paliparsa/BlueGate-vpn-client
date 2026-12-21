@@ -299,10 +299,6 @@ func TestEngineEarlyExitFailsFast(t *testing.T) {
 // ready timeout; the published budget covers both plus cleanup.
 func TestCandidateRollbackCaps(t *testing.T) {
 	warpWG := freezeCfg(RouteWarp, ProtocolWG)
-	if got := CandidateTimeout(warpWG); got != 130*time.Second { // manual exitLoc ladder
-		t.Fatalf("manual warp candidate cap = %s", got)
-	}
-	warpWG.Common.ExitLoc = "auto"
 	if got := CandidateTimeout(warpWG); got != 90*time.Second {
 		t.Fatalf("warp candidate cap = %s", got)
 	}

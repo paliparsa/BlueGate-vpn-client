@@ -81,13 +81,12 @@ func ProbeTimeout(cfg AetherConfig) time.Duration {
 // Candidate/rollback caps: a candidate gets the shorter of its
 // probe bound and the candidate cap; a rollback (a config that
 // already worked) gets a shorter cap still, so a bad country/
-// protocol/exitLoc edit cannot hold the operation for the full
+// protocol/country edit cannot hold the operation for the full
 // ready timeout twice. WG with an empty endpoint scans, and an
-// exitLoc filter can prolong the search — the caps bound both.
+// the caps bound both.
 const (
 	candidateCapPsiphon = 180 * time.Second
 	candidateCapWarp    = 90 * time.Second
-	candidateCapExit    = 150 * time.Second
 	rollbackCapPsiphon  = 90 * time.Second
 	rollbackCapWarp     = 60 * time.Second
 )
@@ -95,9 +94,6 @@ const (
 // CandidateTimeout bounds one candidate probe phase.
 func CandidateTimeout(cfg AetherConfig) time.Duration {
 	cap := candidateCapWarp
-	if cfg.Route == RouteWarp && cfg.Common.ExitLoc != "auto" {
-		cap = candidateCapExit
-	}
 	if cfg.UsesPsiphon() {
 		cap = candidateCapPsiphon
 	}
@@ -698,12 +694,13 @@ func killWaitBounded(proc runningProcess, bound time.Duration) {
 // provider/file/process/probe work. Fail-closed: ExitAddr is only
 // published after a successful probe, and only while this
 // operation is still current and uncancelled.
-func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOperation, cfg AetherConfig, appliedCfg AetherConfig, bound time.Duration, handshake string, detail string) error {
+func (m *SessionManager) startCandidate(ctx context.Context, op *switchOperation, cfg AetherConfig, bound time.Duration) error {
+	appliedCfg := cfg
 	ports, err := pickPortBlock(2)
 	if err != nil {
 		return err
 	}
-	opts := LaunchOptions{BindAddr: ports[0], HelperPath: HelperPath(), StateDir: m.dir, HandshakeVia: handshake}
+	opts := LaunchOptions{BindAddr: ports[0], HelperPath: HelperPath(), StateDir: m.dir}
 	if cfg.Route == RouteWarpPsiphon {
 		// PattNG-style deterministic block: final Psiphon exit is
 		// base, internal WARP listener is base+1.
@@ -715,7 +712,7 @@ func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOpera
 			_ = os.Remove(p)
 		}
 	}
-	if cfg.UsesPsiphon() || handshake != "" {
+	if cfg.UsesPsiphon() {
 		m.mu.Lock()
 		provider := m.provider
 		m.mu.Unlock()
@@ -757,9 +754,7 @@ func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOpera
 		removeCleanup()
 		return errCancelled
 	}
-	if detail != "" {
-		m.setDetail(op, detail)
-	} else if m.Status().Phase != "rolling-back" {
+	if m.Status().Phase != "rolling-back" {
 		m.setDetail(op, "starting-engine")
 	}
 	// probeCtx ends with the operation context or the moment the
@@ -781,7 +776,7 @@ func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOpera
 				reason := "bind_conflict"
 				engineReason.Store(&reason)
 			}
-			if d := classifyEngineLine(clean); d != "" && detail == "" {
+			if d := classifyEngineLine(clean); d != "" {
 				m.setDetail(op, d)
 			}
 			if strings.Contains(lower, "error") {
@@ -845,9 +840,6 @@ func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOpera
 		attemptCtx, cancel := context.WithTimeout(probeCtx, attempt)
 		country, perr := m.probe(attemptCtx, launch.ExitAddr)
 		cancel()
-		if perr == nil && appliedCfg.Route == RouteWarp && appliedCfg.Common.ExitLoc != "auto" && country != appliedCfg.Common.ExitLoc {
-			perr = &Error{Code: "exit_loc_unavailable", Msg: "the probed WARP exit country did not match the requested country"}
-		}
 		if perr == nil {
 			m.mu.Lock()
 			if op.stale || ctx.Err() != nil {
@@ -904,9 +896,6 @@ func (m *SessionManager) startCandidateOnce(ctx context.Context, op *switchOpera
 	}
 	if exited.Load() {
 		return &Error{Code: "engine_exited", Msg: "the connection engine exited before carrying traffic"}
-	}
-	if appliedCfg.Route == RouteWarp && appliedCfg.Common.ExitLoc != "auto" {
-		return &Error{Code: "exit_loc_unavailable", Msg: "the requested WARP exit country was not found on this network"}
 	}
 	return &Error{Code: "connection_probe_failed", Msg: "the connection did not carry traffic"}
 }

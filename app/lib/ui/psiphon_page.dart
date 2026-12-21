@@ -204,7 +204,11 @@ class _PsiphonPageState extends State<PsiphonPage> {
         ? psiphonDetailText(l, status.detail)
         : _c.aetherOn
         ? (route != 'warp' && status.actualRegion.isNotEmpty
-              ? l.psiphonConnectedTo(countryName(l, status.actualRegion))
+              ? (route == 'psiphon-warp'
+                    ? l.psiphonFinalWarpExit(
+                        countryName(l, status.actualRegion),
+                      )
+                    : l.psiphonConnectedTo(countryName(l, status.actualRegion)))
               : l.stateConnected)
         : null;
     return ListView(
@@ -247,19 +251,48 @@ class _PsiphonPageState extends State<PsiphonPage> {
         ],
         const SizedBox(height: 20),
         CountrySectionHeader(title: l.psiphonRoute),
-        _Segmented(
-          values: psiphonRoutes,
-          selected: route,
-          label: (v) => psiphonRouteLabel(l, v),
-          icon: (v) => switch (v) {
-            'warp' => Icons.cloud_outlined,
-            'psiphon' => Icons.public_rounded,
-            _ => Icons.alt_route_rounded,
-          },
-          onSelected: busy
-              ? null
-              : (v) => _saveShowingError(settings.copyWith(route: v)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final v in psiphonRoutes)
+              ChoiceChip(
+                label: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(psiphonRouteLabel(l, v)),
+                ),
+                selected: v == route,
+                onSelected: busy
+                    ? null
+                    : (_) {
+                        if (v == route) return;
+                        final incompatible =
+                            v == 'psiphon-warp' &&
+                            (protocol == 'wg' || protocol == 'gool-classic');
+                        _saveShowingError(
+                          settings.copyWith(
+                            route: v,
+                            protocol: incompatible ? 'masque' : null,
+                          ),
+                        );
+                      },
+                selectedColor: theme.colorScheme.onSurface,
+                labelStyle: theme.textTheme.labelLarge?.copyWith(
+                  color: v == route
+                      ? theme.colorScheme.surface
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: v == route ? FontWeight.w700 : FontWeight.w500,
+                ),
+                showCheckmark: false,
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
+                shape: const StadiumBorder(),
+              ),
+          ],
         ),
+        if (route == 'psiphon-warp') ...[
+          const SizedBox(height: 10),
+          Text(l.psiphonReverseProtocolNote, style: muted),
+        ],
         if (route != 'warp') ...[
           const SizedBox(height: 10),
           Row(
@@ -287,6 +320,9 @@ class _PsiphonPageState extends State<PsiphonPage> {
         _ProtocolSelector(
           selected: protocol,
           enabled: route != 'psiphon' && !busy,
+          disabledValues: route == 'psiphon-warp'
+              ? const {'wg', 'gool-classic'}
+              : const {},
           onSelected: (v) => _saveShowingError(settings.copyWith(protocol: v)),
         ),
         const SizedBox(height: 20),
@@ -505,136 +541,17 @@ class _CatalogSelector extends StatelessWidget {
 
 /// The route choice as one rounded track with a sliding pill: the
 /// overview mode switch's pattern, in the page theme.
-class _Segmented extends StatelessWidget {
-  const _Segmented({
-    required this.values,
-    required this.selected,
-    required this.label,
-    required this.icon,
-    required this.onSelected,
-  });
-
-  final List<String> values;
-  final String selected;
-  final String Function(String) label;
-  final IconData Function(String) icon;
-
-  /// Null while a change is under way.
-  final ValueChanged<String>? onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final n = values.length;
-    final index = values.indexOf(selected);
-    final still = MediaQuery.of(context).disableAnimations;
-    Widget option(String v) {
-      final chosen = v == selected;
-      final color = chosen ? scheme.surface : scheme.onSurfaceVariant;
-      return Semantics(
-        button: true,
-        selected: chosen,
-        enabled: onSelected != null,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onSelected == null || chosen ? null : () => onSelected!(v),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon(v), size: 18, color: color),
-                const SizedBox(width: 6),
-                Text(
-                  label(v),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: color,
-                    fontWeight: chosen ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    // FittedBox + IntrinsicWidth, as the overview switch: every
-    // mode is as wide as the widest label, and the whole track
-    // shrinks to fit a narrow phone instead of truncating a label.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: AnimatedOpacity(
-        opacity: onSelected == null ? 0.6 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: scheme.surfaceContainerLow,
-            shape: StadiumBorder(
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: IntrinsicWidth(
-              child: Stack(
-                children: [
-                  if (index >= 0)
-                    Positioned.fill(
-                      child: AnimatedAlign(
-                        alignment: AlignmentDirectional(
-                          n == 1 ? 0 : -1 + 2 * index / (n - 1),
-                          0,
-                        ),
-                        duration: still
-                            ? Duration.zero
-                            : const Duration(milliseconds: 240),
-                        curve: Curves.easeOutCubic,
-                        child: FractionallySizedBox(
-                          widthFactor: 1 / n,
-                          heightFactor: 1,
-                          child: DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: scheme.onSurface,
-                              shape: const StadiumBorder(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Material(
-                    type: MaterialType.transparency,
-                    child: Row(
-                      children: [
-                        for (final v in values) Expanded(child: option(v)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The WARP protocol choices as chips; disabled on the Psiphon-only
-/// route, where no WARP protocol is used.
 class _ProtocolSelector extends StatelessWidget {
   const _ProtocolSelector({
     required this.selected,
     required this.enabled,
     required this.onSelected,
+    this.disabledValues = const {},
   });
 
   final String selected;
   final bool enabled;
+  final Set<String> disabledValues;
   final ValueChanged<String> onSelected;
 
   @override
@@ -651,7 +568,7 @@ class _ProtocolSelector extends StatelessWidget {
             ChoiceChip(
               label: Text(psiphonProtocolLabel(v)),
               selected: v == selected,
-              onSelected: enabled
+              onSelected: enabled && !disabledValues.contains(v)
                   ? (_) {
                       if (v != selected) onSelected(v);
                     }

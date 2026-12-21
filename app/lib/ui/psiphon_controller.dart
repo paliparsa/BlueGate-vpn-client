@@ -12,7 +12,7 @@ import 'psiphon_pencil_page.dart';
 import 'widgets.dart';
 
 /// Routes in display order, as the core names them.
-const psiphonRoutes = ['warp', 'psiphon', 'warp-psiphon'];
+const psiphonRoutes = ['warp', 'warp-psiphon', 'psiphon-warp', 'psiphon'];
 
 /// Protocols in display order, as the core names them. GOOL is the
 /// classic WG-in-WG; `gool` on the wire is WG-over-MASQUE.
@@ -22,6 +22,7 @@ String psiphonRouteLabel(AppLocalizations l, String route) => switch (route) {
   'warp' => l.warp,
   'psiphon' => l.psiphonRoutePsiphon,
   'warp-psiphon' => l.psiphonRouteWarpPsiphon,
+  'psiphon-warp' => l.psiphonRoutePsiphonWarp,
   _ => route,
 };
 
@@ -81,14 +82,12 @@ String psiphonErrorText(AppLocalizations l, String codeOrMessage) {
     'dedicated_broken' => l.psiphonErrorConfig,
     'cancelled' => l.psiphonCancelled,
     'engine_exited' || 'bind_conflict' => l.psiphonErrorStart,
-    'exit_loc_unavailable' => l.psiphonErrorExitUnavailable,
     'connection_probe_failed' || 'connection_failed' => l.psiphonErrorProbe,
     'engine_start_failed' => l.psiphonErrorStart,
     'warp_key_register_failed' ||
     'warp_key_swap_failed' => l.psiphonRenewFailed,
     'scan_timeout' ||
     'scan_not_found' ||
-    'scan_exit_loc_mismatch' ||
     'scan_save_failed' => l.psiphonScanFailed,
     _ => l.psiphonErrorGeneric,
   };
@@ -101,7 +100,6 @@ String psiphonDetailText(AppLocalizations l, String detail) => switch (detail) {
   'starting-engine' => l.psiphonDetailStarting,
   'scanning' => l.psiphonDetailScanning,
   'handshake' => l.psiphonDetailHandshake,
-  'exit-loc' || 'exit-direct' || 'exit-handshake' || 'exit-nat64' => l.psiphonDetailExitLoc,
   'probing' => l.psiphonDetailProbing,
   'rolling-back' => l.psiphonDetailRollingBack,
   'cancelling' => l.psiphonDetailCancelling,
