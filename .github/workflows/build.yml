@@ -1,5 +1,7 @@
-# Tests pushes. Pull requests do not trigger a second copy of the same
-# branch build. Pushes to feature/psiphon-aether build
+# Tests pushes and pull requests to main. A same-repository pull
+# request and the push of its head branch share one concurrency group
+# (below), so the newer run cancels the older instead of building the
+# same head twice. Pushes to feature/psiphon-aether build
 # the same platform artifacts but publish nothing: the release job below is
 # tag-only, so a branch push is artifact-only and never a production
 # release. A tag "v<version>" (the version in
@@ -30,13 +32,24 @@ on:
     # always builds.
     # Executable relay examples under docs/relay still run the checks.
     paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
+  pull_request:
+    branches: [main]
+    # The same documentation-only filter as pushes: a pull request
+    # that changes only Markdown or documentation images runs nothing.
+    paths-ignore: ['**.md', 'docs/images/**', 'docs/screenshots/**', 'docs/readme/**', 'LICENSE']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Key by head branch, not by ref: a pull request runs as
+  # refs/pull/<n>/merge while its head branch push runs as
+  # refs/heads/<branch>, and keying by ref built both. The head
+  # repository is part of the key so two forks with the same branch
+  # name never cancel each other. Tags keep their own group and are
+  # never cancelled.
+  group: build-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
