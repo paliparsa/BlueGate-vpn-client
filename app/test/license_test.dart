@@ -714,6 +714,46 @@ void main() {
       expect(tampered.allows(Entitlement.addAccount), isFalse);
     });
 
+    test('shop v3 snapshot: fixed depleted cuts BlueGate/Decoy only', () {
+      const token =
+          'eyJ2IjozLCJzdWJJZCI6InMxIiwidXNlcklkIjoidTEiLCJraW5kIjoicGFpZCIsInN0YXR1cyI6ImRlcGxldGVkIiwicmVhc29uIjoiZGVwbGV0ZWQiLCJlbnRpdGxlbWVudHMiOnsicGVyc29uYWxQcm9maWxlcyI6dHJ1ZSwiYWRkQWNjb3VudCI6dHJ1ZSwiY29ubmVjdFBlcnNvbmFsIjp0cnVlLCJwZXJzb25hbFN1YnNjcmlwdGlvbnMiOnRydWUsIndpcmVHdWFyZCI6dHJ1ZSwiZ3JvdXBzQ2hhaW5zIjp0cnVlLCJyb3V0aW5nRG5zQ29yZSI6dHJ1ZSwiYmFja3VwIjp0cnVlLCJjb25uZWN0UHNpcGhvbiI6dHJ1ZSwiY29ubmVjdE1vemlsbGEiOnRydWUsImNvbm5lY3RCbHVlR2F0ZSI6ZmFsc2UsImNvbm5lY3REZWNveSI6ZmFsc2UsImNvbm5lY3RDYXRhbG9nIjpmYWxzZX0sImFjY2Vzc1NuYXBzaG90Ijp7InZlcnNpb24iOjEsInN0YXR1cyI6ImRlcGxldGVkIiwicmVhc29uIjoiZGVwbGV0ZWQiLCJwbGFuTmFtZSI6IkZpeGVkIiwicGxhbktpbmQiOiJhcHAiLCJraW5kIjoicGFpZCIsInRyYWZmaWNNb2RlIjoiZml4ZWQiLCJkZWxpdmVyeU1vZGUiOiJhcHAiLCJjYXRhbG9nQXVkaWVuY2UiOiJwYWlkIiwiY29uZmlnc0V4cGVjdGVkIjpmYWxzZSwicHVyY2hhc2VkQ29uZmlnc0V4cGVjdGVkIjp0cnVlLCJkdXJhdGlvbkRheXMiOjMwLCJleHBpcnlUaW1lIjoxODkzNDU2MDAwMDAwLCJyZW1haW5pbmdNcyI6MTAwMCwidXNlZEJ5dGVzIjoxMDAsInRvdGFsQnl0ZXMiOjEwMCwicmVtYWluaW5nQnl0ZXMiOjAsImRldmljZUNhcCI6MiwiZGV2aWNlQ291bnQiOjEsImRldmljZXMiOltdLCJhY2Nlc3NlcyI6eyJibHVlR2F0ZSI6dHJ1ZSwibW96aWxsYSI6dHJ1ZSwicHNpcGhvbiI6dHJ1ZSwicGVyc29uYWwiOnRydWUsImRlY295Ijp0cnVlLCJjYXRhbG9nIjp0cnVlfSwiZWZmZWN0aXZlQWNjZXNzZXMiOnsiYmx1ZUdhdGUiOmZhbHNlLCJtb3ppbGxhIjp0cnVlLCJwc2lwaG9uIjp0cnVlLCJwZXJzb25hbCI6dHJ1ZSwiZGVjb3kiOmZhbHNlLCJjYXRhbG9nIjpmYWxzZX19LCJkZXZpY2VJZCI6ImQxIiwiaWF0IjoxNzAwMDAwMDAwMDAwLCJleHAiOjE4OTM0NTYwMDAwMDB9.FR9rhHHRZ3PswS6HIBjBaj5z-HGyu7Lsyu_8XfkvHCQ';
+      final state = EntitlementState.fromResponse({
+        'kind': 'paid',
+        'licenseStatus': 'depleted',
+        'statusReason': 'depleted',
+        'entitlements': {
+          for (final e in Entitlement.values)
+            e.name:
+                e != Entitlement.connectBlueGate &&
+                e != Entitlement.connectDecoy &&
+                e != Entitlement.connectCatalog,
+        },
+        'entitlementToken': token,
+        'entitlementValidUntil': 1893456000000,
+        'accesses': const {
+          'blueGate': false,
+          'mozilla': true,
+          'psiphon': true,
+          'personal': true,
+          'decoy': false,
+          'catalog': false,
+        },
+      }, deviceToken: 'tok-v3')!;
+      expect(state.signatureValid, isTrue);
+      expect(state.isActive, isTrue);
+      expect(state.reason, 'depleted');
+      expect(state.deliveryMode, 'app');
+      expect(state.catalogAudience, 'paid');
+      expect(state.durationDays, 30);
+      expect(state.remainingBytes, 0);
+      expect(state.configsNotExpected, isTrue);
+      expect(state.allows(Entitlement.connectMozilla), isTrue);
+      expect(state.allows(Entitlement.connectBlueGate), isFalse);
+      expect(state.allows(Entitlement.connectDecoy), isFalse);
+      expect(state.allows(Entitlement.connectCatalog), isFalse);
+      expect(state.allows(Entitlement.connectPsiphon), isTrue);
+    });
+
     test('access combos gate every area; legacy stays open', () {
       final store = XrayProfileStore()..addLinks(manual);
       store.licenseToken = 'tok';

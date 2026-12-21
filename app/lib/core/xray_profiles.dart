@@ -2182,15 +2182,19 @@ class XrayProfileStore extends ChangeNotifier {
   }
 
   bool get canMozilla =>
-      accessAllowed('mozilla') && can(Entitlement.addAccount);
+      accessAllowed('mozilla') &&
+      can(Entitlement.addAccount) &&
+      can(Entitlement.connectMozilla);
   bool get canDecoy =>
       accessAllowed('decoy') &&
       accessAllowed('blueGate') &&
-      can(Entitlement.connectBlueGate);
+      can(Entitlement.connectBlueGate) &&
+      can(Entitlement.connectDecoy);
   bool get canCatalog =>
       accessAllowed('catalog') &&
       accessAllowed('psiphon') &&
-      can(Entitlement.connectPsiphon);
+      can(Entitlement.connectPsiphon) &&
+      can(Entitlement.connectCatalog);
 
   bool can(Entitlement e, [DateTime? now]) {
     // Real cutoff: a locally-known expiry or exhausted finite
@@ -2214,7 +2218,9 @@ class XrayProfileStore extends ChangeNotifier {
       Entitlement.personalProfiles ||
       Entitlement.connectPersonal ||
       Entitlement.personalSubscriptions => 'personal',
-      Entitlement.addAccount => 'mozilla',
+      Entitlement.addAccount || Entitlement.connectMozilla => 'mozilla',
+      Entitlement.connectDecoy => 'decoy',
+      Entitlement.connectCatalog => 'catalog',
       _ => null,
     };
     if (accessKey != null && !accessAllowed(accessKey)) return false;

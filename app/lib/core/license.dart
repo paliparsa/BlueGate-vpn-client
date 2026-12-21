@@ -435,7 +435,12 @@ enum Entitlement {
   groupsChains,
   routingDnsCore,
   backup,
-  connectPsiphon;
+  connectPsiphon,
+  // Package 3 (shop v1.82): exact per-plan gates. Absent from an
+  // older signed token means legacy-open; accesses still govern.
+  connectMozilla,
+  connectDecoy,
+  connectCatalog;
 
   static Entitlement? fromWire(String wire) => values.asNameMap()[wire];
 }
@@ -479,6 +484,11 @@ class EntitlementState {
     this.usedBytes = 0,
     this.deviceCap = 0,
     this.deviceCount = 0,
+    this.reason = '',
+    this.deliveryMode = '',
+    this.catalogAudience = '',
+    this.durationDays = 0,
+    this.remainingBytes,
   });
 
   /// 'trial' or 'paid'.
@@ -521,6 +531,15 @@ class EntitlementState {
   final int usedBytes;
   final int deviceCap;
   final int deviceCount;
+
+  /// Snapshot status reason (expired/depleted/revoked/...), the
+  /// delivery mode, catalog audience, purchased duration and
+  /// remaining volume (null = unlimited/access-only).
+  final String reason;
+  final String deliveryMode;
+  final String catalogAudience;
+  final int durationDays;
+  final int? remainingBytes;
 
   /// Whether [key] access is open. Unstated (legacy) means open;
   /// the entitlement gates still apply on top.
@@ -570,6 +589,11 @@ class EntitlementState {
       usedBytes: usedBytes,
       deviceCap: deviceCap,
       deviceCount: deviceCount,
+      reason: reason,
+      deliveryMode: deliveryMode,
+      catalogAudience: catalogAudience,
+      durationDays: durationDays,
+      remainingBytes: remainingBytes,
     );
   }
 
@@ -591,6 +615,11 @@ class EntitlementState {
     usedBytes: usedBytes,
     deviceCap: deviceCap,
     deviceCount: deviceCount,
+    reason: reason,
+    deliveryMode: deliveryMode,
+    catalogAudience: catalogAudience,
+    durationDays: durationDays,
+    remainingBytes: remainingBytes,
   );
 
   Map<String, Object?> toJson() => {
@@ -611,6 +640,11 @@ class EntitlementState {
     'used_bytes': usedBytes,
     'device_cap': deviceCap,
     'device_count': deviceCount,
+    'reason': reason,
+    'delivery_mode': deliveryMode,
+    'catalog_audience': catalogAudience,
+    'duration_days': durationDays,
+    'remaining_bytes': remainingBytes,
   };
 
   static EntitlementState? fromJson(Object? j, {String? deviceToken}) {
@@ -638,6 +672,13 @@ class EntitlementState {
       usedBytes: num_(j['used_bytes']),
       deviceCap: num_(j['device_cap']),
       deviceCount: num_(j['device_count']),
+      reason: '${j['reason'] ?? ''}',
+      deliveryMode: '${j['delivery_mode'] ?? ''}',
+      catalogAudience: '${j['catalog_audience'] ?? ''}',
+      durationDays: num_(j['duration_days']),
+      remainingBytes: j['remaining_bytes'] is num
+          ? num_(j['remaining_bytes'])
+          : null,
     );
     return state._verified(deviceToken);
   }
@@ -678,6 +719,13 @@ class EntitlementState {
       usedBytes: num_(pick('usedBytes')),
       deviceCap: num_(j['deviceCap'] ?? pick('deviceCap')),
       deviceCount: num_(j['deviceCount'] ?? pick('deviceCount')),
+      reason: '${j['statusReason'] ?? pick('reason') ?? ''}',
+      deliveryMode: '${pick('deliveryMode') ?? ''}',
+      catalogAudience: '${pick('catalogAudience') ?? ''}',
+      durationDays: num_(pick('durationDays')),
+      remainingBytes: pick('remainingBytes') is num
+          ? num_(pick('remainingBytes'))
+          : null,
     );
     return state._verified(deviceToken ?? _strOrNull(j['token']));
   }
@@ -700,8 +748,16 @@ class EntitlementState {
     // payload is closed, whatever a stored/response map built from the
     // newer enum says. Keys the shop did sign must match exactly, so
     // tampering with any signed field still locks every gate.
+    const legacyOpen = {
+      Entitlement.connectMozilla,
+      Entitlement.connectDecoy,
+      Entitlement.connectCatalog,
+    };
     final signedOpen = <Entitlement, bool>{
-      for (final e in Entitlement.values) e: ents[e.name] == true,
+      for (final e in Entitlement.values)
+        e: ents.containsKey(e.name)
+            ? ents[e.name] == true
+            : legacyOpen.contains(e),
     };
     final matches =
         (payload['v'] == 2 || payload['v'] == 3) &&
@@ -761,6 +817,23 @@ class EntitlementState {
       deviceCount: snap['deviceCount'] is num
           ? pnum('deviceCount')
           : deviceCount,
+      reason: pstr('reason').isNotEmpty
+          ? pstr('reason')
+          : (payload['reason'] is String
+                ? payload['reason'] as String
+                : reason),
+      deliveryMode: pstr('deliveryMode').isNotEmpty
+          ? pstr('deliveryMode')
+          : deliveryMode,
+      catalogAudience: pstr('catalogAudience').isNotEmpty
+          ? pstr('catalogAudience')
+          : catalogAudience,
+      durationDays: pnum('durationDays') != 0
+          ? pnum('durationDays')
+          : durationDays,
+      remainingBytes: snap['remainingBytes'] is num
+          ? pnum('remainingBytes')
+          : remainingBytes,
     );
   }
 
@@ -783,6 +856,11 @@ class EntitlementState {
     usedBytes: usedBytes,
     deviceCap: deviceCap,
     deviceCount: deviceCount,
+    reason: reason,
+    deliveryMode: deliveryMode,
+    catalogAudience: catalogAudience,
+    durationDays: durationDays,
+    remainingBytes: remainingBytes,
   );
 }
 
