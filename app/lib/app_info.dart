@@ -5,7 +5,7 @@
 /// pins this default to pubspec.yaml on every version bump.
 const appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.89.1',
+  defaultValue: '1.89.2',
 );
 
 /// The public Telegram channel shown in the UI.

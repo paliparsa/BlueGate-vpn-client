@@ -1338,16 +1338,33 @@ Map<String, Object?>? verifyEd25519Token(
       return null;
     }
     if (deviceId != null && deviceId.isNotEmpty) {
-      final expected = sha256Hex(
-        utf8.encode('bluegate-ed25519-device:v1:$deviceId'),
-      );
-      if (payload['deviceHash'] != expected) return null;
+      // v1.89.2 hotfix: the shop binds tokens to the stored
+      // deviceKeyHash (derived from this install id), because it
+      // does not retain the raw install id on bearer refreshes.
+      // Accept that binding and the legacy direct-id binding;
+      // anything else (another device) still locks.
+      if (!ed25519DeviceHashes(deviceId).contains(payload['deviceHash'])) {
+        return null;
+      }
     }
     return payload;
   } on Exception {
     return null;
   }
 }
+
+/// Device bindings a shop Ed25519 token may carry for this install:
+/// the current deviceKeyHash-derived binding and the legacy
+/// direct install-id binding.
+Set<String> ed25519DeviceHashes(String deviceId) => {
+  sha256Hex(utf8.encode('bluegate-ed25519-device:v1:$deviceId')),
+  sha256Hex(
+    utf8.encode(
+      'bluegate-ed25519-device-key:v1:'
+      '${sha256Hex(utf8.encode('bluegate-license-device:v1:$deviceId'))}',
+    ),
+  ),
+};
 
 /// One admin Aether config from the shop catalog: an id, the
 /// remark the user sees, and the structured schema-v2 config.

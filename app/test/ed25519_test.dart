@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bluegate_vpn/core/ed25519.dart';
 import 'package:bluegate_vpn/core/license.dart';
+import 'package:bluegate_vpn/core/profile_editor.dart' show sha256Hex;
 import 'package:flutter_test/flutter_test.dart';
 
 List<int> hex(String s) => [
@@ -52,6 +53,20 @@ Map<String, Object?> entResponse({String? ed = entToken, bool pin = true}) => {
 };
 
 void main() {
+  test('device binding hashes match shop deviceKeyHash derivation', () {
+    const clientId = '0123456789abcdef0123456789abcdef';
+    final keyHash = sha256Hex(
+      utf8.encode('bluegate-license-device:v1:$clientId'),
+    );
+    expect(
+      ed25519DeviceHashes(clientId),
+      contains(
+        sha256Hex(utf8.encode('bluegate-ed25519-device-key:v1:$keyHash')),
+      ),
+    );
+    expect(ed25519DeviceHashes('other'), isNot(contains(keyHash)));
+  });
+
   group('ed25519Verify (RFC 8032)', () {
     test('vector 1 verifies, tamper and wrong message fail', () {
       final pk = hex(
