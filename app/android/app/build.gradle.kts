@@ -129,7 +129,7 @@ dependencies {
     // sign-in proxy. The version webview_flutter_android itself uses.
     implementation("androidx.webkit:webkit:1.15.0")
     // QR decoding for profile import (QrScanActivity); Camera2 is built in.
-    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.5.4")
 }
 
 // The icons are base64 text in the repository (tool/icons, made by
