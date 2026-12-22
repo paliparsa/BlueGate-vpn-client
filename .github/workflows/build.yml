@@ -243,7 +243,7 @@ jobs:
       # downloads are reused.
       - name: Restore Android dependency cache
         id: android-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches/modules-2/files-2.1
@@ -258,7 +258,7 @@ jobs:
             android-deps-${{ runner.os }}-${{ runner.arch }}-java21-flutter-${{ env.FLUTTER_VERSION }}-
       - name: Cache gomobile
         id: gomobile-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/go/bin/gomobile
@@ -441,7 +441,7 @@ jobs:
           du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists ~/.pub-cache 2>/dev/null || true
       - name: Save Android dependency cache
         if: always() && github.event_name != 'pull_request' && steps.android-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/caches/modules-2/files-2.1
