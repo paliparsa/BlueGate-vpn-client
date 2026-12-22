@@ -214,6 +214,12 @@ func xrayFreshDials(t *testing.T, seen *targets) {
 		t.Fatalf("starting Xray: %v", err)
 	}
 	defer engine.Stop()
+	// Package 5: the socks inbound carries a random per-start login,
+	// so an unauthenticated greeting is refused with {5, 255}.
+	user, password := engine.SocksCredentials()
+	if user == "" || password == "" {
+		t.Fatal("no socks credentials after Start")
+	}
 	dial := func(host string, targetPort int) {
 		t.Helper()
 		c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", fmt.Sprint(port)), 10*time.Second)
@@ -222,12 +228,29 @@ func xrayFreshDials(t *testing.T, seen *targets) {
 		}
 		defer c.Close()
 		_ = c.SetDeadline(time.Now().Add(20 * time.Second))
-		if _, err := c.Write([]byte{5, 1, 0}); err != nil {
+		if _, err := c.Write([]byte{5, 2, 0, 2}); err != nil {
 			t.Fatal(err)
 		}
 		reply := make([]byte, 2)
 		if _, err := io.ReadFull(c, reply); err != nil {
 			t.Fatal(err)
+		}
+		if reply[0] != 5 || reply[1] != 2 {
+			t.Fatalf("socks greeting reply %v, want username/password auth", reply)
+		}
+		// RFC 1929 username/password sub-negotiation.
+		auth := []byte{1, byte(len(user))}
+		auth = append(auth, user...)
+		auth = append(auth, byte(len(password)))
+		auth = append(auth, password...)
+		if _, err := c.Write(auth); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.ReadFull(c, reply); err != nil {
+			t.Fatal(err)
+		}
+		if reply[0] != 1 || reply[1] != 0 {
+			t.Fatalf("socks login reply %v, want success", reply)
 		}
 		req := []byte{5, 1, 0, 3, byte(len(host))}
 		req = append(req, host...)
