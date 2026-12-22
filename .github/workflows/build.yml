@@ -136,18 +136,18 @@ jobs:
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - name: Build
         shell: pwsh
         env:
           # The key updates are signed with (scripts/signing-key.ps1): the
           # core and the TUN service take only updates it signed; without
           # it they take none.
-          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.FIREFOX_VPN_SIGNING_KEY || '' }}
           # The key the build profile is built with, when there is one.
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
         run: ./scripts/build-windows.ps1
       - name: Verify installer and TUN binary
         shell: pwsh
@@ -274,8 +274,8 @@ jobs:
           fi
       - name: Release key
         env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -303,13 +303,13 @@ jobs:
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
           ANDROID_CACHE_EXACT_HIT: ${{ steps.android-cache.outputs.cache-hit }}
         run: |
           v="$(sed -n 's/^version:[[:space:]]*\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' app/pubspec.yaml)"
@@ -430,7 +430,7 @@ jobs:
             done
           fi
       - name: Prepare Android dependency cache paths
-        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        if: always() && github.event_name != 'pull_request' && steps.android-cache.outputs.cache-hit != 'true'
         run: |
           (cd app/android && ./gradlew --stop >/dev/null 2>&1) || true
           mkdir -p ~/.gradle/caches/modules-2/files-2.1
@@ -440,7 +440,7 @@ jobs:
           mkdir -p ~/.pub-cache/hosted ~/.pub-cache/hosted-hashes
           du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists ~/.pub-cache 2>/dev/null || true
       - name: Save Android dependency cache
-        if: always() && steps.android-cache.outputs.cache-hit != 'true'
+        if: always() && github.event_name != 'pull_request' && steps.android-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -546,13 +546,13 @@ jobs:
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - name: Build
         env:
           # The key the build profile is built with, when there is one.
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
         run: bash scripts/build-linux-core.sh
       - name: Verify core tarballs
         run: |
@@ -644,17 +644,17 @@ jobs:
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - name: Build
         timeout-minutes: 30
         env:
           # The key updates are signed with: the core and the TUN service
           # take only updates it signed; without it they take none.
-          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.FIREFOX_VPN_SIGNING_KEY || '' }}
           # The key the build profile is built with, when there is one.
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
         run: bash scripts/build-linux.sh
       - name: Release name
         run: |
@@ -744,17 +744,17 @@ jobs:
       - name: Build profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - name: Build
         timeout-minutes: 30
         env:
           # The key updates are signed with: the core and the TUN service
           # take only updates it signed; without it they take none.
-          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.FIREFOX_VPN_SIGNING_KEY || '' }}
           # The key the build profile is built with, when there is one.
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
         run: bash scripts/build-macos.sh
       - name: Release name
         run: |
@@ -829,7 +829,7 @@ jobs:
       - name: Sign the checksums
         working-directory: core
         env:
-          BLUEGATE_VPN_SIGNING_KEY: ${{ secrets.FIREFOX_VPN_SIGNING_KEY }}
+          BLUEGATE_VPN_SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.FIREFOX_VPN_SIGNING_KEY || '' }}
         run: |
           if [ -z "$BLUEGATE_VPN_SIGNING_KEY" ]; then
             echo "::error::no release key (the secret BLUEGATE_VPN_SIGNING_KEY): the apps could not install this release"
@@ -845,10 +845,8 @@ jobs:
         run: |
           bash scripts/release-notes.sh > notes.md
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --title "BlueGate VPN ${{ needs.test.outputs.version }}" \
-              --notes-file notes.md
+            echo "::error::release $GITHUB_REF_NAME already exists; refusing to overwrite published assets"
+            exit 1
           else
             gh release create "$GITHUB_REF_NAME" release/* \
               --repo "$GITHUB_REPOSITORY" \

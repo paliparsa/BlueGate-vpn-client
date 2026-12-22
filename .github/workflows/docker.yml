@@ -94,9 +94,9 @@ jobs:
         id: profile
         uses: ./.github/actions/build-profile
         with:
-          repository: ${{ secrets.PROFILE_MODULE_REPO }}
-          ssh-key: ${{ secrets.PROFILE_MODULE_KEY }}
-          key: ${{ secrets.PROFILE_RELAY_KEY }}
+          repository: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_REPO || '' }}
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_MODULE_KEY || '' }}
+          key: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
       - if: steps.profile.outputs.enabled == 'true'
         uses: actions/setup-go@v7
         with:
@@ -105,7 +105,7 @@ jobs:
       - name: Core with the build profile
         if: steps.profile.outputs.enabled == 'true'
         env:
-          BLUEGATE_PROFILE_KEY: ${{ secrets.PROFILE_RELAY_KEY }}
+          BLUEGATE_PROFILE_KEY: ${{ github.event_name != 'pull_request' && secrets.PROFILE_RELAY_KEY || '' }}
         run: |
           set -euo pipefail
           root="$PWD"
@@ -164,4 +164,5 @@ jobs:
             org.opencontainers.image.licenses=GPL-3.0-only
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          provenance: false
+          provenance: true
+          sbom: true
