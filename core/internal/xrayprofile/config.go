@@ -23,7 +23,7 @@ const (
 )
 
 // ConfigOptions controls BuildConfig. Zero values get sane defaults:
-// socks 10808, no http inbound, listen 127.0.0.1, DNS 1.1.1.1+8.8.8.8,
+// socks 10808, no http inbound, listen 127.0.0.1, DoH 1.1.1.1+8.8.8.8,
 // global routing, warning log level, mux off, sniffing on, stats on.
 type ConfigOptions struct {
 	ListenAddress      string
@@ -82,7 +82,7 @@ func BuildConfig(p *Profile, opts ConfigOptions) ([]byte, error) {
 		opts.SocksPort = 10808
 	}
 	if len(opts.DNSServers) == 0 {
-		opts.DNSServers = []string{"1.1.1.1", "8.8.8.8"}
+		opts.DNSServers = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}
 	}
 	for _, server := range opts.DNSServers {
 		if err := ValidateDNSServer(server); err != nil {
@@ -709,8 +709,8 @@ func buildProxyOutbound(p *Profile, opts ConfigOptions, tag string) []outbound {
 	// dropped rather than breaking the whole config.
 	if p.Security == SecurityTLS && strings.TrimSpace(p.EchOutbound) != "" &&
 		proxy.StreamSettings != nil && proxy.StreamSettings.TLSSettings != nil {
-		var raw map[string]any
-		if json.Unmarshal([]byte(p.EchOutbound), &raw) == nil {
+		raw, err := parseSafeOutbound(p.EchOutbound, true)
+		if err == nil {
 			tag, _ := raw["tag"].(string)
 			proto, _ := raw["protocol"].(string)
 			if tag != "" && proto != "" && tag != "direct" && tag != "block" &&

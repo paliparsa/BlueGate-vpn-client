@@ -421,8 +421,11 @@ ProfileFields parseProfileFields(String link) {
     'vmess' => _parseVmess(raw),
     'ss' => _parseSs(raw),
     'custom' => _parseCustom(raw),
-    'vless' || 'trojan' || 'socks' || 'http' || 'wireguard' =>
-        _parseUrl(raw, scheme),
+    'vless' ||
+    'trojan' ||
+    'socks' ||
+    'http' ||
+    'wireguard' => _parseUrl(raw, scheme),
     _ => throw FormatException('unsupported scheme $scheme'),
   };
 }
@@ -524,9 +527,7 @@ void _applyQuery(ProfileFields f, Map<String, String> q) {
   // resolves deterministically, matching the Go parser.
   final entries = q.entries.toList()
     ..sort((a, b) {
-      final byPriority = _aliasPriority(
-        a.key,
-      ).compareTo(_aliasPriority(b.key));
+      final byPriority = _aliasPriority(a.key).compareTo(_aliasPriority(b.key));
       return byPriority != 0
           ? byPriority
           : a.key.toLowerCase().compareTo(b.key.toLowerCase());
@@ -700,6 +701,7 @@ ProfileFields _parseVmess(String raw) {
     if (parsed == null) throw FormatException(k);
     return parsed;
   }
+
   final f = ProfileFields(
     protocol: 'vmess',
     name: s('ps'),
@@ -895,8 +897,19 @@ Map<String, Object?> _checkCustomJson(String json) {
   } on FormatException {
     throw const FormatException('json');
   }
-  if (decoded is! Map<String, Object?> ||
-      '${decoded['protocol'] ?? ''}'.trim().isEmpty) {
+  const allowed = {
+    'vless',
+    'vmess',
+    'trojan',
+    'shadowsocks',
+    'socks',
+    'http',
+    'wireguard',
+    'hysteria',
+  };
+  if (json.length > 64 * 1024 ||
+      decoded is! Map<String, Object?> ||
+      !allowed.contains('${decoded['protocol'] ?? ''}'.trim().toLowerCase())) {
     throw const FormatException('json');
   }
   return decoded;

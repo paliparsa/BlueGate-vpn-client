@@ -2,7 +2,7 @@ name: bluegate_vpn
 description: "Cross-platform shell for the Go VPN core"
 publish_to: 'none'
 
-version: 1.88.0+369
+version: 1.89.0+370
 
 environment:
   sdk: ^3.13.5
@@ -12,10 +12,10 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  flutter_svg: 2.4.0
+  flutter_svg: 2.6.0
   file_selector: ^1.1.0
   intl: any
-  material_ui: 1.11.0
+  material_ui: 1.14.0
   webview_flutter: ^4.14.1
   webview_windows: ^0.4.0
   qr: ^4.0.1

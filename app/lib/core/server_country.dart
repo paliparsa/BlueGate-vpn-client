@@ -78,11 +78,7 @@ Future<String?> lookupServerCountry(
         direct?.address ??
         (await (resolve ?? InternetAddress.lookup)(host)).firstOrNull?.address;
     if (ip == null || ip.isEmpty) return null;
-    // Private/loopback servers have no country to show.
-    final parsed = InternetAddress.tryParse(ip);
-    if (parsed != null && (parsed.isLoopback || parsed.isLinkLocal)) {
-      return null;
-    }
+    if (!isPublicInternetAddress(ip)) return null;
     final answer = await (fetchCountry ?? _fetchCountry)(ip);
     return validCountryCode(answer);
   } on Exception {
@@ -107,4 +103,31 @@ Future<String?> _fetchCountry(String ip) async {
   } finally {
     client.close(force: true);
   }
+}
+
+/// True only for a globally routable IP literal. Used before any
+/// outbound request derived from imported profile/subscription data.
+bool isPublicInternetAddress(String raw) {
+  final ip = InternetAddress.tryParse(raw.trim());
+  if (ip == null || ip.isLoopback || ip.isLinkLocal || ip.isMulticast) {
+    return false;
+  }
+  final b = ip.rawAddress;
+  if (ip.type == InternetAddressType.IPv4) {
+    return !(b[0] == 0 ||
+        b[0] == 10 ||
+        b[0] == 127 ||
+        (b[0] == 100 && b[1] >= 64 && b[1] <= 127) ||
+        (b[0] == 169 && b[1] == 254) ||
+        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+        (b[0] == 192 && b[1] == 0) ||
+        (b[0] == 192 && b[1] == 168) ||
+        (b[0] == 198 && (b[1] == 18 || b[1] == 19)) ||
+        b[0] >= 240);
+  }
+  final first = b[0], second = b[1];
+  return !(b.every((x) => x == 0) ||
+      (first & 0xfe) == 0xfc ||
+      (first == 0xfe && (second & 0xc0) == 0x80) ||
+      first == 0xff);
 }

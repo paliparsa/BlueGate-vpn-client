@@ -162,7 +162,7 @@ func TestAuditParserMinor(t *testing.T) {
 	if ss.Method != "aes-256-gcm" {
 		t.Fatalf("uppercase ss = %+v", ss)
 	}
-	customJSON := `{"protocol":"freedom","settings":{}}`
+	customJSON := `{"protocol":"vless","settings":{"address":"a.example.com","port":443,"id":"u"}}`
 	custom := mustParse(t, "CUSTOM://"+base64.RawURLEncoding.EncodeToString([]byte(customJSON))+"#C")
 	if custom.Protocol != ProtocolCustom {
 		t.Fatalf("uppercase custom = %+v", custom)

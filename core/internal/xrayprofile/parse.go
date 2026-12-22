@@ -718,18 +718,61 @@ func parseCustomLink(raw string) (*Profile, error) {
 	return p, nil
 }
 
-// parseCustomOutbound validates raw outbound JSON: an object with a
-// non-empty protocol. The JSON is otherwise passed through verbatim.
+var safeOutboundProtocols = map[string]bool{
+	"vless": true, "vmess": true, "trojan": true, "shadowsocks": true,
+	"socks": true, "http": true, "wireguard": true, "hysteria": true,
+}
+
+// parseCustomOutbound validates a user/imported outbound. A main proxy
+// may not be freedom/blackhole/dns/loopback: an imported subscription
+// must not silently turn the VPN into a direct connection. Dangerous
+// socket options that redirect dialing outside the selected outbound
+// are removed recursively.
 func parseCustomOutbound(raw string) (map[string]any, error) {
+	return parseSafeOutbound(raw, false)
+}
+
+func parseSafeOutbound(raw string, allowFreedom bool) (map[string]any, error) {
+	if len(raw) > 64*1024 {
+		return nil, fmt.Errorf("xrayprofile: custom outbound too large")
+	}
 	var outbound map[string]any
 	if err := json.Unmarshal([]byte(raw), &outbound); err != nil {
 		return nil, fmt.Errorf("xrayprofile: custom outbound is not JSON")
 	}
-	proto, _ := outbound["protocol"].(string)
-	if strings.TrimSpace(proto) == "" {
-		return nil, fmt.Errorf("xrayprofile: custom outbound missing protocol")
+	proto := strings.ToLower(strings.TrimSpace(fmt.Sprint(outbound["protocol"])))
+	if proto == "<nil>" || proto == "" || (!safeOutboundProtocols[proto] && !(allowFreedom && proto == "freedom")) {
+		return nil, fmt.Errorf("xrayprofile: custom outbound protocol %q is not allowed", proto)
+	}
+	outbound["protocol"] = proto
+	if !sanitizeOutboundValue(outbound, 0) {
+		return nil, fmt.Errorf("xrayprofile: custom outbound too deeply nested")
 	}
 	return outbound, nil
+}
+
+func sanitizeOutboundValue(v any, depth int) bool {
+	if depth > 12 {
+		return false
+	}
+	switch x := v.(type) {
+	case map[string]any:
+		for _, key := range []string{"dialerProxy", "interface", "mark", "tproxy"} {
+			delete(x, key)
+		}
+		for _, child := range x {
+			if !sanitizeOutboundValue(child, depth+1) {
+				return false
+			}
+		}
+	case []any:
+		for _, child := range x {
+			if !sanitizeOutboundValue(child, depth+1) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func customAddress(outbound map[string]any) (string, int) {

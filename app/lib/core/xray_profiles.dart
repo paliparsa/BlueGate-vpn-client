@@ -1009,11 +1009,23 @@ typedef SubscriptionFetcher = Future<SubscriptionResponse> Function(
   SubscriptionRequest request,
 );
 
-Future<SubscriptionResponse> _fetchHttps(SubscriptionRequest request) async {
-  var url = request.url;
+void _checkSubscriptionUrl(Uri url) {
   if (url.scheme != 'https' && url.scheme != 'http') {
     throw const FormatException('subscription URL must be http or https');
   }
+  final host = url.host.toLowerCase();
+  if (host.isEmpty ||
+      host == 'localhost' ||
+      host.endsWith('.local') ||
+      (InternetAddress.tryParse(host) != null &&
+          !isPublicInternetAddress(host))) {
+    throw const FormatException('subscription URL host is not public');
+  }
+}
+
+Future<SubscriptionResponse> _fetchHttps(SubscriptionRequest request) async {
+  var url = request.url;
+  _checkSubscriptionUrl(url);
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 15)
     ..userAgent = request.userAgent.isEmpty
@@ -1036,10 +1048,12 @@ Future<SubscriptionResponse> _fetchHttps(SubscriptionRequest request) async {
         if (location == null || hop == 5) {
           throw HttpException('subscription redirect failed', uri: url);
         }
-        url = url.resolve(location);
-        if (url.scheme != 'https' && url.scheme != 'http') {
-          throw const FormatException('subscription URL must be http or https');
+        final next = url.resolve(location);
+        if (url.scheme == 'https' && next.scheme != 'https') {
+          throw const FormatException('subscription redirect downgrades https');
         }
+        url = next;
+        _checkSubscriptionUrl(url);
         continue;
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {

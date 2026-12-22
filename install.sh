@@ -179,6 +179,11 @@ download() {
   fetch "$BASE_URL/SHA256SUMS.txt.sig" "$tmp/SHA256SUMS.txt.sig" ||
     die "could not download SHA256SUMS.txt.sig; refusing to install unchecked"
   [ -s "$tmp/SHA256SUMS.txt.sig" ] || die "SHA256SUMS.txt.sig is empty"
+  sums_version="$(sed -n 's/^# BlueGate VPN version: //p' "$tmp/SHA256SUMS.txt" | head -1)"
+  [ -n "$sums_version" ] || die "SHA256SUMS.txt has no signed version line"
+  if [ "$VERSION" != "latest" ] && [ "v$sums_version" != "$VERSION" ]; then
+    die "release version mismatch: requested $VERSION, checksums are for v$sums_version"
+  fi
   local line
   line="$(awk -v f="$file" '{ n = $2; sub(/^\*/, "", n) } n == f' "$tmp/SHA256SUMS.txt")"
   [ -n "$line" ] || die "$file is missing from SHA256SUMS.txt"
