@@ -16,7 +16,7 @@
 [![Downloads](https://img.shields.io/github/downloads/paliparsa/BlueGate-vpn-client/total?style=flat-square&logo=github&label=Downloads)](https://github.com/paliparsa/BlueGate-vpn-client/releases)
 [![Last Version](https://img.shields.io/github/v/release/paliparsa/BlueGate-vpn-client?style=flat-square&label=Version)](https://github.com/paliparsa/BlueGate-vpn-client/releases/latest)
 [![License](https://img.shields.io/github/license/paliparsa/BlueGate-vpn-client?style=flat-square&label=License)](../../LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-BlueGateVPNClient-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/BlueGateVPNClient)
+[![Telegram](https://img.shields.io/badge/Telegram-blluegate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/blluegate)
 
 </div>
 
@@ -151,6 +151,12 @@ $ sudo bluegate-vpn
 برای نصب روی روتر OpenWrt، [راهنمای OpenWrt](../OPENWRT.md) را ببینید.
 
 <div dir="rtl">
+
+## حریم خصوصی
+
+اپ چه چیزی ذخیره می‌کند، چه چیزی را کجا می‌فرستد و سه موتور چه
+فرقی با هم دارند: [PRIVACY_fa.md](PRIVACY_fa.md) (انگلیسی:
+[PRIVACY.md](../../PRIVACY.md)).
 
 ## سلب مسئولیت
 

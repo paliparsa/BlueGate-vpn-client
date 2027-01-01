@@ -16,7 +16,7 @@
 [![Downloads](https://img.shields.io/github/downloads/paliparsa/BlueGate-vpn-client/total?style=flat-square&logo=github&label=Downloads)](https://github.com/paliparsa/BlueGate-vpn-client/releases)
 [![Last Version](https://img.shields.io/github/v/release/paliparsa/BlueGate-vpn-client?style=flat-square&label=Version)](https://github.com/paliparsa/BlueGate-vpn-client/releases/latest)
 [![License](https://img.shields.io/github/license/paliparsa/BlueGate-vpn-client?style=flat-square&label=License)](../../LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-BlueGateVPNClient-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/BlueGateVPNClient)
+[![Telegram](https://img.shields.io/badge/Telegram-blluegate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/blluegate)
 
 </div>
 

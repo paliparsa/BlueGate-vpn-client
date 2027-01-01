@@ -16,7 +16,7 @@
 [![Downloads](https://img.shields.io/github/downloads/paliparsa/BlueGate-vpn-client/total?style=flat-square&logo=github&label=Downloads)](https://github.com/paliparsa/BlueGate-vpn-client/releases)
 [![Last Version](https://img.shields.io/github/v/release/paliparsa/BlueGate-vpn-client?style=flat-square&label=Version)](https://github.com/paliparsa/BlueGate-vpn-client/releases/latest)
 [![License](https://img.shields.io/github/license/paliparsa/BlueGate-vpn-client?style=flat-square&label=License)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-BlueGateVPNClient-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/BlueGateVPNClient)
+[![Telegram](https://img.shields.io/badge/Telegram-blluegate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/blluegate)
 
 </div>
 
@@ -216,6 +216,12 @@ BlueGate VPN is built on the work of these open-source projects:
 - [iran-hosted-domains](https://github.com/bootmortis/iran-hosted-domains)
 
 Thanks also to everyone who has contributed to this project, by reporting a problem, testing a build, sharing an idea, or helping other users.
+
+## Privacy
+
+What the app stores, what it sends where, and how the three engines
+differ: [PRIVACY.md](PRIVACY.md) (Persian:
+[docs/readme/PRIVACY_fa.md](docs/readme/PRIVACY_fa.md)).
 
 ## Disclaimer
 
