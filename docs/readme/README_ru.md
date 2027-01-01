@@ -26,7 +26,7 @@
 
 Для **Android, Windows, macOS и Linux**, без рекламы.
 
-<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp" target="_blank"><img src="../screenshots/main.webp" width="720" alt="BlueGate VPN"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp?v=2" target="_blank"><img src="../screenshots/main.webp?v=2" width="720" alt="BlueGate VPN"></a></p>
 
 ## 🚀 Основные возможности
 
@@ -73,9 +73,9 @@
 ## 📸 Скриншоты
 
 <p align="center">
-<img src="../screenshots/phone_01.webp" width="240" alt="Главная">&nbsp;&nbsp;
-<img src="../screenshots/phone_02.webp" width="240" alt="Серверы">&nbsp;&nbsp;
-<img src="../screenshots/phone_03.webp" width="240" alt="Настройки">
+<img src="../screenshots/phone_01.webp?v=2" width="240" alt="Главная">&nbsp;&nbsp;
+<img src="../screenshots/phone_02.webp?v=2" width="240" alt="Серверы">&nbsp;&nbsp;
+<img src="../screenshots/phone_03.webp?v=2" width="240" alt="Настройки">
 </p>
 
 ## 📥 Скачать
@@ -115,7 +115,7 @@ curl -fsSL https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/
 
 Для серверов Linux у BlueGate VPN есть **веб-панель**, которая открывается в любом браузере и содержит всё, что есть в приложении: управление аккаунтами и данными, выбор сервера и тест задержки, тест соединения, живой лог и все настройки.
 
-<p align="center"><img src="../screenshots/web.webp" width="720" alt="Веб-панель"></p>
+<p align="center"><img src="../screenshots/web.webp?v=2" width="720" alt="Веб-панель"></p>
 
 - **Адрес панели:** `http://SERVER-IP:10820/app/`, с именем пользователя и паролем. Точный адрес показывается в конце установки.
 - **Прокси:** SOCKS5 и HTTP на порту `10810`, со своим именем пользователя и паролем.

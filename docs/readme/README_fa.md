@@ -28,7 +28,7 @@
 
 برای **اندروید، ویندوز، مک و لینوکس**، بدون تبلیغات.
 
-<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp" target="_blank"><img src="../screenshots/main.webp" width="720" alt="BlueGate VPN"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp?v=2" target="_blank"><img src="../screenshots/main.webp?v=2" width="720" alt="BlueGate VPN"></a></p>
 
 ## 🚀 امکانات اصلی
 
@@ -75,9 +75,9 @@
 ## 📸 اسکرین‌شات‌ها
 
 <p align="center">
-<img src="../screenshots/phone_01.webp" width="240" alt="خانه">&nbsp;&nbsp;
-<img src="../screenshots/phone_02.webp" width="240" alt="سرورها">&nbsp;&nbsp;
-<img src="../screenshots/phone_03.webp" width="240" alt="تنظیمات">
+<img src="../screenshots/phone_01.webp?v=2" width="240" alt="خانه">&nbsp;&nbsp;
+<img src="../screenshots/phone_02.webp?v=2" width="240" alt="سرورها">&nbsp;&nbsp;
+<img src="../screenshots/phone_03.webp?v=2" width="240" alt="تنظیمات">
 </p>
 
 ## 📥 دانلود
@@ -117,7 +117,7 @@ curl -fsSL https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/
 
 برای سرورهای لینوکس، BlueGate VPN یک **پنل وب** دارد که در هر مرورگری باز می‌شود و همه‌چیز اپ را دارد: مدیریت حساب‌ها و داده‌ها، انتخاب سرور و تست تاخیر، تست اتصال، لاگ زنده و همه تنظیمات.
 
-<p align="center"><img src="../screenshots/web.webp" width="720" alt="پنل وب"></p>
+<p align="center"><img src="../screenshots/web.webp?v=2" width="720" alt="پنل وب"></p>
 
 - **آدرس پنل:** `http://SERVER-IP:10820/app/`، با نام کاربری و رمز عبور. آدرس دقیق در پایان نصب نشان داده می‌شود.
 - **پروکسی:** SOCKS5 و HTTP روی پورت `10810`، با نام کاربری و رمز عبور مخصوص خودش.

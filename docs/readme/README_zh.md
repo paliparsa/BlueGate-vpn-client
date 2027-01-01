@@ -26,7 +26,7 @@
 
 支持 **Android、Windows、macOS 和 Linux**，无广告。
 
-<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp" target="_blank"><img src="../screenshots/main.webp" width="720" alt="BlueGate VPN"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/docs/screenshots/main.webp?v=2" target="_blank"><img src="../screenshots/main.webp?v=2" width="720" alt="BlueGate VPN"></a></p>
 
 ## 🚀 主要功能
 
@@ -73,9 +73,9 @@
 ## 📸 截图
 
 <p align="center">
-<img src="../screenshots/phone_01.webp" width="240" alt="主页">&nbsp;&nbsp;
-<img src="../screenshots/phone_02.webp" width="240" alt="服务器">&nbsp;&nbsp;
-<img src="../screenshots/phone_03.webp" width="240" alt="设置">
+<img src="../screenshots/phone_01.webp?v=2" width="240" alt="主页">&nbsp;&nbsp;
+<img src="../screenshots/phone_02.webp?v=2" width="240" alt="服务器">&nbsp;&nbsp;
+<img src="../screenshots/phone_03.webp?v=2" width="240" alt="设置">
 </p>
 
 ## 📥 下载
@@ -115,7 +115,7 @@ curl -fsSL https://raw.githubusercontent.com/paliparsa/BlueGate-vpn-client/main/
 
 对于 Linux 服务器，BlueGate VPN 有一个 **Web 面板**，可在任何浏览器中打开，包含应用的全部功能：管理账户和数据、选择服务器和测试延迟、连接测试、实时日志和所有设置。
 
-<p align="center"><img src="../screenshots/web.webp" width="720" alt="Web 面板"></p>
+<p align="center"><img src="../screenshots/web.webp?v=2" width="720" alt="Web 面板"></p>
 
 - **面板地址：** `http://SERVER-IP:10820/app/`，带有用户名和密码。确切地址会在安装结束时显示。
 - **代理：** 端口 `10810` 上的 SOCKS5 和 HTTP，带有自己的用户名和密码。
