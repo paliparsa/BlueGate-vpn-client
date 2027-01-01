@@ -136,9 +136,9 @@ an app sees a refusal as a reset just after it connected; refused UDP is
 dropped without a word, so an app's QUIC falls back to TCP after a moment.
 Settings, Routing, "Apps and the VPN" chooses which apps use it: all but
 the checked ones, or only the checked ones. In the first mode the apps
-on the routing region's list (arman-org/android-direct-apps, kept by hand
-there with each app's names, category, and stores; GPL-3.0, so the core
-downloads it with the routing lists rather than the app shipping it; Iran
+on the routing region's list (paliparsa/bluegate-direct-apps, kept by hand
+there; GPL-3.0, so the core downloads it with the routing lists rather
+than the app shipping it; Iran
 and Russia have one) are left out too unless unchecked. The service follows Android's default
 network (ConnectivityManager) and tells the core (`mobile.NetworkChanged`),
 which reconnects to Mozilla at once on a new network. When
