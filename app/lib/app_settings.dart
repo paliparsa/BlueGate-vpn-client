@@ -75,6 +75,10 @@ class AppSettings extends ChangeNotifier {
   String updateUrl = '';
   Map<String, Object?> updateDetails = const {};
   List<Map<String, Object?>> announcementCache = const [];
+
+  /// When the announcements manifest was last fetched (or attempted);
+  /// it is fetched at most once a day (updateManifestDue).
+  DateTime? announcementFetchedAt;
   Map<String, int> announcementSeen = const {};
   Map<String, int> announcementAcknowledged = const {};
   Future<void> _saveTail = Future.value();
@@ -237,6 +241,10 @@ class AppSettings extends ChangeNotifier {
                   if (e.value is int) e.key: e.value! as int,
               }
             : {};
+        s.announcementFetchedAt = switch (j['announcement_fetched_at']) {
+          final String t => DateTime.tryParse(t),
+          _ => null,
+        };
         s.announcementSeen = history(j['announcement_seen']);
         s.announcementAcknowledged = history(j['announcement_acknowledged']);
         s.updateCheckedAt = switch (j['update_checked_at']) {
@@ -280,6 +288,7 @@ class AppSettings extends ChangeNotifier {
     String? updateUrl,
     Map<String, Object?>? updateDetails,
     List<Map<String, Object?>>? announcementCache,
+    DateTime? announcementFetchedAt,
     Map<String, int>? announcementSeen,
     Map<String, int>? announcementAcknowledged,
     bool? autostart,
@@ -305,6 +314,8 @@ class AppSettings extends ChangeNotifier {
     this.updateUrl = updateUrl ?? this.updateUrl;
     this.updateDetails = updateDetails ?? this.updateDetails;
     this.announcementCache = announcementCache ?? this.announcementCache;
+    this.announcementFetchedAt =
+        announcementFetchedAt ?? this.announcementFetchedAt;
     this.announcementSeen = announcementSeen ?? this.announcementSeen;
     this.announcementAcknowledged =
         announcementAcknowledged ?? this.announcementAcknowledged;
@@ -339,6 +350,7 @@ class AppSettings extends ChangeNotifier {
           'update_url': updateUrl,
           'update_details': updateDetails,
           'announcement_cache': announcementCache,
+          'announcement_fetched_at': announcementFetchedAt?.toIso8601String(),
           'announcement_seen': announcementSeen,
           'announcement_acknowledged': announcementAcknowledged,
           'autostart': autostart,
